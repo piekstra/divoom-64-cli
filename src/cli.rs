@@ -566,7 +566,7 @@ pub enum AuthCmd {
     /// The Divoom account signed in for `publish`, and whether a GIPHY key
     /// is available (auth-status/v1). The panel itself needs no sign-in.
     ///
-    /// `divoom_account` is the signed-in e-mail address, or null; when the
+    /// `divoom_account` is the signed-in account, or null; when the
     /// keychain or the stored session cannot be read it is null and
     /// `divoom_account_error` says why.
     /// `giphy_key` is `env`, `keychain`, `none`, or `unavailable` when the
@@ -831,7 +831,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             }
             let session = divoom_session()?.ok_or_else(|| {
                 CliError::Auth(
-                    "not signed in to Divoom; run `pixoo auth login --email <address>`".into(),
+                    "not signed in to Divoom; run `pixoo auth login --account <account>`".into(),
                 )
             })?;
             pk_cli_core::confirm::gate(
@@ -1823,7 +1823,7 @@ fn publish(
         return Ok(());
     }
     let session = divoom_session()?.ok_or_else(|| {
-        CliError::Auth("not signed in to Divoom; run `pixoo auth login --email <address>`".into())
+        CliError::Auth("not signed in to Divoom; run `pixoo auth login --account <account>`".into())
     })?;
     pk_cli_core::confirm::gate(
         &cli.common,
