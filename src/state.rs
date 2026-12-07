@@ -52,35 +52,57 @@ fn load_from(p: &Path) -> State {
     }
 }
 
-pub fn save(app: &App, st: &State) -> Result<(), CliError> {
-    let p = path(app)?;
-    if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
-    }
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(
+/// Read, change and write the state as one step. The daemon and the
+/// command line both write it, so the step holds an exclusive lock on
+/// `state.lock` beside it: without one, two writers raced on a shared
+/// temporary file, and one's change was lost.
+pub fn update(app: &App, change: impl FnOnce(&mut State)) -> Result<(), CliError> {
+    update_at(&path(app)?, change)
+}
+
+fn update_at(p: &Path, change: impl FnOnce(&mut State)) -> Result<(), CliError> {
+    let dir = p.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)
+        .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
+    let lock_path = dir.join("state.lock");
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| CliError::Other(format!("opening {}: {e}", lock_path.display())))?;
+    lock.lock()
+        .map_err(|e| CliError::Other(format!("locking {}: {e}", lock_path.display())))?;
+    let mut st = load_from(p);
+    change(&mut st);
+    // Unique per process and call, though the lock already serializes writers.
+    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = p.with_extension(format!("json.{}-{n}.tmp", std::process::id()));
+    let written = std::fs::write(
         &tmp,
-        serde_json::to_vec_pretty(st).expect("state serializes"),
+        serde_json::to_vec_pretty(&st).expect("state serializes"),
     )
-    .and_then(|_| std::fs::rename(&tmp, &p))
-    .map_err(|e| CliError::Other(format!("writing {}: {e}", p.display())))
+    .and_then(|_| std::fs::rename(&tmp, p));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written.map_err(|e| CliError::Other(format!("writing {}: {e}", p.display())))
 }
 
 /// Best effort: a failure to remember never fails the display itself.
 pub fn record_shown(app: &App, what: &What) {
-    let mut st = load(app);
-    // A data URI or stdin cannot be replayed; remember nothing rather than a broken entry.
-    if let What::Media { src, .. } = what {
-        if src == "-" || src.starts_with("data:") {
-            st.shown = None;
-            let _ = save(app, &st);
-            return;
+    let _ = update(app, |st| {
+        // A data URI or stdin cannot be replayed; remember nothing rather than a broken entry.
+        if let What::Media { src, .. } = what {
+            if src == "-" || src.starts_with("data:") {
+                st.shown = None;
+                return;
+            }
         }
-    }
-    st.shown = Some(what.clone());
-    st.shown_at = Some(crate::config::now_rfc3339());
-    let _ = save(app, &st);
+        st.shown = Some(what.clone());
+        st.shown_at = Some(crate::config::now_rfc3339());
+    });
 }
 
 #[cfg(test)]
@@ -112,6 +134,42 @@ mod tests {
             std::fs::read_to_string(dir.join("state.json.bad")).unwrap(),
             newer
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_updates_all_land() {
+        let dir = std::env::temp_dir().join(format!("pixoo-state-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = dir.join("state.json");
+        // Each writer appends to `shown_at`; a lost update drops a mark.
+        let threads: Vec<_> = (0..8)
+            .map(|i| {
+                let p = p.clone();
+                std::thread::spawn(move || {
+                    for j in 0..20 {
+                        update_at(&p, |st| {
+                            let mut marks = st.shown_at.take().unwrap_or_default();
+                            marks.push_str(&format!("{i}.{j};"));
+                            st.shown_at = Some(marks);
+                        })
+                        .unwrap();
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let marks = load_from(&p).shown_at.unwrap();
+        assert_eq!(marks.matches(';').count(), 160);
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -180,6 +180,14 @@ impl Device {
         Ok(())
     }
 
+    /// 24-hour (`true`) or 12-hour time for every clock the panel draws:
+    /// its clock faces and the clock in `device_text`. This firmware's
+    /// `Channel/GetAllConf` does not report the setting, so it cannot be read back.
+    pub fn set_hour_format(&self, h24: bool) -> Result<(), CliError> {
+        self.call(json!({"Command": "Device/SetTime24Flag", "Mode": if h24 { 1 } else { 0 }}))?;
+        Ok(())
+    }
+
     pub fn sync_time(&self) -> Result<i64, CliError> {
         let now = jiff::Timestamp::now().as_second();
         self.call(json!({"Command": "Device/SetUTC", "Utc": now}))?;

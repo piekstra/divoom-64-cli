@@ -95,6 +95,8 @@ pub enum Command {
     },
     /// Set the panel's clock from this computer.
     SyncTime,
+    /// Show the panel's clocks in 12-hour or 24-hour time.
+    TimeFormat { hours: HourFormat },
     /// Sound the panel's buzzer.
     Buzz {
         /// Total milliseconds.
@@ -441,6 +443,24 @@ pub enum MusicCmd {
         #[arg(long, value_enum, default_value = "auto")]
         mode: ShowMode,
     },
+}
+
+/// How the panel's clocks show the hour.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HourFormat {
+    #[value(name = "12")]
+    H12,
+    #[value(name = "24")]
+    H24,
+}
+
+impl HourFormat {
+    pub fn hours(self) -> u8 {
+        match self {
+            Self::H12 => 12,
+            Self::H24 => 24,
+        }
+    }
 }
 
 /// How `music show` pictures a track (a feed's `ambient` mode has no
@@ -927,6 +947,23 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             );
             Ok(())
         }
+        Command::TimeFormat { hours } => {
+            let app = load()?;
+            let dev = app.device()?;
+            dev.set_hour_format(*hours == HourFormat::H24)?;
+            let text = redraw_panel_text(&app, &dev);
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-time-format/v1", "hours": hours.hours(), "panel_text": text}),
+                |v| {
+                    println!("{}-hour clock", v["hours"]);
+                    if v["panel_text"] == "failed" {
+                        eprintln!("the panel dropped its clock and date; show the scene again to bring them back");
+                    }
+                },
+            );
+            Ok(())
+        }
         Command::Buzz { ms } => {
             if *ms == 0 || *ms > 10_000 {
                 return Err(CliError::Usage("--ms must be 1-10000".into()));
@@ -1240,9 +1277,7 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
             let via = if daemon::hand_ambient(&app, &what).is_ok() {
                 "daemon"
             } else {
-                let mut st = crate::state::load(&app);
-                st.ambient = Some(what.clone());
-                crate::state::save(&app, &st)?;
+                crate::state::update(&app, |st| st.ambient = Some(what.clone()))?;
                 "saved"
             };
             let v = json!({"schema": "pixoo-ambient/v1", "ambient": describe(&what), "via": via});
@@ -1256,14 +1291,13 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
             Ok(())
         }
         AmbientCmd::Clear => {
+            // The daemon saves it itself.
             let via = if daemon::post(&app, "/ambient", &json!({"what": null})).is_ok() {
                 "daemon"
             } else {
+                crate::state::update(&app, |st| st.ambient = None)?;
                 "saved"
             };
-            let mut st = crate::state::load(&app);
-            st.ambient = None;
-            crate::state::save(&app, &st)?;
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-ambient/v1", "ambient": null, "via": via}),
@@ -1593,6 +1627,39 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
     }
 }
 
+/// The panel drops the text it draws itself (clock, date) when the hour
+/// format changes. Send it again: through the daemon, which knows what is on
+/// screen, or else from the last scene shown. `daemon`, `resent`, `none`
+/// (nothing to send) or `failed`.
+pub(crate) fn redraw_panel_text(app: &App, dev: &device::Device) -> &'static str {
+    if daemon::status(app).is_some() {
+        return match daemon::post(app, "/redraw", &json!({})) {
+            Ok(_) => "daemon",
+            Err(_) => "failed",
+        };
+    }
+    match shown_panel_text(app, crate::state::load(app).shown) {
+        Ok(None) => "none",
+        Ok(Some(items)) => match dev.send_items(&items) {
+            Ok(()) => "resent",
+            Err(_) => "failed",
+        },
+        Err(_) => "failed",
+    }
+}
+
+/// The panel-drawn text of `shown` when it is a scene that has some.
+fn shown_panel_text(
+    app: &App,
+    shown: Option<What>,
+) -> Result<Option<Vec<crate::render::scene::DeviceText>>, CliError> {
+    let Some(what @ What::Scene { .. }) = shown else {
+        return Ok(None);
+    };
+    let p = app.prepare(&what)?;
+    Ok(Some(p.device_text).filter(|t| !t.is_empty()))
+}
+
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
     let store = crate::secrets::store();
     match cmd {
@@ -1668,6 +1735,41 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_text_sent_again_comes_from_the_last_scene_shown() {
+        let dir = std::env::temp_dir().join(format!("pixoo-resend-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let scene = |json: &str| What::Scene {
+            scene: crate::render::scene::Scene::parse(serde_json::from_str(json).unwrap()).unwrap(),
+            base_dir: dir.display().to_string(),
+            vars: Default::default(),
+        };
+
+        assert!(shown_panel_text(&app, None).unwrap().is_none());
+        let card = What::Text {
+            text: "hi".into(),
+            color: None,
+            background: None,
+            font: None,
+            scale: None,
+        };
+        assert!(shown_panel_text(&app, Some(card)).unwrap().is_none());
+        assert!(shown_panel_text(&app, Some(scene(r#"{"layers": []}"#)))
+            .unwrap()
+            .is_none());
+        let clock = scene(r#"{"layers": [], "device_text": [{"kind": "clock", "x": 0, "y": 6}]}"#);
+        assert_eq!(
+            shown_panel_text(&app, Some(clock)).unwrap().unwrap().len(),
+            1
+        );
+        let broken = scene(r#"{"layers": [{"type": "image", "src": "missing.png"}]}"#);
+        assert!(shown_panel_text(&app, Some(broken)).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn giphy_key_state_covers_every_source() {

@@ -221,6 +221,7 @@ fn bad_arguments_fail_before_any_device_contact() {
 fn clap_rejects_out_of_range_choices() {
     pixoo().args(["rotate", "45"]).assert().code(2);
     pixoo().args(["screen", "maybe"]).assert().code(2);
+    pixoo().args(["time-format", "13"]).assert().code(2);
     pixoo()
         .args(["music", "now", "--player", "nope"])
         .assert()
