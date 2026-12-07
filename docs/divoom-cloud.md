@@ -1,0 +1,145 @@
+# Divoom's cloud: sign-in and the gallery
+
+How the Divoom Android app (version 3.8.50) signs in and publishes a
+drawing to the shared gallery. Divoom publishes no API for this. Everything
+here was read from the app's code, decompiled with jadx; the frame encoder,
+which is native, was read from `libtimebox.so`. Class names are the
+decompiled ones. `src/gallery.rs` implements it.
+
+**Not yet confirmed against the live service.** A first publish will
+settle these:
+
+- whether the server checks `FileMD5` against the file, or checks the file
+  at all;
+- how long a session's `Token` lasts;
+- whether the server looks at the `User-Agent`.
+
+## Hosts
+
+Outside China the app uses these hosts. A device whose country code
+contains `CN` uses others (`HttpCommand`).
+
+| Purpose | Host |
+| --- | --- |
+| Commands, sign-in | `https://appin.divoom-gz.com` |
+| Uploads | `https://appusa.divoom-gz.com` |
+| File downloads | `https://fin.divoom-gz.com` |
+
+`PIXOO_DIVOOM_API` and `PIXOO_DIVOOM_UPLOAD` replace the first two (https,
+or http to this machine), for an account served elsewhere or a test stub.
+
+The app sends no request signature, timestamp, nonce or version header:
+
+- the only headers are `Connection: close` and OkHttp's `User-Agent`;
+- it pins no certificate (`OkHttpUtils`).
+
+## Sign-in
+
+`POST /UserLogin`, JSON (`LoginServer`, `UserLoginRequest`).
+
+| Field | Value |
+| --- | --- |
+| `Command` | `UserLogin` |
+| `Email` | the account's e-mail address |
+| `Password` | lowercase hex MD5 of the password, each UTF-16 unit cut to its low byte first (the MD5 of the UTF-8 bytes for an ASCII password) |
+| `TimeZone` | the UTC offset in hours, such as `+1` |
+| `CountryISOCode`, `Language` | the phone's region and language |
+| `DeviceId` | 0 |
+
+The answer's `ReturnCode` 0 means signed in. `Token` and `UserId` (both
+integers) then go in every request's JSON. `pixoo auth login` keeps those
+two and the e-mail address in the keychain (`piekstra.pixoo`, item
+`divoom-session`), never the password. The app defines a `UserLogout`
+command but never calls it, so `pixoo auth logout` only forgets the
+session here; the token lapses on Divoom's schedule.
+
+## Publishing
+
+One request: `POST /Cloud/GalleryUploadV3` on the upload host, as
+`multipart/form-data` (`p057f4/g`, `OkHttpUtils.uploadFile`). The app
+switches to `Cloud/GalleryAsyncUploadV3` when the parts total 500,000
+bytes or more. A 64×64 animation is never that large.
+
+| Part | Content |
+| --- | --- |
+| `pixelFile` | the drawing in the format below; the part's file name is `pixelFile` and its content type `multipart/form-data` |
+| `musicFile`, `layerFile` | only for drawings with music or editor layers |
+| `json` | the request, as text |
+
+The request's fields (`GalleryUploadRequestV2`). A null field is left out.
+
+| Field | For a 64×64 animation |
+| --- | --- |
+| `Token`, `UserId` | from sign-in |
+| `FileName` | the title |
+| `Content` | the description |
+| `FileTagArray` | the description's `#words`, without `#`, each once; left out if none |
+| `Classify` | the category: 1 default, 3 cartoon, 4 emoji, 5 everyday, 6 nature, 7 symbol, 8 pattern, 9 creative, 12 photo, 15 gadget, 16 business, 17 holiday (`CloudClassifyModel`) |
+| `FileType` | 3, a multi-tile animation (0 picture, 1 animation, 2 multi-tile picture) |
+| `FileSize` | 4, meaning 64×64 (1 is 16×16, 2 is 32×32) |
+| `Version` | 5; 9 above 60 frames; 12 when `CopyrightFlag` is 1 |
+| `PrivateFlag` | 1 to show it only to the owner |
+| `CopyrightFlag` | 1 to stop others editing, saving or sharing it |
+| `HideFlag`, `PhotoFlag`, `AIFlag`, `ReviewFlag`, `OriginalGalleryId` | 0 |
+| `IsAndroid` | 1 |
+| `DeviceId` | the bound panel's id in the app; 0 here |
+| `FileMD5` | lowercase hex MD5 of the frames' RGB bytes, row by row, frame after frame: not the MD5 of the uploaded file |
+
+The answer's `ReturnCode` decides the outcome (`HTTP_CODE`):
+
+| Code | Meaning |
+| --- | --- |
+| 0 | published; `GalleryId` names it |
+| 22 | uploaded, held for review |
+| 11 | the token is not valid: sign in again |
+| 16 | the gallery already has a drawing with this `FileMD5` |
+| 19 | publishing too often |
+| 24 | the account may not publish |
+
+An upload cut off after it was sent (a timeout, a dropped connection, an
+HTTP error) has an unknown outcome: the server may have stored it. `publish`
+says so rather than reporting a failure, since a second attempt with the
+same pixels is refused with 16.
+
+## Removing a drawing
+
+`POST /DeleteGalleryV2` on the commands host, JSON: `Command`
+`DeleteGalleryV2`, `GalleryId`, `Token`, `UserId` (`CloudModelV2`,
+`DeleteGalleryV2Request`). `ReturnCode` 0 means removed. Whether a removed
+drawing's `FileMD5` can be published again is not known.
+
+## The 64×64 animation format (file type 26)
+
+The file is assembled in Java (`W3/c`). The frame encoder is native code
+(`NDKMain.PixelEncode64` in `libtimebox.so`). Neither uses AES or LZO; the
+AES key in the app is for older 16×16 types. APIxoo's `AnimMulti64Decoder`
+reads this format, and `src/gallery.rs` tests the encoder against a port of
+it.
+
+The file is a 6-byte header followed by one record per frame:
+
+| Bytes | Content |
+| --- | --- |
+| 1 | `1A` |
+| 1 | frame count, at most 92 |
+| 2 | ms per frame, big-endian, at least 40; one value for every frame |
+| 2 | `04 04`: 4×4 tiles of 16×16 |
+| per frame | its chunk's length (u32 big-endian), then the chunk |
+
+The app reduces each frame to at most 255 colours first. `publish` maps
+the whole animation to one palette of at most 255 colours, which is
+stricter. A frame's pixels
+are stored in 16×16 tiles, left to right then top to bottom, each tile row
+by row. Each chunk is laid out as follows:
+
+| Offset | Content |
+| --- | --- |
+| 0 | `AA` |
+| 1 | chunk length, u16 little-endian: 8 + 3n + 512·b |
+| 3 | 500, u16 little-endian; readers ignore it |
+| 5 | `0C` |
+| 6 | n, the colour count, u16 little-endian |
+| 8 | n RGB colours, in order of first use |
+| 8 + 3n | 4096 colour indices, b bits each, packed least significant bit first |
+
+The bit width b is ceil(log2 n), and 0 for a single colour.

@@ -9,11 +9,13 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `same-lan-devices.json` | `POST https://app.divoom-gz.com/Device/ReturnSameLANDevice` |
 | `device-get-index.json` | `Channel/GetIndex` on the panel's `:9000/divoom_api` |
 | `device-clock-info.json` | `Channel/GetClockInfo` on the panel |
+| `gallery-upload-request.json` | Not a capture: the `json` field `publish` sends, built field by field from the Divoom app's code (`docs/divoom-cloud.md`) |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:
 
 - IP addresses are from the documentation range `192.0.2.0/24`.
-- Device ids are `1000000NN`; MAC addresses are `0000000000NN`.
+- Device ids, user ids and session tokens are `1000000NN` (a `DeviceId` of 0
+  means no panel); MAC addresses are `0000000000NN`.
 - Names are the model name, never a person's or a room's.
 - Every other value (codes, flags, settings) is a plausible dummy.

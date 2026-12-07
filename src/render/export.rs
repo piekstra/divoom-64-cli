@@ -24,15 +24,16 @@ pub struct Exported {
     pub bytes: u64,
 }
 
-/// The animation's frames mapped onto one palette of at most 256 colours.
-fn palettize(anim: &Animation) -> (Vec<Rgb>, Vec<Vec<u8>>) {
+/// The animation's frames mapped onto one palette of at most `max` colours
+/// (256 or fewer).
+fn palettize(anim: &Animation, max: usize) -> (Vec<Rgb>, Vec<Vec<u8>>) {
     let mut seen: Vec<Rgb> = Vec::new();
     let mut index: HashMap<Rgb, u8> = HashMap::new();
     let mut fits = true;
     'outer: for f in &anim.frames {
         for p in f.pixels() {
             if let std::collections::hash_map::Entry::Vacant(e) = index.entry(p.0) {
-                if seen.len() == 256 {
+                if seen.len() == max {
                     fits = false;
                     break 'outer;
                 }
@@ -50,7 +51,7 @@ fn palettize(anim: &Animation) -> (Vec<Rgb>, Vec<Vec<u8>>) {
         (seen, frames)
     } else {
         let refs: Vec<&RgbaImage> = frames.iter().collect();
-        let palette = build_palette(&refs, 256);
+        let palette = build_palette(&refs, max);
         let mapped = frames
             .into_iter()
             .map(|mut f| {
@@ -72,11 +73,26 @@ fn palettize(anim: &Animation) -> (Vec<Rgb>, Vec<Vec<u8>>) {
     (palette, indexed)
 }
 
+/// The animation's frames with at most `max` colours between them, mapped
+/// to the nearest without dithering when there are more.
+pub fn limit_colors(anim: &Animation, max: usize) -> Vec<image::RgbImage> {
+    let (palette, indexed) = palettize(anim, max);
+    indexed
+        .iter()
+        .map(|ix| {
+            let side = SIZE as u32;
+            image::RgbImage::from_fn(side, side, |x, y| {
+                image::Rgb(palette[ix[y as usize * SIZE + x as usize] as usize])
+            })
+        })
+        .collect()
+}
+
 pub fn write_gif(anim: &Animation, path: &Path) -> Result<Exported, CliError> {
     if anim.frames.is_empty() {
         return Err(CliError::Usage("nothing to export: no frames".into()));
     }
-    let (palette, frames) = palettize(anim);
+    let (palette, frames) = palettize(anim, 256);
     let flat: Vec<u8> = palette.iter().flatten().copied().collect();
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)
@@ -138,6 +154,39 @@ fn encode(path: &Path, flat: &[u8], frames: &[Vec<u8>], delay_ms: u32) -> Result
 mod tests {
     use super::*;
     use image::{Rgb as Px, RgbImage};
+
+    #[test]
+    fn limit_colors_caps_the_whole_animation_and_keeps_small_ones() {
+        let rich: Vec<RgbImage> = (0..2u32)
+            .map(|i| {
+                RgbImage::from_fn(64, 64, |x, y| {
+                    Px([(x * 4) as u8, (y * 4) as u8, (i * 9) as u8])
+                })
+            })
+            .collect();
+        let anim = Animation {
+            frames: rich,
+            delay_ms: 100,
+        };
+        let out = limit_colors(&anim, 255);
+        let distinct: std::collections::HashSet<[u8; 3]> =
+            out.iter().flat_map(|f| f.pixels().map(|p| p.0)).collect();
+        assert!(distinct.len() <= 255, "{}", distinct.len());
+        assert!(out.iter().all(|f| f.dimensions() == (64, 64)));
+
+        let few: Vec<RgbImage> = (0..2u32)
+            .map(|i| RgbImage::from_fn(64, 64, |x, _| Px([(x % 8) as u8, i as u8, 0])))
+            .collect();
+        let anim = Animation {
+            frames: few.clone(),
+            delay_ms: 100,
+        };
+        assert_eq!(
+            limit_colors(&anim, 255),
+            few,
+            "16 colours come back unchanged"
+        );
+    }
 
     #[test]
     fn writes_a_global_palette_gif_that_reads_back() {

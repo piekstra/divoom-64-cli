@@ -43,11 +43,13 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `src/mcp.rs`: the six MCP tools. `src/guide.rs`: the scene cheat sheet,
   shared by `scene guide` and the MCP server instructions.
 - `docs/device-api.md`: the panel's API and every trap found so far.
+- `src/gallery.rs`: Divoom's cloud sign-in and gallery upload, and the
+  app's 64×64 animation format; `docs/divoom-cloud.md` records both.
 
 ## Conventions
 
 - `--json` on every command: one `schema`-tagged document on stdout.
-  Exit codes 0 / 2 usage / 4 not found / 5 upstream / 6 confirmation.
+  Exit codes 0 / 2 usage / 3 auth / 4 not found / 5 upstream / 6 confirmation.
 - Validate arguments before contacting the panel, the network or the keychain.
 - A frame costs ~1.4 s to upload at 64 px. Keep templates at 8 to 20 frames,
   and prefer `device_text` for anything that changes (clocks, dates): the
@@ -65,3 +67,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `music` talks to Spotify/Music through AppleScript, which raises a macOS
   permission prompt the first time. Do not run it in a loop.
 - `reboot` and `api` need care: `reboot` confirms; `api` sends anything.
+- `publish` posts to Divoom's public gallery under the owner's name, and
+  the gallery refuses the same pixels twice, so a post cannot be redone.
+  Publish only when the owner asks for that drawing; check it with
+  `publish --dry-run` and `preview` first. The MCP tools do not publish.
+- `auth login` takes the owner's Divoom password. Never ask for it in a
+  conversation or pass it on argv; the owner runs it and types it.
