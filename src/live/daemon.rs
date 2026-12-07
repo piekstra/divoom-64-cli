@@ -76,6 +76,34 @@ struct Runner {
     status: FeedStatus,
 }
 
+impl Runner {
+    /// Stop polling until the daemon restarts. A stopped feed hears
+    /// nothing, so its music no longer counts as playing.
+    fn stop(&mut self, why: String) {
+        self.status.stopped = Some(why);
+        self.memo.track = None;
+    }
+
+    /// A running music feed in `ambient` mode that hears a track.
+    fn hears_music(&self) -> bool {
+        matches!(
+            self.feed.source,
+            FeedSource::Music {
+                mode: crate::config::MusicMode::Ambient,
+                ..
+            }
+        ) && self.status.stopped.is_none()
+            && self.memo.track.is_some()
+    }
+}
+
+/// Whether the ambient scene should show its music layers: some feed hears
+/// music. Derived from the feeds each time, so one that stops or fails
+/// cannot leave the notes up, and one feed stopping does not hide another's.
+fn music_playing(runners: &[Runner]) -> bool {
+    runners.iter().any(Runner::hears_music)
+}
+
 fn kind_of(f: &Feed) -> &'static str {
     match f.source {
         FeedSource::Command { .. } => "command",
@@ -294,20 +322,8 @@ impl Daemon {
         }
     }
 
-    /// Some running music feed in `ambient` mode hears a track. Derived
-    /// from the feeds each time, so a feed that stops or fails cannot leave
-    /// the notes up.
     fn music_playing(&self) -> bool {
-        self.runners.iter().any(|r| {
-            matches!(
-                r.feed.source,
-                FeedSource::Music {
-                    mode: crate::config::MusicMode::Ambient,
-                    ..
-                }
-            ) && r.status.stopped.is_none()
-                && r.memo.track.is_some()
-        })
+        music_playing(&self.runners)
     }
 
     fn ambient_has_music(&self) -> bool {
@@ -441,9 +457,7 @@ impl Daemon {
                                 "feed {}: {m}; music watching stopped until the daemon restarts",
                                 feed.name
                             ));
-                            self.runners[i].status.stopped = Some(m);
-                            // A stopped feed hears nothing: its notes go.
-                            self.runners[i].memo.track = None;
+                            self.runners[i].stop(m);
                             continue;
                         }
                         Err(music::MusicError::Other(m)) => Err(CliError::Other(m)),
@@ -500,8 +514,7 @@ impl Daemon {
                     }
                     self.runners[i].status.last_error = Some(e.message().to_string());
                     if e.is_auth() {
-                        self.runners[i].status.stopped = Some(e.message().to_string());
-                        self.runners[i].memo.track = None;
+                        self.runners[i].stop(e.message().to_string());
                     }
                 }
             }
@@ -707,6 +720,67 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{MusicMode, MusicPlayer};
+
+    fn runner(mode: MusicMode, playing: bool) -> Runner {
+        let feed = Feed {
+            name: "tunes".into(),
+            source: FeedSource::Music {
+                player: MusicPlayer::Auto,
+                mode,
+            },
+            interval: None,
+            template: None,
+            scene: None,
+            enabled: true,
+        };
+        Runner {
+            next: Instant::now(),
+            last_key: None,
+            memo: MusicMemo {
+                track: playing.then(|| music::Track {
+                    player: "Spotify",
+                    id: "t".into(),
+                    title: "Song".into(),
+                    artist: "Band".into(),
+                    album: String::new(),
+                    art: String::new(),
+                }),
+                gif: None,
+            },
+            status: FeedStatus {
+                name: feed.name.clone(),
+                kind: kind_of(&feed),
+                interval: 3,
+                last_value: None,
+                last_error: None,
+                stopped: None,
+            },
+            feed,
+        }
+    }
+
+    #[test]
+    fn music_counts_only_from_running_ambient_feeds_that_hear_a_track() {
+        assert!(!music_playing(&[]));
+        assert!(music_playing(&[runner(MusicMode::Ambient, true)]));
+        assert!(!music_playing(&[runner(MusicMode::Ambient, false)]));
+        // A now-playing feed shows its own picture; it does not add notes.
+        assert!(!music_playing(&[runner(MusicMode::Art, true)]));
+        assert!(!music_playing(&[runner(MusicMode::Auto, true)]));
+
+        // Stopping a feed (refused permission, failed sign-in) drops its music.
+        let mut stopped = runner(MusicMode::Ambient, true);
+        stopped.stop("not allowed to control Spotify".into());
+        assert!(stopped.memo.track.is_none());
+        assert!(!music_playing(&[stopped]));
+
+        // Of two ambient feeds, one stopping leaves the other's music on.
+        let mut a = runner(MusicMode::Ambient, true);
+        let b = runner(MusicMode::Ambient, true);
+        a.stop("refused".into());
+        assert!(music_playing(&[a, b]));
+    }
 
     #[test]
     fn web_pages_and_rebinding_are_refused() {

@@ -352,14 +352,14 @@ pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &
             .as_deref()
             .and_then(|c| color::parse(c).ok())
             .unwrap_or([255, 255, 255]);
-        // The nearest local font, its glyph height, the height the panel
-        // draws, and how far below the box top the glyphs start, measured
-        // by photographing the panel: font 22 is about 5 px wide and 11 tall,
-        // font 18 is 3 by 5 and starts a pixel down.
-        let (font, src_h, out_h, dy) = match item.font {
-            Some(22) => (Font::Small, 7, 11, 0),
-            Some(18) => (Font::Tiny, 5, 5, 1),
-            _ => (Font::Small, 7, 7, 0),
+        // The nearest local font, its glyph height, and the height the panel
+        // draws, measured row by row in photographs of the panel: font 22 is
+        // about 5 px wide and 11 tall, font 18 is 3 by 5. Both start at the
+        // box top.
+        let (font, src_h, out_h) = match item.font {
+            Some(22) => (Font::Small, 7, 11),
+            Some(18) => (Font::Tiny, 5, 5),
+            _ => (Font::Small, 7, 7),
         };
         let w = item.w.unwrap_or(64 - item.x.min(63));
         let style = TextStyle {
@@ -379,7 +379,7 @@ pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &
         let mask = mask.to_rgb();
         for f in frames.iter_mut() {
             for ty in 0..out_h {
-                let y = item.y + dy + ty;
+                let y = item.y + ty;
                 if y >= SIZE as u32 {
                     break;
                 }
@@ -1221,6 +1221,44 @@ mod tests {
             "{\"a\": 1} {Not A Key}"
         );
         assert_eq!(substitute("{time12}{ampm} {", &c), "6:05PM {");
+    }
+
+    /// The pixels the preview lights for these panel-text items.
+    fn panel_text_pixels(items: Value) -> Vec<(u32, u32)> {
+        let items: Vec<DeviceText> = serde_json::from_value(items).unwrap();
+        let mut frames = vec![RgbImage::new(64, 64)];
+        overlay_device_text(&mut frames, &items, &ctx().now);
+        let f = &frames[0];
+        (0..64)
+            .flat_map(|y| (0..64).map(move |x| (x, y)))
+            .filter(|&(x, y)| f.get_pixel(x, y).0 != [0, 0, 0])
+            .collect()
+    }
+
+    fn rows(px: &[(u32, u32)]) -> Vec<u32> {
+        let mut r: Vec<u32> = px.iter().map(|p| p.1).collect();
+        r.dedup();
+        r
+    }
+
+    #[test]
+    fn panel_text_previews_at_the_sizes_photographed_on_the_panel() {
+        // Font 22: about 5×11, from the box top.
+        let clock = panel_text_pixels(
+            json!([{"kind": "clock", "x": 0, "y": 6, "w": 64, "font": 22, "align": "center"}]),
+        );
+        assert_eq!(rows(&clock), (6..=16).collect::<Vec<_>>());
+        // Font 18: 3×5, from the box top.
+        let date = panel_text_pixels(
+            json!([{"kind": "month_day", "x": 0, "y": 18, "w": 64, "font": 18, "align": "center"}]),
+        );
+        assert_eq!(rows(&date), (18..=22).collect::<Vec<_>>());
+        // Other fonts: the local 5×7 font as is.
+        let other = panel_text_pixels(json!([{"kind": "clock", "x": 0, "y": 30, "font": 2}]));
+        assert_eq!(rows(&other), (30..=36).collect::<Vec<_>>());
+        // At the bottom edge the text is cut off.
+        let low = panel_text_pixels(json!([{"kind": "clock", "x": 0, "y": 60, "font": 22}]));
+        assert_eq!(rows(&low), (60..=63).collect::<Vec<_>>());
     }
 
     #[test]

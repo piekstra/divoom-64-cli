@@ -18,6 +18,10 @@ First release.
 - Scenes take `music_layers`, drawn only while music plays: a music feed
   in mode `ambient` adds them to the ambient scene, and `--music` previews
   them. The fireplace has notes bobbing beside the date.
+- A state file that cannot be read (written by another release, or
+  damaged) is kept as `state.json.bad`, with a note, instead of being
+  silently replaced. Going back to an earlier build after setting an
+  ambient scene with `music_layers` resets that build's ambient scene.
 - `notify`, `overlay`, and the panel settings commands.
 - The daemon: ambient scene, notifications that interrupt uploads, command,
   URL and music feeds, a localhost webhook; launchd and systemd install.

@@ -441,7 +441,7 @@ mod tests {
     }
 
     /// Every pixel a sprite (in any pose) or a line can light.
-    fn lit(v: &Value) -> Vec<(i32, i32)> {
+    fn lit_px(v: &Value) -> Vec<(i32, i32)> {
         let n = |k: &str| v[k].as_i64().unwrap() as i32;
         match v["type"].as_str().unwrap() {
             "sprite" => {
@@ -477,13 +477,53 @@ mod tests {
     }
 
     #[test]
+    fn fireplace_clock_date_and_runner_keep_a_row_apart() {
+        let scene =
+            crate::render::scene::Scene::parse(build("fireplace", &HashMap::new()).unwrap())
+                .unwrap();
+        let now = jiff::civil::date(2026, 12, 24)
+            .at(18, 5, 0, 0)
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .unwrap();
+        let lit = |kind: crate::render::scene::DeviceTextKind| {
+            let items: Vec<_> = scene
+                .device_text
+                .iter()
+                .filter(|d| d.kind == kind)
+                .cloned()
+                .collect();
+            assert_eq!(items.len(), 1);
+            let mut frames = vec![image::RgbImage::new(64, 64)];
+            crate::render::scene::overlay_device_text(&mut frames, &items, &now);
+            (0..64i32)
+                .flat_map(|y| (0..64i32).map(move |x| (x, y)))
+                .filter(|&(x, y)| frames[0].get_pixel(x as u32, y as u32).0 != [0, 0, 0])
+                .collect::<Vec<_>>()
+        };
+        use crate::render::scene::DeviceTextKind::{Clock, MonthDay};
+        let (clock, date) = (lit(Clock), lit(MonthDay));
+        let bottom = |v: &[(i32, i32)]| v.iter().map(|p| p.1).max().unwrap();
+        let top = |v: &[(i32, i32)]| v.iter().map(|p| p.1).min().unwrap();
+        assert!(bottom(&clock) + 1 < top(&date), "clock and date touch");
+        let runner = lit_px(&mantel_runner());
+        for &(x, y) in &date {
+            for &(rx, ry) in &runner {
+                assert!(
+                    (x - rx).abs().max((y - ry).abs()) >= 2,
+                    "date ({x},{y}) touches the runner ({rx},{ry})"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn music_notes_keep_a_pixel_clear_of_the_runner_and_baubles_in_every_frame() {
-        let mut around: Vec<(i32, i32)> = lit(&mantel_runner());
+        let mut around: Vec<(i32, i32)> = lit_px(&mantel_runner());
         for l in festive_top() {
-            around.extend(lit(&l));
+            around.extend(lit_px(&l));
         }
         for note in music_notes() {
-            for (x, y) in lit(&note) {
+            for (x, y) in lit_px(&note) {
                 for &(ax, ay) in &around {
                     assert!(
                         (x - ax).abs().max((y - ay).abs()) >= 2,
