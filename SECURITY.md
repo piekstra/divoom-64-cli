@@ -5,7 +5,7 @@
 - **An optional GIPHY API key**, only in the OS keychain under
   `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
-  song playing. `pixoo auth logout` removes it.
+  song playing. `pixoo auth logout --forget` removes it.
 - **A Divoom session**, after `pixoo auth login`: the e-mail address, the
   account's user id and its session token, in the keychain item
   `divoom-session`. The password is never stored; it is read without echo

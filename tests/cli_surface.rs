@@ -326,6 +326,18 @@ fn auth_status_and_logout_report_no_divoom_account() {
         assert_eq!(v["mcp_token_removed"], false, "{v}");
         let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
         assert!(err.contains("PIXOO_MCP_TOKEN"), "{err}");
+    } else {
+        // No keychain service: every deletion was tried and each is named.
+        let o = out.get_output();
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+        assert!(
+            text.contains("could not remove") && text.contains("the connector token"),
+            "{text}"
+        );
     }
     let quiet = pixoo()
         .args(["auth", "logout", "--forget", "--quiet"])

@@ -1960,34 +1960,15 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let token = a
                 .forget
                 .then(|| store.delete(pk_cli_mcp::HTTP_TOKEN_ACCOUNT));
-            // Owed whenever the token's delete answered, even if another step
-            // failed: a rerun finds no item and could not say it again.
-            let forget_note = match &token {
-                Some(Ok(removed)) => Some(pk_cli_mcp::forget_note(BIN, *removed)),
-                _ => None,
-            };
+            let (failure, token_answer) = logout_outcome(&session, &giphy, token.as_ref());
             let note = || {
-                if let Some(n) = forget_note.as_ref().filter(|_| !cli.common.quiet) {
-                    eprintln!("{n}");
+                if let Some(removed) = token_answer.filter(|_| !cli.common.quiet) {
+                    eprintln!("{}", pk_cli_mcp::forget_note(BIN, removed));
                 }
             };
-            let failed: Vec<String> = [
-                ("the Divoom session", session.as_ref().err()),
-                ("the GIPHY key", giphy.as_ref().err()),
-                (
-                    "the connector token of `pixoo mcp --http`",
-                    token.as_ref().and_then(|t| t.as_ref().err()),
-                ),
-            ]
-            .into_iter()
-            .filter_map(|(what, e)| e.map(|e| format!("{what} ({})", e.message())))
-            .collect();
-            if !failed.is_empty() {
+            if let Some(failure) = failure {
                 note();
-                return Err(CliError::Keychain(format!(
-                    "could not remove {}, if stored; the rest was removed",
-                    failed.join("; ")
-                )));
+                return Err(CliError::Keychain(failure));
             }
             let (signed_out, removed) = (session?, giphy?);
             let token_removed = token.map(|t| t.unwrap_or(false));
@@ -2027,9 +2008,72 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
     }
 }
 
+/// What `auth logout` reports, given each deletion's result (`token` is
+/// `None` without `--forget`): the failures, if any, as one message, and
+/// whether the token's delete answered and found an item. The forget note is
+/// owed whenever it answered, even when another step failed, since a rerun
+/// finds no item and could not say so again.
+fn logout_outcome(
+    session: &Result<bool, CliError>,
+    giphy: &Result<bool, CliError>,
+    token: Option<&Result<bool, CliError>>,
+) -> (Option<String>, Option<bool>) {
+    let failed: Vec<String> = [
+        ("the Divoom session", session.as_ref().err()),
+        ("the GIPHY key", giphy.as_ref().err()),
+        (
+            "the connector token of `pixoo mcp --http`",
+            token.and_then(|t| t.as_ref().err()),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(what, e)| e.map(|e| format!("{what} ({})", e.message())))
+    .collect();
+    let failure = (!failed.is_empty()).then(|| {
+        format!(
+            "could not remove {}, if stored; the rest was removed",
+            failed.join("; ")
+        )
+    });
+    (failure, token.and_then(|t| t.as_ref().ok().copied()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logout_reports_every_failure_and_owes_the_note_when_the_token_answered() {
+        let ok = |b: bool| -> Result<bool, CliError> { Ok(b) };
+        let bad = || -> Result<bool, CliError> { Err(CliError::Keychain("denied".into())) };
+        // Without --forget nothing is owed.
+        assert_eq!(logout_outcome(&ok(true), &ok(false), None), (None, None));
+        // --forget, all answered.
+        assert_eq!(
+            logout_outcome(&ok(false), &ok(true), Some(&ok(true))),
+            (None, Some(true))
+        );
+        // The session failed, the token answered: the note is still owed.
+        let (failure, note) = logout_outcome(&bad(), &ok(false), Some(&ok(false)));
+        let failure = failure.unwrap();
+        assert!(failure.contains("the Divoom session (denied)"), "{failure}");
+        assert!(
+            !failure.contains("GIPHY") && !failure.contains("connector"),
+            "{failure}"
+        );
+        assert_eq!(note, Some(false));
+        // The token failed: no note, and the error says so.
+        let (failure, note) = logout_outcome(&ok(true), &ok(true), Some(&bad()));
+        assert!(failure.unwrap().contains("the connector token"));
+        assert_eq!(note, None);
+        // Several failures are all named.
+        let (failure, _) = logout_outcome(&bad(), &bad(), Some(&ok(true)));
+        let failure = failure.unwrap();
+        assert!(
+            failure.contains("Divoom session") && failure.contains("GIPHY key"),
+            "{failure}"
+        );
+    }
 
     #[test]
     fn the_text_sent_again_comes_from_the_last_scene_shown() {
