@@ -1009,8 +1009,15 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             if let Some(s) = state {
                 dev.screen(s == "on")?;
             }
-            let on = dev.screen_on()?;
-            let v = json!({"schema": "pixoo-screen/v1", "screen": on.map(|b| if b { "on" } else { "off" })});
+            // The panel's answer, else the state just set; `unknown` when
+            // neither says.
+            let on = dev.screen_on()?.or(state.as_deref().map(|s| s == "on"));
+            let word = match on {
+                Some(true) => "on",
+                Some(false) => "off",
+                None => "unknown",
+            };
+            let v = json!({"schema": "pixoo-screen/v1", "screen": word});
             emit(json_mode, &v, |v| {
                 println!("{}", v["screen"].as_str().unwrap_or("unknown"))
             });
@@ -1029,9 +1036,11 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 })?;
             let app = load()?;
             let dev = app.device()?;
-            let held = hold_daemon(&app, hold_name(&device::channel_name(idx as u64)));
-            dev.set_channel(idx)?;
-            let now = dev.index()?;
+            let name = device::channel_name(u64::from(idx));
+            let (now, held) = with_hold(&app, Some(&name), || {
+                dev.set_channel(idx)?;
+                dev.index()
+            })?;
             let mut v = json!({"schema": "pixoo-channel/v1", "channel": device::channel_name(now), "index": now});
             if let Some(h) = held {
                 v["daemon_held"] = json!(h);
@@ -1044,12 +1053,13 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Clock { id } => {
             let app = load()?;
             let dev = app.device()?;
-            let held = hold_daemon(&app, "clock");
-            dev.set_channel(0)?;
-            if let Some(id) = id {
-                dev.set_clock(*id)?;
-            }
-            let (_, clock) = dev.clock_info()?;
+            let (clock, held) = with_hold(&app, Some("clock"), || {
+                dev.set_channel(0)?;
+                if let Some(id) = id {
+                    dev.set_clock(*id)?;
+                }
+                Ok(dev.clock_info()?.1)
+            })?;
             let mut v = json!({"schema": "pixoo-clock/v1", "clock_id": clock});
             if let Some(h) = held {
                 v["daemon_held"] = json!(h);
@@ -1313,15 +1323,6 @@ fn live_loop(app: &App, what: &What, quiet: bool) -> Result<(), CliError> {
     }
 }
 
-/// The name a channel goes by in `/hold`, which takes letters and dashes.
-fn hold_name(channel: &str) -> &str {
-    if channel.chars().all(|c| c.is_ascii_lowercase()) {
-        channel
-    } else {
-        "channel"
-    }
-}
-
 /// Before the panel shows one of its own screens (a clock face, the
 /// visualizer, a tool), tell a running daemon to stop drawing over it, and
 /// wait until it has: an upload it was making stops at its next frame.
@@ -1329,7 +1330,11 @@ fn hold_name(channel: &str) -> &str {
 pub fn hold_daemon(app: &App, screen: &str) -> Option<bool> {
     daemon::status(app)?;
     if let Err(e) = daemon::post(app, "/hold", &json!({"screen": screen})) {
-        eprintln!("the daemon may draw over the {screen}: {}", e.message());
+        let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
+        eprintln!(
+            "the daemon may draw over the {screen}: {}{remedy}",
+            e.message()
+        );
         return Some(false);
     }
     let want = format!("panel:{screen}");
@@ -1344,24 +1349,49 @@ pub fn hold_daemon(app: &App, screen: &str) -> Option<bool> {
     Some(false)
 }
 
+/// Run `send` with a running daemon held off `screen` (when given), so it
+/// does not draw over what `send` puts on the panel. If `send` fails, the
+/// daemon is handed the panel back rather than left holding off a screen
+/// that never appeared. Returns `send`'s value and whether the daemon was
+/// held (`None` when none runs or no screen was given).
+pub fn with_hold<T>(
+    app: &App,
+    screen: Option<&str>,
+    send: impl FnOnce() -> Result<T, CliError>,
+) -> Result<(T, Option<bool>), CliError> {
+    let held = screen.and_then(|s| hold_daemon(app, s));
+    match send() {
+        Ok(v) => Ok((v, held)),
+        Err(e) => {
+            if held.is_some() {
+                if let Err(r) = daemon::post(app, "/resume", &json!({})) {
+                    eprintln!(
+                        "the daemon is still holding off the panel ({}); `pixoo ambient resume` hands it back",
+                        r.message()
+                    );
+                }
+            }
+            Err(e)
+        }
+    }
+}
+
 /// Run one of the panel's tools, holding a running daemon first when the
 /// tool comes on screen. Returns its state and whether the daemon was held.
 pub fn run_tool(app: &App, req: &tools::ToolRequest) -> Result<(Value, Option<bool>), CliError> {
-    use tools::{TimerAction, ToolRequest};
     let dev = app.device()?;
-    let held = req
-        .shows()
-        .then(|| hold_daemon(app, req.screen()))
-        .flatten();
-    let state = match req {
+    with_hold(app, req.shows().then(|| req.screen()), || {
+        tool_state(&dev, req)
+    })
+}
+
+fn tool_state(dev: &device::Device, req: &tools::ToolRequest) -> Result<Value, CliError> {
+    use tools::{TimerAction, ToolRequest};
+    Ok(match req {
         ToolRequest::Timer(action) => {
             match action {
                 Some(TimerAction::Start(secs)) => dev.set_timer(*secs, true)?,
-                Some(TimerAction::Stop) => {
-                    let t = dev.timer()?;
-                    let left = u32::try_from(t.minutes * 60 + t.seconds).unwrap_or(0);
-                    dev.set_timer(left.min(tools::TIMER_MAX_SECS), false)?;
-                }
+                Some(TimerAction::Stop) => dev.set_timer(dev.timer()?.left_secs(), false)?,
                 None => {}
             }
             json!(dev.timer()?)
@@ -1376,10 +1406,8 @@ pub fn run_tool(app: &App, req: &tools::ToolRequest) -> Result<(Value, Option<bo
             if *reset {
                 dev.set_scores(0, 0)?;
             } else if red.is_some() || blue.is_some() {
-                // A side not named keeps its score.
-                let now = dev.scores()?;
-                let keep = |n: u64| u16::try_from(n).unwrap_or(0).min(tools::SCORE_MAX);
-                dev.set_scores(red.unwrap_or(keep(now.red)), blue.unwrap_or(keep(now.blue)))?;
+                let (r, b) = dev.scores()?.with(*red, *blue);
+                dev.set_scores(r, b)?;
             }
             json!(dev.scores()?)
         }
@@ -1397,8 +1425,7 @@ pub fn run_tool(app: &App, req: &tools::ToolRequest) -> Result<(Value, Option<bo
             let now = dev.visualizer_style()?;
             json!({"style": now, "built_in": now.map(|n| n < u64::from(tools::BUILT_IN_VISUALIZERS))})
         }
-    };
-    Ok((state, held))
+    })
 }
 
 fn tool_cmd(
@@ -1625,7 +1652,9 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
         }
         AmbientCmd::Resume => {
             let via = if daemon::status(&app).is_some() {
-                daemon::post(&app, "/resume", &json!({}))?;
+                // `/clear` drops a picture shown through the daemon too, and
+                // every daemon version has it.
+                daemon::post(&app, "/clear", &json!({}))?;
                 "daemon"
             } else {
                 let what = crate::state::load(&app).ambient.ok_or_else(|| {

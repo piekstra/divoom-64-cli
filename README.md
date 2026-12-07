@@ -163,9 +163,13 @@ stopwatch, scoreboard and noise meter) are drawn by the panel, and a picture
 sent over them replaces them. `pixoo clock`, `channel`, `visualizer`,
 `timer start`, `noise on`, and any `stopwatch` or `scoreboard` change
 therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
-daemon has stopped drawing; their JSON says `daemon_held`. A notification still
-interrupts, and puts back the ambient scene when it ends. `pixoo ambient
-resume`, or anything shown, hands the panel back to the daemon.
+daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
+refuses the command, they post `/resume`, which ends a hold and draws what
+the daemon was showing. A notification still interrupts, and puts back the
+ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
+shown, hands the panel back to the daemon. A daemon older than the command
+line answers 404 to `/hold`; `pixoo daemon install` restarts it on the new
+build.
 Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
 require a bearer token.
 

@@ -170,6 +170,12 @@ pub fn post(app: &App, path: &str, body: &Value) -> Result<Value, CliError> {
         })?;
     let status = r.status();
     let v: Value = r.json().unwrap_or(Value::Null);
+    if status == reqwest::StatusCode::NOT_FOUND {
+        return Err(CliError::Upstream(format!(
+            "the running daemon does not take {path}: it is older than this pixoo"
+        ))
+        .with_remedy("restart it so it runs this build: `pixoo daemon install`"));
+    }
     if !status.is_success() {
         return Err(CliError::Upstream(format!(
             "the daemon refused the request (HTTP {status}): {}",
@@ -470,8 +476,8 @@ impl Daemon {
                 }
             }
             Event::Resume => {
-                self.held = None;
-                if self.notification_until.is_none() {
+                // Only a hold ends here: with none, what is on screen stays.
+                if self.held.take().is_some() && self.notification_until.is_none() {
                     self.show_current();
                 }
             }
@@ -791,10 +797,12 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
         Event::Hold { screen } => {
             let ok = !screen.is_empty()
                 && screen.len() <= HOLD_NAME_MAX
-                && screen.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+                && screen
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
             if !ok {
                 return Err(CliError::Usage(format!(
-                    "/hold takes {{\"screen\": name}}, 1-{HOLD_NAME_MAX} lower-case letters or dashes"
+                    "/hold takes {{\"screen\": name}}, 1-{HOLD_NAME_MAX} lower-case letters, digits or dashes"
                 )));
             }
         }
@@ -990,6 +998,12 @@ mod tests {
         });
         d.handle(Event::Resume);
         assert!(d.may_draw());
+
+        // With no hold, `/resume` leaves the screen alone: a command whose
+        // hold was never taken hands back nothing.
+        state.lock().unwrap().showing = "ambient".into();
+        d.handle(Event::Resume);
+        assert_eq!(showing(), "ambient");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1018,9 +1032,11 @@ mod tests {
             parse_event("/resume", json!({})).unwrap(),
             Event::Resume
         ));
-        match parse_event("/hold", json!({"screen": "timer"})).unwrap() {
-            Event::Hold { screen } => assert_eq!(screen, "timer"),
-            other => panic!("{other:?}"),
+        for name in ["timer", "channel-5"] {
+            match parse_event("/hold", json!({"screen": name})).unwrap() {
+                Event::Hold { screen } => assert_eq!(screen, name),
+                other => panic!("{other:?}"),
+            }
         }
         for bad in [
             json!({}),

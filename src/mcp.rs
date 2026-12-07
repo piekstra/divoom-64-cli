@@ -206,7 +206,7 @@ pub struct SettingsArgs {
     /// 12- or 24-hour clocks.
     #[serde(default)]
     pub hours: Option<u32>,
-    /// timer 5m|5:30|stop, stopwatch start|stop|reset, scores 3-2|reset, noise on|off, or visualizer [style: 0-11 built in].
+    /// timer 5m|stop, stopwatch start|stop|reset, scoreboard 3-2|reset, noise on|off, or visualizer [style: 0-11 built in].
     #[serde(default)]
     pub tool: Option<String>,
 }
@@ -421,8 +421,8 @@ impl Toolset for PixooTools {
                 SETTINGS,
                 "Panel settings",
                 "Sets brightness, screen, channel, clock face or 12/24-hour time, or runs the timer, stopwatch, scoreboard, noise \
-                 meter or visualizer, then reads back. Use it to dim or show a clock or tool. Returns brightness, channel, clock_id, \
-                 screen_on, hours, panel_text, daemon_held, tool.",
+                 meter or visualizer. Use it to dim or show a clock or tool; pixoo_status reads them. Returns brightness, channel, \
+                 clock_id, screen_on, hours, panel_text, daemon_held, tool.",
                 false,
             )
             // A repeated `timer 5m` restarts the countdown.
@@ -604,13 +604,15 @@ impl Toolset for PixooTools {
                 }
                 let mut daemon_held = None;
                 if let Some(id) = a.clock_id {
-                    daemon_held = crate::cli::hold_daemon(&app, "clock");
-                    dev.set_channel(0)?;
-                    dev.set_clock(id)?;
+                    daemon_held = crate::cli::with_hold(&app, Some("clock"), || {
+                        dev.set_channel(0)?;
+                        dev.set_clock(id)
+                    })?
+                    .1;
                 } else if let Some(c) = channel {
                     let name = crate::device::channel_name(u64::from(c));
-                    daemon_held = crate::cli::hold_daemon(&app, &name);
-                    dev.set_channel(c)?;
+                    daemon_held =
+                        crate::cli::with_hold(&app, Some(&name), || dev.set_channel(c))?.1;
                 }
                 let mut tool_state = None;
                 if let Some(req) = &tool {
@@ -694,7 +696,7 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
         }
         "resume_ambient" => {
             let done = if running {
-                daemon::post(app, "/resume", &json!({}))?;
+                daemon::post(app, "/clear", &json!({}))?;
                 "the daemon is drawing its scene again".to_string()
             } else {
                 let what = crate::state::load(app).ambient.ok_or_else(|| {
@@ -824,7 +826,8 @@ mod tests {
             (json!({"tool": "visualizer 3", "clock_id": 1}), "one of"),
             (json!({"tool": "timer 5m", "channel": "clock"}), "one of"),
             (json!({"tool": "timer 2h"}), "duration"),
-            (json!({"tool": "scores 1000-0"}), "0-999"),
+            (json!({"tool": "scoreboard 1000-0"}), "0-999"),
+            (json!({"tool": "timer 99999999m"}), "59:59"),
             (json!({"tool": "stopwatch lap"}), "start, stop or reset"),
         ] {
             let r = call(&tools(), SETTINGS, args.clone());

@@ -84,7 +84,8 @@ pub enum ToolRequest {
 
 impl ToolRequest {
     /// Parse `pixoo_settings`' `tool`: `timer 5m` (or `timer stop`),
-    /// `stopwatch start|stop|reset`, `scores 3-2` (or `scores reset`),
+    /// `stopwatch start|stop|reset`, `scoreboard 3-2` (or `scoreboard reset`;
+    /// `scores` works too),
     /// `noise on|off`, `visualizer` or `visualizer 3`. Checked before
     /// anything is sent.
     pub fn parse(s: &str) -> Result<Self, CliError> {
@@ -102,9 +103,9 @@ impl ToolRequest {
                 "reset" => StopwatchAction::Reset,
                 other => return Err(usage(format!("stopwatch takes start, stop or reset, not `{other}`"))),
             })),
-            "scores" if arg == "reset" => Self::Scoreboard { red: None, blue: None, reset: true },
-            "scores" => {
-                let bad = || usage(format!("scores takes red-blue, each 0-{SCORE_MAX} (scores 3-2), or reset; not `{arg}`"));
+            "scoreboard" | "scores" if arg == "reset" => Self::Scoreboard { red: None, blue: None, reset: true },
+            "scoreboard" | "scores" => {
+                let bad = || usage(format!("scoreboard takes red-blue, each 0-{SCORE_MAX} (scoreboard 3-2), or reset; not `{arg}`"));
                 let (r, b) = arg.split_once('-').ok_or_else(bad)?;
                 let side = |n: &str| n.trim().parse::<u16>().ok().filter(|n| *n <= SCORE_MAX).ok_or_else(bad);
                 Self::Scoreboard { red: Some(side(r)?), blue: Some(side(b)?), reset: false }
@@ -120,7 +121,7 @@ impl ToolRequest {
             })?)),
             other => {
                 return Err(usage(format!(
-                    "`{other}` is not a tool: timer 5m, timer stop, stopwatch start, scores 3-2, noise on or visualizer 3"
+                    "`{other}` is not a tool: timer 5m, timer stop, stopwatch start, scoreboard 3-2, noise on or visualizer 3"
                 )))
             }
         })
@@ -158,23 +159,27 @@ pub fn parse_duration(s: &str) -> Result<u32, CliError> {
         ))
     };
     let t = s.trim().to_ascii_lowercase();
-    let secs = if let Some((m, sec)) = t.split_once(':') {
+    let out_of_range = || CliError::Usage(format!("the timer runs 1 second to 59:59, not `{s}`"));
+    // Minutes past 59 are refused before they are multiplied, so no input
+    // can overflow into a valid-looking length.
+    let minutes_and = |m: &str, sec: u32| -> Result<u32, CliError> {
         let m: u32 = m.parse().map_err(|_| bad())?;
-        let sec: u32 = sec.parse().map_err(|_| bad())?;
         if sec > 59 {
             return Err(bad());
         }
-        m * 60 + sec
+        if m > 59 {
+            return Err(out_of_range());
+        }
+        Ok(m * 60 + sec)
+    };
+    let secs = if let Some((m, sec)) = t.split_once(':') {
+        minutes_and(m, sec.parse().map_err(|_| bad())?)?
     } else if let Some((m, rest)) = t.split_once('m') {
-        let m: u32 = m.parse().map_err(|_| bad())?;
         let sec = match rest.strip_suffix('s').unwrap_or(rest) {
             "" => 0,
             n => n.parse().map_err(|_| bad())?,
         };
-        if sec > 59 {
-            return Err(bad());
-        }
-        m * 60 + sec
+        minutes_and(m, sec)?
     } else {
         t.strip_suffix('s')
             .unwrap_or(&t)
@@ -182,11 +187,54 @@ pub fn parse_duration(s: &str) -> Result<u32, CliError> {
             .map_err(|_| bad())?
     };
     if secs == 0 || secs > TIMER_MAX_SECS {
-        return Err(CliError::Usage(format!(
-            "the timer runs 1 second to 59:59, not `{s}`"
-        )));
+        return Err(out_of_range());
     }
     Ok(secs)
+}
+
+impl TimerState {
+    /// The time left, to stop the countdown where it is: `Tools/SetTimer`
+    /// always carries a time.
+    pub fn left_secs(&self) -> u32 {
+        let secs = self.minutes.saturating_mul(60).saturating_add(self.seconds);
+        u32::try_from(secs).unwrap_or(u32::MAX).min(TIMER_MAX_SECS)
+    }
+}
+
+impl Scores {
+    /// The scores to send when only some sides are named: the others keep
+    /// theirs.
+    pub fn with(&self, red: Option<u16>, blue: Option<u16>) -> (u16, u16) {
+        let keep = |n: u64| u16::try_from(n).unwrap_or(SCORE_MAX).min(SCORE_MAX);
+        (
+            red.unwrap_or(keep(self.red)),
+            blue.unwrap_or(keep(self.blue)),
+        )
+    }
+}
+
+// The bodies of the tool writes, apart from sending them so a test can check
+// every field name and value.
+
+fn timer_body(secs: u32, start: bool) -> Value {
+    let secs = secs.min(TIMER_MAX_SECS);
+    json!({"Command": "Tools/SetTimer", "Minute": secs / 60, "Second": secs % 60, "Status": u8::from(start)})
+}
+
+fn stopwatch_body(action: StopwatchAction) -> Value {
+    json!({"Command": "Tools/SetStopWatch", "Status": action.status()})
+}
+
+fn scores_body(red: u16, blue: u16) -> Value {
+    json!({"Command": "Tools/SetScoreBoard", "RedScore": red.min(SCORE_MAX), "BlueScore": blue.min(SCORE_MAX)})
+}
+
+fn noise_body(on: bool) -> Value {
+    json!({"Command": "Tools/SetNoiseStatus", "NoiseStatus": u8::from(on)})
+}
+
+fn visualizer_body(position: u8) -> Value {
+    json!({"Command": "Channel/SetEqPosition", "EqPosition": position})
 }
 
 fn timer_state(v: &Value) -> TimerState {
@@ -221,12 +269,7 @@ fn noise_on(v: &Value) -> bool {
 impl Device {
     /// Start a countdown of `secs` seconds, or stop the running one.
     pub fn set_timer(&self, secs: u32, start: bool) -> Result<(), CliError> {
-        self.call(json!({
-            "Command": "Tools/SetTimer",
-            "Minute": secs / 60,
-            "Second": secs % 60,
-            "Status": u8::from(start),
-        }))?;
+        self.call(timer_body(secs, start))?;
         Ok(())
     }
 
@@ -237,7 +280,7 @@ impl Device {
     }
 
     pub fn set_stopwatch(&self, action: StopwatchAction) -> Result<(), CliError> {
-        self.call(json!({"Command": "Tools/SetStopWatch", "Status": action.status()}))?;
+        self.call(stopwatch_body(action))?;
         Ok(())
     }
 
@@ -248,11 +291,7 @@ impl Device {
     }
 
     pub fn set_scores(&self, red: u16, blue: u16) -> Result<(), CliError> {
-        self.call(json!({
-            "Command": "Tools/SetScoreBoard",
-            "RedScore": red.min(SCORE_MAX),
-            "BlueScore": blue.min(SCORE_MAX),
-        }))?;
+        self.call(scores_body(red, blue))?;
         Ok(())
     }
 
@@ -264,7 +303,7 @@ impl Device {
 
     /// The noise meter shows the room's loudness from the panel's microphone.
     pub fn set_noise_meter(&self, on: bool) -> Result<(), CliError> {
-        self.call(json!({"Command": "Tools/SetNoiseStatus", "NoiseStatus": u8::from(on)}))?;
+        self.call(noise_body(on))?;
         Ok(())
     }
 
@@ -277,7 +316,7 @@ impl Device {
     /// Choose the visualizer channel's style: 0-11 built in, then the
     /// owner's own.
     pub fn set_visualizer_style(&self, position: u8) -> Result<(), CliError> {
-        self.call(json!({"Command": "Channel/SetEqPosition", "EqPosition": position}))?;
+        self.call(visualizer_body(position))?;
         Ok(())
     }
 
@@ -344,13 +383,94 @@ mod tests {
             assert_eq!(parse_duration(s).unwrap(), secs, "{s}");
         }
         for s in [
-            "0", "0:00", "60:00", "1:60", "5m60s", "", "m", "5h", "-1", "1.5m",
+            "0",
+            "0:00",
+            "60:00",
+            "1:60",
+            "5m60s",
+            "",
+            "m",
+            "5h",
+            "-1",
+            "1.5m",
+            // Each would overflow a u32 if the minutes were multiplied first.
+            "99999999m",
+            "71582789:00",
         ] {
             assert!(
                 matches!(parse_duration(s), Err(CliError::Usage(_))),
                 "{s} should be refused"
             );
         }
+        // The largest minutes a u32 holds, and one past it.
+        for s in [
+            format!("{}:00", u32::MAX),
+            format!("{}m", u64::from(u32::MAX) + 1),
+        ] {
+            assert!(
+                matches!(parse_duration(&s), Err(CliError::Usage(_))),
+                "{s} should be refused"
+            );
+        }
+    }
+
+    #[test]
+    fn tool_writes_carry_the_fields_divoom_documents() {
+        assert_eq!(
+            timer_body(330, true),
+            json!({"Command": "Tools/SetTimer", "Minute": 5, "Second": 30, "Status": 1})
+        );
+        assert_eq!(
+            timer_body(TIMER_MAX_SECS + 1, false),
+            json!({"Command": "Tools/SetTimer", "Minute": 59, "Second": 59, "Status": 0})
+        );
+        for (a, status) in [
+            (StopwatchAction::Start, 1),
+            (StopwatchAction::Stop, 0),
+            (StopwatchAction::Reset, 2),
+        ] {
+            assert_eq!(
+                stopwatch_body(a),
+                json!({"Command": "Tools/SetStopWatch", "Status": status})
+            );
+        }
+        assert_eq!(
+            scores_body(1000, 3),
+            json!({"Command": "Tools/SetScoreBoard", "RedScore": 999, "BlueScore": 3})
+        );
+        assert_eq!(
+            noise_body(true),
+            json!({"Command": "Tools/SetNoiseStatus", "NoiseStatus": 1})
+        );
+        assert_eq!(
+            noise_body(false),
+            json!({"Command": "Tools/SetNoiseStatus", "NoiseStatus": 0})
+        );
+        assert_eq!(
+            visualizer_body(4),
+            json!({"Command": "Channel/SetEqPosition", "EqPosition": 4})
+        );
+    }
+
+    #[test]
+    fn stopping_keeps_the_time_left_and_an_unnamed_side_keeps_its_score() {
+        let t = |minutes, seconds| TimerState {
+            minutes,
+            seconds,
+            running: true,
+        };
+        assert_eq!(t(4, 12).left_secs(), 252);
+        assert_eq!(t(0, 0).left_secs(), 0);
+        assert_eq!(t(u64::MAX, 59).left_secs(), TIMER_MAX_SECS);
+
+        let now = Scores { red: 7, blue: 3 };
+        assert_eq!(now.with(Some(8), None), (8, 3));
+        assert_eq!(now.with(None, Some(4)), (7, 4));
+        assert_eq!(now.with(Some(0), Some(0)), (0, 0));
+        assert_eq!(
+            Scores { red: 5000, blue: 1 }.with(None, Some(2)),
+            (SCORE_MAX, 2)
+        );
     }
 
     #[test]
@@ -369,7 +489,7 @@ mod tests {
             ToolRequest::Stopwatch(Some(StopwatchAction::Reset))
         );
         assert_eq!(
-            p("scores 3-12").unwrap(),
+            p("scoreboard 3-12").unwrap(),
             ToolRequest::Scoreboard {
                 red: Some(3),
                 blue: Some(12),
@@ -377,7 +497,7 @@ mod tests {
             }
         );
         assert_eq!(
-            p("scores reset").unwrap(),
+            p("scoreboard reset").unwrap(),
             ToolRequest::Scoreboard {
                 red: None,
                 blue: None,
@@ -387,6 +507,15 @@ mod tests {
         assert_eq!(
             p("noise off").unwrap(),
             ToolRequest::NoiseMeter(Some(false))
+        );
+        assert_eq!(
+            p("scores 1-0").unwrap(),
+            ToolRequest::Scoreboard {
+                red: Some(1),
+                blue: Some(0),
+                reset: false
+            },
+            "`scores` is kept as another name"
         );
         assert_eq!(p("visualizer").unwrap(), ToolRequest::Visualizer(None));
         assert_eq!(p("visualizer 3").unwrap(), ToolRequest::Visualizer(Some(3)));
