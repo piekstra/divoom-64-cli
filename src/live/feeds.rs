@@ -256,6 +256,25 @@ pub struct MusicMemo {
     pub gif: Option<String>,
 }
 
+/// Why a music feed in `ambient` mode would change nothing on the panel
+/// now, if it would: it only adds the ambient scene's `music_layers`.
+pub fn ambient_music_gap(app: &crate::app::App, feed: &Feed) -> Option<String> {
+    if !matches!(
+        feed.source,
+        FeedSource::Music {
+            mode: MusicMode::Ambient,
+            ..
+        }
+    ) {
+        return None;
+    }
+    match crate::state::load(app).ambient {
+        Some(What::Scene { scene, .. }) if !scene.music_layers.is_empty() => None,
+        Some(_) => Some("the ambient scene has no music_layers, so mode ambient changes nothing yet; @fireplace has notes".into()),
+        None => Some("no ambient scene is set, so mode ambient changes nothing yet: `pixoo ambient set @fireplace`".into()),
+    }
+}
+
 pub fn music_update(
     mode: MusicMode,
     track: Option<Track>,

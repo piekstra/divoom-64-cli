@@ -412,7 +412,8 @@ pub struct FeedAddArgs {
     pub music: bool,
     #[arg(long, value_enum, requires = "music")]
     pub player: Option<MusicPlayer>,
-    /// art (album cover), gif (GIPHY), auto.
+    /// auto, art (album cover), gif (GIPHY), or ambient (keep the ambient
+    /// scene and draw its music_layers while a track plays).
     #[arg(long, value_enum, requires = "music")]
     pub mode: Option<MusicMode>,
     /// Seconds between polls.
@@ -438,8 +439,30 @@ pub enum MusicCmd {
         #[arg(long, value_enum, default_value = "auto")]
         player: MusicPlayer,
         #[arg(long, value_enum, default_value = "auto")]
-        mode: MusicMode,
+        mode: ShowMode,
     },
+}
+
+/// How `music show` pictures a track (a feed's `ambient` mode has no
+/// one-off form).
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShowMode {
+    /// A GIF matching the song when a GIPHY key is set, else album art.
+    Auto,
+    /// Pixel-art album cover with equalizer bars.
+    Art,
+    /// A GIF found for the song on GIPHY (needs a GIPHY API key).
+    Gif,
+}
+
+impl From<ShowMode> for MusicMode {
+    fn from(m: ShowMode) -> Self {
+        match m {
+            ShowMode::Auto => MusicMode::Auto,
+            ShowMode::Art => MusicMode::Art,
+            ShowMode::Gif => MusicMode::Gif,
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -1331,9 +1354,15 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
             app.cfg.feeds.push(feed.clone());
             app.save()?;
             let running = daemon::status(&app).is_some();
-            let v =
+            let mut v =
                 json!({"schema": "pixoo-feed/v1", "added": feed.name, "daemon_running": running});
-            emit(json_mode, &v, |_| {
+            if let Some(w) = feeds::ambient_music_gap(&app, &feed) {
+                v["warning"] = json!(w);
+            }
+            emit(json_mode, &v, |v| {
+                if let Some(w) = v["warning"].as_str() {
+                    eprintln!("note: {w}");
+                }
                 if running {
                     eprintln!("added; restart the daemon to pick it up: `pixoo daemon install`");
                 } else {
@@ -1453,11 +1482,7 @@ fn music_cmd(cli: &Cli, cmd: &MusicCmd) -> Result<(), CliError> {
             Ok(())
         }
         MusicCmd::Show { player, mode } => {
-            if *mode == MusicMode::Ambient {
-                return Err(CliError::Usage(
-                    "`ambient` is a feed mode (`feed add NAME --music --mode ambient`); show takes auto, art or gif".into(),
-                ));
-            }
+            let mode = &MusicMode::from(*mode);
             let track = music::now_playing(*player, &dir)?
                 .ok_or_else(|| CliError::NotFound("nothing is playing".into()))?;
             let key = if *mode == MusicMode::Art {

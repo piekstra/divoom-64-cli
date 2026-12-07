@@ -352,25 +352,44 @@ pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &
             .as_deref()
             .and_then(|c| color::parse(c).ok())
             .unwrap_or([255, 255, 255]);
-        let scale = if item.font == Some(22) { 2 } else { 1 };
+        // The nearest local font, its glyph height, the height the panel
+        // draws, and how far below the box top the glyphs start, measured
+        // by photographing the panel: font 22 is about 5 px wide and 11 tall,
+        // font 18 is 3 by 5 and starts a pixel down.
+        let (font, src_h, out_h, dy) = match item.font {
+            Some(22) => (Font::Small, 7, 11, 0),
+            Some(18) => (Font::Tiny, 5, 5, 1),
+            _ => (Font::Small, 7, 7, 0),
+        };
         let w = item.w.unwrap_or(64 - item.x.min(63));
         let style = TextStyle {
-            font: Font::Small,
-            scale,
-            color,
+            font,
+            scale: 1,
+            color: [255, 255, 255],
             alpha: 1.0,
             outline: None,
             shadow: None,
             align: item.align.unwrap_or_default(),
             blend: Blend::Normal,
         };
+        // Lay the line out at its natural size, then stretch it to the
+        // panel's height.
+        let mut mask = Canvas::new(SIZE as u32, src_h, [0, 0, 0]);
+        font::draw(&mut mask, &s, item.x as i32, 0, Some(w), &style);
+        let mask = mask.to_rgb();
         for f in frames.iter_mut() {
-            let mut c = Canvas::new(SIZE as u32, SIZE as u32, [0, 0, 0]);
-            for (x, y, p) in f.enumerate_pixels() {
-                c.put(x as i32, y as i32, p.0, 1.0, Blend::Normal);
+            for ty in 0..out_h {
+                let y = item.y + dy + ty;
+                if y >= SIZE as u32 {
+                    break;
+                }
+                let sy = ty * src_h / out_h;
+                for x in 0..SIZE as u32 {
+                    if mask.get_pixel(x, sy)[0] > 127 {
+                        f.put_pixel(x, y, image::Rgb(color));
+                    }
+                }
             }
-            font::draw(&mut c, &s, item.x as i32, item.y as i32, Some(w), &style);
-            *f = c.to_rgb();
         }
     }
 }

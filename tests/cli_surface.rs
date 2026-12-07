@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use assert_cmd::Command;
 use predicates::prelude::*;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -430,36 +430,109 @@ fn export_writes_a_gif_and_refuses_other_formats() {
 #[test]
 fn music_layers_preview_for_scenes_and_are_refused_for_pictures() {
     let dir = config_dir();
+    let out = |n: &str| dir.join(n);
     let plain = json_of(
         &pixoo_in(&dir)
             .args(["preview", "@fireplace", "--json", "-o"])
-            .arg(dir.join("a.png"))
+            .arg(out("a.png"))
             .assert()
             .success(),
     );
     let music = json_of(
         &pixoo_in(&dir)
             .args(["preview", "@fireplace", "--music", "--json", "-o"])
-            .arg(dir.join("b.png"))
+            .arg(out("b.png"))
             .assert()
             .success(),
     );
     assert_ne!(
-        std::fs::read(dir.join("a.png")).unwrap(),
-        std::fs::read(dir.join("b.png")).unwrap()
+        std::fs::read(out("a.png")).unwrap(),
+        std::fs::read(out("b.png")).unwrap()
     );
     assert_eq!(plain["frames"], music["frames"]);
-    std::fs::write(dir.join("p.png"), std::fs::read(dir.join("a.png")).unwrap()).unwrap();
+
+    // A scene file takes --music as a template does.
+    let scene = json!({"layers": [], "music_layers": [{"type": "rect", "x": 0, "y": 0, "w": 4, "h": 4, "color": "#ff0000"}]});
+    std::fs::write(out("s.json"), scene.to_string()).unwrap();
     pixoo_in(&dir)
         .arg("preview")
-        .arg(dir.join("p.png"))
-        .arg("--music")
+        .arg(out("s.json"))
+        .args(["-o"])
+        .arg(out("s1.png"))
         .assert()
-        .code(2);
+        .success();
     pixoo_in(&dir)
+        .arg("preview")
+        .arg(out("s.json"))
+        .args(["--music", "-o"])
+        .arg(out("s2.png"))
+        .assert()
+        .success();
+    assert_ne!(
+        std::fs::read(out("s1.png")).unwrap(),
+        std::fs::read(out("s2.png")).unwrap()
+    );
+    pixoo_in(&dir)
+        .args(["export", "@fireplace", "--music", "-o"])
+        .arg(out("m.gif"))
+        .assert()
+        .success();
+
+    // Pictures refuse it, before any panel is contacted.
+    std::fs::write(out("p.png"), std::fs::read(out("a.png")).unwrap()).unwrap();
+    for cmd in ["preview", "show"] {
+        let r = pixoo_in(&dir)
+            .arg(cmd)
+            .arg(out("p.png"))
+            .arg("--music")
+            .assert()
+            .code(2);
+        let err = String::from_utf8_lossy(&r.get_output().stderr).to_string();
+        assert!(err.contains("--music applies to scenes"), "{cmd}: {err}");
+    }
+    // `ambient` is a feed mode only; music show does not offer it.
+    let r = pixoo_in(&dir)
         .args(["music", "show", "--mode", "ambient"])
         .assert()
         .code(2);
+    assert!(String::from_utf8_lossy(&r.get_output().stderr).contains("invalid value"));
+}
+
+#[test]
+fn an_ambient_music_feed_warns_when_nothing_would_change() {
+    let dir = config_dir();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args([
+                "feed", "add", "tunes", "--music", "--mode", "ambient", "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(
+        v["warning"].as_str().unwrap().contains("no ambient scene"),
+        "{v}"
+    );
+    pixoo_in(&dir)
+        .args(["ambient", "set", "@fireplace"])
+        .assert()
+        .success();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args([
+                "feed", "add", "tunes", "--music", "--mode", "ambient", "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(v.get("warning").is_none(), "{v}");
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["feed", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert!(v.to_string().contains("ambient"), "{v}");
 }
 
 #[test]

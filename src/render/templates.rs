@@ -171,15 +171,17 @@ fn note(x: i32, y: i32, beamed: bool, color: &str, phase: usize) -> Value {
     } else {
         &["..xx", "..x.", "..x.", "xxx.", "xx.."]
     };
-    let low: Vec<String> = std::iter::once(".".repeat(shape[0].len()))
+    let width = shape.first().map_or(0, |r| r.len());
+    let low: Vec<String> = std::iter::once(".".repeat(width))
         .chain(shape.iter().map(|r| r.to_string()))
         .collect();
     let high: Vec<String> = shape
         .iter()
         .map(|r| r.to_string())
-        .chain(std::iter::once(".".repeat(shape[0].len())))
+        .chain(std::iter::once(".".repeat(width)))
         .collect();
-    // Four frames on each height: a slow bob, not a flicker.
+    // `rows` plus seven poses make an 8-frame cycle, four frames at each
+    // height: a slow bob, not a flicker.
     let (a, b) = if phase == 0 { (low, high) } else { (high, low) };
     let poses = vec![
         a.clone(),
@@ -197,10 +199,10 @@ fn note(x: i32, y: i32, beamed: bool, color: &str, phase: usize) -> Value {
 /// Notes beside the date, shown while music plays.
 fn music_notes() -> Vec<Value> {
     vec![
-        note(3, 18, false, "#F7D08A", 0),
-        note(9, 18, true, "#F29A8E", 1),
-        note(48, 18, true, "#F29A8E", 0),
-        note(57, 18, false, "#F7D08A", 1),
+        note(3, 16, false, "#F7D08A", 0),
+        note(9, 16, true, "#F29A8E", 1),
+        note(48, 16, true, "#F29A8E", 0),
+        note(57, 16, false, "#F7D08A", 1),
     ]
 }
 
@@ -352,8 +354,8 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
     }
     // The panel draws the clock and a quiet date, so both stay current.
     let device_text = json!([
-        {"kind": "clock", "x": 0, "y": 4, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
-        {"kind": "month_day", "x": 0, "y": 16, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
+        {"kind": "clock", "x": 0, "y": 6, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
+        {"kind": "month_day", "x": 0, "y": 18, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
     ]);
     let garland = json!({"type": "effect", "effect": "lights", "from": [2, 29], "to": [61, 29], "sag": 1, "count": 10});
     let mut layers: Vec<Value> = Vec::new();
@@ -436,6 +438,60 @@ mod tests {
         p.clear();
         p.insert("fire".to_string(), "1,2,3".to_string());
         assert!(build("fireplace", &p).is_err());
+    }
+
+    /// Every pixel a sprite (in any pose) or a line can light.
+    fn lit(v: &Value) -> Vec<(i32, i32)> {
+        let n = |k: &str| v[k].as_i64().unwrap() as i32;
+        match v["type"].as_str().unwrap() {
+            "sprite" => {
+                let mut drawings: Vec<Vec<String>> =
+                    vec![serde_json::from_value(v["rows"].clone()).unwrap()];
+                if let Some(p) = v.get("poses") {
+                    drawings.extend(serde_json::from_value::<Vec<Vec<String>>>(p.clone()).unwrap());
+                }
+                let mut out = Vec::new();
+                for rows in drawings {
+                    for (ry, row) in rows.iter().enumerate() {
+                        for (rx, c) in row.chars().enumerate() {
+                            if c != '.' && c != ' ' {
+                                out.push((n("x") + rx as i32, n("y") + ry as i32));
+                            }
+                        }
+                    }
+                }
+                out
+            }
+            "line" => {
+                let (a, b) = (&v["from"], &v["to"]);
+                let (x, y0, y1) = (
+                    a[0].as_i64().unwrap() as i32,
+                    a[1].as_i64().unwrap() as i32,
+                    b[1].as_i64().unwrap() as i32,
+                );
+                assert_eq!(a[0], b[0], "only vertical threads are expected");
+                (y0..=y1).map(|y| (x, y)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    #[test]
+    fn music_notes_keep_a_pixel_clear_of_the_runner_and_baubles_in_every_frame() {
+        let mut around: Vec<(i32, i32)> = lit(&mantel_runner());
+        for l in festive_top() {
+            around.extend(lit(&l));
+        }
+        for note in music_notes() {
+            for (x, y) in lit(&note) {
+                for &(ax, ay) in &around {
+                    assert!(
+                        (x - ax).abs().max((y - ay).abs()) >= 2,
+                        "note pixel ({x},{y}) touches ({ax},{ay})"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

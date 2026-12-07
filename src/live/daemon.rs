@@ -191,8 +191,8 @@ struct Daemon {
     giphy: Option<Option<String>>,
     /// A notification is waiting: stop uploading anything else.
     urgent: Arc<AtomicBool>,
-    /// A music feed in `ambient` mode hears a track playing.
-    music_on: bool,
+    /// Whether the ambient scene was last drawn with its music layers.
+    music_drawn: bool,
 }
 
 impl Daemon {
@@ -230,7 +230,7 @@ impl Daemon {
             on_screen_live: false,
             giphy: None,
             urgent,
-            music_on: false,
+            music_drawn: false,
         }
     }
 
@@ -242,6 +242,11 @@ impl Daemon {
     }
 
     fn display(&mut self, what: &What, label: &str, detail: Option<String>) {
+        self.display_as(what, what, label, detail)
+    }
+
+    /// Show `what`, recording `record` as what was last shown.
+    fn display_as(&mut self, what: &What, record: &What, label: &str, detail: Option<String>) {
         let started = std::time::Instant::now();
         let is_notification = label == "notification";
         if is_notification {
@@ -277,7 +282,7 @@ impl Daemon {
                 st.last_error = None;
                 drop(st);
                 if label != "notification" {
-                    crate::state::record_shown(&self.app, what);
+                    crate::state::record_shown(&self.app, record);
                 }
             }
             Err(e) => {
@@ -289,29 +294,49 @@ impl Daemon {
         }
     }
 
+    /// Some running music feed in `ambient` mode hears a track. Derived
+    /// from the feeds each time, so a feed that stops or fails cannot leave
+    /// the notes up.
+    fn music_playing(&self) -> bool {
+        self.runners.iter().any(|r| {
+            matches!(
+                r.feed.source,
+                FeedSource::Music {
+                    mode: crate::config::MusicMode::Ambient,
+                    ..
+                }
+            ) && r.status.stopped.is_none()
+                && r.memo.track.is_some()
+        })
+    }
+
+    fn ambient_has_music(&self) -> bool {
+        matches!(&self.ambient, Some(What::Scene { scene, .. }) if !scene.music_layers.is_empty())
+    }
+
     fn show_current(&mut self) {
         if let Some((what, label)) = self.base.clone() {
             self.display(&what, &label, None);
         } else if let Some(a) = self.ambient.clone() {
-            let (a, detail) = match (self.music_on, a) {
-                (
-                    true,
-                    What::Scene {
-                        scene,
-                        base_dir,
-                        vars,
-                    },
-                ) if !scene.music_layers.is_empty() => (
-                    What::Scene {
+            let music = self.music_playing() && self.ambient_has_music();
+            self.music_drawn = music;
+            match &a {
+                What::Scene {
+                    scene,
+                    base_dir,
+                    vars,
+                } if music => {
+                    let drawn = What::Scene {
                         scene: scene.with_music(),
-                        base_dir,
-                        vars,
-                    },
-                    Some("music playing".to_string()),
-                ),
-                (_, a) => (a, None),
-            };
-            self.display(&a, "ambient", detail);
+                        base_dir: base_dir.clone(),
+                        vars: vars.clone(),
+                    };
+                    // Recorded as the scene with its music layers still
+                    // conditional, so a later restore does not keep the notes.
+                    self.display_as(&drawn, &a, "ambient", Some("music playing".into()));
+                }
+                _ => self.display(&a, "ambient", None),
+            }
         } else {
             self.state.lock().expect("status lock").showing = "nothing".into();
         }
@@ -417,6 +442,8 @@ impl Daemon {
                                 feed.name
                             ));
                             self.runners[i].status.stopped = Some(m);
+                            // A stopped feed hears nothing: its notes go.
+                            self.runners[i].memo.track = None;
                             continue;
                         }
                         Err(music::MusicError::Other(m)) => Err(CliError::Other(m)),
@@ -456,17 +483,6 @@ impl Daemon {
                     self.runners[i].status.last_error = None;
                     self.runners[i].status.last_value =
                         Some(if on { "playing" } else { "stopped" }.into());
-                    if self.music_on != on {
-                        self.music_on = on;
-                        let shows_ambient = self.base.is_none()
-                            && self.notification_until.is_none()
-                            && self.ambient.as_ref().is_some_and(|a| {
-                                matches!(a, What::Scene { scene, .. } if !scene.music_layers.is_empty())
-                            });
-                        if shows_ambient {
-                            self.show_current();
-                        }
-                    }
                 }
                 Ok(Some(Update::Idle)) => {
                     self.runners[i].last_key = None;
@@ -485,9 +501,15 @@ impl Daemon {
                     self.runners[i].status.last_error = Some(e.message().to_string());
                     if e.is_auth() {
                         self.runners[i].status.stopped = Some(e.message().to_string());
+                        self.runners[i].memo.track = None;
                     }
                 }
             }
+        }
+        // Redraw the ambient scene when its music layers should come or go.
+        let shows_ambient = self.base.is_none() && self.notification_until.is_none();
+        if shows_ambient && self.ambient_has_music() && self.music_playing() != self.music_drawn {
+            self.show_current();
         }
         let mut st = self.state.lock().expect("status lock");
         st.feeds = self.runners.iter().map(|r| r.status.clone()).collect();
