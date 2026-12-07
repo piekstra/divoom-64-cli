@@ -5,7 +5,16 @@
 - **An optional GIPHY API key**, only in the OS keychain under
   `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
-  song playing. `pixoo auth logout` removes it.
+  song playing. `pixoo auth logout --forget` removes it.
+- **A Divoom session**, after `pixoo auth login`: the e-mail address, the
+  account's user id and its session token, in the keychain item
+  `divoom-session`. The password is never stored; it is read without echo
+  and only its hash is sent. `pixoo auth logout` removes the session here.
+  Divoom offers no sign-out call, so the token itself lapses on Divoom's
+  schedule.
+- **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:
+  in the keychain item `mcp-http-token`, or in `PIXOO_MCP_TOKEN`, with a copy
+  in your connector Worker. `pixoo auth logout --forget` deletes the item.
 - **The panel's address**, in `~/.config/pixoo/config.json`, with the other
   non-secret settings and any feeds. Feed commands run as you: treat the
   config file as code.
@@ -15,6 +24,13 @@
 - `pixoo discover` asks `app.divoom-gz.com` which panels share your public
   IP address (Divoom's own lookup).
 - GIPHY searches (artist and title), only with a key configured.
+- `pixoo auth login` sends the e-mail address and the MD5 of the password to
+  `appin.divoom-gz.com` over HTTPS. That hash is what Divoom checks, so
+  whoever holds it can sign in as you: it is never written down here.
+- `pixoo publish` sends the drawing, its title, description and tags, and
+  the session token to `appusa.divoom-gz.com`; a public drawing is then
+  visible to every Divoom user. `pixoo unpublish` sends the drawing's id.
+  Only these two commands post anything; no MCP tool publishes.
 - URLs you pass to `show`, and feed URLs, are fetched as given. A feed with
   `--header-env` sends that variable's value as an `Authorization` header,
   and only over HTTPS.
@@ -39,6 +55,32 @@ client asks before each call. `pixoo_automate` can add feeds, and a command
 feed runs a shell command: approve those calls as you would a command typed
 in a terminal. What the tools return (panel settings, feed names and values,
 file paths) goes to the model as part of the conversation.
+
+## Web access: `pixoo mcp --http`
+
+`pixoo mcp --http --port 8764` serves the same tools on `127.0.0.1` only,
+and refuses any request without the bearer token. Without `--allow-writes`
+it serves only `pixoo_status` and `pixoo_preview`. A web or phone client
+reaches it through the family's
+[connector](https://github.com/piekstra/cli-common/tree/main/connector), a
+Cloudflare Worker and Tunnel in your own Cloudflare account, which asks for
+your passphrase before a client connects. Tool calls and their results then
+cross Cloudflare and reach the client's model; the connector's
+[threat model](https://github.com/piekstra/cli-common/tree/main/connector#threat-model)
+says what each party can see.
+
+To revoke access:
+
+- **A new token**: `pixoo mcp --new-token --overwrite`, then restart the
+  server (`launchctl kickstart -k gui/$(id -u)/com.piekstra.pixoo-mcp-http`
+  under the connector's launchd agent) and set the same value as the
+  Worker's `HOME_PIXOO_TOKEN`. The old token stops working at the restart.
+- **No web access**: stop the server and the tunnel
+  (`launchctl bootout gui/$(id -u)/com.piekstra.pixoo-mcp-http`, and the
+  same for the tunnel's agent).
+
+`pixoo auth logout --forget` deletes the stored token but does neither: a
+running server keeps the token it started with.
 
 ## Reporting
 
