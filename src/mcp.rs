@@ -75,6 +75,9 @@ pub struct DisplayArgs {
     /// For src: frame cap, 1-60.
     #[serde(default)]
     pub max_frames: Option<usize>,
+    /// For scene/template: draw its music_layers, as while music plays.
+    #[serde(default)]
+    pub music: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -107,6 +110,9 @@ pub struct PreviewArgs {
     /// Coordinate grid (default on for png).
     #[serde(default)]
     pub grid: Option<bool>,
+    /// For scene/template: draw its music_layers, as while music plays.
+    #[serde(default)]
+    pub music: Option<bool>,
 }
 
 impl PreviewArgs {
@@ -120,6 +126,7 @@ impl PreviewArgs {
                 text: self.text,
                 pixel: self.pixel,
                 max_frames: self.max_frames,
+                music: self.music,
             },
             self.format,
             self.grid,
@@ -239,7 +246,7 @@ pub struct AutomateArgs {
     /// kind music: auto, spotify or music.
     #[serde(default)]
     pub player: Option<String>,
-    /// kind music: auto, art or gif.
+    /// kind music: auto, art, gif, or ambient (keeps the ambient scene and adds its music_layers while a track plays; needs an ambient scene that has music_layers, e.g. template fireplace).
     #[serde(default)]
     pub mode: Option<String>,
     /// Seconds between polls.
@@ -271,17 +278,22 @@ impl DisplayArgs {
         }
         let params = self.params.clone().unwrap_or_default();
         let base = crate::app::cwd().display().to_string();
+        let music = self.music.unwrap_or(false);
+        if music && self.template.is_none() && self.scene.is_none() {
+            return Err(ToolError::usage("music applies to scene and template"));
+        }
+        let with_music = |s: scene::Scene| if music { s.with_music() } else { s };
         if let Some(t) = &self.template {
             let v = templates::build(t, &params)?;
             return Ok(What::Scene {
-                scene: scene::Scene::parse(v)?,
+                scene: with_music(scene::Scene::parse(v)?),
                 base_dir: base,
                 vars: HashMap::new(),
             });
         }
         if let Some(s) = &self.scene {
             return Ok(What::Scene {
-                scene: scene::Scene::parse(s.clone())?,
+                scene: with_music(scene::Scene::parse(s.clone())?),
                 base_dir: base,
                 vars: params,
             });
@@ -576,9 +588,10 @@ fn parse_mode(s: Option<&str>) -> Result<MusicMode, CliError> {
         "auto" => MusicMode::Auto,
         "art" => MusicMode::Art,
         "gif" => MusicMode::Gif,
+        "ambient" => MusicMode::Ambient,
         o => {
             return Err(CliError::Usage(format!(
-                "mode is auto, art or gif, not `{o}`"
+                "mode is auto, art, gif or ambient, not `{o}`"
             )))
         }
     })
@@ -638,6 +651,9 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
                 start_hint()
             };
             let mut next = next;
+            if let Some(w) = app.cfg.feeds.iter().find(|f| f.name == name).and_then(|f| feeds::ambient_music_gap(app, f)) {
+                next = Some(w);
+            }
             if a.mode.as_deref() == Some("gif") && crate::secrets::giphy_key().is_none() {
                 next = Some("music GIFs need a GIPHY API key: ask the user to run `pixoo auth set-credential --stdin` in a terminal".into());
             }

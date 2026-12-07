@@ -76,6 +76,34 @@ struct Runner {
     status: FeedStatus,
 }
 
+impl Runner {
+    /// Stop polling until the daemon restarts. A stopped feed hears
+    /// nothing, so its music no longer counts as playing.
+    fn stop(&mut self, why: String) {
+        self.status.stopped = Some(why);
+        self.memo.track = None;
+    }
+
+    /// A running music feed in `ambient` mode that hears a track.
+    fn hears_music(&self) -> bool {
+        matches!(
+            self.feed.source,
+            FeedSource::Music {
+                mode: crate::config::MusicMode::Ambient,
+                ..
+            }
+        ) && self.status.stopped.is_none()
+            && self.memo.track.is_some()
+    }
+}
+
+/// Whether the ambient scene should show its music layers: some feed hears
+/// music. Derived from the feeds each time, so one that stops or fails
+/// cannot leave the notes up, and one feed stopping does not hide another's.
+fn music_playing(runners: &[Runner]) -> bool {
+    runners.iter().any(Runner::hears_music)
+}
+
 fn kind_of(f: &Feed) -> &'static str {
     match f.source {
         FeedSource::Command { .. } => "command",
@@ -191,6 +219,8 @@ struct Daemon {
     giphy: Option<Option<String>>,
     /// A notification is waiting: stop uploading anything else.
     urgent: Arc<AtomicBool>,
+    /// Whether the ambient scene was last drawn with its music layers.
+    music_drawn: bool,
 }
 
 impl Daemon {
@@ -228,6 +258,7 @@ impl Daemon {
             on_screen_live: false,
             giphy: None,
             urgent,
+            music_drawn: false,
         }
     }
 
@@ -239,6 +270,11 @@ impl Daemon {
     }
 
     fn display(&mut self, what: &What, label: &str, detail: Option<String>) {
+        self.display_as(what, what, label, detail)
+    }
+
+    /// Show `what`, recording `record` as what was last shown.
+    fn display_as(&mut self, what: &What, record: &What, label: &str, detail: Option<String>) {
         let started = std::time::Instant::now();
         let is_notification = label == "notification";
         if is_notification {
@@ -274,7 +310,7 @@ impl Daemon {
                 st.last_error = None;
                 drop(st);
                 if label != "notification" {
-                    crate::state::record_shown(&self.app, what);
+                    crate::state::record_shown(&self.app, record);
                 }
             }
             Err(e) => {
@@ -286,11 +322,37 @@ impl Daemon {
         }
     }
 
+    fn music_playing(&self) -> bool {
+        music_playing(&self.runners)
+    }
+
+    fn ambient_has_music(&self) -> bool {
+        matches!(&self.ambient, Some(What::Scene { scene, .. }) if !scene.music_layers.is_empty())
+    }
+
     fn show_current(&mut self) {
         if let Some((what, label)) = self.base.clone() {
             self.display(&what, &label, None);
         } else if let Some(a) = self.ambient.clone() {
-            self.display(&a, "ambient", None);
+            let music = self.music_playing() && self.ambient_has_music();
+            self.music_drawn = music;
+            match &a {
+                What::Scene {
+                    scene,
+                    base_dir,
+                    vars,
+                } if music => {
+                    let drawn = What::Scene {
+                        scene: scene.with_music(),
+                        base_dir: base_dir.clone(),
+                        vars: vars.clone(),
+                    };
+                    // Recorded as the scene with its music layers still
+                    // conditional, so a later restore does not keep the notes.
+                    self.display_as(&drawn, &a, "ambient", Some("music playing".into()));
+                }
+                _ => self.display(&a, "ambient", None),
+            }
         } else {
             self.state.lock().expect("status lock").showing = "nothing".into();
         }
@@ -374,12 +436,15 @@ impl Daemon {
                         .unwrap_or_else(|_| std::env::temp_dir());
                     match music::now_playing(*player, &art_dir) {
                         Ok(track) => {
-                            if self.giphy.is_none() && *mode != crate::config::MusicMode::Art {
+                            let wants_gif = matches!(
+                                mode,
+                                crate::config::MusicMode::Auto | crate::config::MusicMode::Gif
+                            );
+                            if self.giphy.is_none() && wants_gif {
                                 self.giphy = Some(giphy_key());
                             }
                             let key = self.giphy.clone().flatten();
                             feeds::music_update(
-                                &self.app,
                                 *mode,
                                 track,
                                 &mut self.runners[i].memo,
@@ -392,7 +457,7 @@ impl Daemon {
                                 "feed {}: {m}; music watching stopped until the daemon restarts",
                                 feed.name
                             ));
-                            self.runners[i].status.stopped = Some(m);
+                            self.runners[i].stop(m);
                             continue;
                         }
                         Err(music::MusicError::Other(m)) => Err(CliError::Other(m)),
@@ -428,6 +493,11 @@ impl Daemon {
                         self.notify(n);
                     }
                 }
+                Ok(Some(Update::Music(on))) => {
+                    self.runners[i].status.last_error = None;
+                    self.runners[i].status.last_value =
+                        Some(if on { "playing" } else { "stopped" }.into());
+                }
                 Ok(Some(Update::Idle)) => {
                     self.runners[i].last_key = None;
                     let mine = format!("feed:{}", feed.name);
@@ -444,10 +514,15 @@ impl Daemon {
                     }
                     self.runners[i].status.last_error = Some(e.message().to_string());
                     if e.is_auth() {
-                        self.runners[i].status.stopped = Some(e.message().to_string());
+                        self.runners[i].stop(e.message().to_string());
                     }
                 }
             }
+        }
+        // Redraw the ambient scene when its music layers should come or go.
+        let shows_ambient = self.base.is_none() && self.notification_until.is_none();
+        if shows_ambient && self.ambient_has_music() && self.music_playing() != self.music_drawn {
+            self.show_current();
         }
         let mut st = self.state.lock().expect("status lock");
         st.feeds = self.runners.iter().map(|r| r.status.clone()).collect();
@@ -645,6 +720,67 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{MusicMode, MusicPlayer};
+
+    fn runner(mode: MusicMode, playing: bool) -> Runner {
+        let feed = Feed {
+            name: "tunes".into(),
+            source: FeedSource::Music {
+                player: MusicPlayer::Auto,
+                mode,
+            },
+            interval: None,
+            template: None,
+            scene: None,
+            enabled: true,
+        };
+        Runner {
+            next: Instant::now(),
+            last_key: None,
+            memo: MusicMemo {
+                track: playing.then(|| music::Track {
+                    player: "Spotify",
+                    id: "t".into(),
+                    title: "Song".into(),
+                    artist: "Band".into(),
+                    album: String::new(),
+                    art: String::new(),
+                }),
+                gif: None,
+            },
+            status: FeedStatus {
+                name: feed.name.clone(),
+                kind: kind_of(&feed),
+                interval: 3,
+                last_value: None,
+                last_error: None,
+                stopped: None,
+            },
+            feed,
+        }
+    }
+
+    #[test]
+    fn music_counts_only_from_running_ambient_feeds_that_hear_a_track() {
+        assert!(!music_playing(&[]));
+        assert!(music_playing(&[runner(MusicMode::Ambient, true)]));
+        assert!(!music_playing(&[runner(MusicMode::Ambient, false)]));
+        // A now-playing feed shows its own picture; it does not add notes.
+        assert!(!music_playing(&[runner(MusicMode::Art, true)]));
+        assert!(!music_playing(&[runner(MusicMode::Auto, true)]));
+
+        // Stopping a feed (refused permission, failed sign-in) drops its music.
+        let mut stopped = runner(MusicMode::Ambient, true);
+        stopped.stop("not allowed to control Spotify".into());
+        assert!(stopped.memo.track.is_none());
+        assert!(!music_playing(&[stopped]));
+
+        // Of two ambient feeds, one stopping leaves the other's music on.
+        let mut a = runner(MusicMode::Ambient, true);
+        let b = runner(MusicMode::Ambient, true);
+        a.stop("refused".into());
+        assert!(music_playing(&[a, b]));
+    }
 
     #[test]
     fn web_pages_and_rebinding_are_refused() {

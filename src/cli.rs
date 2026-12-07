@@ -231,6 +231,9 @@ pub struct SourceArgs {
     /// Template parameter or scene placeholder value, key=value (repeatable).
     #[arg(long = "set", value_name = "KEY=VALUE")]
     pub set: Vec<String>,
+    /// Draw the scene's `music_layers`, as the daemon does while music plays.
+    #[arg(long)]
+    pub music: bool,
 }
 
 #[derive(Args, Debug)]
@@ -409,7 +412,8 @@ pub struct FeedAddArgs {
     pub music: bool,
     #[arg(long, value_enum, requires = "music")]
     pub player: Option<MusicPlayer>,
-    /// art (album cover), gif (GIPHY), auto.
+    /// auto, art (album cover), gif (GIPHY), or ambient (keep the ambient
+    /// scene and draw its music_layers while a track plays).
     #[arg(long, value_enum, requires = "music")]
     pub mode: Option<MusicMode>,
     /// Seconds between polls.
@@ -435,8 +439,30 @@ pub enum MusicCmd {
         #[arg(long, value_enum, default_value = "auto")]
         player: MusicPlayer,
         #[arg(long, value_enum, default_value = "auto")]
-        mode: MusicMode,
+        mode: ShowMode,
     },
+}
+
+/// How `music show` pictures a track (a feed's `ambient` mode has no
+/// one-off form).
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShowMode {
+    /// A GIF matching the song when a GIPHY key is set, else album art.
+    Auto,
+    /// Pixel-art album cover with equalizer bars.
+    Art,
+    /// A GIF found for the song on GIPHY (needs a GIPHY API key).
+    Gif,
+}
+
+impl From<ShowMode> for MusicMode {
+    fn from(m: ShowMode) -> Self {
+        match m {
+            ShowMode::Auto => MusicMode::Auto,
+            ShowMode::Art => MusicMode::Art,
+            ShowMode::Gif => MusicMode::Gif,
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -515,8 +541,9 @@ fn what_from(a: &SourceArgs, _app: &App) -> Result<What, CliError> {
     let vars = kv_pairs(&a.set)?;
     if let Some(name) = a.src.strip_prefix('@') {
         let v = templates::build(name, &vars)?;
+        let s = scene::Scene::parse(v)?;
         return Ok(What::Scene {
-            scene: scene::Scene::parse(v)?,
+            scene: if a.music { s.with_music() } else { s },
             base_dir: app::cwd().display().to_string(),
             vars: HashMap::new(),
         });
@@ -524,7 +551,7 @@ fn what_from(a: &SourceArgs, _app: &App) -> Result<What, CliError> {
     if app::looks_like_scene(&a.src) {
         let (s, base) = app::load_scene(&a.src)?;
         return Ok(What::Scene {
-            scene: s,
+            scene: if a.music { s.with_music() } else { s },
             base_dir: base.display().to_string(),
             vars,
         });
@@ -532,6 +559,11 @@ fn what_from(a: &SourceArgs, _app: &App) -> Result<What, CliError> {
     if !vars.is_empty() {
         return Err(CliError::Usage(
             "--set applies to scenes and @templates, not pictures".into(),
+        ));
+    }
+    if a.music {
+        return Err(CliError::Usage(
+            "--music applies to scenes and @templates, not pictures".into(),
         ));
     }
     if let Some(n) = a.frames {
@@ -1196,6 +1228,7 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
                 fps: None,
                 background: None,
                 set: set.clone(),
+                music: false,
             };
             let what = what_from(&src, &app)?;
             if !matches!(what, What::Scene { .. }) {
@@ -1321,9 +1354,15 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
             app.cfg.feeds.push(feed.clone());
             app.save()?;
             let running = daemon::status(&app).is_some();
-            let v =
+            let mut v =
                 json!({"schema": "pixoo-feed/v1", "added": feed.name, "daemon_running": running});
-            emit(json_mode, &v, |_| {
+            if let Some(w) = feeds::ambient_music_gap(&app, &feed) {
+                v["warning"] = json!(w);
+            }
+            emit(json_mode, &v, |v| {
+                if let Some(w) = v["warning"].as_str() {
+                    eprintln!("note: {w}");
+                }
                 if running {
                     eprintln!("added; restart the daemon to pick it up: `pixoo daemon install`");
                 } else {
@@ -1360,13 +1399,11 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
                 FeedSource::Music { player, mode } => {
                     let dir = app.state_dir()?;
                     let track = music::now_playing(*player, &dir)?;
-                    let key = if *mode == MusicMode::Art {
-                        None
-                    } else {
-                        crate::secrets::giphy_key()
+                    let key = match mode {
+                        MusicMode::Art | MusicMode::Ambient => None,
+                        _ => crate::secrets::giphy_key(),
                     };
                     feeds::music_update(
-                        &app,
                         *mode,
                         track,
                         &mut feeds::MusicMemo::default(),
@@ -1378,6 +1415,15 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
             let (result, summary) = match update {
                 None => ("nothing to show".to_string(), None),
                 Some(feeds::Update::Idle) => ("idle (nothing playing)".to_string(), None),
+                Some(feeds::Update::Music(on)) => (
+                    if on {
+                        "music playing: the ambient scene adds its music layers"
+                    } else {
+                        "nothing playing: the ambient scene drops its music layers"
+                    }
+                    .to_string(),
+                    None,
+                ),
                 Some(feeds::Update::Notify(n)) => match out {
                     Some(path) => {
                         let p = app.prepare(&n.what()?)?;
@@ -1436,6 +1482,7 @@ fn music_cmd(cli: &Cli, cmd: &MusicCmd) -> Result<(), CliError> {
             Ok(())
         }
         MusicCmd::Show { player, mode } => {
+            let mode = &MusicMode::from(*mode);
             let track = music::now_playing(*player, &dir)?
                 .ok_or_else(|| CliError::NotFound("nothing is playing".into()))?;
             let key = if *mode == MusicMode::Art {
@@ -1444,7 +1491,6 @@ fn music_cmd(cli: &Cli, cmd: &MusicCmd) -> Result<(), CliError> {
                 crate::secrets::giphy_key()
             };
             match feeds::music_update(
-                &app,
                 *mode,
                 Some(track),
                 &mut feeds::MusicMemo::default(),

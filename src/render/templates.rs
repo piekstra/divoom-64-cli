@@ -163,6 +163,49 @@ fn mantel_runner() -> Value {
         "legend": {"d": "#1B4526", "g": "#2C6436", "l": "#4C8A46", "r": "#B3182A", "R": "#FF5A4F", "p": "#5A3620", "P": "#8A5A32"}})
 }
 
+/// A music note that bobs a pixel up and down, `phase` 0 or 1 setting which
+/// way it starts. `beamed` draws a pair of eighth notes.
+fn note(x: i32, y: i32, beamed: bool, color: &str, phase: usize) -> Value {
+    let shape: &[&str] = if beamed {
+        &["..xxxx", "..x..x", "..x..x", ".xx.xx", ".xx.xx"]
+    } else {
+        &["..xx", "..x.", "..x.", "xxx.", "xx.."]
+    };
+    let width = shape.first().map_or(0, |r| r.len());
+    let low: Vec<String> = std::iter::once(".".repeat(width))
+        .chain(shape.iter().map(|r| r.to_string()))
+        .collect();
+    let high: Vec<String> = shape
+        .iter()
+        .map(|r| r.to_string())
+        .chain(std::iter::once(".".repeat(width)))
+        .collect();
+    // `rows` plus seven poses make an 8-frame cycle, four frames at each
+    // height: a slow bob, not a flicker.
+    let (a, b) = if phase == 0 { (low, high) } else { (high, low) };
+    let poses = vec![
+        a.clone(),
+        a.clone(),
+        a.clone(),
+        b.clone(),
+        b.clone(),
+        b.clone(),
+        b,
+    ];
+    json!({"type": "sprite", "x": x, "y": y, "rows": a, "poses": poses,
+        "legend": {"x": color}, "opacity": 0.9})
+}
+
+/// Notes beside the date, shown while music plays.
+fn music_notes() -> Vec<Value> {
+    vec![
+        note(3, 16, false, "#F7D08A", 0),
+        note(9, 16, true, "#F29A8E", 1),
+        note(48, 16, true, "#F29A8E", 0),
+        note(57, 16, false, "#F7D08A", 1),
+    ]
+}
+
 /// String lights along the top edge and baubles in both top corners, leaving
 /// the middle for the clock.
 fn festive_top() -> Vec<Value> {
@@ -311,8 +354,8 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
     }
     // The panel draws the clock and a quiet date, so both stay current.
     let device_text = json!([
-        {"kind": "clock", "x": 0, "y": 4, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
-        {"kind": "month_day", "x": 0, "y": 16, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
+        {"kind": "clock", "x": 0, "y": 6, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
+        {"kind": "month_day", "x": 0, "y": 18, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
     ]);
     let garland = json!({"type": "effect", "effect": "lights", "from": [2, 29], "to": [61, 29], "sag": 1, "count": 10});
     let mut layers: Vec<Value> = Vec::new();
@@ -331,7 +374,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
             layers.push(json!({"type": "effect", "effect": "snow", "x": 0, "y": 25, "w": 64, "h": 39, "count": 16, "opacity": 0.8}));
         }
         return Ok(
-            json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#000000", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+            json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#000000", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text, "music_layers": music_notes()}),
         );
     }
     layers.extend([
@@ -354,7 +397,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
     ]);
     layers.extend(festive_top());
     Ok(
-        json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#1B1325", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+        json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#1B1325", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text, "music_layers": music_notes()}),
     )
 }
 
@@ -395,6 +438,100 @@ mod tests {
         p.clear();
         p.insert("fire".to_string(), "1,2,3".to_string());
         assert!(build("fireplace", &p).is_err());
+    }
+
+    /// Every pixel a sprite (in any pose) or a line can light.
+    fn lit_px(v: &Value) -> Vec<(i32, i32)> {
+        let n = |k: &str| v[k].as_i64().unwrap() as i32;
+        match v["type"].as_str().unwrap() {
+            "sprite" => {
+                let mut drawings: Vec<Vec<String>> =
+                    vec![serde_json::from_value(v["rows"].clone()).unwrap()];
+                if let Some(p) = v.get("poses") {
+                    drawings.extend(serde_json::from_value::<Vec<Vec<String>>>(p.clone()).unwrap());
+                }
+                let mut out = Vec::new();
+                for rows in drawings {
+                    for (ry, row) in rows.iter().enumerate() {
+                        for (rx, c) in row.chars().enumerate() {
+                            if c != '.' && c != ' ' {
+                                out.push((n("x") + rx as i32, n("y") + ry as i32));
+                            }
+                        }
+                    }
+                }
+                out
+            }
+            "line" => {
+                let (a, b) = (&v["from"], &v["to"]);
+                let (x, y0, y1) = (
+                    a[0].as_i64().unwrap() as i32,
+                    a[1].as_i64().unwrap() as i32,
+                    b[1].as_i64().unwrap() as i32,
+                );
+                assert_eq!(a[0], b[0], "only vertical threads are expected");
+                (y0..=y1).map(|y| (x, y)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    #[test]
+    fn fireplace_clock_date_and_runner_keep_a_row_apart() {
+        let scene =
+            crate::render::scene::Scene::parse(build("fireplace", &HashMap::new()).unwrap())
+                .unwrap();
+        let now = jiff::civil::date(2026, 12, 24)
+            .at(18, 5, 0, 0)
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .unwrap();
+        let lit = |kind: crate::render::scene::DeviceTextKind| {
+            let items: Vec<_> = scene
+                .device_text
+                .iter()
+                .filter(|d| d.kind == kind)
+                .cloned()
+                .collect();
+            assert_eq!(items.len(), 1);
+            let mut frames = vec![image::RgbImage::new(64, 64)];
+            crate::render::scene::overlay_device_text(&mut frames, &items, &now);
+            (0..64i32)
+                .flat_map(|y| (0..64i32).map(move |x| (x, y)))
+                .filter(|&(x, y)| frames[0].get_pixel(x as u32, y as u32).0 != [0, 0, 0])
+                .collect::<Vec<_>>()
+        };
+        use crate::render::scene::DeviceTextKind::{Clock, MonthDay};
+        let (clock, date) = (lit(Clock), lit(MonthDay));
+        let bottom = |v: &[(i32, i32)]| v.iter().map(|p| p.1).max().unwrap();
+        let top = |v: &[(i32, i32)]| v.iter().map(|p| p.1).min().unwrap();
+        assert!(bottom(&clock) + 1 < top(&date), "clock and date touch");
+        let runner = lit_px(&mantel_runner());
+        for &(x, y) in &date {
+            for &(rx, ry) in &runner {
+                assert!(
+                    (x - rx).abs().max((y - ry).abs()) >= 2,
+                    "date ({x},{y}) touches the runner ({rx},{ry})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn music_notes_keep_a_pixel_clear_of_the_runner_and_baubles_in_every_frame() {
+        let mut around: Vec<(i32, i32)> = lit_px(&mantel_runner());
+        for l in festive_top() {
+            around.extend(lit_px(&l));
+        }
+        for note in music_notes() {
+            for (x, y) in lit_px(&note) {
+                for &(ax, ay) in &around {
+                    assert!(
+                        (x - ax).abs().max((y - ay).abs()) >= 2,
+                        "note pixel ({x},{y}) touches ({ax},{ay})"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

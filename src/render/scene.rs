@@ -48,6 +48,10 @@ pub struct Scene {
     /// with no computer running. Uses the device's own fonts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub device_text: Vec<DeviceText>,
+    /// Layers drawn on top only while music plays on this Mac (a music feed
+    /// in `ambient` mode, or `--music`), e.g. notes dancing beside the clock.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub music_layers: Vec<Layer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -348,25 +352,44 @@ pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &
             .as_deref()
             .and_then(|c| color::parse(c).ok())
             .unwrap_or([255, 255, 255]);
-        let scale = if item.font == Some(22) { 2 } else { 1 };
+        // The nearest local font, its glyph height, and the height the panel
+        // draws, measured row by row in photographs of the panel: font 22 is
+        // about 5 px wide and 11 tall, font 18 is 3 by 5. Both start at the
+        // box top.
+        let (font, src_h, out_h) = match item.font {
+            Some(22) => (Font::Small, 7, 11),
+            Some(18) => (Font::Tiny, 5, 5),
+            _ => (Font::Small, 7, 7),
+        };
         let w = item.w.unwrap_or(64 - item.x.min(63));
         let style = TextStyle {
-            font: Font::Small,
-            scale,
-            color,
+            font,
+            scale: 1,
+            color: [255, 255, 255],
             alpha: 1.0,
             outline: None,
             shadow: None,
             align: item.align.unwrap_or_default(),
             blend: Blend::Normal,
         };
+        // Lay the line out at its natural size, then stretch it to the
+        // panel's height.
+        let mut mask = Canvas::new(SIZE as u32, src_h, [0, 0, 0]);
+        font::draw(&mut mask, &s, item.x as i32, 0, Some(w), &style);
+        let mask = mask.to_rgb();
         for f in frames.iter_mut() {
-            let mut c = Canvas::new(SIZE as u32, SIZE as u32, [0, 0, 0]);
-            for (x, y, p) in f.enumerate_pixels() {
-                c.put(x as i32, y as i32, p.0, 1.0, Blend::Normal);
+            for ty in 0..out_h {
+                let y = item.y + ty;
+                if y >= SIZE as u32 {
+                    break;
+                }
+                let sy = ty * src_h / out_h;
+                for x in 0..SIZE as u32 {
+                    if mask.get_pixel(x, sy)[0] > 127 {
+                        f.put_pixel(x, y, image::Rgb(color));
+                    }
+                }
             }
-            font::draw(&mut c, &s, item.x as i32, item.y as i32, Some(w), &style);
-            *f = c.to_rgb();
         }
     }
 }
@@ -511,6 +534,13 @@ impl Scene {
         Self::parse(v)
     }
 
+    /// The scene as it looks while music plays: `music_layers` drawn on top.
+    pub fn with_music(&self) -> Scene {
+        let mut s = self.clone();
+        s.layers.append(&mut s.music_layers);
+        s
+    }
+
     pub fn validate(&self) -> Result<(), CliError> {
         if let Some(s) = &self.schema {
             if s != SCHEMA {
@@ -545,6 +575,10 @@ impl Scene {
         for (i, l) in self.layers.iter().enumerate() {
             l.validate()
                 .map_err(|e| CliError::Usage(format!("layer {i}: {}", e.message())))?;
+        }
+        for (i, l) in self.music_layers.iter().enumerate() {
+            l.validate()
+                .map_err(|e| CliError::Usage(format!("music layer {i}: {}", e.message())))?;
         }
         for d in &self.device_text {
             if let Some(c) = &d.color {
@@ -1187,6 +1221,63 @@ mod tests {
             "{\"a\": 1} {Not A Key}"
         );
         assert_eq!(substitute("{time12}{ampm} {", &c), "6:05PM {");
+    }
+
+    /// The pixels the preview lights for these panel-text items.
+    fn panel_text_pixels(items: Value) -> Vec<(u32, u32)> {
+        let items: Vec<DeviceText> = serde_json::from_value(items).unwrap();
+        let mut frames = vec![RgbImage::new(64, 64)];
+        overlay_device_text(&mut frames, &items, &ctx().now);
+        let f = &frames[0];
+        (0..64)
+            .flat_map(|y| (0..64).map(move |x| (x, y)))
+            .filter(|&(x, y)| f.get_pixel(x, y).0 != [0, 0, 0])
+            .collect()
+    }
+
+    fn rows(px: &[(u32, u32)]) -> Vec<u32> {
+        let mut r: Vec<u32> = px.iter().map(|p| p.1).collect();
+        r.dedup();
+        r
+    }
+
+    #[test]
+    fn panel_text_previews_at_the_sizes_photographed_on_the_panel() {
+        // Font 22: about 5×11, from the box top.
+        let clock = panel_text_pixels(
+            json!([{"kind": "clock", "x": 0, "y": 6, "w": 64, "font": 22, "align": "center"}]),
+        );
+        assert_eq!(rows(&clock), (6..=16).collect::<Vec<_>>());
+        // Font 18: 3×5, from the box top.
+        let date = panel_text_pixels(
+            json!([{"kind": "month_day", "x": 0, "y": 18, "w": 64, "font": 18, "align": "center"}]),
+        );
+        assert_eq!(rows(&date), (18..=22).collect::<Vec<_>>());
+        // Other fonts: the local 5×7 font as is.
+        let other = panel_text_pixels(json!([{"kind": "clock", "x": 0, "y": 30, "font": 2}]));
+        assert_eq!(rows(&other), (30..=36).collect::<Vec<_>>());
+        // At the bottom edge the text is cut off.
+        let low = panel_text_pixels(json!([{"kind": "clock", "x": 0, "y": 60, "font": 22}]));
+        assert_eq!(rows(&low), (60..=63).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn music_layers_draw_only_with_music() {
+        let s = Scene::parse(json!({"layers": [], "music_layers": [
+            {"type": "rect", "x": 0, "y": 0, "w": 2, "h": 2, "color": "#ff0000"}]}))
+        .unwrap();
+        assert_eq!(
+            render(&s, &ctx()).unwrap().frames[0].get_pixel(0, 0).0,
+            [0, 0, 0]
+        );
+        let m = s.with_music();
+        assert!(m.music_layers.is_empty());
+        assert_eq!(
+            render(&m, &ctx()).unwrap().frames[0].get_pixel(0, 0).0,
+            [255, 0, 0]
+        );
+        let bad = json!({"music_layers": [{"type": "rect", "x": 0, "y": 0, "w": 2, "h": 2, "color": "nope"}]});
+        assert!(Scene::parse(bad).is_err());
     }
 
     #[test]

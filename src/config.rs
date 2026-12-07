@@ -204,6 +204,8 @@ pub enum MusicMode {
     Art,
     /// A GIF found for the song on GIPHY (needs a GIPHY API key).
     Gif,
+    /// Keep the ambient scene; draw its `music_layers` while a track plays.
+    Ambient,
 }
 
 /// A panel address: an IPv4 address or a host name, nothing else (no

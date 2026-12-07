@@ -103,8 +103,8 @@ Wait about 1.5 s after the last frame (`Device::present` does).
 | --- | --- |
 | 2 | Small, about 5 px wide digits (default) |
 | 4 | Small, thin |
-| 18 | Small, compact |
-| 22 | Large bold, about 11 px tall, the clock font |
+| 18 | Small, compact: 3×5 glyphs from the box top |
+| 22 | Large bold: digits about 5 px wide and 11 rows tall from the box top, the clock font |
 | 32 | Tall thin, about 10 px |
 | 52 | Medium thin, about 8 px |
 | 0, 1, 3, 6, 8 | Nothing |
@@ -113,6 +113,11 @@ Wait about 1.5 s after the last frame (`Device::present` does).
 nothing; in a 16 px box they drew. A box slightly short clips the bottom
 rows. `pixoo` defaults the height per font: 14 for 22, 12 for 32, 11 for 52,
 9 otherwise.
+
+The 18 and 22 sizes were counted LED row by LED row in photographs of the
+panel (`HH:MM` at y 6 lights rows 6–16; `DEC-7` at y 18 lights rows
+18–22). Previews draw those two fonts at these sizes; the others are drawn
+in the local 5×7 font.
 
 `Draw/SendHttpText` draws one scrolling line (`TextId`, `x`, `y`, `dir`,
 `font`, `TextWidth`, `speed`, `TextString`, `color`, `align`).

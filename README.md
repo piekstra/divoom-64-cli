@@ -118,6 +118,7 @@ systemd user unit on Linux) that:
 pixoo feed add builds --command 'gh run list -L1 --json conclusion -q ".[0].conclusion"' --interval 60
 pixoo feed add queue --url https://status.example.com/api.json --select data.pending --template status
 pixoo feed add music --music --mode auto      # album art, or a matching GIF with a GIPHY key
+pixoo feed add tunes --music --mode ambient   # keep the ambient scene; notes dance while music plays
 pixoo feed test builds                        # run it once and show the result (--preview FILE renders it instead)
 ```
 
