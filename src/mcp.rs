@@ -557,6 +557,7 @@ impl Toolset for PixooTools {
                 }
                 if let Some(h) = a.hours {
                     dev.set_hour_format(h == 24)?;
+                    crate::cli::redraw_panel_text(&app, &dev);
                 }
                 if let Some(id) = a.clock_id {
                     dev.set_channel(0)?;
@@ -630,20 +631,18 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
             let done = if running && daemon::hand_ambient(app, &what).is_ok() {
                 "the daemon is showing it and keeps it live".to_string()
             } else {
-                let mut st = crate::state::load(app);
-                st.ambient = Some(what);
-                crate::state::save(app, &st)?;
+                crate::state::update(app, |st| st.ambient = Some(what))?;
                 "saved as the ambient scene".to_string()
             };
             AutomateOut { action: a.action, done, daemon_running: running, next_step: start_hint() }
         }
         "clear_ambient" => {
+            // The daemon saves it itself.
             if running {
                 daemon::post(app, "/ambient", &json!({"what": null}))?;
+            } else {
+                crate::state::update(app, |st| st.ambient = None)?;
             }
-            let mut st = crate::state::load(app);
-            st.ambient = None;
-            crate::state::save(app, &st)?;
             AutomateOut { action: a.action, done: "ambient scene cleared".into(), daemon_running: running, next_step: None }
         }
         "add_feed" => {

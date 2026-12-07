@@ -32,9 +32,16 @@ const MAX_BODY: u64 = 2 * 1024 * 1024;
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
     Notify(Notification),
-    Show { what: What },
-    Ambient { what: Option<What> },
+    Show {
+        what: What,
+    },
+    Ambient {
+        what: Option<What>,
+    },
     Clear,
+    /// Send the panel-drawn text again: the panel drops it when some
+    /// settings change (the hour format, at least).
+    RedrawText,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -216,6 +223,8 @@ struct Daemon {
     /// Minute last drawn, for live scenes.
     drawn_minute: Option<i8>,
     on_screen_live: bool,
+    /// The panel-drawn text of what is on screen, for `RedrawText`.
+    on_screen_text: Vec<crate::render::scene::DeviceText>,
     giphy: Option<Option<String>>,
     /// A notification is waiting: stop uploading anything else.
     urgent: Arc<AtomicBool>,
@@ -256,6 +265,7 @@ impl Daemon {
             notification_until: None,
             drawn_minute: None,
             on_screen_live: false,
+            on_screen_text: Vec::new(),
             giphy: None,
             urgent,
             music_drawn: false,
@@ -285,7 +295,7 @@ impl Daemon {
         let result = self.app.prepare(what).and_then(|p| {
             let dev = self.device()?;
             let done = dev.present_unless(&p.anim, &p.device_text, &abort)?;
-            Ok((done, p.live, p.anim.frames.len()))
+            Ok((done, p.live, p.anim.frames.len(), p.device_text))
         });
         let result = match result {
             Ok((false, ..)) => {
@@ -293,17 +303,18 @@ impl Daemon {
                 log(&format!("stopped showing {label} for a notification"));
                 return;
             }
-            Ok((true, live, frames)) => Ok((live, frames)),
+            Ok((true, live, frames, text)) => Ok((live, frames, text)),
             Err(e) => Err(e),
         };
         let mut st = self.state.lock().expect("status lock");
         match result {
-            Ok((live, frames)) => {
+            Ok((live, frames, text)) => {
                 log(&format!(
                     "showing {label}: {frames} frame(s) in {:.1} s",
                     started.elapsed().as_secs_f32()
                 ));
                 self.on_screen_live = live;
+                self.on_screen_text = text;
                 self.drawn_minute = Some(jiff::Zoned::now().minute());
                 st.showing = label.to_string();
                 st.showing_detail = detail;
@@ -397,9 +408,8 @@ impl Daemon {
                     return;
                 }
                 self.ambient = what;
-                let mut st = crate::state::load(&self.app);
-                st.ambient = self.ambient.clone();
-                if let Err(e) = crate::state::save(&self.app, &st) {
+                let ambient = self.ambient.clone();
+                if let Err(e) = crate::state::update(&self.app, |st| st.ambient = ambient) {
                     log(&format!(
                         "could not save the ambient scene: {}",
                         e.message()
@@ -408,6 +418,20 @@ impl Daemon {
                 self.base = None;
                 if self.notification_until.is_none() {
                     self.show_current();
+                }
+            }
+            Event::RedrawText => {
+                if self.on_screen_text.is_empty() {
+                    return;
+                }
+                let text = self.on_screen_text.clone();
+                let sent = self.device().and_then(|dev| dev.send_items(&text));
+                match sent {
+                    Ok(()) => log("sent the panel-drawn text again"),
+                    Err(e) => log(&format!(
+                        "could not send the panel-drawn text again: {}",
+                        e.message()
+                    )),
                 }
             }
             Event::Clear => {
@@ -699,9 +723,10 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
             }
         }
         "/clear" => Event::Clear,
+        "/redraw" => Event::RedrawText,
         other => {
             return Err(CliError::NotFound(format!(
-                "no endpoint {other} — /notify, /show, /ambient, /clear, /status"
+                "no endpoint {other} — /notify, /show, /ambient, /clear, /redraw, /status"
             )))
         }
     };
@@ -876,6 +901,10 @@ mod tests {
         assert!(matches!(
             parse_event("/ambient", json!({})).unwrap(),
             Event::Ambient { what: None }
+        ));
+        assert!(matches!(
+            parse_event("/redraw", json!({})).unwrap(),
+            Event::RedrawText
         ));
         assert!(parse_event("/nope", json!({})).is_err());
         assert!(parse_event("/show", json!({"kind": "scene", "scene": {"frames": 99}})).is_err());

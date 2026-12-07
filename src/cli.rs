@@ -949,11 +949,18 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::TimeFormat { hours } => {
             let app = load()?;
-            app.device()?.set_hour_format(*hours == HourFormat::H24)?;
+            let dev = app.device()?;
+            dev.set_hour_format(*hours == HourFormat::H24)?;
+            let text = redraw_panel_text(&app, &dev);
             emit(
                 json_mode,
-                &json!({"schema": "pixoo-time-format/v1", "hours": hours.hours()}),
-                |v| println!("{}-hour clock", v["hours"]),
+                &json!({"schema": "pixoo-time-format/v1", "hours": hours.hours(), "panel_text": text}),
+                |v| {
+                    println!("{}-hour clock", v["hours"]);
+                    if v["panel_text"] == "failed" {
+                        eprintln!("the panel dropped its clock and date; show the scene again to bring them back");
+                    }
+                },
             );
             Ok(())
         }
@@ -1270,9 +1277,7 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
             let via = if daemon::hand_ambient(&app, &what).is_ok() {
                 "daemon"
             } else {
-                let mut st = crate::state::load(&app);
-                st.ambient = Some(what.clone());
-                crate::state::save(&app, &st)?;
+                crate::state::update(&app, |st| st.ambient = Some(what.clone()))?;
                 "saved"
             };
             let v = json!({"schema": "pixoo-ambient/v1", "ambient": describe(&what), "via": via});
@@ -1286,14 +1291,13 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
             Ok(())
         }
         AmbientCmd::Clear => {
+            // The daemon saves it itself.
             let via = if daemon::post(&app, "/ambient", &json!({"what": null})).is_ok() {
                 "daemon"
             } else {
+                crate::state::update(&app, |st| st.ambient = None)?;
                 "saved"
             };
-            let mut st = crate::state::load(&app);
-            st.ambient = None;
-            crate::state::save(&app, &st)?;
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-ambient/v1", "ambient": null, "via": via}),
@@ -1620,6 +1624,30 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
             );
             Ok(())
         }
+    }
+}
+
+/// The panel drops the text it draws itself (clock, date) when the hour
+/// format changes. Send it again: through the daemon, which knows what is on
+/// screen, or else from the last scene shown. `daemon`, `resent`, `none`
+/// (nothing to send) or `failed`.
+pub(crate) fn redraw_panel_text(app: &App, dev: &device::Device) -> &'static str {
+    if daemon::status(app).is_some() {
+        return match daemon::post(app, "/redraw", &json!({})) {
+            Ok(_) => "daemon",
+            Err(_) => "failed",
+        };
+    }
+    let Some(what @ What::Scene { .. }) = crate::state::load(app).shown else {
+        return "none";
+    };
+    match app.prepare(&what) {
+        Ok(p) if p.device_text.is_empty() => "none",
+        Ok(p) => match dev.send_items(&p.device_text) {
+            Ok(()) => "resent",
+            Err(_) => "failed",
+        },
+        Err(_) => "failed",
     }
 }
 

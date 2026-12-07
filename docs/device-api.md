@@ -145,6 +145,6 @@ picture:
 | `Device/SetScreenRotationAngle` | `Mode` 0–3 (×90°) |
 | `Device/SetMirrorMode` | `Mode` 0/1 |
 | `Device/SetUTC` | `Utc` (seconds) |
-| `Device/SetTime24Flag` | `Mode` 1 for 24-hour, 0 for 12-hour time; `Channel/GetAllConf` does not report it on this firmware |
+| `Device/SetTime24Flag` | `Mode` 1 for 24-hour, 0 for 12-hour time; `Channel/GetAllConf` does not report it on this firmware. The panel then dropped the `Draw/SendHttpItemList` text over the picture (seen once, December 2026), so `pixoo` sends it again |
 | `Device/PlayBuzzer` | `ActiveTimeInCycle`, `OffTimeInCycle`, `PlayTotalTime` (ms) |
 | `Device/SysReboot` | none |
