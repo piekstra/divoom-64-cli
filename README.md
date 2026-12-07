@@ -93,6 +93,17 @@ Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 their parameters; `pixoo scene template fireplace` prints one as JSON to
 start your own from.
 
+## Sharing to the Divoom app
+
+`pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a with one palette,
+the shape the Divoom app imports. AirDrop it (or otherwise copy it) to your
+phone's photos, import it in the app, and share it from there. The
+panel-drawn clock and date are left out, since in a shared GIF they would
+stand still; `--with-panel-text` burns them in as they read now. The file
+is written whole or not at all, and never over its own source. `--json`
+reports `path`, `frames`, `delay_ms` and `colors` under the same names as
+`preview`, plus `bytes`.
+
 ## Live: the daemon
 
 `pixoo daemon install` runs a background service (launchd on macOS, a
@@ -160,6 +171,7 @@ each song that plays on Spotify".
 | `discover [--save]` | Find panels on this network |
 | `status` | Reachability, settings, what is showing, the daemon |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
+| `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
