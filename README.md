@@ -155,7 +155,9 @@ curl -s localhost:7464/notify -H 'Content-Type: application/json' \
   -d '{"text": "Deploy finished", "title": "prod", "color": "green"}'
 ```
 
-Endpoints: `POST /notify`, `/show`, `/ambient`, `/clear`, `/redraw` (send
+Endpoints: `POST /notify`, `/show` (`{"what": …, "drawn": true}` records
+something already on the panel without sending it again), `/ambient`,
+`/clear`, `/redraw` (send
 the panel-drawn text again), `/hold` and `/resume` (below); `GET /status`.
 
 The panel's own screens (a clock face, the visualizer, the timer,
@@ -170,6 +172,11 @@ ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
 shown, hands the panel back to the daemon. A daemon older than the command
 line refuses `/hold`, and the warning says to restart it on the new build
 (`pixoo daemon install`).
+
+`pixoo show`, `text` and MCP's `pixoo_show` work the same way for anything
+without a live clock: they hold the daemon while sending, then hand it what
+is on the panel. It stays up through the minute redraw, comes back after a
+notification, and gives way to a feed update or the next thing shown.
 Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
 require a bearer token.
 

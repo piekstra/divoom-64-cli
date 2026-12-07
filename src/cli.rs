@@ -1037,7 +1037,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             let app = load()?;
             let dev = app.device()?;
             let name = device::channel_name(u64::from(idx));
-            let (now, held) = with_hold(&app, Some(&name), || {
+            let (now, held) = daemon::with_hold(&app, Some(&name), || {
                 dev.set_channel(idx)?;
                 dev.index()
             })?;
@@ -1053,7 +1053,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Clock { id } => {
             let app = load()?;
             let dev = app.device()?;
-            let (clock, held) = with_hold(&app, Some("clock"), || {
+            let (clock, held) = daemon::with_hold(&app, Some("clock"), || {
                 dev.set_channel(0)?;
                 if let Some(id) = id {
                     dev.set_clock(*id)?;
@@ -1323,76 +1323,11 @@ fn live_loop(app: &App, what: &What, quiet: bool) -> Result<(), CliError> {
     }
 }
 
-/// What became of asking a running daemon to hold off the panel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hold {
-    /// The daemon stopped drawing.
-    Taken,
-    /// The daemon took the request but did not report stopping in time.
-    Unconfirmed,
-    /// The daemon refused the request: nothing is held.
-    Refused,
-}
-
-/// Before the panel shows one of its own screens (a clock face, the
-/// visualizer, a tool), tell a running daemon to stop drawing over it, and
-/// wait until it has: an upload it was making stops at its next frame.
-/// Returns `None` when no daemon runs.
-pub fn hold_daemon(app: &App, screen: &str) -> Option<Hold> {
-    daemon::status(app)?;
-    if let Err(e) = daemon::post(app, "/hold", &json!({"screen": screen})) {
-        let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
-        eprintln!(
-            "the daemon may draw over the {screen}: {}{remedy}",
-            e.message()
-        );
-        return Some(Hold::Refused);
-    }
-    let want = format!("panel:{screen}");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while std::time::Instant::now() < deadline {
-        if daemon::status(app).is_some_and(|s| s["showing"] == want.as_str()) {
-            return Some(Hold::Taken);
-        }
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    }
-    eprintln!("the daemon did not stop drawing within 10 s; it may draw over the {screen}");
-    Some(Hold::Unconfirmed)
-}
-
-/// Run `send` with a running daemon held off `screen` (when given), so it
-/// does not draw over what `send` puts on the panel. If `send` fails, the
-/// hold it took is ended rather than left over a screen that never
-/// appeared. Returns `send`'s value and whether the daemon was held (`None`
-/// when none runs or no screen was given).
-pub fn with_hold<T>(
-    app: &App,
-    screen: Option<&str>,
-    send: impl FnOnce() -> Result<T, CliError>,
-) -> Result<(T, Option<bool>), CliError> {
-    let hold = screen.and_then(|s| hold_daemon(app, s).map(|h| (s, h)));
-    match send() {
-        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
-        Err(e) => {
-            if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
-                // Named, so only this command's hold ends.
-                if let Err(r) = daemon::post(app, "/resume", &json!({"screen": s})) {
-                    eprintln!(
-                        "the daemon is still holding off the panel ({}); `pixoo ambient resume` hands it back",
-                        r.message()
-                    );
-                }
-            }
-            Err(e)
-        }
-    }
-}
-
 /// Run one of the panel's tools, holding a running daemon first when the
 /// tool comes on screen. Returns its state and whether the daemon was held.
 pub fn run_tool(app: &App, req: &tools::ToolRequest) -> Result<(Value, Option<bool>), CliError> {
     let dev = app.device()?;
-    with_hold(app, req.shows().then(|| req.screen()), || {
+    daemon::with_hold(app, req.shows().then(|| req.screen()), || {
         tool_state(&dev, req)
     })
 }

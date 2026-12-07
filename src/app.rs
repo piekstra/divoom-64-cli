@@ -281,6 +281,25 @@ impl App {
 
     pub fn show_prepared(&self, what: &What, p: &Prepared) -> Result<ShowResult, CliError> {
         let dev = self.device()?;
+        if !p.live {
+            // A running daemon would cover this at its next minute redraw:
+            // hold it off while sending, then tell it what is on screen.
+            let (res, held) =
+                crate::live::daemon::with_hold(self, Some("picture"), || self.send(&dev, what, p))?;
+            if held.is_some() {
+                if let Err(e) = crate::live::daemon::post(
+                    self,
+                    "/show",
+                    &serde_json::json!({"what": what, "drawn": true}),
+                ) {
+                    eprintln!(
+                        "the daemon may draw over this at its next redraw: {}",
+                        e.message()
+                    );
+                }
+            }
+            return Ok(res);
+        }
         let mut res = self.send(&dev, what, p)?;
         if p.live {
             if crate::live::daemon::hand_ambient(self, what).is_ok() {

@@ -34,6 +34,10 @@ pub enum Event {
     Notify(Notification),
     Show {
         what: What,
+        /// Already on the panel (the command line sent it): record it,
+        /// send nothing.
+        #[serde(default)]
+        drawn: bool,
     },
     Ambient {
         what: Option<What>,
@@ -95,8 +99,9 @@ pub struct Status {
     pub pid: u32,
     pub started_at: String,
     pub device: String,
-    /// What is on screen: "ambient", "feed:<name>", "webhook", "notification",
-    /// "panel:<screen>" (one of the panel's own, under `/hold`), or "nothing".
+    /// What is on screen: "ambient", "feed:<name>", "webhook", "shown" (sent
+    /// by the command line), "notification", "panel:<screen>" (one of the
+    /// panel's own, under `/hold`), or "nothing".
     pub showing: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub showing_detail: Option<String>,
@@ -216,6 +221,71 @@ pub fn post(app: &App, path: &str, body: &Value) -> Result<Value, CliError> {
         )));
     }
     Ok(v)
+}
+
+/// What became of asking a running daemon to hold off the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hold {
+    /// The daemon stopped drawing.
+    Taken,
+    /// The daemon took the request but did not report stopping in time.
+    Unconfirmed,
+    /// The daemon refused the request: nothing is held.
+    Refused,
+}
+
+/// Before the panel shows one of its own screens (a clock face, the
+/// visualizer, a tool), tell a running daemon to stop drawing over it, and
+/// wait until it has: an upload it was making stops at its next frame.
+/// Returns `None` when no daemon runs.
+pub fn hold(app: &App, screen: &str) -> Option<Hold> {
+    status(app)?;
+    if let Err(e) = post(app, "/hold", &json!({"screen": screen})) {
+        let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
+        eprintln!(
+            "the daemon may draw over the {screen}: {}{remedy}",
+            e.message()
+        );
+        return Some(Hold::Refused);
+    }
+    let want = format!("panel:{screen}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        if status(app).is_some_and(|s| s["showing"] == want.as_str()) {
+            return Some(Hold::Taken);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    eprintln!("the daemon did not stop drawing within 10 s; it may draw over the {screen}");
+    Some(Hold::Unconfirmed)
+}
+
+/// Run `send` with a running daemon held off `screen` (when given), so it
+/// does not draw over what `send` puts on the panel. If `send` fails, the
+/// hold it took is ended rather than left over a screen that never
+/// appeared. Returns `send`'s value and whether the daemon was held (`None`
+/// when none runs or no screen was given).
+pub fn with_hold<T>(
+    app: &App,
+    screen: Option<&str>,
+    send: impl FnOnce() -> Result<T, CliError>,
+) -> Result<(T, Option<bool>), CliError> {
+    let hold = screen.and_then(|s| hold(app, s).map(|h| (s, h)));
+    match send() {
+        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
+        Err(e) => {
+            if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
+                // Named, so only this command's hold ends.
+                if let Err(r) = post(app, "/resume", &json!({"screen": s})) {
+                    eprintln!(
+                        "the daemon is still holding off the panel ({}); `pixoo ambient resume` hands it back",
+                        r.message()
+                    );
+                }
+            }
+            Err(e)
+        }
+    }
 }
 
 pub fn hand_ambient(app: &App, what: &What) -> Result<(), CliError> {
@@ -453,12 +523,35 @@ impl Daemon {
     fn handle(&mut self, ev: Event) {
         match ev {
             Event::Notify(n) => self.notify(n),
-            Event::Show { what } => {
+            Event::Show { what, drawn: false } => {
                 self.base = Some((what, "webhook".into()));
                 self.held = None;
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
+            }
+            Event::Show { what, drawn: true } => {
+                // The command line drew it. Recording it stops the minute
+                // redraw from covering it, and a notification puts it back.
+                log("showing what the command line sent");
+                self.held = None;
+                self.on_screen_live = false;
+                self.on_screen_text = match &what {
+                    What::Media { .. } => Vec::new(),
+                    // A scene or a card renders in milliseconds; `/redraw`
+                    // needs its panel-drawn text.
+                    _ => self
+                        .app
+                        .prepare(&what)
+                        .map(|p| p.device_text)
+                        .unwrap_or_default(),
+                };
+                self.drawn_minute = Some(jiff::Zoned::now().minute());
+                self.base = Some((what, "shown".into()));
+                let mut st = self.state.lock().expect("status lock");
+                st.showing = "shown".into();
+                st.showing_detail = None;
+                st.last_error = None;
             }
             Event::Ambient { what } => {
                 let same = what.is_some()
@@ -810,6 +903,8 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
     let ev = match path {
         "/notify" => Event::Notify(serde_json::from_value(v).map_err(bad)?),
         "/show" => Event::Show {
+            // `drawn` only beside `what`: a bare body is the thing to show.
+            drawn: v.get("what").is_some() && v["drawn"].as_bool().unwrap_or(false),
             what: serde_json::from_value(v.get("what").cloned().unwrap_or(v)).map_err(bad)?,
         },
         "/ambient" => {
@@ -850,7 +945,7 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
                 "/resume takes no body, or {\"screen\": name} as /hold does".into(),
             ));
         }
-        Event::Show { what } | Event::Ambient { what: Some(what) } => {
+        Event::Show { what, .. } | Event::Ambient { what: Some(what) } => {
             if let What::Scene { scene, .. } = what {
                 scene.validate()?;
             }
@@ -1006,6 +1101,43 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_the_command_line_sent_is_recorded_not_sent_again() {
+        let dir = std::env::temp_dir().join(format!("pixoo-drawn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        // No panel is configured: a send would fail and set last_error.
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let state = Arc::new(Mutex::new(Status::default()));
+        let urgent = Arc::new(AtomicBool::new(false));
+        let mut d = Daemon::new(app, state.clone(), urgent);
+        d.handle(Event::Hold {
+            screen: "picture".into(),
+        });
+        d.on_screen_live = true;
+        let card = What::Text {
+            text: "hi".into(),
+            color: None,
+            background: None,
+            font: None,
+            scale: None,
+        };
+        d.handle(Event::Show {
+            what: card,
+            drawn: true,
+        });
+        let st = state.lock().unwrap().clone();
+        assert_eq!(st.showing, "shown");
+        assert_eq!(st.last_error, None, "nothing was sent");
+        assert!(d.may_draw(), "the hold ended");
+        assert!(!d.on_screen_live, "the minute redraw leaves it alone");
+        assert!(
+            matches!(&d.base, Some((What::Text { text, .. }, label)) if text == "hi" && label == "shown")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_hold_stops_drawing_until_the_daemon_is_handed_the_screen_again() {
         let dir = std::env::temp_dir().join(format!("pixoo-hold-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1093,7 +1225,19 @@ mod tests {
         assert!(parse_event("/notify", json!({"text": ""})).is_err());
         assert!(matches!(
             parse_event("/show", json!({"kind": "text", "text": "hi"})).unwrap(),
-            Event::Show { .. }
+            Event::Show { drawn: false, .. }
+        ));
+        assert!(matches!(
+            parse_event(
+                "/show",
+                json!({"what": {"kind": "text", "text": "hi"}, "drawn": true})
+            )
+            .unwrap(),
+            Event::Show { drawn: true, .. }
+        ));
+        assert!(matches!(
+            parse_event("/show", json!({"what": {"kind": "text", "text": "hi"}})).unwrap(),
+            Event::Show { drawn: false, .. }
         ));
         assert!(matches!(
             parse_event("/ambient", json!({})).unwrap(),
