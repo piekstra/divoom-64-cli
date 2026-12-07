@@ -1464,20 +1464,21 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         AuthCmd::Status => {
             let from_env =
                 std::env::var(crate::secrets::GIPHY_ENV).is_ok_and(|v| !v.trim().is_empty());
-            let in_keychain = if from_env {
-                None
-            } else {
-                Some(store.get(crate::secrets::GIPHY_ACCOUNT)?.is_some())
+            // No keychain service (a headless Linux box) is "unavailable",
+            // not a failure: nothing here needs a credential.
+            let read = (!from_env).then(|| store.get(crate::secrets::GIPHY_ACCOUNT));
+            let in_keychain = match &read {
+                Some(Ok(v)) => Some(v.is_some()),
+                _ => None,
             };
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = in_keychain;
             let mut v = s.to_json();
-            v["giphy_key"] = json!(if from_env {
-                "env"
-            } else if in_keychain == Some(true) {
-                "keychain"
-            } else {
-                "none"
+            v["giphy_key"] = json!(match (&read, in_keychain) {
+                (None, _) => "env",
+                (Some(Err(_)), _) => "unavailable",
+                (_, Some(true)) => "keychain",
+                _ => "none",
             });
             emit(cli.common.json, &v, |v| {
                 println!("the panel needs no sign-in");
