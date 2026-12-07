@@ -96,10 +96,7 @@ pub enum Command {
     /// Set the panel's clock from this computer.
     SyncTime,
     /// Show the panel's clocks in 12-hour or 24-hour time.
-    TimeFormat {
-        #[arg(value_parser = ["12", "24"])]
-        hours: String,
-    },
+    TimeFormat { hours: HourFormat },
     /// Sound the panel's buzzer.
     Buzz {
         /// Total milliseconds.
@@ -446,6 +443,24 @@ pub enum MusicCmd {
         #[arg(long, value_enum, default_value = "auto")]
         mode: ShowMode,
     },
+}
+
+/// How the panel's clocks show the hour.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HourFormat {
+    #[value(name = "12")]
+    H12,
+    #[value(name = "24")]
+    H24,
+}
+
+impl HourFormat {
+    pub fn hours(self) -> u8 {
+        match self {
+            Self::H12 => 12,
+            Self::H24 => 24,
+        }
+    }
 }
 
 /// How `music show` pictures a track (a feed's `ambient` mode has no
@@ -934,10 +949,10 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::TimeFormat { hours } => {
             let app = load()?;
-            app.device()?.set_hour_format(hours == "24")?;
+            app.device()?.set_hour_format(*hours == HourFormat::H24)?;
             emit(
                 json_mode,
-                &json!({"schema": "pixoo-time-format/v1", "hours": hours.parse::<u8>().unwrap_or(24)}),
+                &json!({"schema": "pixoo-time-format/v1", "hours": hours.hours()}),
                 |v| println!("{}-hour clock", v["hours"]),
             );
             Ok(())
