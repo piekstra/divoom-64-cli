@@ -86,7 +86,9 @@ prints the JSON Schema.
 ```
 
 `device_text` items (clock, date, weekday, temperature, weather, fixed text)
-are drawn by the panel and stay current with no computer running.
+are drawn by the panel and stay current with no computer running. The clock
+follows the panel's hour format: `pixoo time-format 24` (or `12`). Previews
+draw it in 24-hour time.
 
 Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 `now-playing-gif`, `notification`, `status`. `pixoo scene templates` lists
@@ -165,6 +167,20 @@ Then ask for things like "make a cozy Christmas fireplace with a clock and
 the date, using this photo of my living room", or "show a GIF matching
 each song that plays on Spotify".
 
+### From claude.ai, the Claude mobile apps, ChatGPT or Gemini
+
+Web and phone clients reach MCP servers on the internet, not on your
+computer, and the panel is only on your home network. `pixoo mcp --http
+--port 8764 --allow-writes` serves the same tools on 127.0.0.1 behind a
+bearer token (`pixoo mcp --new-token` makes it), for the family's
+[connector](https://github.com/piekstra/cli-common/tree/main/connector): a
+Cloudflare Worker in your own account that reaches this port through a
+Cloudflare Tunnel and asks for your passphrase before a client connects.
+Follow its "home modules" steps with port `8764` and the secret
+`HOME_PIXOO_TOKEN`. Without `--allow-writes` only `pixoo_status` and
+`pixoo_preview` are served. `pixoo_preview` writes its picture on this
+computer, so a web client gets its path and description, not the picture.
+
 ## Commands
 
 | Command | What it does |
@@ -176,7 +192,7 @@ each song that plays on Spotify".
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
-| `brightness`, `screen`, `channel`, `clock`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
+| `brightness`, `screen`, `channel`, `clock`, `time-format 12\|24`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
 | `ambient set\|clear\|show` | The daemon's resting scene |
 | `feed list\|add\|remove\|test` | Live data feeds |
 | `music now\|show` | What is playing, and showing it |

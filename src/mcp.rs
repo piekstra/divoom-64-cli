@@ -203,6 +203,9 @@ pub struct SettingsArgs {
     /// Clock face id.
     #[serde(default)]
     pub clock_id: Option<u32>,
+    /// 12 or 24: how every clock the panel draws shows the hour.
+    #[serde(default)]
+    pub hours: Option<u8>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -212,6 +215,9 @@ pub struct SettingsOut {
     pub clock_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen_on: Option<bool>,
+    /// The hour format just set; the panel does not report it otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hours: Option<u8>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -400,8 +406,8 @@ impl Toolset for PixooTools {
             ToolDef::write(
                 SETTINGS,
                 "Change panel settings",
-                "Sets brightness, screen on/off, channel or clock face, then reads them back. Use it to dim, brighten, turn off or show \
-                 the clock. Returns brightness, channel, clock_id, screen_on.",
+                "Sets brightness, screen on/off, channel, clock face or 12/24-hour time, then reads them back. Use it to dim, brighten, \
+                 turn off or show the clock. Returns brightness, channel, clock_id, screen_on, hours.",
                 false,
             )
             .idempotent(true)
@@ -527,13 +533,17 @@ impl Toolset for PixooTools {
                             })
                     })
                     .transpose()?;
+                if a.hours.is_some_and(|h| h != 12 && h != 24) {
+                    return Err(ToolError::usage("hours is 12 or 24"));
+                }
                 if a.brightness.is_none()
                     && a.screen_on.is_none()
                     && channel.is_none()
                     && a.clock_id.is_none()
+                    && a.hours.is_none()
                 {
                     return Err(ToolError::usage(
-                        "give at least one of brightness, screen_on, channel, clock_id",
+                        "give at least one of brightness, screen_on, channel, clock_id, hours",
                     ));
                 }
                 let app = self.app()?;
@@ -544,6 +554,9 @@ impl Toolset for PixooTools {
                 }
                 if let Some(on) = a.screen_on {
                     dev.screen(on)?;
+                }
+                if let Some(h) = a.hours {
+                    dev.set_hour_format(h == 24)?;
                 }
                 if let Some(id) = a.clock_id {
                     dev.set_channel(0)?;
@@ -558,6 +571,7 @@ impl Toolset for PixooTools {
                     channel: crate::device::channel_name(idx),
                     clock_id: clock,
                     screen_on: a.screen_on,
+                    hours: a.hours,
                 })
             }
             AUTOMATE => {
@@ -730,5 +744,11 @@ mod tests {
         assert!(r.is_error() && r.text().starts_with("usage:"));
         let r = call(&tools(), SETTINGS, json!({}));
         assert!(r.text().contains("at least one"));
+        let r = call(&tools(), SETTINGS, json!({"hours": 13}));
+        assert!(
+            r.is_error() && r.text().contains("12 or 24"),
+            "{}",
+            r.text()
+        );
     }
 }

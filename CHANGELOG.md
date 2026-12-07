@@ -22,7 +22,8 @@ First release.
   damaged) is kept as `state.json.bad`, with a note, instead of being
   silently replaced. Going back to an earlier build after setting an
   ambient scene with `music_layers` resets that build's ambient scene.
-- `notify`, `overlay`, and the panel settings commands.
+- `notify`, `overlay`, and the panel settings commands, including
+  `time-format 12|24` (and `hours` in the `pixoo_settings` tool).
 - The daemon: ambient scene, notifications that interrupt uploads, command,
   URL and music feeds, a localhost webhook; launchd and systemd install.
 - `mcp`: six tools for Claude and other MCP clients.
