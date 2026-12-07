@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
-use crate::device::{self, discover};
+use crate::device::{self, discover, tools};
 use crate::live::{daemon, feeds, music, notify::Notification, service};
 use crate::render::font::{Align, Font};
 use crate::render::pixelate::{Dither, Fit, PixelOpts, Style};
@@ -83,15 +83,49 @@ pub enum Command {
         /// New level; omit to read the current one.
         level: Option<u8>,
     },
-    /// Turn the display on or off.
+    /// Read whether the display is on, or turn it on or off.
     Screen {
+        /// on or off; omit to read.
         #[arg(value_parser = ["on", "off"])]
-        state: String,
+        state: Option<String>,
     },
     /// Switch channel: clock, cloud, visualizer, custom (or a number).
     Channel { channel: String },
     /// Switch to the clock channel, optionally choosing a clock face by id.
     Clock { id: Option<u32> },
+    /// Switch to the music visualizer, optionally choosing its style.
+    Visualizer {
+        /// 0-11 are the built-in styles; 12 and up, visualizers made in the Divoom app.
+        style: Option<u8>,
+    },
+    /// The panel's countdown timer: start or stop it, or read it.
+    Timer {
+        #[command(subcommand)]
+        action: Option<TimerCmd>,
+    },
+    /// The panel's stopwatch: start, stop or reset it, or read it.
+    Stopwatch {
+        #[arg(value_parser = ["start", "stop", "reset"])]
+        action: Option<String>,
+    },
+    /// The panel's red-and-blue scoreboard: set the scores, or read them.
+    Scoreboard {
+        /// Red's score, 0-999.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(0..=999))]
+        red: Option<u16>,
+        /// Blue's score, 0-999.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(0..=999))]
+        blue: Option<u16>,
+        /// Set both scores to 0.
+        #[arg(long, conflicts_with_all = ["red", "blue"])]
+        reset: bool,
+    },
+    /// The panel's noise meter, which shows the room's loudness from its microphone.
+    Noise {
+        /// on or off; omit to read.
+        #[arg(value_parser = ["on", "off"])]
+        state: Option<String>,
+    },
     /// Rotate the picture: 0, 90, 180 or 270 degrees.
     Rotate {
         #[arg(value_parser = ["0", "90", "180", "270"])]
@@ -415,6 +449,14 @@ pub enum OverlayCmd {
 }
 
 #[derive(Subcommand, Debug)]
+pub enum TimerCmd {
+    /// Count down from DURATION: 90, 90s, 5m, 5m30s or 5:30, up to 59:59.
+    Start { duration: String },
+    /// Stop the countdown.
+    Stop,
+}
+
+#[derive(Subcommand, Debug)]
 pub enum AmbientCmd {
     /// Make a scene (file, JSON or @template) the ambient scene.
     Set {
@@ -426,6 +468,8 @@ pub enum AmbientCmd {
     Clear,
     /// Print the ambient scene.
     Show,
+    /// Put the daemon's scene back on the panel after a clock face, the visualizer or a tool.
+    Resume,
 }
 
 #[derive(Subcommand, Debug)]
@@ -961,12 +1005,15 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::Screen { state } => {
             let app = load()?;
-            app.device()?.screen(state == "on")?;
-            emit(
-                json_mode,
-                &json!({"schema": "pixoo-screen/v1", "screen": state}),
-                |_| {},
-            );
+            let dev = app.device()?;
+            if let Some(s) = state {
+                dev.screen(s == "on")?;
+            }
+            let on = dev.screen_on()?;
+            let v = json!({"schema": "pixoo-screen/v1", "screen": on.map(|b| if b { "on" } else { "off" })});
+            emit(json_mode, &v, |v| {
+                println!("{}", v["screen"].as_str().unwrap_or("unknown"))
+            });
             Ok(())
         }
         Command::Channel { channel } => {
@@ -982,9 +1029,13 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 })?;
             let app = load()?;
             let dev = app.device()?;
+            let held = hold_daemon(&app, hold_name(&device::channel_name(idx as u64)));
             dev.set_channel(idx)?;
             let now = dev.index()?;
-            let v = json!({"schema": "pixoo-channel/v1", "channel": device::channel_name(now), "index": now});
+            let mut v = json!({"schema": "pixoo-channel/v1", "channel": device::channel_name(now), "index": now});
+            if let Some(h) = held {
+                v["daemon_held"] = json!(h);
+            }
             emit(json_mode, &v, |v| {
                 println!("{}", v["channel"].as_str().unwrap_or(""))
             });
@@ -993,14 +1044,75 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Clock { id } => {
             let app = load()?;
             let dev = app.device()?;
+            let held = hold_daemon(&app, "clock");
             dev.set_channel(0)?;
             if let Some(id) = id {
                 dev.set_clock(*id)?;
             }
             let (_, clock) = dev.clock_info()?;
-            let v = json!({"schema": "pixoo-clock/v1", "clock_id": clock});
+            let mut v = json!({"schema": "pixoo-clock/v1", "clock_id": clock});
+            if let Some(h) = held {
+                v["daemon_held"] = json!(h);
+            }
             emit(json_mode, &v, |v| println!("clock face {}", v["clock_id"]));
             Ok(())
+        }
+        Command::Visualizer { style } => tool_cmd(
+            load()?,
+            &tools::ToolRequest::Visualizer(*style),
+            json_mode,
+            |v| match v["state"]["style"].as_u64() {
+                Some(n) => println!("visualizer style {n}"),
+                None => println!("visualizer (the panel did not report its style)"),
+            },
+        ),
+        Command::Timer { action } => {
+            let req = tools::ToolRequest::Timer(match action {
+                Some(TimerCmd::Start { duration }) => {
+                    Some(tools::TimerAction::Start(tools::parse_duration(duration)?))
+                }
+                Some(TimerCmd::Stop) => Some(tools::TimerAction::Stop),
+                None => None,
+            });
+            tool_cmd(load()?, &req, json_mode, |v| {
+                let t = &v["state"];
+                println!(
+                    "{}:{:02} {}",
+                    t["minutes"],
+                    t["seconds"].as_u64().unwrap_or(0),
+                    if t["running"] == true {
+                        "running"
+                    } else {
+                        "stopped"
+                    }
+                )
+            })
+        }
+        Command::Stopwatch { action } => {
+            let req = tools::ToolRequest::Stopwatch(action.as_deref().map(|a| match a {
+                "start" => tools::StopwatchAction::Start,
+                "stop" => tools::StopwatchAction::Stop,
+                _ => tools::StopwatchAction::Reset,
+            }));
+            tool_cmd(load()?, &req, json_mode, |v| {
+                println!("{}", v["state"].as_str().unwrap_or(""))
+            })
+        }
+        Command::Scoreboard { red, blue, reset } => {
+            let req = tools::ToolRequest::Scoreboard {
+                red: *red,
+                blue: *blue,
+                reset: *reset,
+            };
+            tool_cmd(load()?, &req, json_mode, |v| {
+                println!("red {}, blue {}", v["state"]["red"], v["state"]["blue"])
+            })
+        }
+        Command::Noise { state } => {
+            let req = tools::ToolRequest::NoiseMeter(state.as_deref().map(|s| s == "on"));
+            tool_cmd(load()?, &req, json_mode, |v| {
+                println!("noise meter {}", v["state"].as_str().unwrap_or(""))
+            })
         }
         Command::Rotate { degrees } => {
             let app = load()?;
@@ -1136,10 +1248,23 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "scene",
                     "notify",
                     "overlay",
+                    "publish",
+                    "unpublish",
                     "brightness",
                     "screen",
                     "channel",
                     "clock",
+                    "visualizer",
+                    "timer",
+                    "stopwatch",
+                    "scoreboard",
+                    "noise",
+                    "rotate",
+                    "mirror",
+                    "sync-time",
+                    "time-format",
+                    "buzz",
+                    "reboot",
                     "ambient",
                     "feed",
                     "music",
@@ -1188,6 +1313,109 @@ fn live_loop(app: &App, what: &What, quiet: bool) -> Result<(), CliError> {
     }
 }
 
+/// The name a channel goes by in `/hold`, which takes letters and dashes.
+fn hold_name(channel: &str) -> &str {
+    if channel.chars().all(|c| c.is_ascii_lowercase()) {
+        channel
+    } else {
+        "channel"
+    }
+}
+
+/// Before the panel shows one of its own screens (a clock face, the
+/// visualizer, a tool), tell a running daemon to stop drawing over it, and
+/// wait until it has: an upload it was making stops at its next frame.
+/// Returns `None` when no daemon runs, else whether it stopped in time.
+pub fn hold_daemon(app: &App, screen: &str) -> Option<bool> {
+    daemon::status(app)?;
+    if let Err(e) = daemon::post(app, "/hold", &json!({"screen": screen})) {
+        eprintln!("the daemon may draw over the {screen}: {}", e.message());
+        return Some(false);
+    }
+    let want = format!("panel:{screen}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        if daemon::status(app).is_some_and(|s| s["showing"] == want.as_str()) {
+            return Some(true);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    eprintln!("the daemon did not stop drawing within 10 s; it may draw over the {screen}");
+    Some(false)
+}
+
+/// Run one of the panel's tools, holding a running daemon first when the
+/// tool comes on screen. Returns its state and whether the daemon was held.
+pub fn run_tool(app: &App, req: &tools::ToolRequest) -> Result<(Value, Option<bool>), CliError> {
+    use tools::{TimerAction, ToolRequest};
+    let dev = app.device()?;
+    let held = req
+        .shows()
+        .then(|| hold_daemon(app, req.screen()))
+        .flatten();
+    let state = match req {
+        ToolRequest::Timer(action) => {
+            match action {
+                Some(TimerAction::Start(secs)) => dev.set_timer(*secs, true)?,
+                Some(TimerAction::Stop) => {
+                    let t = dev.timer()?;
+                    let left = u32::try_from(t.minutes * 60 + t.seconds).unwrap_or(0);
+                    dev.set_timer(left.min(tools::TIMER_MAX_SECS), false)?;
+                }
+                None => {}
+            }
+            json!(dev.timer()?)
+        }
+        ToolRequest::Stopwatch(action) => {
+            if let Some(a) = action {
+                dev.set_stopwatch(*a)?;
+            }
+            json!(dev.stopwatch()?)
+        }
+        ToolRequest::Scoreboard { red, blue, reset } => {
+            if *reset {
+                dev.set_scores(0, 0)?;
+            } else if red.is_some() || blue.is_some() {
+                // A side not named keeps its score.
+                let now = dev.scores()?;
+                let keep = |n: u64| u16::try_from(n).unwrap_or(0).min(tools::SCORE_MAX);
+                dev.set_scores(red.unwrap_or(keep(now.red)), blue.unwrap_or(keep(now.blue)))?;
+            }
+            json!(dev.scores()?)
+        }
+        ToolRequest::NoiseMeter(on) => {
+            if let Some(on) = on {
+                dev.set_noise_meter(*on)?;
+            }
+            json!(if dev.noise_meter()? { "on" } else { "off" })
+        }
+        ToolRequest::Visualizer(style) => {
+            dev.set_channel(2)?;
+            if let Some(s) = style {
+                dev.set_visualizer_style(*s)?;
+            }
+            let now = dev.visualizer_style()?;
+            json!({"style": now, "built_in": now.map(|n| n < u64::from(tools::BUILT_IN_VISUALIZERS))})
+        }
+    };
+    Ok((state, held))
+}
+
+fn tool_cmd(
+    app: App,
+    req: &tools::ToolRequest,
+    json_mode: bool,
+    human: impl Fn(&Value),
+) -> Result<(), CliError> {
+    let (state, held) = run_tool(&app, req)?;
+    let mut v = json!({"schema": format!("pixoo-{}/v1", req.screen()), "state": state});
+    if let Some(h) = held {
+        v["daemon_held"] = json!(h);
+    }
+    emit(json_mode, &v, human);
+    Ok(())
+}
+
 pub fn status(app: &App) -> Result<Value, CliError> {
     let host = app.host()?;
     let st = crate::state::load(app);
@@ -1204,6 +1432,10 @@ pub fn status(app: &App) -> Result<Value, CliError> {
                 v["brightness"] = json!(b);
                 v["clock_id"] = json!(c);
             }
+            if let Ok(on) = dev.screen_on() {
+                v["screen_on"] = json!(on);
+            }
+            v["tools"] = dev.tool_states();
         }
         Err(e) => {
             v["reachable"] = json!(false);
@@ -1388,6 +1620,29 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
                 json_mode,
                 &json!({"schema": "pixoo-ambient/v1", "ambient": null, "via": via}),
                 |_| {},
+            );
+            Ok(())
+        }
+        AmbientCmd::Resume => {
+            let via = if daemon::status(&app).is_some() {
+                daemon::post(&app, "/resume", &json!({}))?;
+                "daemon"
+            } else {
+                let what = crate::state::load(&app).ambient.ok_or_else(|| {
+                    CliError::NotFound("no ambient scene is set".into())
+                        .with_remedy("set one with `pixoo ambient set <scene>`")
+                })?;
+                app.show(&what)?;
+                "shown"
+            };
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-ambient/v1", "resumed": true, "via": via}),
+                |v| {
+                    if v["via"] == "shown" {
+                        eprintln!("shown once: without the daemon a live clock in it does not advance (`pixoo daemon install`)");
+                    }
+                },
             );
             Ok(())
         }

@@ -1,0 +1,10 @@
+{
+  "Command": "Channel/GetOnOffScreen",
+  "DeviceId": 100000001,
+  "PacketFlag": 1,
+  "DeviceType": "Divoom",
+  "ReturnCode": 0,
+  "ReturnMessage": "",
+  "WifiSingal": 0,
+  "OnOff": 1
+}

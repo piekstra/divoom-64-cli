@@ -128,6 +128,33 @@ fn top_level_help_lists_the_standard_surface() {
 }
 
 #[test]
+fn info_lists_every_command_that_does_something() {
+    let v = json_of(&pixoo().args(["info", "--json"]).assert().success());
+    let caps: Vec<&str> = v["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let out = pixoo().arg("--help").assert().success();
+    let help = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    // The standard commands every family CLI has are described by `info` itself.
+    let standard = [
+        "config",
+        "auth",
+        "self-update",
+        "completions",
+        "info",
+        "help",
+    ];
+    for cmd in subcommands(&help) {
+        if !standard.contains(&cmd.as_str()) {
+            assert!(caps.contains(&cmd.as_str()), "info does not list `{cmd}`");
+        }
+    }
+}
+
+#[test]
 fn info_describes_the_cli() {
     let v = json_of(&pixoo().args(["info", "--json"]).assert().success());
     assert_eq!(v["schema"], "cli-info/v1");
@@ -206,6 +233,9 @@ fn bad_arguments_fail_before_any_device_contact() {
         (vec!["scene", "template", "nope"], 4),
         (vec!["show", "{\"layers\":[{\"type\":\"wat\"}]}"], 2),
         (vec!["show", "@fireplace", "--set", "fire=1,2"], 2),
+        (vec!["timer", "start", "0"], 2),
+        (vec!["timer", "start", "61m"], 2),
+        (vec!["timer", "start", "soon"], 2),
     ] {
         let out = pixoo_in(&dir)
             .args(&args)
@@ -221,6 +251,17 @@ fn bad_arguments_fail_before_any_device_contact() {
 fn clap_rejects_out_of_range_choices() {
     pixoo().args(["rotate", "45"]).assert().code(2);
     pixoo().args(["screen", "maybe"]).assert().code(2);
+    pixoo().args(["noise", "loud"]).assert().code(2);
+    pixoo().args(["stopwatch", "lap"]).assert().code(2);
+    pixoo()
+        .args(["scoreboard", "--red", "1000"])
+        .assert()
+        .code(2);
+    pixoo()
+        .args(["scoreboard", "--reset", "--blue", "1"])
+        .assert()
+        .code(2);
+    pixoo().args(["visualizer", "256"]).assert().code(2);
     pixoo().args(["time-format", "13"]).assert().code(2);
     pixoo()
         .args(["music", "now", "--player", "nope"])

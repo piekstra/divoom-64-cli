@@ -6,6 +6,7 @@
 //! (current) or `error_code: 0` (older). See docs/device-api.md.
 
 pub mod discover;
+pub mod tools;
 pub mod transport;
 
 use std::time::Duration;
@@ -343,21 +344,36 @@ fn align_code(a: Align) -> u32 {
 }
 
 /// An answer whose code is not 0 is an upstream error.
+/// The panel's `ReturnMessage`, with code 1, for a command it has no handler
+/// for, whatever its fields.
+const UNKNOWN_COMMAND: &str = "Only accept JSON parameters";
+
 fn check_reply(cmd: &str, v: Value) -> Result<Value, CliError> {
     let code = v
         .get("ReturnCode")
         .or_else(|| v.get("error_code"))
         .and_then(Value::as_i64);
+    let message = v
+        .get("ReturnMessage")
+        .and_then(Value::as_str)
+        .filter(|m| !m.is_empty());
     match code {
         Some(0) => Ok(v),
-        Some(n) => Err(CliError::Upstream(format!(
-            "the panel refused {cmd} (code {n}{})",
-            v.get("ReturnMessage")
-                .and_then(Value::as_str)
-                .filter(|m| !m.is_empty())
-                .map(|m| format!(": {m}"))
-                .unwrap_or_default()
-        ))),
+        Some(n) => {
+            let e = CliError::Upstream(format!(
+                "the panel refused {cmd} (code {n}{})",
+                message.map(|m| format!(": {m}")).unwrap_or_default()
+            ));
+            // The panel answers every command it has no handler for this way.
+            Err(if n == 1 && message == Some(UNKNOWN_COMMAND) {
+                e.with_remedy(format!(
+                    "this panel does not take {cmd} on the local network: the name is wrong, or the Divoom app sends it \
+                     through Divoom's cloud (docs/device-api.md lists both kinds)"
+                ))
+            } else {
+                e
+            })
+        }
         None => Err(CliError::Upstream(format!(
             "the panel's answer to {cmd} has no result code: {v}"
         ))),
@@ -400,6 +416,18 @@ mod tests {
         assert!(check_reply("x", json!({"error_code": 0})).is_ok());
         let e = check_reply("x", json!({"ReturnCode": 1, "ReturnMessage": "bad"})).unwrap_err();
         assert!(e.message().contains("code 1: bad"), "{}", e.message());
+        assert!(e.remedy().is_none());
+        let e = check_reply(
+            "Alarm/Get",
+            json!({"ReturnCode": 1, "ReturnMessage": UNKNOWN_COMMAND}),
+        )
+        .unwrap_err();
+        assert!(
+            e.remedy()
+                .is_some_and(|r| r.contains("Alarm/Get on the local network")),
+            "{:?}",
+            e.remedy()
+        );
         assert!(check_reply("x", json!({"hello": 1})).is_err());
     }
 
