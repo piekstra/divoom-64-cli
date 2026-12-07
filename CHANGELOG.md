@@ -14,5 +14,7 @@ First release.
 - The daemon: ambient scene, notifications that interrupt uploads, command,
   URL and music feeds, a localhost webhook; launchd and systemd install.
 - `mcp`: six tools for Claude and other MCP clients.
+- `auth status` reports `giphy_key` as `env`, `keychain`, `none`, or
+  `unavailable` (with `giphy_key_error`) when the keychain cannot be read.
 - Discovery through Divoom's LAN lookup; a curl fallback for macOS Local
   Network privacy.

@@ -291,7 +291,11 @@ fn auth_status_needs_no_credential() {
     );
     assert_eq!(v["schema"], "auth-status/v1");
     assert_eq!(v["required"], false);
-    assert_eq!(v["giphy_key"], "none");
+    // "unavailable" where the machine has no keychain service (Linux CI).
+    assert!(
+        v["giphy_key"] == "none" || v["giphy_key"] == "unavailable",
+        "{v}"
+    );
 }
 
 #[test]
