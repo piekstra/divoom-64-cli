@@ -48,12 +48,45 @@ pub enum Event {
     Hold {
         screen: String,
     },
-    /// End a hold: draw what the daemon would be showing.
-    Resume,
+    /// End a hold (only the named one, given a screen) and draw what the
+    /// daemon would be showing.
+    Resume {
+        screen: Option<String>,
+    },
 }
 
 /// The longest screen name `/hold` takes.
 const HOLD_NAME_MAX: usize = 32;
+
+fn valid_screen(screen: &str) -> bool {
+    !screen.is_empty()
+        && screen.len() <= HOLD_NAME_MAX
+        && screen
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// The HTTP status for a refused request: 404 for an endpoint this daemon
+/// does not have, so a newer command line can tell it is talking to an
+/// older daemon.
+fn refusal_status(e: &CliError) -> u16 {
+    if matches!(e, CliError::NotFound(_)) {
+        404
+    } else {
+        400
+    }
+}
+
+/// Whether a refusal means the daemon is older than this command line: a
+/// 404, or the 400 with "no endpoint" that daemons before `refusal_status`
+/// sent.
+fn from_older_daemon(status: u16, body: &Value) -> bool {
+    status == 404
+        || (status == 400
+            && body["error"]
+                .as_str()
+                .is_some_and(|e| e.starts_with("no endpoint")))
+}
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct Status {
@@ -170,7 +203,7 @@ pub fn post(app: &App, path: &str, body: &Value) -> Result<Value, CliError> {
         })?;
     let status = r.status();
     let v: Value = r.json().unwrap_or(Value::Null);
-    if status == reqwest::StatusCode::NOT_FOUND {
+    if from_older_daemon(status.as_u16(), &v) {
         return Err(CliError::Upstream(format!(
             "the running daemon does not take {path}: it is older than this pixoo"
         ))
@@ -475,10 +508,19 @@ impl Daemon {
                     self.show_current();
                 }
             }
-            Event::Resume => {
-                // Only a hold ends here: with none, what is on screen stays.
-                if self.held.take().is_some() && self.notification_until.is_none() {
-                    self.show_current();
+            Event::Resume { screen } => {
+                // Only a hold ends here, and given a screen only that one: a
+                // command that failed does not end another command's hold.
+                let ends = match (&self.held, &screen) {
+                    (Some(held), Some(s)) => held == s,
+                    (held, None) => held.is_some(),
+                    (None, Some(_)) => false,
+                };
+                if ends {
+                    self.held = None;
+                    if self.notification_until.is_none() {
+                        self.show_current();
+                    }
                 }
             }
             Event::Hold { screen } => {
@@ -757,7 +799,7 @@ fn serve(
                 let _ = tx.send(ev);
                 respond(req, 202, json!({"accepted": true}));
             }
-            Err(e) => respond(req, 400, json!({"error": e.message()})),
+            Err(e) => respond(req, refusal_status(&e), json!({"error": e.message()})),
         }
     }
 }
@@ -782,7 +824,9 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
         }
         "/clear" => Event::Clear,
         "/redraw" => Event::RedrawText,
-        "/resume" => Event::Resume,
+        "/resume" => Event::Resume {
+            screen: v["screen"].as_str().map(str::to_string),
+        },
         "/hold" => Event::Hold {
             screen: v["screen"].as_str().unwrap_or_default().to_string(),
         },
@@ -794,17 +838,17 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
     };
     match &ev {
         Event::Notify(n) => n.validate()?,
-        Event::Hold { screen } => {
-            let ok = !screen.is_empty()
-                && screen.len() <= HOLD_NAME_MAX
-                && screen
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-            if !ok {
-                return Err(CliError::Usage(format!(
-                    "/hold takes {{\"screen\": name}}, 1-{HOLD_NAME_MAX} lower-case letters, digits or dashes"
-                )));
-            }
+        Event::Hold { screen } if !valid_screen(screen) => {
+            return Err(CliError::Usage(format!(
+                "/hold takes {{\"screen\": name}}, 1-{HOLD_NAME_MAX} lower-case letters, digits or dashes"
+            )));
+        }
+        Event::Resume {
+            screen: Some(screen),
+        } if !valid_screen(screen) => {
+            return Err(CliError::Usage(
+                "/resume takes no body, or {\"screen\": name} as /hold does".into(),
+            ));
         }
         Event::Show { what } | Event::Ambient { what: Some(what) } => {
             if let What::Scene { scene, .. } = what {
@@ -996,15 +1040,48 @@ mod tests {
         d.handle(Event::Hold {
             screen: "stopwatch".into(),
         });
-        d.handle(Event::Resume);
+        d.handle(Event::Resume { screen: None });
         assert!(d.may_draw());
 
-        // With no hold, `/resume` leaves the screen alone: a command whose
-        // hold was never taken hands back nothing.
+        // A named `/resume` ends only that hold: a command that failed does
+        // not end another command's.
+        d.handle(Event::Hold {
+            screen: "timer".into(),
+        });
+        d.handle(Event::Resume {
+            screen: Some("clock".into()),
+        });
+        assert!(!d.may_draw());
+        d.handle(Event::Resume {
+            screen: Some("timer".into()),
+        });
+        assert!(d.may_draw());
+
+        // With no hold, `/resume` leaves the screen alone.
         state.lock().unwrap().showing = "ambient".into();
-        d.handle(Event::Resume);
+        d.handle(Event::Resume { screen: None });
         assert_eq!(showing(), "ambient");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_older_daemon_is_recognised_by_its_refusal() {
+        let unknown = parse_event("/hold-everything", json!({})).unwrap_err();
+        assert_eq!(refusal_status(&unknown), 404);
+        let bad = parse_event("/hold", json!({"screen": ""})).unwrap_err();
+        assert_eq!(refusal_status(&bad), 400);
+
+        assert!(from_older_daemon(404, &json!({})));
+        // What daemons before `refusal_status` answered.
+        assert!(from_older_daemon(
+            400,
+            &json!({"error": "no endpoint /hold — /notify, /show, /ambient, /clear, /redraw, /status"})
+        ));
+        assert!(!from_older_daemon(
+            400,
+            &json!({"error": "body is not JSON"})
+        ));
+        assert!(!from_older_daemon(401, &json!({})));
     }
 
     #[test]
@@ -1030,8 +1107,13 @@ mod tests {
         assert!(parse_event("/show", json!({"kind": "scene", "scene": {"frames": 99}})).is_err());
         assert!(matches!(
             parse_event("/resume", json!({})).unwrap(),
-            Event::Resume
+            Event::Resume { screen: None }
         ));
+        assert!(matches!(
+            parse_event("/resume", json!({"screen": "timer"})).unwrap(),
+            Event::Resume { screen: Some(s) } if s == "timer"
+        ));
+        assert!(parse_event("/resume", json!({"screen": "Timer"})).is_err());
         for name in ["timer", "channel-5"] {
             match parse_event("/hold", json!({"screen": name})).unwrap() {
                 Event::Hold { screen } => assert_eq!(screen, name),

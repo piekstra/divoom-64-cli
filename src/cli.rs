@@ -1323,11 +1323,22 @@ fn live_loop(app: &App, what: &What, quiet: bool) -> Result<(), CliError> {
     }
 }
 
+/// What became of asking a running daemon to hold off the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hold {
+    /// The daemon stopped drawing.
+    Taken,
+    /// The daemon took the request but did not report stopping in time.
+    Unconfirmed,
+    /// The daemon refused the request: nothing is held.
+    Refused,
+}
+
 /// Before the panel shows one of its own screens (a clock face, the
 /// visualizer, a tool), tell a running daemon to stop drawing over it, and
 /// wait until it has: an upload it was making stops at its next frame.
-/// Returns `None` when no daemon runs, else whether it stopped in time.
-pub fn hold_daemon(app: &App, screen: &str) -> Option<bool> {
+/// Returns `None` when no daemon runs.
+pub fn hold_daemon(app: &App, screen: &str) -> Option<Hold> {
     daemon::status(app)?;
     if let Err(e) = daemon::post(app, "/hold", &json!({"screen": screen})) {
         let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
@@ -1335,36 +1346,37 @@ pub fn hold_daemon(app: &App, screen: &str) -> Option<bool> {
             "the daemon may draw over the {screen}: {}{remedy}",
             e.message()
         );
-        return Some(false);
+        return Some(Hold::Refused);
     }
     let want = format!("panel:{screen}");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while std::time::Instant::now() < deadline {
         if daemon::status(app).is_some_and(|s| s["showing"] == want.as_str()) {
-            return Some(true);
+            return Some(Hold::Taken);
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
     eprintln!("the daemon did not stop drawing within 10 s; it may draw over the {screen}");
-    Some(false)
+    Some(Hold::Unconfirmed)
 }
 
 /// Run `send` with a running daemon held off `screen` (when given), so it
 /// does not draw over what `send` puts on the panel. If `send` fails, the
-/// daemon is handed the panel back rather than left holding off a screen
-/// that never appeared. Returns `send`'s value and whether the daemon was
-/// held (`None` when none runs or no screen was given).
+/// hold it took is ended rather than left over a screen that never
+/// appeared. Returns `send`'s value and whether the daemon was held (`None`
+/// when none runs or no screen was given).
 pub fn with_hold<T>(
     app: &App,
     screen: Option<&str>,
     send: impl FnOnce() -> Result<T, CliError>,
 ) -> Result<(T, Option<bool>), CliError> {
-    let held = screen.and_then(|s| hold_daemon(app, s));
+    let hold = screen.and_then(|s| hold_daemon(app, s).map(|h| (s, h)));
     match send() {
-        Ok(v) => Ok((v, held)),
+        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
         Err(e) => {
-            if held.is_some() {
-                if let Err(r) = daemon::post(app, "/resume", &json!({})) {
+            if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
+                // Named, so only this command's hold ends.
+                if let Err(r) = daemon::post(app, "/resume", &json!({"screen": s})) {
                     eprintln!(
                         "the daemon is still holding off the panel ({}); `pixoo ambient resume` hands it back",
                         r.message()

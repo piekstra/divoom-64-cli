@@ -164,12 +164,12 @@ sent over them replaces them. `pixoo clock`, `channel`, `visualizer`,
 `timer start`, `noise on`, and any `stopwatch` or `scoreboard` change
 therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
 daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
-refuses the command, they post `/resume`, which ends a hold and draws what
-the daemon was showing. A notification still interrupts, and puts back the
+refuses the command, they post `/resume` with the same screen, which ends
+that hold and draws what the daemon was showing. A notification still interrupts, and puts back the
 ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
 shown, hands the panel back to the daemon. A daemon older than the command
-line answers 404 to `/hold`; `pixoo daemon install` restarts it on the new
-build.
+line refuses `/hold`, and the warning says to restart it on the new build
+(`pixoo daemon install`).
 Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
 require a bearer token.
 
@@ -183,7 +183,7 @@ GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
 The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
 image file, touches nothing), `pixoo_show`, `pixoo_notify`, `pixoo_settings`
 (also runs the timer, stopwatch, scoreboard, noise meter and visualizer, through
-its `tool` argument: `timer 5m`, `scores 3-2`, `visualizer 4`) and
+its `tool` argument: `timer 5m`, `scoreboard 3-2`, `visualizer 4`) and
 `pixoo_automate` (ambient scene, feeds, starting the daemon, `resume_ambient`). The scene
 guide is sent as server instructions, so the model designs with the same
 rules as `pixoo scene guide`.
