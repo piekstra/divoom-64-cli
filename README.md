@@ -204,6 +204,17 @@ Follow its "home modules" steps with port `8764` and the secret
 `pixoo_preview` are served. `pixoo_preview` writes its picture on this
 computer, so a web client gets its path and description, not the picture.
 
+Add the Worker's URL, ending in `/mcp`, in claude.ai under Settings →
+Connectors; the Claude mobile apps then have it too. ChatGPT's developer
+mode takes the same URL; OpenAI may limit custom tools that change things
+to its business plans. The Gemini app accepts a custom MCP server URL;
+whether its sign-in works with the connector is not yet tested.
+
+A running server keeps the code it started with: after `pixoo self-update`
+or a reinstall, restart it (`launchctl kickstart -k
+gui/$(id -u)/com.piekstra.pixoo-mcp-http` under the connector's launchd
+agent). [SECURITY.md](SECURITY.md) says how to revoke access.
+
 ## Commands
 
 | Command | What it does |

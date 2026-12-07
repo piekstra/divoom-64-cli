@@ -314,6 +314,24 @@ fn auth_status_and_logout_report_no_divoom_account() {
         let v = json_of(&out);
         assert_eq!(v["signed_out"], false);
         assert_eq!(v["credential_removed"], false);
+        assert!(v["mcp_token_removed"].is_null(), "{v}");
+    }
+    // --forget also tries the web server's token, and says what a server
+    // still running on $PIXOO_MCP_TOKEN would keep accepting.
+    let out = pixoo()
+        .args(["auth", "logout", "--forget", "--json"])
+        .assert();
+    if out.get_output().status.success() {
+        let v = json_of(&out);
+        assert_eq!(v["mcp_token_removed"], false, "{v}");
+        let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+        assert!(err.contains("PIXOO_MCP_TOKEN"), "{err}");
+    }
+    let quiet = pixoo()
+        .args(["auth", "logout", "--forget", "--quiet"])
+        .assert();
+    if quiet.get_output().status.success() {
+        assert!(quiet.get_output().stderr.is_empty());
     }
 }
 

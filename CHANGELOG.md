@@ -34,7 +34,10 @@ First release.
   writing it at the same moment lost one side's change.
 - The daemon: ambient scene, notifications that interrupt uploads, command,
   URL and music feeds, a localhost webhook; launchd and systemd install.
-- `mcp`: six tools for Claude and other MCP clients.
+- `mcp`: six tools for Claude and other MCP clients; `mcp --http` serves
+  them to claude.ai and the phone apps through the family's connector.
+  `auth logout --forget` deletes its token and says what a running
+  server still accepts.
 - `auth status` reports `giphy_key` as `env`, `keychain`, `none`, or
   `unavailable` (with `giphy_key_error`) when the keychain cannot be read.
 - Discovery through Divoom's LAN lookup; a curl fallback for macOS Local

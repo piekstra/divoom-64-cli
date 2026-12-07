@@ -578,7 +578,8 @@ pub enum AuthCmd {
     SetCredential(SetCredentialArgs),
     /// Sign out of Divoom (forgets the session here; Divoom has no sign-out
     /// call, so the token lapses on its own schedule); with --forget, also
-    /// delete the stored GIPHY key.
+    /// delete the stored GIPHY key and the bearer token of `pixoo mcp --http`.
+    /// A server already running keeps the token it started with.
     Logout(LogoutArgs),
 }
 
@@ -1948,17 +1949,56 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             Ok(())
         }
         AuthCmd::Logout(a) => {
-            // Both deletions run; the first failure is reported after.
+            // Every deletion runs; failures are reported after the rest.
             let session = store.delete(crate::gallery::SESSION_ACCOUNT);
             let giphy = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {
                 Ok(false)
             };
+            // Nothing records whether `mcp --new-token` ran, so --forget always tries.
+            let token = a
+                .forget
+                .then(|| store.delete(pk_cli_mcp::HTTP_TOKEN_ACCOUNT));
+            // Owed whenever the token's delete answered, even if another step
+            // failed: a rerun finds no item and could not say it again.
+            let forget_note = match &token {
+                Some(Ok(removed)) => Some(pk_cli_mcp::forget_note(BIN, *removed)),
+                _ => None,
+            };
+            let note = || {
+                if let Some(n) = forget_note.as_ref().filter(|_| !cli.common.quiet) {
+                    eprintln!("{n}");
+                }
+            };
+            let failed: Vec<String> = [
+                ("the Divoom session", session.as_ref().err()),
+                ("the GIPHY key", giphy.as_ref().err()),
+                (
+                    "the connector token of `pixoo mcp --http`",
+                    token.as_ref().and_then(|t| t.as_ref().err()),
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(what, e)| e.map(|e| format!("{what} ({})", e.message())))
+            .collect();
+            if !failed.is_empty() {
+                note();
+                return Err(CliError::Keychain(format!(
+                    "could not remove {}, if stored; the rest was removed",
+                    failed.join("; ")
+                )));
+            }
             let (signed_out, removed) = (session?, giphy?);
+            let token_removed = token.map(|t| t.unwrap_or(false));
             emit(
                 cli.common.json,
-                &json!({"schema": "auth-logout/v1", "signed_out": signed_out, "credential_removed": removed}),
+                &json!({
+                    "schema": "auth-logout/v1",
+                    "signed_out": signed_out,
+                    "credential_removed": removed,
+                    "mcp_token_removed": token_removed,
+                }),
                 |_| {
                     eprintln!(
                         "{}",
@@ -1974,10 +2014,14 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                             if removed { "deleted" } else { "was not stored" }
                         );
                     } else {
-                        eprintln!("`--forget` also deletes the stored GIPHY key");
+                        eprintln!(
+                            "`--forget` also deletes the stored GIPHY key and the token of \
+                             `pixoo mcp --http`"
+                        );
                     }
                 },
             );
+            note();
             Ok(())
         }
     }
