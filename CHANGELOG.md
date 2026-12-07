@@ -12,7 +12,8 @@ First release.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.
 - `export`: a 64×64 global-palette GIF89a to import in the Divoom app.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
-  the fireplace has a reindeer running along the mantel, string lights and
+  the fireplace has an evergreen runner with berries and pinecones along
+  the mantel, string lights and
   baubles across the top, and a quiet panel-drawn date.
 - `notify`, `overlay`, and the panel settings commands.
 - The daemon: ambient scene, notifications that interrupt uploads, command,

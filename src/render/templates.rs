@@ -94,12 +94,73 @@ fn bauble(x: i32, drop: i32, color: &str) -> [Value; 2] {
     ]
 }
 
-/// A reindeer that runs across the mantel once per loop.
-fn reindeer(y: i32) -> Value {
-    json!({"type": "sprite", "x": -10, "y": y, "to": [66, y],
-        "rows": ["......a.a", ".......a.", "bbbbbbbbr", ".bbbbbb..", ".b....b..", "b.b..b.b."],
-        "poses": [["......a.a", ".......a.", "bbbbbbbbr", ".bbbbbb..", "..b..b...", "..b..b..."]],
-        "legend": {"a": "#D8C8A8", "b": "#9A6A40", "r": "#FF3B30"}})
+/// An evergreen runner lying along the mantel top: berries and pinecones,
+/// its ends draping over the shelf. Still, so the eye rests on the fire.
+fn mantel_runner() -> Value {
+    const W: usize = 64;
+    let mut g = vec![vec!['.'; W]; 11]; // y 23..=33
+                                        // A fixed scatter, so the runner looks the same every frame and run.
+    let n = |x: usize, y: usize| (x * 7 + y * 13 + (x * y) % 5) % 9;
+    let leaf = |x: usize, y: usize| match n(x, y) {
+        0 | 4 => 'l',
+        1 | 5 | 7 => 'd',
+        _ => 'g',
+    };
+    for x in 2..62 {
+        for (r, row) in g.iter_mut().enumerate().take(5).skip(2) {
+            row[x] = leaf(x, r);
+        }
+        // Tufts above the band, kept clear of the date.
+        let under_date = (19..45).contains(&x);
+        if !under_date && n(x, 1) % 3 != 1 {
+            g[1][x] = leaf(x, 1);
+        }
+        if !under_date && !(12..=51).contains(&x) && n(x, 0) % 4 == 0 {
+            g[0][x] = leaf(x, 0);
+        }
+        if n(x, 5) % 4 == 0 {
+            g[5][x] = 'd';
+        }
+    }
+    // Ends spill over the shelf edges and hang down its sides.
+    for (r, row) in g.iter_mut().enumerate().skip(2) {
+        let w: usize = if r < 6 {
+            4
+        } else {
+            4 - (r - 5).div_ceil(2).min(3)
+        };
+        for i in 0..w {
+            row[i] = leaf(i, r);
+            row[W - 1 - i] = leaf(W - 1 - i, r);
+        }
+    }
+    for &(x, r) in &[
+        (5, 3),
+        (14, 2),
+        (23, 3),
+        (40, 2),
+        (49, 3),
+        (58, 2),
+        (1, 8),
+        (62, 7),
+    ] {
+        g[r][x] = 'r';
+        g[r][x + 1 - (x == 62) as usize * 2] = 'r';
+        g[r + 1][x] = 'r';
+        g[r][x] = 'R';
+    }
+    for &x in &[9, 31, 53] {
+        for (dy, row) in ["pP", "Pp", ".p"].iter().enumerate() {
+            for (dx, c) in row.chars().enumerate() {
+                if c != '.' {
+                    g[2 + dy][x + dx] = c;
+                }
+            }
+        }
+    }
+    let rows: Vec<String> = g.into_iter().map(|r| r.into_iter().collect()).collect();
+    json!({"type": "sprite", "x": 0, "y": 23, "rows": rows,
+        "legend": {"d": "#1B4526", "g": "#2C6436", "l": "#4C8A46", "r": "#B3182A", "R": "#FF5A4F", "p": "#5A3620", "P": "#8A5A32"}})
 }
 
 /// String lights along the top edge and baubles in both top corners, leaving
@@ -289,7 +350,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
         stocking(7, 31, "#2E7D4F"),
         stocking(51, 31, "#F7B44A"),
         garland,
-        reindeer(22),
+        mantel_runner(),
     ]);
     layers.extend(festive_top());
     Ok(
@@ -334,5 +395,36 @@ mod tests {
         p.clear();
         p.insert("fire".to_string(), "1,2,3".to_string());
         assert!(build("fireplace", &p).is_err());
+    }
+
+    #[test]
+    fn mantel_runner_fits_the_panel_and_keeps_clear_of_the_date() {
+        let v = mantel_runner();
+        let rows: Vec<String> = serde_json::from_value(v["rows"].clone()).unwrap();
+        assert_eq!(rows.len(), 11);
+        let legend = v["legend"].as_object().unwrap();
+        for row in &rows {
+            assert_eq!(row.chars().count(), 64, "{row}");
+            for c in row.chars() {
+                assert!(
+                    c == '.' || legend.contains_key(&c.to_string()),
+                    "`{c}` in {row}"
+                );
+            }
+        }
+        for row in &rows[..2] {
+            assert!(
+                row[19..45].chars().all(|c| c == '.'),
+                "tuft under the date: {row}"
+            );
+        }
+        // Both ends drape over the shelf edges (shelf face at y 28-30 = rows 5-7).
+        for row in &rows[2..8] {
+            assert_ne!(row.as_bytes()[0], b'.');
+            assert_ne!(row.as_bytes()[63], b'.');
+        }
+        let scene =
+            crate::render::scene::Scene::parse(build("fireplace", &HashMap::new()).unwrap());
+        assert!(scene.is_ok(), "{:?}", scene.err());
     }
 }
