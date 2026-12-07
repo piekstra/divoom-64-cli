@@ -2,7 +2,7 @@
 //! Divoom publishes no API for this; docs/divoom-cloud.md records what the
 //! app (3.8.50) sends and where each detail was read.
 //!
-//! - Sign-in: `POST {API}/UserLogin` with the e-mail address and the MD5 of
+//! - Sign-in: `POST {API}/UserLogin` with the account and the MD5 of
 //!   the password. The answer's `Token` and `UserId` go in every later
 //!   request; the password is not kept.
 //! - Publishing: one multipart `POST {UPLOAD}/Cloud/GalleryUploadV3` with the
@@ -657,11 +657,9 @@ mod tests {
         let unknown = |r: Result<Published, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
         let req = json!({});
         // Nothing listens: the request never left, so it is safe to retry.
-        let closed = {
-            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            format!("http://{}", l.local_addr().unwrap())
-        };
-        let r = upload_to(&closed, vec![1], &req);
+        // Port 1 needs root to listen on, so no parallel test can take it,
+        // as one can take a port freed by a dropped listener.
+        let r = upload_to("http://127.0.0.1:1", vec![1], &req);
         assert!(
             r.is_err() && !unknown(r),
             "a refused connection is a plain failure"

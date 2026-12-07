@@ -6,7 +6,7 @@
   `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
   song playing. `pixoo auth logout --forget` removes it.
-- **A Divoom session**, after `pixoo auth login`: the e-mail address, the
+- **A Divoom session**, after `pixoo auth login`: the account you sign in with, the
   account's user id and its session token, in the keychain item
   `divoom-session`. The password is never stored; it is read without echo
   and only its hash is sent. `pixoo auth logout` removes the session here.
@@ -24,7 +24,7 @@
 - `pixoo discover` asks `app.divoom-gz.com` which panels share your public
   IP address (Divoom's own lookup).
 - GIPHY searches (artist and title), only with a key configured.
-- `pixoo auth login` sends the e-mail address and the MD5 of the password to
+- `pixoo auth login` sends the account you sign in with and the MD5 of the password to
   `appin.divoom-gz.com` over HTTPS. That hash is what Divoom checks, so
   whoever holds it can sign in as you: it is never written down here.
 - `pixoo publish` sends the drawing, its title, description and tags, and

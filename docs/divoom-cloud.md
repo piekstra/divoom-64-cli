@@ -40,7 +40,7 @@ The app sends no request signature, timestamp, nonce or version header:
 | Field | Value |
 | --- | --- |
 | `Command` | `UserLogin` |
-| `Email` | the account's e-mail address |
+| `Email` | what the owner types in the app's account field: an e-mail address, a phone number or an account name, sent unchanged (`LoginFragment`, `LoginServer`) |
 | `Password` | lowercase hex MD5 of the password, each UTF-16 unit cut to its low byte first (the MD5 of the UTF-8 bytes for an ASCII password) |
 | `TimeZone` | the UTC offset in hours, such as `+1` |
 | `CountryISOCode`, `Language` | the phone's region and language |
@@ -48,7 +48,7 @@ The app sends no request signature, timestamp, nonce or version header:
 
 The answer's `ReturnCode` 0 means signed in. `Token` and `UserId` (both
 integers) then go in every request's JSON. `pixoo auth login` keeps those
-two and the e-mail address in the keychain (`piekstra.pixoo`, item
+two and the account in the keychain (`piekstra.pixoo`, item
 `divoom-session`), never the password. The app defines a `UserLogout`
 command but never calls it, so `pixoo auth logout` only forgets the
 session here; the token lapses on Divoom's schedule.

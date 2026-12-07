@@ -72,4 +72,7 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   Publish only when the owner asks for that drawing; check it with
   `publish --dry-run` and `preview` first. The MCP tools do not publish.
 - `auth login` takes the owner's Divoom password. Never ask for it in a
-  conversation or pass it on argv; the owner runs it and types it.
+  conversation or pass it on argv. The owner types it, or it is piped on
+  stdin straight from a password manager (`op read … | pixoo auth login
+  --account … --stdin`). `--account` takes what the app's account field
+  does: an e-mail address, phone number or account name.

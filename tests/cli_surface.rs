@@ -350,7 +350,7 @@ fn auth_status_and_logout_report_no_divoom_account() {
 #[test]
 fn auth_login_checks_its_input_before_the_network() {
     pixoo()
-        .args(["auth", "login", "--email", "not-an-address", "--stdin"])
+        .args(["auth", "login", "--account", " ", "--stdin"])
         .write_stdin("pw\n")
         .assert()
         .code(2);
