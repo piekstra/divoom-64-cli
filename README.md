@@ -157,8 +157,20 @@ curl -s localhost:7464/notify -H 'Content-Type: application/json' \
 
 Endpoints: `POST /notify`, `/show` (`{"what": …, "drawn": true}` records
 something already on the panel without sending it again), `/ambient`,
-`/clear`, `/redraw` (send
-the panel-drawn text again), `/hold` and `/resume` (below); `GET /status`.
+`/clear`, `/redraw` (send the panel-drawn text again), `/hold` and `/resume`
+(below); `GET /status`.
+
+`GET /status` says what is on the panel in `showing`:
+
+| `showing` | On the panel |
+| --- | --- |
+| `ambient` | The ambient scene |
+| `feed:<name>` | A feed's latest picture |
+| `webhook` | Something posted to `/show` |
+| `shown` | What `pixoo show`, `text` or `pixoo_show` sent |
+| `notification` | A notification card |
+| `panel:<screen>` | Held off under `/hold`: one of the panel's own screens (`panel:clock`, `panel:timer`), or `panel:picture`, a picture from stdin or a `data:` URI that the daemon cannot draw again |
+| `nothing` | Nothing yet |
 
 The panel's own screens (a clock face, the visualizer, the timer,
 stopwatch, scoreboard and noise meter) are drawn by the panel, and a picture
@@ -167,8 +179,8 @@ sent over them replaces them. `pixoo clock`, `channel`, `visualizer`,
 therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
 daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
 refuses the command, they post `/resume` with the same screen, which ends
-that hold and draws what the daemon was showing. A notification still interrupts, and puts back the
-ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
+that hold and draws what the daemon was showing. A notification still
+interrupts, and puts back the ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
 shown, hands the panel back to the daemon. A daemon older than the command
 line refuses `/hold`, and the warning says to restart it on the new build
 (`pixoo daemon install`).
@@ -180,6 +192,7 @@ minute redraw, comes back after a notification, and gives way to a feed
 update or the next thing shown. A picture read from stdin or a `data:` URI,
 which the daemon cannot read again, keeps the hold instead: it stays up
 until the next show, `ambient resume` or a notification.
+
 Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
 require a bearer token.
 
