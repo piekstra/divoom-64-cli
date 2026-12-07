@@ -565,7 +565,9 @@ pub enum AuthCmd {
     /// The Divoom account signed in for `publish`, and whether a GIPHY key
     /// is available (auth-status/v1). The panel itself needs no sign-in.
     ///
-    /// `divoom_account` is the signed-in e-mail address or null.
+    /// `divoom_account` is the signed-in e-mail address, or null; when the
+    /// keychain or the stored session cannot be read it is null and
+    /// `divoom_account_error` says why.
     /// `giphy_key` is `env`, `keychain`, `none`, or `unavailable` when the
     /// keychain could not be read (no keychain service, access denied); then
     /// `giphy_key_error` says why. Nothing needs the key, so that is not a failure.

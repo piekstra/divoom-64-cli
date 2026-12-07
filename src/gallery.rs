@@ -334,9 +334,15 @@ fn login_outcome(email: &str, v: &Value) -> Result<Session, CliError> {
         } else {
             msg.to_string()
         };
+        // Divoom names a wrong password; a bare code may be the region instead.
+        let hint = if msg.is_empty() {
+            ". An account registered in mainland China is served by other hosts: set \
+             PIXOO_DIVOOM_API and PIXOO_DIVOOM_UPLOAD"
+        } else {
+            ""
+        };
         return Err(CliError::Auth(format!(
-            "Divoom refused the sign-in: {why}. Check the address and password; an account \
-             registered in mainland China is served by other hosts (PIXOO_DIVOOM_API)"
+            "Divoom refused the sign-in: {why}{hint}"
         )));
     }
     match (v["Token"].as_i64(), v["UserId"].as_i64()) {
@@ -402,6 +408,10 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
 
 /// Publish `file` (from [`encode`]) with its request JSON (from [`upload_request`]).
 pub fn upload(file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
+    upload_to(&host("PIXOO_DIVOOM_UPLOAD", UPLOAD)?, file, request)
+}
+
+fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
     let part = reqwest::blocking::multipart::Part::bytes(file)
         .file_name("pixelFile")
         .mime_str("multipart/form-data")
@@ -409,7 +419,6 @@ pub fn upload(file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
     let form = reqwest::blocking::multipart::Form::new()
         .part("pixelFile", part)
         .text("json", request.to_string());
-    let upload = host("PIXOO_DIVOOM_UPLOAD", UPLOAD)?;
     let what = "publishing to the Divoom gallery";
     // Once the request may have reached the server, a failure says nothing
     // about whether the drawing was stored; saying "failed" would invite a
@@ -613,17 +622,64 @@ mod tests {
         assert_eq!((s.token, s.user_id), (100000002, 100000001));
         assert_eq!(s.email, "someone@example.com");
         let refused = login_outcome("a@example.com", &json!({"ReturnCode": 1}));
-        assert!(matches!(refused, Err(CliError::Auth(m)) if m.contains("ReturnCode 1")));
+        assert!(matches!(&refused, Err(CliError::Auth(m))
+            if m.contains("ReturnCode 1") && m.contains("PIXOO_DIVOOM_UPLOAD")));
         let named = login_outcome(
             "a@example.com",
             &json!({"ReturnCode": 2, "ReturnMessage": "wrong password"}),
         );
-        assert!(matches!(named, Err(CliError::Auth(m)) if m.contains("wrong password")));
+        assert!(matches!(&named, Err(CliError::Auth(m))
+            if m.contains("wrong password") && !m.contains("China")));
         assert!(matches!(
             login_outcome("a@example.com", &json!({"ReturnCode": 0, "UserId": 1})),
             Err(CliError::Upstream(_))
         ));
         assert!(login_outcome("a@example.com", &json!({})).is_err());
+    }
+
+    /// A one-request server on 127.0.0.1 answering `status` and `body`.
+    fn answer_once(status: u16, body: &'static str) -> String {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = format!("http://{}", server.server_addr().to_ip().unwrap());
+        std::thread::spawn(move || {
+            if let Ok(mut req) = server.recv() {
+                let mut sink = Vec::new();
+                let _ = std::io::Read::read_to_end(req.as_reader(), &mut sink);
+                let _ =
+                    req.respond(tiny_http::Response::from_string(body).with_status_code(status));
+            }
+        });
+        addr
+    }
+
+    #[test]
+    fn an_upload_that_may_have_landed_says_its_outcome_is_unknown() {
+        let unknown = |r: Result<Published, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
+        let req = json!({});
+        // Nothing listens: the request never left, so it is safe to retry.
+        let closed = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            format!("http://{}", l.local_addr().unwrap())
+        };
+        let r = upload_to(&closed, vec![1], &req);
+        assert!(
+            r.is_err() && !unknown(r),
+            "a refused connection is a plain failure"
+        );
+        // The server took it and then failed, or answered nonsense.
+        assert!(unknown(upload_to(&answer_once(500, "{}"), vec![1], &req)));
+        assert!(unknown(upload_to(
+            &answer_once(200, "<html>"),
+            vec![1],
+            &req
+        )));
+        // A clear answer is reported as such.
+        let ok = upload_to(
+            &answer_once(200, r#"{"ReturnCode":0,"GalleryId":5}"#),
+            vec![1],
+            &req,
+        );
+        assert_eq!(ok.unwrap().gallery_id, Some(5));
     }
 
     #[test]
