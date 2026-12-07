@@ -99,7 +99,10 @@ start your own from.
 the shape the Divoom app imports. AirDrop it (or otherwise copy it) to your
 phone's photos, import it in the app, and share it from there. The
 panel-drawn clock and date are left out, since in a shared GIF they would
-stand still; `--with-panel-text` burns them in as they read now.
+stand still; `--with-panel-text` burns them in as they read now. The file
+is written whole or not at all, and never over its own source. `--json`
+reports `path`, `frames`, `delay_ms` and `colors` under the same names as
+`preview`, plus `bytes`.
 
 ## Live: the daemon
 

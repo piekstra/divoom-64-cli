@@ -82,17 +82,39 @@ pub fn write_gif(anim: &Animation, path: &Path) -> Result<Exported, CliError> {
         std::fs::create_dir_all(dir)
             .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
     }
-    let io = |e: std::io::Error| CliError::Other(format!("writing {}: {e}", path.display()));
+    // Encode beside the target and rename over it only when complete, so a
+    // failure never leaves a truncated GIF where a good one was.
+    let tmp = path.with_extension("gif.part");
+    let result = encode(&tmp, &flat, &frames, anim.delay_ms)
+        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| io_err(path, e)));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result?;
+    let bytes = std::fs::metadata(path).map_err(|e| io_err(path, e))?.len();
+    Ok(Exported {
+        path: path.display().to_string(),
+        frames: frames.len(),
+        delay_ms: anim.delay_ms,
+        colors: palette.len(),
+        bytes,
+    })
+}
+
+fn io_err(path: &Path, e: std::io::Error) -> CliError {
+    CliError::Other(format!("writing {}: {e}", path.display()))
+}
+
+fn encode(path: &Path, flat: &[u8], frames: &[Vec<u8>], delay_ms: u32) -> Result<(), CliError> {
     let enc_err = |e: gif::EncodingError| CliError::Other(format!("encoding GIF: {e}"));
     {
-        let file = File::create(path).map_err(io)?;
+        let file = File::create(path).map_err(|e| io_err(path, e))?;
         let side = SIZE as u16;
-        let mut enc =
-            gif::Encoder::new(BufWriter::new(file), side, side, &flat).map_err(enc_err)?;
+        let mut enc = gif::Encoder::new(BufWriter::new(file), side, side, flat).map_err(enc_err)?;
         enc.set_repeat(gif::Repeat::Infinite).map_err(enc_err)?;
         // GIF delays are in hundredths of a second.
-        let delay = (anim.delay_ms.div_ceil(10)).clamp(2, u16::MAX as u32) as u16;
-        for f in &frames {
+        let delay = (delay_ms.div_ceil(10)).clamp(2, u16::MAX as u32) as u16;
+        for f in frames {
             let frame = gif::Frame {
                 width: side,
                 height: side,
@@ -102,15 +124,14 @@ pub fn write_gif(anim: &Animation, path: &Path) -> Result<Exported, CliError> {
             };
             enc.write_frame(&frame).map_err(enc_err)?;
         }
+        enc.into_inner()
+            .map_err(enc_err)?
+            .into_inner()
+            .map_err(|e| io_err(path, e.into_error()))?
+            .sync_all()
+            .map_err(|e| io_err(path, e))?;
     }
-    let bytes = std::fs::metadata(path).map_err(io)?.len();
-    Ok(Exported {
-        path: path.display().to_string(),
-        frames: frames.len(),
-        delay_ms: anim.delay_ms,
-        colors: palette.len(),
-        bytes,
-    })
+    Ok(())
 }
 
 #[cfg(test)]

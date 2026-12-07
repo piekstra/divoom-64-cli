@@ -263,9 +263,9 @@ pub struct TextArgs {
 pub struct ExportArgs {
     #[command(flatten)]
     pub source: SourceArgs,
-    /// The GIF to write.
+    /// The GIF to write. Default: a temp file.
     #[arg(short, long)]
-    pub output: PathBuf,
+    pub output: Option<PathBuf>,
     /// Burn the panel-drawn text (clock, date) into the picture as it reads
     /// now. Off by default: in a shared GIF a clock would stand still.
     #[arg(long)]
@@ -656,41 +656,56 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Export(a) => {
-            let app = load()?;
-            let what = what_from(&a.source, &app)?;
-            if a.output
+            let out_path = a
+                .output
+                .clone()
+                .unwrap_or_else(|| default_out_path("export", "gif"));
+            let is_gif = out_path
                 .extension()
                 .and_then(|e| e.to_str())
-                .map(|e| e.to_ascii_lowercase())
-                .as_deref()
-                != Some("gif")
-            {
+                .is_some_and(|e| e.eq_ignore_ascii_case("gif"));
+            if !is_gif {
                 return Err(CliError::Usage("export writes a .gif".into()));
             }
+            let same_file = |src: &str| {
+                let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(&out_path))
+                else {
+                    return false;
+                };
+                a == b
+            };
+            if same_file(&a.source.src) {
+                return Err(CliError::Usage(
+                    "the output is the source file; choose another -o".into(),
+                ));
+            }
+            let app = load()?;
+            let what = what_from(&a.source, &app)?;
             let p = app.prepare(&what)?;
             let anim = if a.with_panel_text {
                 p.preview_anim()
             } else {
                 p.anim.clone()
             };
-            let out = crate::render::export::write_gif(&anim, &a.output)?;
+            let out = crate::render::export::write_gif(&anim, &out_path)?;
             let mut v = serde_json::to_value(&out).expect("export");
             v["schema"] = json!("pixoo-export/v1");
+            v["live"] = json!(p.live);
             v["panel_text_left_out"] = json!(!a.with_panel_text && !p.device_text.is_empty());
             emit(json_mode, &v, |v| {
-                println!(
-                    "wrote {} — {} frame(s), {} colours, {} bytes",
-                    v["path"].as_str().unwrap_or(""),
-                    v["frames"],
-                    v["colors"],
-                    v["bytes"]
-                );
-                if v["panel_text_left_out"] == true {
-                    println!("the panel-drawn clock/date is left out; --with-panel-text burns it in as it reads now");
+                println!("{}", v["path"].as_str().unwrap_or(""));
+                if !cli.common.quiet {
+                    eprintln!(
+                        "{} frame(s) at {} ms, {} colours, {} bytes",
+                        v["frames"], v["delay_ms"], v["colors"], v["bytes"]
+                    );
+                    if v["panel_text_left_out"] == true {
+                        eprintln!("the panel-drawn clock and date are left out; --with-panel-text burns them in as they read now");
+                    }
+                    eprintln!(
+                        "to share: put it in your phone's photos, then import it in the Divoom app"
+                    );
                 }
-                println!(
-                    "to share: put it in your phone's photos, then import it in the Divoom app"
-                );
             });
             Ok(())
         }
@@ -986,8 +1001,12 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
 }
 
 fn default_preview_path(ext: &str) -> PathBuf {
+    default_out_path("preview", ext)
+}
+
+fn default_out_path(kind: &str, ext: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "pixoo-preview-{}.{ext}",
+        "pixoo-{kind}-{}.{ext}",
         jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
     ))
 }

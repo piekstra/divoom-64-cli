@@ -388,12 +388,43 @@ fn export_writes_a_gif_and_refuses_other_formats() {
     assert_eq!(v["schema"], "pixoo-export/v1");
     assert!(v["colors"].as_u64().unwrap() <= 256);
     assert_eq!(v["panel_text_left_out"], true);
+    assert!(v["live"].is_boolean());
     assert_eq!(&std::fs::read(&out).unwrap()[..6], b"GIF89a");
+    assert!(!dir.join("hearth.gif.part").exists());
+
+    // Text mode: only the path on stdout; the advice goes to stderr, and -q drops it.
+    let text = pixoo_in(&dir)
+        .args(["export", "@fireplace", "-o"])
+        .arg(&out)
+        .assert()
+        .success();
+    let o = text.get_output();
+    assert_eq!(
+        String::from_utf8_lossy(&o.stdout).trim(),
+        out.display().to_string()
+    );
+    assert!(String::from_utf8_lossy(&o.stderr).contains("Divoom app"));
+    let quiet = pixoo_in(&dir)
+        .args(["export", "@fireplace", "-q", "-o"])
+        .arg(&out)
+        .assert()
+        .success();
+    assert!(quiet.get_output().stderr.is_empty());
+
     pixoo_in(&dir)
         .args(["export", "@clock", "-o"])
         .arg(dir.join("x.png"))
         .assert()
         .code(2);
+    // Never written over its own source.
+    pixoo_in(&dir)
+        .arg("export")
+        .arg(&out)
+        .arg("-o")
+        .arg(&out)
+        .assert()
+        .code(2);
+    assert_eq!(&std::fs::read(&out).unwrap()[..6], b"GIF89a");
 }
 
 #[test]
