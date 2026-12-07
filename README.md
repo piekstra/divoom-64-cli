@@ -87,9 +87,9 @@ prints the JSON Schema.
 
 `device_text` items (clock, date, weekday, temperature, weather, fixed text)
 are drawn by the panel and stay current with no computer running. The clock
-follows the panel's hour format: `pixoo time-format 24` (or `12`). The
-panel drops the text it draws when that setting changes, so `time-format`
-sends it again. Previews draw the clock in 24-hour time.
+follows the panel's hour format: `pixoo time-format 24` (or `12`). On
+current firmware the panel drops the text it draws when that setting
+changes, so `time-format` sends it again. Previews draw the clock in 24-hour time.
 
 Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 `now-playing-gif`, `notification`, `status`. `pixoo scene templates` lists

@@ -24,8 +24,8 @@ First release.
   ambient scene with `music_layers` resets that build's ambient scene.
 - `notify`, `overlay`, and the panel settings commands, including
   `time-format 12|24` (and `hours` in the `pixoo_settings` tool), which
-  sends the panel-drawn clock and date again, since the panel drops them
-  when the hour format changes. The daemon takes `POST /redraw` for that.
+  sends the panel-drawn clock and date again, since current firmware
+  drops them when the hour format changes. The daemon takes `POST /redraw` for that.
 - The command line and the daemon update `state.json` under a lock;
   writing it at the same moment lost one side's change.
 - The daemon: ambient scene, notifications that interrupt uploads, command,

@@ -1638,17 +1638,26 @@ pub(crate) fn redraw_panel_text(app: &App, dev: &device::Device) -> &'static str
             Err(_) => "failed",
         };
     }
-    let Some(what @ What::Scene { .. }) = crate::state::load(app).shown else {
-        return "none";
-    };
-    match app.prepare(&what) {
-        Ok(p) if p.device_text.is_empty() => "none",
-        Ok(p) => match dev.send_items(&p.device_text) {
+    match shown_panel_text(app, crate::state::load(app).shown) {
+        Ok(None) => "none",
+        Ok(Some(items)) => match dev.send_items(&items) {
             Ok(()) => "resent",
             Err(_) => "failed",
         },
         Err(_) => "failed",
     }
+}
+
+/// The panel-drawn text of `shown` when it is a scene that has some.
+fn shown_panel_text(
+    app: &App,
+    shown: Option<What>,
+) -> Result<Option<Vec<crate::render::scene::DeviceText>>, CliError> {
+    let Some(what @ What::Scene { .. }) = shown else {
+        return Ok(None);
+    };
+    let p = app.prepare(&what)?;
+    Ok(Some(p.device_text).filter(|t| !t.is_empty()))
 }
 
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
@@ -1726,6 +1735,41 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_text_sent_again_comes_from_the_last_scene_shown() {
+        let dir = std::env::temp_dir().join(format!("pixoo-resend-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let scene = |json: &str| What::Scene {
+            scene: crate::render::scene::Scene::parse(serde_json::from_str(json).unwrap()).unwrap(),
+            base_dir: dir.display().to_string(),
+            vars: Default::default(),
+        };
+
+        assert!(shown_panel_text(&app, None).unwrap().is_none());
+        let card = What::Text {
+            text: "hi".into(),
+            color: None,
+            background: None,
+            font: None,
+            scale: None,
+        };
+        assert!(shown_panel_text(&app, Some(card)).unwrap().is_none());
+        assert!(shown_panel_text(&app, Some(scene(r#"{"layers": []}"#)))
+            .unwrap()
+            .is_none());
+        let clock = scene(r#"{"layers": [], "device_text": [{"kind": "clock", "x": 0, "y": 6}]}"#);
+        assert_eq!(
+            shown_panel_text(&app, Some(clock)).unwrap().unwrap().len(),
+            1
+        );
+        let broken = scene(r#"{"layers": [{"type": "image", "src": "missing.png"}]}"#);
+        assert!(shown_panel_text(&app, Some(broken)).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn giphy_key_state_covers_every_source() {

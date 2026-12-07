@@ -218,6 +218,11 @@ pub struct SettingsOut {
     /// The hour format just set; the panel does not report it otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hours: Option<u8>,
+    /// With `hours`: whether the panel-drawn clock and date, which the panel
+    /// drops on that change, were sent again (`daemon`, `resent`, `none`), or
+    /// `failed`, when the scene must be shown again to bring them back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub panel_text: Option<&'static str>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -407,7 +412,7 @@ impl Toolset for PixooTools {
                 SETTINGS,
                 "Change panel settings",
                 "Sets brightness, screen on/off, channel, clock face or 12/24-hour time, then reads them back. Use it to dim, brighten, \
-                 turn off or show the clock. Returns brightness, channel, clock_id, screen_on, hours.",
+                 turn off or show the clock. Returns brightness, channel, clock_id, screen_on, hours, panel_text.",
                 false,
             )
             .idempotent(true)
@@ -555,9 +560,10 @@ impl Toolset for PixooTools {
                 if let Some(on) = a.screen_on {
                     dev.screen(on)?;
                 }
+                let mut panel_text = None;
                 if let Some(h) = a.hours {
                     dev.set_hour_format(h == 24)?;
-                    crate::cli::redraw_panel_text(&app, &dev);
+                    panel_text = Some(crate::cli::redraw_panel_text(&app, &dev));
                 }
                 if let Some(id) = a.clock_id {
                     dev.set_channel(0)?;
@@ -573,6 +579,7 @@ impl Toolset for PixooTools {
                     clock_id: clock,
                     screen_on: a.screen_on,
                     hours: a.hours,
+                    panel_text,
                 })
             }
             AUTOMATE => {
