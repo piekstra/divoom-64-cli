@@ -687,6 +687,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "clap_complete",
+ "gif",
  "image",
  "jiff 0.2.46",
  "pk-cli-auth",

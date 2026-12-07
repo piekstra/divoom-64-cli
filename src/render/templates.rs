@@ -94,6 +94,14 @@ fn bauble(x: i32, drop: i32, color: &str) -> [Value; 2] {
     ]
 }
 
+/// A reindeer that runs across the mantel once per loop.
+fn reindeer(y: i32) -> Value {
+    json!({"type": "sprite", "x": -10, "y": y, "to": [66, y],
+        "rows": ["......a.a", ".......a.", "bbbbbbbbr", ".bbbbbb..", ".b....b..", "b.b..b.b."],
+        "poses": [["......a.a", ".......a.", "bbbbbbbbr", ".bbbbbb..", "..b..b...", "..b..b..."]],
+        "legend": {"a": "#D8C8A8", "b": "#9A6A40", "r": "#FF3B30"}})
+}
+
 /// String lights along the top edge and baubles in both top corners, leaving
 /// the middle for the clock.
 fn festive_top() -> Vec<Value> {
@@ -242,8 +250,8 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
     }
     // The panel draws the clock and a quiet date, so both stay current.
     let device_text = json!([
-        {"kind": "clock", "x": 0, "y": 5, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
-        {"kind": "month_day", "x": 0, "y": 19, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
+        {"kind": "clock", "x": 0, "y": 4, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
+        {"kind": "month_day", "x": 0, "y": 16, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
     ]);
     let garland = json!({"type": "effect", "effect": "lights", "from": [2, 29], "to": [61, 29], "sag": 1, "count": 10});
     let mut layers: Vec<Value> = Vec::new();
@@ -281,6 +289,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
         stocking(7, 31, "#2E7D4F"),
         stocking(51, 31, "#F7B44A"),
         garland,
+        reindeer(22),
     ]);
     layers.extend(festive_top());
     Ok(

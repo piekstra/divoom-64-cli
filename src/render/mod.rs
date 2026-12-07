@@ -3,6 +3,7 @@
 pub mod canvas;
 pub mod color;
 pub mod effects;
+pub mod export;
 pub mod font;
 pub mod media;
 pub mod pixelate;

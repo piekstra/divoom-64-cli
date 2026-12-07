@@ -125,7 +125,9 @@ showed Divoom's red "HOT" heart instead, apparently its decode-failure
 picture:
 
 - a 64×64 animated GIF from the `image` crate (local colour tables);
-- a single-frame ffmpeg GIF with a global palette.
+- a single-frame ffmpeg GIF with a global palette;
+- `pixoo export`'s 16-frame GIF89a: one global palette, no local tables,
+  delays in hundredths of a second.
 
 ## Other commands used
 

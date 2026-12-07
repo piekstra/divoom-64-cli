@@ -194,6 +194,12 @@ pub enum Layer {
         scale: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         opacity: Option<f32>,
+        /// Other drawings shown in turn, one per frame after `rows` (a walk cycle).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        poses: Vec<Vec<String>>,
+        /// Where the sprite ends up by the end of the loop, moving evenly from x,y.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<[i32; 2]>,
     },
 }
 
@@ -572,6 +578,7 @@ impl Scene {
         self.layers.iter().any(|l| match l {
             Layer::Effect { .. } => true,
             Layer::Text { scroll, .. } => scroll.unwrap_or(false),
+            Layer::Sprite { poses, to, .. } => !poses.is_empty() || to.is_some(),
             Layer::Image { src, .. } => {
                 let s = src.to_ascii_lowercase();
                 [
@@ -663,6 +670,7 @@ impl Layer {
                 legend,
                 scale,
                 opacity,
+                poses,
                 ..
             } => {
                 opacity_ok(*opacity)?;
@@ -677,7 +685,7 @@ impl Layer {
                     }
                     color::parse(v)?;
                 }
-                for row in rows {
+                for row in rows.iter().chain(poses.iter().flatten()) {
                     for ch in row.chars() {
                         if ch != '.' && ch != ' ' && !legend.contains_key(&ch.to_string()) {
                             return Err(CliError::Usage(format!(
@@ -1081,9 +1089,25 @@ fn draw_layer(
             legend,
             scale,
             opacity,
+            poses,
+            to,
         } => {
             let s = scale.unwrap_or(1).max(1) as i32;
             let op = opacity.unwrap_or(1.0);
+            let (x, y) = match to {
+                Some([tx, ty]) => {
+                    let f = t as f32 / n.max(1) as f32;
+                    (
+                        x + ((tx - x) as f32 * f).round() as i32,
+                        y + ((ty - y) as f32 * f).round() as i32,
+                    )
+                }
+                None => (*x, *y),
+            };
+            let rows = match t % (poses.len() + 1) {
+                0 => rows,
+                k => &poses[k - 1],
+            };
             for (ry, row) in rows.iter().enumerate() {
                 for (rx, ch) in row.chars().enumerate() {
                     if ch == '.' || ch == ' ' {
@@ -1163,6 +1187,22 @@ mod tests {
             "{\"a\": 1} {Not A Key}"
         );
         assert_eq!(substitute("{time12}{ampm} {", &c), "6:05PM {");
+    }
+
+    #[test]
+    fn a_sprite_moves_and_changes_pose_over_the_loop() {
+        let s = Scene::parse(
+            json!({"frames": 4, "layers": [{"type": "sprite", "x": 0, "y": 0, "to": [40, 0],
+            "rows": ["a"], "poses": [["b"]], "legend": {"a": "#ff0000", "b": "#00ff00"}}]}),
+        )
+        .unwrap();
+        let r = render(&s, &ctx()).unwrap();
+        assert_eq!(r.frames.len(), 4);
+        assert_eq!(r.frames[0].get_pixel(0, 0).0, [255, 0, 0]);
+        assert_eq!(r.frames[1].get_pixel(10, 0).0, [0, 255, 0]);
+        assert_eq!(r.frames[2].get_pixel(20, 0).0, [255, 0, 0]);
+        let bad = json!({"layers": [{"type": "sprite", "x": 0, "y": 0, "rows": ["a"], "poses": [["z"]], "legend": {"a": "#fff"}}]});
+        assert!(Scene::parse(bad).is_err());
     }
 
     #[test]

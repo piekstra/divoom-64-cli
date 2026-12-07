@@ -374,6 +374,29 @@ fn preview_writes_png_and_gif_without_a_panel() {
 }
 
 #[test]
+fn export_writes_a_gif_and_refuses_other_formats() {
+    let dir = config_dir();
+    let out = dir.join("hearth.gif");
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["export", "@fireplace", "-o"])
+            .arg(&out)
+            .arg("--json")
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-export/v1");
+    assert!(v["colors"].as_u64().unwrap() <= 256);
+    assert_eq!(v["panel_text_left_out"], true);
+    assert_eq!(&std::fs::read(&out).unwrap()[..6], b"GIF89a");
+    pixoo_in(&dir)
+        .args(["export", "@clock", "-o"])
+        .arg(dir.join("x.png"))
+        .assert()
+        .code(2);
+}
+
+#[test]
 fn feeds_are_validated_and_listed() {
     let dir = config_dir();
     pixoo_in(&dir)

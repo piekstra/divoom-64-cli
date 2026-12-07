@@ -59,6 +59,8 @@ pub enum Command {
     Text(TextArgs),
     /// Render to a PNG or GIF file without touching the panel.
     Preview(PreviewArgs),
+    /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
+    Export(ExportArgs),
     /// Design scenes: templates, validation, schema, the cheat sheet.
     #[command(subcommand)]
     Scene(SceneCmd),
@@ -255,6 +257,19 @@ pub struct TextArgs {
     /// Pixel scale 1-4.
     #[arg(long)]
     pub scale: Option<u32>,
+}
+
+#[derive(Args, Debug)]
+pub struct ExportArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// The GIF to write.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// Burn the panel-drawn text (clock, date) into the picture as it reads
+    /// now. Off by default: in a shared GIF a clock would stand still.
+    #[arg(long)]
+    pub with_panel_text: bool,
 }
 
 #[derive(Args, Debug)]
@@ -640,6 +655,45 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             });
             Ok(())
         }
+        Command::Export(a) => {
+            let app = load()?;
+            let what = what_from(&a.source, &app)?;
+            if a.output
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase())
+                .as_deref()
+                != Some("gif")
+            {
+                return Err(CliError::Usage("export writes a .gif".into()));
+            }
+            let p = app.prepare(&what)?;
+            let anim = if a.with_panel_text {
+                p.preview_anim()
+            } else {
+                p.anim.clone()
+            };
+            let out = crate::render::export::write_gif(&anim, &a.output)?;
+            let mut v = serde_json::to_value(&out).expect("export");
+            v["schema"] = json!("pixoo-export/v1");
+            v["panel_text_left_out"] = json!(!a.with_panel_text && !p.device_text.is_empty());
+            emit(json_mode, &v, |v| {
+                println!(
+                    "wrote {} — {} frame(s), {} colours, {} bytes",
+                    v["path"].as_str().unwrap_or(""),
+                    v["frames"],
+                    v["colors"],
+                    v["bytes"]
+                );
+                if v["panel_text_left_out"] == true {
+                    println!("the panel-drawn clock/date is left out; --with-panel-text burns it in as it reads now");
+                }
+                println!(
+                    "to share: put it in your phone's photos, then import it in the Divoom app"
+                );
+            });
+            Ok(())
+        }
         Command::Preview(a) => {
             let app = load()?;
             let what = what_from(&a.source, &app)?;
@@ -908,6 +962,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "show",
                     "text",
                     "preview",
+                    "export",
                     "scene",
                     "notify",
                     "overlay",
