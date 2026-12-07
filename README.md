@@ -101,7 +101,7 @@ start your own from.
 **Publish to the gallery** the way the Divoom app does, as your account:
 
 ```sh
-pixoo auth login --email you@example.com          # asks for the password; keeps only the session
+pixoo auth login --account you@example.com        # what you sign in to the app with; asks for the password; keeps only the session
 pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday --dry-run
 pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday
 ```

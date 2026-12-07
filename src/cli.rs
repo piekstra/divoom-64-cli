@@ -318,9 +318,10 @@ pub struct PublishArgs {
 
 #[derive(Args, Debug)]
 pub struct LoginArgs {
-    /// The e-mail address of your Divoom account.
-    #[arg(long)]
-    pub email: String,
+    /// What you sign in to the Divoom app with: its e-mail address, phone
+    /// number or account name. The app sends it as typed.
+    #[arg(long, visible_alias = "email")]
+    pub account: String,
     /// Where the password comes from: --stdin or --from-env VAR; otherwise
     /// it is asked for without echo. It is sent hashed, as the app does, and
     /// not stored.
@@ -1906,15 +1907,15 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             Ok(())
         }
         AuthCmd::Login(a) => {
-            let email = a.email.trim();
-            if !email.contains('@') {
-                return Err(CliError::Usage("--email must be an e-mail address".into()));
+            let account = a.account.trim();
+            if account.is_empty() {
+                return Err(CliError::Usage("--account is empty".into()));
             }
             let password = a.password.read(Some("Divoom password"))?;
             if password.expose().is_empty() {
                 return Err(CliError::Usage("the password is empty".into()));
             }
-            let session = crate::gallery::login(email, &password, &divoom_time_zone())?;
+            let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
             let raw = serde_json::to_string(&session).expect("session serializes");
             store.set(
                 crate::gallery::SESSION_ACCOUNT,
