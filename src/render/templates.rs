@@ -396,4 +396,35 @@ mod tests {
         p.insert("fire".to_string(), "1,2,3".to_string());
         assert!(build("fireplace", &p).is_err());
     }
+
+    #[test]
+    fn mantel_runner_fits_the_panel_and_keeps_clear_of_the_date() {
+        let v = mantel_runner();
+        let rows: Vec<String> = serde_json::from_value(v["rows"].clone()).unwrap();
+        assert_eq!(rows.len(), 11);
+        let legend = v["legend"].as_object().unwrap();
+        for row in &rows {
+            assert_eq!(row.chars().count(), 64, "{row}");
+            for c in row.chars() {
+                assert!(
+                    c == '.' || legend.contains_key(&c.to_string()),
+                    "`{c}` in {row}"
+                );
+            }
+        }
+        for row in &rows[..2] {
+            assert!(
+                row[19..45].chars().all(|c| c == '.'),
+                "tuft under the date: {row}"
+            );
+        }
+        // Both ends drape over the shelf edges (shelf face at y 28-30 = rows 5-7).
+        for row in &rows[2..8] {
+            assert_ne!(row.as_bytes()[0], b'.');
+            assert_ne!(row.as_bytes()[63], b'.');
+        }
+        let scene =
+            crate::render::scene::Scene::parse(build("fireplace", &HashMap::new()).unwrap());
+        assert!(scene.is_ok(), "{:?}", scene.err());
+    }
 }
