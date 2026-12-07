@@ -283,39 +283,56 @@ impl App {
         let dev = self.device()?;
         if !p.live {
             // A running daemon would cover this at its next minute redraw:
-            // hold it off while sending, then tell it what is on screen.
-            let (res, held) =
-                crate::live::daemon::with_hold(self, Some("picture"), || self.send(&dev, what, p))?;
+            // hold it off while sending, then hand it what is on the panel.
+            let (res, held) = crate::live::daemon::with_hold(self, Some(SHOWN_HOLD), || {
+                self.send(&dev, what, p)
+            })?;
             if held.is_some() {
-                if let Err(e) = crate::live::daemon::post(
-                    self,
-                    "/show",
-                    &serde_json::json!({"what": what, "drawn": true}),
-                ) {
-                    eprintln!(
-                        "the daemon may draw over this at its next redraw: {}",
-                        e.message()
-                    );
+                if let Some(warning) = crate::live::daemon::hand_shown(self, what) {
+                    eprintln!("{warning}");
                 }
             }
             return Ok(res);
         }
         let mut res = self.send(&dev, what, p)?;
-        if p.live {
-            if crate::live::daemon::hand_ambient(self, what).is_ok() {
-                res.live = Some("daemon");
-            } else {
-                res.live = Some("none");
-                res.hint = Some(
-                    "the clock is drawn at send time and will not advance; keep it current with \
-                     `pixoo ambient set <scene>` once the daemon runs (`pixoo daemon install`), \
-                     or with `pixoo show --live`"
-                        .into(),
-                );
-            }
+        if crate::live::daemon::hand_ambient(self, what).is_ok() {
+            res.live = Some("daemon");
+        } else {
+            res.live = Some("none");
+            res.hint = Some(
+                "the clock is drawn at send time and will not advance; keep it current with \
+                 `pixoo ambient set <scene>` once the daemon runs (`pixoo daemon install`), \
+                 or with `pixoo show --live`"
+                    .into(),
+            );
         }
         Ok(res)
     }
+}
+
+/// The screen name a running daemon is held off under while the command
+/// line sends a picture, card or scene.
+pub const SHOWN_HOLD: &str = "picture";
+
+/// `what` as another process (the daemon) can render it again: a local path
+/// and a scene's `base_dir` made absolute. `None` for what only this process
+/// could read: stdin, or a data URI.
+pub fn replayable(what: &What) -> Option<What> {
+    let absolute = |p: &str| {
+        let p = crate::render::media::expand(p);
+        std::path::absolute(&p)
+            .unwrap_or_else(|_| cwd().join(&p))
+            .display()
+            .to_string()
+    };
+    let mut w = what.clone();
+    match &mut w {
+        What::Media { src, .. } if src == "-" || src.starts_with("data:") => return None,
+        What::Media { src, .. } if !crate::render::media::is_url(src) => *src = absolute(src),
+        What::Scene { base_dir, .. } => *base_dir = absolute(base_dir),
+        _ => {}
+    }
+    Some(w)
 }
 
 pub fn kind_name(k: MediaKind) -> &'static str {

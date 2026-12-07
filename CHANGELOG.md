@@ -48,7 +48,9 @@ First release.
 - A picture, card or scene shown while the daemon keeps a live ambient
   scene no longer disappears at the next minute: `show` holds the daemon
   while sending, then hands it what is on the panel (`POST /show` with
-  `"drawn": true`), and a notification puts it back when it ends.
+  `"drawn": true`), and a notification puts it back when it ends. A
+  picture from stdin or a `data:` URI, which the daemon cannot read again,
+  keeps the hold instead.
 - A command the panel does not take on the local network (code 1, "Only
   accept JSON parameters") is reported as unknown or cloud-only.
 - The command line and the daemon update `state.json` under a lock;
