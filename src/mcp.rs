@@ -63,7 +63,7 @@ pub struct DisplayArgs {
     /// A built-in scene name.
     #[serde(default)]
     pub template: Option<String>,
-    /// Template parameters or scene placeholder values.
+    /// Template or scene placeholder values.
     #[serde(default)]
     pub params: Option<HashMap<String, String>>,
     /// Words on a card.
@@ -75,7 +75,7 @@ pub struct DisplayArgs {
     /// For src: frame cap, 1-60.
     #[serde(default)]
     pub max_frames: Option<usize>,
-    /// For scene/template: draw its music_layers, as while music plays.
+    /// For scene/template: draw its music_layers.
     #[serde(default)]
     pub music: Option<bool>,
 }
@@ -92,7 +92,7 @@ pub struct PreviewArgs {
     /// A built-in scene name.
     #[serde(default)]
     pub template: Option<String>,
-    /// Template parameters or scene placeholder values.
+    /// Template or scene placeholder values.
     #[serde(default)]
     pub params: Option<HashMap<String, String>>,
     /// Words on a card.
@@ -110,7 +110,7 @@ pub struct PreviewArgs {
     /// Coordinate grid (default on for png).
     #[serde(default)]
     pub grid: Option<bool>,
-    /// For scene/template: draw its music_layers, as while music plays.
+    /// For scene/template: draw its music_layers.
     #[serde(default)]
     pub music: Option<bool>,
 }
@@ -193,7 +193,7 @@ pub struct NotifyOut {
 pub struct SettingsArgs {
     /// 0-100.
     #[serde(default)]
-    pub brightness: Option<u8>,
+    pub brightness: Option<u32>,
     /// Display on or off.
     #[serde(default)]
     pub screen_on: Option<bool>,
@@ -203,9 +203,12 @@ pub struct SettingsArgs {
     /// Clock face id.
     #[serde(default)]
     pub clock_id: Option<u32>,
-    /// 12 or 24: how every clock the panel draws shows the hour.
+    /// 12- or 24-hour clocks.
     #[serde(default)]
-    pub hours: Option<u8>,
+    pub hours: Option<u32>,
+    /// timer 5m|stop, stopwatch start|stop|reset, scoreboard 3-2|reset, noise on|off, or visualizer [style: 0-11 built in].
+    #[serde(default)]
+    pub tool: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -215,20 +218,25 @@ pub struct SettingsOut {
     pub clock_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen_on: Option<bool>,
-    /// The hour format just set; the panel does not report it otherwise.
+    /// The hour format just set (the panel does not report it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hours: Option<u8>,
-    /// With `hours`: whether the panel-drawn clock and date, which the panel
-    /// drops on that change, were sent again (`daemon`, `resent`, `none`), or
-    /// `failed`, when the scene must be shown again to bring them back.
+    /// With hours: daemon, resent or none if the panel's clock text was
+    /// resent; failed if the scene must be shown again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub panel_text: Option<&'static str>,
+    /// Whether a running daemon stopped drawing over the panel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub daemon_held: Option<bool>,
+    /// After tool: its state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool: Option<Value>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AutomateArgs {
-    /// set_ambient, clear_ambient, add_feed, remove_feed or start_daemon.
+    /// set_ambient, clear_ambient, resume_ambient, add_feed, remove_feed or start_daemon.
     pub action: String,
     /// set_ambient: a scene object.
     #[serde(default)]
@@ -245,7 +253,7 @@ pub struct AutomateArgs {
     /// add_feed: command, http or music.
     #[serde(default)]
     pub kind: Option<String>,
-    /// kind command: shell command printing JSON or text.
+    /// kind command: a shell command.
     #[serde(default)]
     pub command: Option<String>,
     /// kind http: URL returning JSON.
@@ -257,7 +265,7 @@ pub struct AutomateArgs {
     /// kind music: auto, spotify or music.
     #[serde(default)]
     pub player: Option<String>,
-    /// kind music: auto, art, gif, or ambient (keeps the ambient scene and adds its music_layers while a track plays; needs an ambient scene that has music_layers, e.g. template fireplace).
+    /// kind music: auto, art, gif, or ambient (the ambient scene's music_layers while a track plays).
     #[serde(default)]
     pub mode: Option<String>,
     /// Seconds between polls.
@@ -374,16 +382,17 @@ impl Toolset for PixooTools {
             ToolDef::read(
                 STATUS,
                 "Panel status",
-                "Reports whether the panel answers, its settings, what was last shown, and the daemon. Use it first, or to say what is on \
-                 the display. Returns device, reachable, brightness, channel, clock_id, last_shown, ambient, daemon, feeds.",
+                "Reports reachability, settings, tool states, what was last shown, and the daemon. Use it first, or to say what is on \
+                 the display. Returns device, reachable, brightness, channel, clock_id, screen_on, tools, last_shown, ambient, daemon, \
+                 feeds.",
             )
             .input::<StatusArgs>()
             .output::<Value>(),
             ToolDef::read(
                 PREVIEW,
                 "Preview a design",
-                "Renders src, scene, template or text as the panel would, to an image file, without touching the panel. Use it to check \
-                 a design before pixoo_show. Returns path, format, frames, delay_ms, colors, live, kind.",
+                "Renders src, scene, template or text as the panel would, to an image file, offline. Use it to check a design before \
+                 pixoo_show. Returns path, format, frames, delay_ms, colors, live, kind.",
             )
             .open_world(true)
             .input::<PreviewArgs>()
@@ -410,19 +419,21 @@ impl Toolset for PixooTools {
             .output::<NotifyOut>(),
             ToolDef::write(
                 SETTINGS,
-                "Change panel settings",
-                "Sets brightness, screen on/off, channel, clock face or 12/24-hour time, then reads them back. Use it to dim, brighten, \
-                 turn off or show the clock. Returns brightness, channel, clock_id, screen_on, hours, panel_text.",
+                "Panel settings",
+                "Sets brightness, screen, channel, clock face or 12/24-hour time, or runs the timer, stopwatch, scoreboard, noise \
+                 meter or visualizer. Use it to dim or show a clock or tool; pixoo_status reads them. Returns brightness, channel, \
+                 clock_id, screen_on, hours, panel_text, daemon_held, tool.",
                 false,
             )
-            .idempotent(true)
+            // A repeated `timer 5m` restarts the countdown.
+            .idempotent(false)
             .input::<SettingsArgs>()
             .output::<SettingsOut>(),
             ToolDef::write(
                 AUTOMATE,
                 "Automate the panel",
-                "Configures the daemon: an ambient scene it keeps live, feeds polling a command, URL or music player, and starting it \
-                 at login. Use it for live clocks, app status, or a GIF per song. Returns action, done, daemon_running, next_step.",
+                "Configures the daemon: a live ambient scene, feeds from a command, URL or music player, and starting at login. \
+                 Use it for live clocks, app status, or a GIF per song. Returns action, done, daemon_running, next_step.",
                 false,
             )
             .input::<AutomateArgs>()
@@ -522,9 +533,15 @@ impl Toolset for PixooTools {
             SETTINGS => {
                 let deadline = SendDeadline::start(&SystemClock, SEND_DEADLINE);
                 let a: SettingsArgs = parse_args(args)?;
-                if a.brightness.is_some_and(|b| b > 100) {
-                    return Err(ToolError::usage("brightness is 0-100"));
-                }
+                let brightness = a
+                    .brightness
+                    .map(|b| {
+                        u8::try_from(b)
+                            .ok()
+                            .filter(|b| *b <= 100)
+                            .ok_or_else(|| ToolError::usage("brightness is 0-100"))
+                    })
+                    .transpose()?;
                 let channel = a
                     .channel
                     .as_deref()
@@ -538,38 +555,70 @@ impl Toolset for PixooTools {
                             })
                     })
                     .transpose()?;
-                if a.hours.is_some_and(|h| h != 12 && h != 24) {
-                    return Err(ToolError::usage("hours is 12 or 24"));
+                let hours = match a.hours {
+                    None => None,
+                    Some(12) => Some(12u8),
+                    Some(24) => Some(24u8),
+                    Some(_) => return Err(ToolError::usage("hours is 12 or 24")),
+                };
+                let tool = a
+                    .tool
+                    .as_deref()
+                    .map(crate::device::tools::ToolRequest::parse)
+                    .transpose()?;
+                // Each of these puts its own screen on the panel: one per call.
+                let screens = [
+                    a.clock_id.is_some(),
+                    channel.is_some(),
+                    tool.as_ref().is_some_and(|t| t.shows()),
+                ];
+                if screens.iter().filter(|s| **s).count() > 1 {
+                    return Err(ToolError::usage(
+                        "give one of clock_id, channel or tool at a time",
+                    ));
                 }
                 if a.brightness.is_none()
                     && a.screen_on.is_none()
                     && channel.is_none()
                     && a.clock_id.is_none()
                     && a.hours.is_none()
+                    && tool.is_none()
                 {
                     return Err(ToolError::usage(
-                        "give at least one of brightness, screen_on, channel, clock_id, hours",
+                        "give at least one of brightness, screen_on, channel, clock_id, hours, tool",
                     ));
                 }
                 let app = self.app()?;
                 let dev = app.device()?;
                 deadline.check()?;
-                if let Some(b) = a.brightness {
+                if let Some(b) = brightness {
                     dev.set_brightness(b)?;
                 }
                 if let Some(on) = a.screen_on {
                     dev.screen(on)?;
                 }
                 let mut panel_text = None;
-                if let Some(h) = a.hours {
+                if let Some(h) = hours {
                     dev.set_hour_format(h == 24)?;
                     panel_text = Some(crate::cli::redraw_panel_text(&app, &dev));
                 }
+                let mut daemon_held = None;
                 if let Some(id) = a.clock_id {
-                    dev.set_channel(0)?;
-                    dev.set_clock(id)?;
+                    daemon_held = crate::cli::with_hold(&app, Some("clock"), || {
+                        dev.set_channel(0)?;
+                        dev.set_clock(id)
+                    })?
+                    .1;
                 } else if let Some(c) = channel {
-                    dev.set_channel(c)?;
+                    let name = crate::device::channel_name(u64::from(c));
+                    daemon_held =
+                        crate::cli::with_hold(&app, Some(&name), || dev.set_channel(c))?.1;
+                }
+                let mut tool_state = None;
+                if let Some(req) = &tool {
+                    let (state, held) = crate::cli::run_tool(&app, req)?;
+                    tool_state = Some(state);
+                    daemon_held = daemon_held.or(held);
                 }
                 let (b, clock) = dev.clock_info()?;
                 let idx = dev.index()?;
@@ -578,8 +627,10 @@ impl Toolset for PixooTools {
                     channel: crate::device::channel_name(idx),
                     clock_id: clock,
                     screen_on: a.screen_on,
-                    hours: a.hours,
+                    hours,
                     panel_text,
+                    daemon_held,
+                    tool: tool_state,
                 })
             }
             AUTOMATE => {
@@ -643,6 +694,20 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
             };
             AutomateOut { action: a.action, done, daemon_running: running, next_step: start_hint() }
         }
+        "resume_ambient" => {
+            let done = if running {
+                daemon::post(app, "/clear", &json!({}))?;
+                "the daemon is drawing its scene again".to_string()
+            } else {
+                let what = crate::state::load(app).ambient.ok_or_else(|| {
+                    CliError::NotFound("no ambient scene is set".into())
+                        .with_remedy("set one with action set_ambient")
+                })?;
+                app.show(&what)?;
+                "shown once; without the daemon a live clock in it does not advance".to_string()
+            };
+            AutomateOut { action: a.action, done, daemon_running: running, next_step: start_hint() }
+        }
         "clear_ambient" => {
             // The daemon saves it itself.
             if running {
@@ -701,7 +766,7 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
                 next_step: (!up).then(|| format!("check its log: {}", r.log)),
             }
         }
-        other => return Err(CliError::Usage(format!("unknown action `{other}` — set_ambient, clear_ambient, add_feed, remove_feed, start_daemon"))),
+        other => return Err(CliError::Usage(format!("unknown action `{other}` — set_ambient, clear_ambient, resume_ambient, add_feed, remove_feed, start_daemon"))),
     };
     ToolOutput::new(&out).map_err(|e| CliError::Other(e.message().to_string()))
 }
@@ -756,5 +821,21 @@ mod tests {
             "{}",
             r.text()
         );
+        // The panel at 192.0.2.1 never answers: each of these must fail first.
+        for (args, says) in [
+            (json!({"tool": "visualizer 3", "clock_id": 1}), "one of"),
+            (json!({"tool": "timer 5m", "channel": "clock"}), "one of"),
+            (json!({"tool": "timer 2h"}), "duration"),
+            (json!({"tool": "scoreboard 1000-0"}), "0-999"),
+            (json!({"tool": "timer 99999999m"}), "59:59"),
+            (json!({"tool": "stopwatch lap"}), "start, stop or reset"),
+        ] {
+            let r = call(&tools(), SETTINGS, args.clone());
+            assert!(
+                r.is_error() && r.text().starts_with("usage:") && r.text().contains(says),
+                "{args}: {}",
+                r.text()
+            );
+        }
     }
 }

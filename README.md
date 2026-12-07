@@ -28,7 +28,7 @@ video-site links.
 
 ```sh
 pixoo discover --save              # find the panel on this network and remember it
-pixoo status                       # reachable? brightness, channel, what is showing
+pixoo status                       # reachable? settings, the panel's tools, what is showing
 
 pixoo show photo.jpg               # a picture as pixel art
 pixoo show party.gif               # a GIF, retimed to fit the panel
@@ -156,7 +156,20 @@ curl -s localhost:7464/notify -H 'Content-Type: application/json' \
 ```
 
 Endpoints: `POST /notify`, `/show`, `/ambient`, `/clear`, `/redraw` (send
-the panel-drawn text again); `GET /status`.
+the panel-drawn text again), `/hold` and `/resume` (below); `GET /status`.
+
+The panel's own screens (a clock face, the visualizer, the timer,
+stopwatch, scoreboard and noise meter) are drawn by the panel, and a picture
+sent over them replaces them. `pixoo clock`, `channel`, `visualizer`,
+`timer start`, `noise on`, and any `stopwatch` or `scoreboard` change
+therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
+daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
+refuses the command, they post `/resume` with the same screen, which ends
+that hold and draws what the daemon was showing. A notification still interrupts, and puts back the
+ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
+shown, hands the panel back to the daemon. A daemon older than the command
+line refuses `/hold`, and the warning says to restart it on the new build
+(`pixoo daemon install`).
 Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
 require a bearer token.
 
@@ -169,7 +182,9 @@ GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
 
 The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
 image file, touches nothing), `pixoo_show`, `pixoo_notify`, `pixoo_settings`
-and `pixoo_automate` (ambient scene, feeds, starting the daemon). The scene
+(also runs the timer, stopwatch, scoreboard, noise meter and visualizer, through
+its `tool` argument: `timer 5m`, `scoreboard 3-2`, `visualizer 4`) and
+`pixoo_automate` (ambient scene, feeds, starting the daemon, `resume_ambient`). The scene
 guide is sent as server instructions, so the model designs with the same
 rules as `pixoo scene guide`.
 
@@ -207,8 +222,10 @@ computer, so a web client gets its path and description, not the picture.
 Add the Worker's URL, ending in `/mcp`, in claude.ai under Settings →
 Connectors; the Claude mobile apps then have it too. ChatGPT's developer
 mode takes the same URL; OpenAI may limit custom tools that change things
-to its business plans. The Gemini app accepts a custom MCP server URL;
-whether its sign-in works with the connector is not yet tested.
+to its business plans. Gemini (Settings → Connectors → Custom) registers
+redirect addresses the connector's automatic registration does not yet
+accept; a client registered by hand in the Worker, with its id and secret
+entered under Gemini's Advanced settings, connects.
 
 A running server keeps the code it started with: after `pixoo self-update`
 or a reinstall, restart it (`launchctl kickstart -k
@@ -220,15 +237,17 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | Command | What it does |
 | --- | --- |
 | `discover [--save]` | Find panels on this network |
-| `status` | Reachability, settings, what is showing, the daemon |
+| `status` | Reachability, settings, the panel's tools, what is showing, the daemon |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
-| `brightness`, `screen`, `channel`, `clock`, `time-format 12\|24`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
-| `ambient set\|clear\|show` | The daemon's resting scene |
+| `brightness`, `screen [on\|off]`, `channel`, `clock`, `time-format 12\|24`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
+| `timer start 5m\|stop`, `stopwatch start\|stop\|reset`, `scoreboard --red N --blue N\|--reset`, `noise on\|off` | The panel's tools; with no action, each reads its state |
+| `visualizer [STYLE]` | The music visualizer: 0-11 built in, 12 and up made in the Divoom app |
+| `ambient set\|clear\|show\|resume` | The daemon's resting scene; `resume` puts it back after the panel's own screens |
 | `feed list\|add\|remove\|test` | Live data feeds |
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |

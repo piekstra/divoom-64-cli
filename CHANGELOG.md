@@ -32,6 +32,21 @@ First release.
   `time-format 12|24` (and `hours` in the `pixoo_settings` tool), which
   sends the panel-drawn clock and date again, since current firmware
   drops them when the hour format changes. The daemon takes `POST /redraw` for that.
+- The panel's own tools: `timer`, `stopwatch`, `scoreboard`, `noise`,
+  and `visualizer [STYLE]`; each reads its state with no action, and
+  `status` reports them all, with `screen_on`. `screen` with no argument
+  reads the display's state. In MCP, `pixoo_settings` runs them through
+  its `tool` argument.
+- Showing a clock face, a channel, the visualizer or a tool tells a running
+  daemon to stop drawing (`POST /hold`), so a minute's redraw or a feed no
+  longer covers it; `ambient resume` (MCP `resume_ambient`) or anything
+  shown hands the panel back. A command the panel refuses after the hold
+  ends it (`POST /resume`).
+- `screen --json` reports `screen` as the panel reads it back: `on`, `off`,
+  or `unknown` when the panel does not say; it no longer echoes the
+  argument.
+- A command the panel does not take on the local network (code 1, "Only
+  accept JSON parameters") is reported as unknown or cloud-only.
 - The command line and the daemon update `state.json` under a lock;
   writing it at the same moment lost one side's change.
 - The daemon: ambient scene, notifications that interrupt uploads, command,

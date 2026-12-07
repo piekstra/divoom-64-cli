@@ -42,6 +42,50 @@ pub enum Event {
     /// Send the panel-drawn text again: the panel drops it when some
     /// settings change (the hour format, at least).
     RedrawText,
+    /// The panel shows one of its own screens (a clock face, the
+    /// visualizer, the timer): draw nothing over it until something is shown
+    /// again, the ambient scene changes or is resumed, or a notification ends.
+    Hold {
+        screen: String,
+    },
+    /// End a hold (only the named one, given a screen) and draw what the
+    /// daemon would be showing.
+    Resume {
+        screen: Option<String>,
+    },
+}
+
+/// The longest screen name `/hold` takes.
+const HOLD_NAME_MAX: usize = 32;
+
+fn valid_screen(screen: &str) -> bool {
+    !screen.is_empty()
+        && screen.len() <= HOLD_NAME_MAX
+        && screen
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// The HTTP status for a refused request: 404 for an endpoint this daemon
+/// does not have, so a newer command line can tell it is talking to an
+/// older daemon.
+fn refusal_status(e: &CliError) -> u16 {
+    if matches!(e, CliError::NotFound(_)) {
+        404
+    } else {
+        400
+    }
+}
+
+/// Whether a refusal means the daemon is older than this command line: a
+/// 404, or the 400 with "no endpoint" that daemons before `refusal_status`
+/// sent.
+fn from_older_daemon(status: u16, body: &Value) -> bool {
+    status == 404
+        || (status == 400
+            && body["error"]
+                .as_str()
+                .is_some_and(|e| e.starts_with("no endpoint")))
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -51,7 +95,8 @@ pub struct Status {
     pub pid: u32,
     pub started_at: String,
     pub device: String,
-    /// What is on screen: "ambient", "feed:<name>", "webhook", "notification", or "nothing".
+    /// What is on screen: "ambient", "feed:<name>", "webhook", "notification",
+    /// "panel:<screen>" (one of the panel's own, under `/hold`), or "nothing".
     pub showing: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub showing_detail: Option<String>,
@@ -158,6 +203,12 @@ pub fn post(app: &App, path: &str, body: &Value) -> Result<Value, CliError> {
         })?;
     let status = r.status();
     let v: Value = r.json().unwrap_or(Value::Null);
+    if from_older_daemon(status.as_u16(), &v) {
+        return Err(CliError::Upstream(format!(
+            "the running daemon does not take {path}: it is older than this pixoo"
+        ))
+        .with_remedy("restart it so it runs this build: `pixoo daemon install`"));
+    }
     if !status.is_success() {
         return Err(CliError::Upstream(format!(
             "the daemon refused the request (HTTP {status}): {}",
@@ -226,10 +277,12 @@ struct Daemon {
     /// The panel-drawn text of what is on screen, for `RedrawText`.
     on_screen_text: Vec<crate::render::scene::DeviceText>,
     giphy: Option<Option<String>>,
-    /// A notification is waiting: stop uploading anything else.
+    /// A notification or a hold is waiting: stop uploading anything else.
     urgent: Arc<AtomicBool>,
     /// Whether the ambient scene was last drawn with its music layers.
     music_drawn: bool,
+    /// The panel's own screen the daemon leaves alone, under `/hold`.
+    held: Option<String>,
 }
 
 impl Daemon {
@@ -269,6 +322,7 @@ impl Daemon {
             giphy: None,
             urgent,
             music_drawn: false,
+            held: None,
         }
     }
 
@@ -299,8 +353,10 @@ impl Daemon {
         });
         let result = match result {
             Ok((false, ..)) => {
-                // The notification is shown next; this is redrawn when it ends.
-                log(&format!("stopped showing {label} for a notification"));
+                // A notification or a hold is handled next.
+                log(&format!(
+                    "stopped showing {label}: a notification or a hold came in"
+                ));
                 return;
             }
             Ok((true, live, frames, text)) => Ok((live, frames, text)),
@@ -369,9 +425,18 @@ impl Daemon {
         }
     }
 
+    /// Whether the daemon may draw now: no notification is up and the panel
+    /// is not showing one of its own screens.
+    fn may_draw(&self) -> bool {
+        self.notification_until.is_none() && self.held.is_none()
+    }
+
     fn notify(&mut self, n: Notification) {
         match n.what() {
             Ok(what) => {
+                // The notification covers the held screen; when it ends the
+                // daemon's own scene comes back.
+                self.held = None;
                 if n.sound.unwrap_or(false) {
                     if let Ok(d) = self.device() {
                         let _ = d.buzz(120, 80, 400);
@@ -390,6 +455,7 @@ impl Daemon {
             Event::Notify(n) => self.notify(n),
             Event::Show { what } => {
                 self.base = Some((what, "webhook".into()));
+                self.held = None;
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -416,6 +482,7 @@ impl Daemon {
                     ));
                 }
                 self.base = None;
+                self.held = None;
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -436,9 +503,38 @@ impl Daemon {
             }
             Event::Clear => {
                 self.base = None;
+                self.held = None;
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
+            }
+            Event::Resume { screen } => {
+                // Only a hold ends here, and given a screen only that one: a
+                // command that failed does not end another command's hold.
+                let ends = match (&self.held, &screen) {
+                    (Some(held), Some(s)) => held == s,
+                    (held, None) => held.is_some(),
+                    (None, Some(_)) => false,
+                };
+                if ends {
+                    self.held = None;
+                    if self.notification_until.is_none() {
+                        self.show_current();
+                    }
+                }
+            }
+            Event::Hold { screen } => {
+                log(&format!(
+                    "the panel shows its {screen}; drawing nothing over it"
+                ));
+                // An upload this interrupted has stopped; later ones may run.
+                self.urgent.store(false, Ordering::SeqCst);
+                self.held = Some(screen.clone());
+                self.on_screen_live = false;
+                self.on_screen_text.clear();
+                let mut st = self.state.lock().expect("status lock");
+                st.showing = format!("panel:{screen}");
+                st.showing_detail = None;
             }
         }
     }
@@ -500,7 +596,7 @@ impl Daemon {
                     self.runners[i].status.last_value = Some(summary.clone());
                     let label = format!("feed:{}", feed.name);
                     self.base = Some((what, label.clone()));
-                    if self.notification_until.is_none() {
+                    if self.may_draw() {
                         let what = self.base.clone().expect("set above").0;
                         self.display(&what, &label, Some(summary));
                     }
@@ -527,7 +623,7 @@ impl Daemon {
                     let mine = format!("feed:{}", feed.name);
                     if self.base.as_ref().is_some_and(|(_, l)| *l == mine) {
                         self.base = None;
-                        if self.notification_until.is_none() {
+                        if self.may_draw() {
                             self.show_current();
                         }
                     }
@@ -544,7 +640,7 @@ impl Daemon {
             }
         }
         // Redraw the ambient scene when its music layers should come or go.
-        let shows_ambient = self.base.is_none() && self.notification_until.is_none();
+        let shows_ambient = self.base.is_none() && self.may_draw();
         if shows_ambient && self.ambient_has_music() && self.music_playing() != self.music_drawn {
             self.show_current();
         }
@@ -561,7 +657,10 @@ impl Daemon {
             }
             if self.notification_until.is_some_and(|t| Instant::now() >= t) {
                 self.notification_until = None;
-                self.show_current();
+                // A hold that came in during the notification keeps the panel's screen.
+                if self.held.is_none() {
+                    self.show_current();
+                }
             }
             self.poll_feeds();
             let minute = jiff::Zoned::now().minute();
@@ -636,7 +735,8 @@ pub fn refusal(
     None
 }
 
-/// `urgent` is raised for a notification, so an upload in progress gives way to it.
+/// `urgent` is raised for a notification or a hold, so an upload in progress
+/// gives way to it.
 fn serve(
     server: tiny_http::Server,
     port: u16,
@@ -693,13 +793,13 @@ fn serve(
         };
         match parse_event(&path, v) {
             Ok(ev) => {
-                if matches!(ev, Event::Notify(_)) {
+                if matches!(ev, Event::Notify(_) | Event::Hold { .. }) {
                     urgent.store(true, Ordering::SeqCst);
                 }
                 let _ = tx.send(ev);
                 respond(req, 202, json!({"accepted": true}));
             }
-            Err(e) => respond(req, 400, json!({"error": e.message()})),
+            Err(e) => respond(req, refusal_status(&e), json!({"error": e.message()})),
         }
     }
 }
@@ -724,14 +824,32 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
         }
         "/clear" => Event::Clear,
         "/redraw" => Event::RedrawText,
+        "/resume" => Event::Resume {
+            screen: v["screen"].as_str().map(str::to_string),
+        },
+        "/hold" => Event::Hold {
+            screen: v["screen"].as_str().unwrap_or_default().to_string(),
+        },
         other => {
             return Err(CliError::NotFound(format!(
-                "no endpoint {other} — /notify, /show, /ambient, /clear, /redraw, /status"
+                "no endpoint {other} — /notify, /show, /ambient, /clear, /redraw, /hold, /resume, /status"
             )))
         }
     };
     match &ev {
         Event::Notify(n) => n.validate()?,
+        Event::Hold { screen } if !valid_screen(screen) => {
+            return Err(CliError::Usage(format!(
+                "/hold takes {{\"screen\": name}}, 1-{HOLD_NAME_MAX} lower-case letters, digits or dashes"
+            )));
+        }
+        Event::Resume {
+            screen: Some(screen),
+        } if !valid_screen(screen) => {
+            return Err(CliError::Usage(
+                "/resume takes no body, or {\"screen\": name} as /hold does".into(),
+            ));
+        }
         Event::Show { what } | Event::Ambient { what: Some(what) } => {
             if let What::Scene { scene, .. } = what {
                 scene.validate()?;
@@ -888,6 +1006,85 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_stops_drawing_until_the_daemon_is_handed_the_screen_again() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let state = Arc::new(Mutex::new(Status::default()));
+        let urgent = Arc::new(AtomicBool::new(false));
+        let mut d = Daemon::new(app, state.clone(), urgent.clone());
+        let showing = || state.lock().unwrap().showing.clone();
+        assert!(d.may_draw());
+
+        // The webhook raised `urgent` so an upload in progress gave way.
+        urgent.store(true, Ordering::SeqCst);
+        d.handle(Event::Hold {
+            screen: "timer".into(),
+        });
+        assert!(!d.may_draw());
+        assert!(!urgent.load(Ordering::SeqCst), "later uploads may run");
+        assert_eq!(showing(), "panel:timer");
+
+        // Neither the minute redraw nor a feed draws while held; clearing,
+        // or a new ambient scene, hands the screen back.
+        d.handle(Event::Clear);
+        assert!(d.may_draw());
+        assert_eq!(showing(), "nothing");
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        d.handle(Event::Ambient { what: None });
+        assert!(d.may_draw());
+        d.handle(Event::Hold {
+            screen: "stopwatch".into(),
+        });
+        d.handle(Event::Resume { screen: None });
+        assert!(d.may_draw());
+
+        // A named `/resume` ends only that hold: a command that failed does
+        // not end another command's.
+        d.handle(Event::Hold {
+            screen: "timer".into(),
+        });
+        d.handle(Event::Resume {
+            screen: Some("clock".into()),
+        });
+        assert!(!d.may_draw());
+        d.handle(Event::Resume {
+            screen: Some("timer".into()),
+        });
+        assert!(d.may_draw());
+
+        // With no hold, `/resume` leaves the screen alone.
+        state.lock().unwrap().showing = "ambient".into();
+        d.handle(Event::Resume { screen: None });
+        assert_eq!(showing(), "ambient");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_older_daemon_is_recognised_by_its_refusal() {
+        let unknown = parse_event("/hold-everything", json!({})).unwrap_err();
+        assert_eq!(refusal_status(&unknown), 404);
+        let bad = parse_event("/hold", json!({"screen": ""})).unwrap_err();
+        assert_eq!(refusal_status(&bad), 400);
+
+        assert!(from_older_daemon(404, &json!({})));
+        // What daemons before `refusal_status` answered.
+        assert!(from_older_daemon(
+            400,
+            &json!({"error": "no endpoint /hold — /notify, /show, /ambient, /clear, /redraw, /status"})
+        ));
+        assert!(!from_older_daemon(
+            400,
+            &json!({"error": "body is not JSON"})
+        ));
+        assert!(!from_older_daemon(401, &json!({})));
+    }
+
+    #[test]
     fn events_are_validated() {
         assert!(matches!(
             parse_event("/notify", json!({"text": "hi"})).unwrap(),
@@ -908,5 +1105,29 @@ mod tests {
         ));
         assert!(parse_event("/nope", json!({})).is_err());
         assert!(parse_event("/show", json!({"kind": "scene", "scene": {"frames": 99}})).is_err());
+        assert!(matches!(
+            parse_event("/resume", json!({})).unwrap(),
+            Event::Resume { screen: None }
+        ));
+        assert!(matches!(
+            parse_event("/resume", json!({"screen": "timer"})).unwrap(),
+            Event::Resume { screen: Some(s) } if s == "timer"
+        ));
+        assert!(parse_event("/resume", json!({"screen": "Timer"})).is_err());
+        for name in ["timer", "channel-5"] {
+            match parse_event("/hold", json!({"screen": name})).unwrap() {
+                Event::Hold { screen } => assert_eq!(screen, name),
+                other => panic!("{other:?}"),
+            }
+        }
+        for bad in [
+            json!({}),
+            json!({"screen": ""}),
+            json!({"screen": "Timer"}),
+            json!({"screen": "a b"}),
+            json!({"screen": "x".repeat(HOLD_NAME_MAX + 1)}),
+        ] {
+            assert!(parse_event("/hold", bad.clone()).is_err(), "{bad}");
+        }
     }
 }

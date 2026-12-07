@@ -38,8 +38,27 @@ public IP address.
 | --- | --- |
 | `Channel/GetIndex` | `SelectIndex`: 0 clock, 1 cloud, 2 visualizer, 3 custom |
 | `Channel/GetClockInfo` | `ClockId`, `Brightness` |
-| `Channel/GetAllConf` | Settings, but no brightness on this firmware |
+| `Channel/GetOnOffScreen` | `OnOff`: 1 when the display is on |
+| `Channel/GetEqPosition` | `EqPosition`: the visualizer style |
+| `Channel/GetConfig` | `RotationFlag`, `ClockTime`, `GalleryTime`, `SingleGalleyTime` (sic), `ChannelIndex`, `StartUpClockId`, `GalleryShowTimeFlag` |
+| `Tools/GetTimer` | `Minute`, `Second`, `Status` (1 counting down) |
+| `Tools/GetStopWatch` | `Status`: 1 running, 0 stopped, 2 reset |
+| `Tools/GetScoreBoard` | `RedScore`, `BlueScore` |
+| `Tools/GetNoiseStatus` | `NoiseStatus`: 1 on; 2 was read with the meter off |
 | `Device/GetTimeDialFontList` | An empty list on this firmware |
+
+### Replies that say nothing
+
+Code 1 with `"ReturnMessage": "Only accept JSON parameters"` is the answer to
+a command the panel does not know (`Foo/Bar`, `Channel/GetNoSuchThing`), not
+to a malformed body. The Divoom app's alarms (`Alarm/Get`), anniversaries
+(`Memorial/Get`), schedules (`TimePlan/GetList`) and
+`Channel/GetSubscribeGalleryTime` answer the same: the app keeps those in
+Divoom's cloud. `pixoo` says so in the error.
+
+These answer code 0 with no fields beyond the envelope: `Channel/GetAllConf`,
+`Device/GetDeviceTime`, `Device/GetWeatherInfo`, `Draw/GetHttpGifId`,
+`Channel/GetNightView`, `Channel/GetOnOff`, `Sys/GetConf`.
 
 ## Pictures and animations
 
@@ -148,6 +167,21 @@ picture:
 | `Device/SetTime24Flag` | `Mode` 1 for 24-hour, 0 for 12-hour time. `Channel/GetAllConf` does not report it |
 | `Device/PlayBuzzer` | `ActiveTimeInCycle`, `OffTimeInCycle`, `PlayTotalTime` (ms) |
 | `Device/SysReboot` | none |
+
+The panel's tools. Field names and values are from Divoom's published API
+and match what the reads above return; these have not yet been sent to this
+panel and photographed.
+
+| Command | Fields |
+| --- | --- |
+| `Tools/SetTimer` | `Minute`, `Second` (0–59 each), `Status` 1 start, 0 stop |
+| `Tools/SetStopWatch` | `Status` 1 start, 0 stop, 2 reset |
+| `Tools/SetScoreBoard` | `RedScore`, `BlueScore` (0–999) |
+| `Tools/SetNoiseStatus` | `NoiseStatus` 1 on, 0 off |
+| `Channel/SetEqPosition` | `EqPosition`: 0–11 the built-in visualizers, then the owner's own |
+
+`pixoo timer stop` reads the time left and sends it back with `Status` 0,
+since `Tools/SetTimer` always carries a time.
 
 Observed on this firmware: after `Device/SetTime24Flag` the panel dropped
 the `Draw/SendHttpItemList` text over the picture and kept the picture, so

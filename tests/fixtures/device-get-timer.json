@@ -1,0 +1,12 @@
+{
+  "Command": "Tools/GetTimer",
+  "DeviceId": 100000001,
+  "PacketFlag": 1,
+  "DeviceType": "Divoom",
+  "ReturnCode": 0,
+  "ReturnMessage": "",
+  "WifiSingal": 0,
+  "Second": 0,
+  "Minute": 1,
+  "Status": 0
+}

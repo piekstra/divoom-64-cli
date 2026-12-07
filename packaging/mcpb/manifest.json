@@ -4,7 +4,7 @@
   "display_name": "Pixoo 64 (pixoo)",
   "version": "0.1.0",
   "description": "Design pixel art, scenes and notifications for a Divoom Pixoo 64 on your network, through the open-source pixoo CLI.",
-  "long_description": "Ask Claude to turn a picture, GIF or video into pixel art for your Pixoo 64, design a scene (a cozy fireplace with a live clock, snowfall, a status board), preview it as an image before anything reaches the panel, show it, flash a notification, change brightness or rotation, or set up a background service that keeps an ambient scene, polls a command or URL for status, and follows the music you play. Six tools: pixoo_status and pixoo_preview read; pixoo_show, pixoo_notify, pixoo_settings and pixoo_automate change the panel or its setup, and Claude asks you before each call. The panel is reached on your local network only. A GIPHY key is optional and used only to find a GIF for the song playing. Unofficial; not affiliated with or endorsed by Divoom.",
+  "long_description": "Ask Claude to turn a picture, GIF or video into pixel art for your Pixoo 64, design a scene (a cozy fireplace with a live clock, snowfall, a status board), preview it as an image before anything reaches the panel, show it, flash a notification, change brightness, start the panel's timer or keep score, or set up a background service that keeps an ambient scene, polls a command or URL for status, and follows the music you play. Six tools: pixoo_status and pixoo_preview read; pixoo_show, pixoo_notify, pixoo_settings and pixoo_automate change the panel or its setup, and Claude asks you before each call. The panel is reached on your local network only. A GIPHY key is optional and used only to find a GIF for the song playing. Unofficial; not affiliated with or endorsed by Divoom.",
   "author": {
     "name": "piekstra",
     "url": "https://github.com/piekstra"
@@ -68,11 +68,11 @@
     },
     {
       "name": "pixoo_settings",
-      "description": "Brightness, screen on or off, rotation, mirroring, channel, clock face. Claude asks you first."
+      "description": "Brightness, screen on or off, channel, clock face, 12- or 24-hour time, and the panel's timer, stopwatch, scoreboard, noise meter and visualizer. Claude asks you first."
     },
     {
       "name": "pixoo_automate",
-      "description": "Set the ambient scene, add or remove a feed, start the background service. Claude asks you first."
+      "description": "Set or resume the ambient scene, add or remove a feed, start the background service. Claude asks you first."
     }
   ],
   "tools_generated": false,
