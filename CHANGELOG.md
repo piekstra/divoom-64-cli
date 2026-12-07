@@ -11,6 +11,10 @@ First release.
   `scene schema`.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.
 - `export`: a 64×64 global-palette GIF89a to import in the Divoom app.
+- `publish`: post to the Divoom app's gallery as your account, in the
+  app's own 64×64 format, after `auth login`. Asks first; `--dry-run`
+  shows what would be sent. `unpublish` removes a post. `auth status`
+  reports `divoom_account`, and `auth logout` signs out of Divoom.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and

@@ -300,6 +300,98 @@ fn auth_status_needs_no_credential() {
 }
 
 #[test]
+fn auth_status_and_logout_report_no_divoom_account() {
+    let v = json_of(
+        &pixoo()
+            .args(["auth", "status", "--json"])
+            .assert()
+            .success(),
+    );
+    assert!(v["divoom_account"].is_null(), "{v}");
+    // Linux CI has no keychain service, where deleting fails outright.
+    let out = pixoo().args(["auth", "logout", "--json"]).assert();
+    if out.get_output().status.success() {
+        let v = json_of(&out);
+        assert_eq!(v["signed_out"], false);
+        assert_eq!(v["credential_removed"], false);
+    }
+}
+
+#[test]
+fn auth_login_checks_its_input_before_the_network() {
+    pixoo()
+        .args(["auth", "login", "--email", "not-an-address", "--stdin"])
+        .write_stdin("pw\n")
+        .assert()
+        .code(2);
+    pixoo()
+        .args(["auth", "login", "--email", "someone@example.com", "--stdin"])
+        .write_stdin("")
+        .assert()
+        .code(2);
+}
+
+#[test]
+fn publish_dry_run_encodes_without_signing_in() {
+    let v = json_of(
+        &pixoo()
+            .args([
+                "publish",
+                "@snowfall",
+                "--title",
+                "Snow",
+                "--description",
+                "Quiet #snow",
+                "--category",
+                "holiday",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-publish/v1");
+    assert_eq!(v["dry_run"], true);
+    assert_eq!(v["visibility"], "public");
+    assert!(v["bytes"].as_u64().unwrap() > 6);
+    assert_eq!(v["request"]["Classify"], 17);
+    assert_eq!(v["request"]["FileTagArray"], json!(["snow"]));
+    assert!(v["request"].get("Token").is_none(), "{v}");
+}
+
+#[test]
+fn publish_refuses_bad_input_and_a_missing_sign_in() {
+    pixoo()
+        .args(["publish", "@snowfall", "--title", "  ", "--dry-run"])
+        .assert()
+        .code(2);
+    pixoo()
+        .args(["publish", "@snowfall", "--title", "x", "--category", "nope"])
+        .assert()
+        .code(2);
+    // No session in the test keychain: refused before anything is sent.
+    // Linux CI has no keychain service, which is exit 1.
+    let out = pixoo()
+        .args(["publish", "@snowfall", "--title", "x", "--force", "--json"])
+        .assert()
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
+}
+
+#[test]
+fn unpublish_needs_an_id_and_a_sign_in() {
+    pixoo().args(["unpublish", "0", "--force"]).assert().code(2);
+    pixoo().args(["unpublish", "abc"]).assert().code(2);
+    let out = pixoo()
+        .args(["unpublish", "7", "--force", "--json"])
+        .assert()
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
+}
+
+#[test]
 fn templates_and_scene_tools_work_offline() {
     let v = json_of(
         &pixoo()

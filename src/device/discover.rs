@@ -93,12 +93,15 @@ mod tests {
                 if let Some(ip) = d["DevicePrivateIP"].as_str() {
                     assert!(ip.starts_with("192.0.2."), "{}: {ip}", path.display());
                 }
-                if let Some(id) = d["DeviceId"].as_u64() {
-                    assert!(
-                        (100000001..=100000099).contains(&id),
-                        "{}: {id}",
-                        path.display()
-                    );
+                // DeviceId 0 is "no panel"; account ids are dummies too.
+                for key in ["DeviceId", "UserId", "Token"] {
+                    if let Some(id) = d[key].as_u64().filter(|id| *id != 0 || key != "DeviceId") {
+                        assert!(
+                            (100000001..=100000099).contains(&id),
+                            "{}: {key} {id}",
+                            path.display()
+                        );
+                    }
                 }
                 if let Some(mac) = d["DeviceMac"].as_str() {
                     assert!(mac.starts_with("0000000000"), "{}: {mac}", path.display());

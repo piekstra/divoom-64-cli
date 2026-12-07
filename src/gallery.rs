@@ -1,0 +1,636 @@
+//! Publishing to the Divoom app's gallery, the way the Android app does it.
+//! Divoom publishes no API for this; docs/divoom-cloud.md records what the
+//! app (3.8.50) sends and where each detail was read.
+//!
+//! - Sign-in: `POST {API}/UserLogin` with the e-mail address and the MD5 of
+//!   the password. The answer's `Token` and `UserId` go in every later
+//!   request; the password is not kept.
+//! - Publishing: one multipart `POST {UPLOAD}/Cloud/GalleryUploadV3` with the
+//!   drawing in Divoom's own format (part `pixelFile`) and the request JSON
+//!   (field `json`).
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use image::RgbImage;
+use md5::{Digest, Md5};
+use pk_cli_core::CliError;
+use pk_cli_secrets::Secret;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+pub const API: &str = "https://appin.divoom-gz.com";
+pub const UPLOAD: &str = "https://appusa.divoom-gz.com";
+/// The keychain item holding the signed-in session (`Session` as JSON).
+pub const SESSION_ACCOUNT: &str = "divoom-session";
+
+/// The app refuses more frames than this for a 64×64 animation.
+pub const MAX_FRAMES: usize = 92;
+/// The app reduces each frame to this many colours before encoding.
+pub const MAX_COLORS: usize = 255;
+/// The app's shortest frame time, in milliseconds.
+const MIN_SPEED_MS: u32 = 40;
+const SIDE: u32 = 64;
+const TILE: u32 = 16;
+
+/// Gallery categories the app offers when publishing, with its codes.
+pub const CATEGORIES: &[(&str, u8)] = &[
+    ("default", 1),
+    ("cartoon", 3),
+    ("emoji", 4),
+    ("everyday", 5),
+    ("nature", 6),
+    ("symbol", 7),
+    ("pattern", 8),
+    ("creative", 9),
+    ("photo", 12),
+    ("gadget", 15),
+    ("business", 16),
+    ("holiday", 17),
+];
+
+pub fn category_code(name: &str) -> Option<u8> {
+    CATEGORIES
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|(_, c)| *c)
+}
+
+/// Bits per palette index for `n` colours: ceil(log2 n), 0 for one colour.
+fn index_bits(n: usize) -> usize {
+    if n <= 1 {
+        0
+    } else {
+        (usize::BITS - (n - 1).leading_zeros()) as usize
+    }
+}
+
+/// A frame's pixels in the order the format stores them: 16×16 tiles left to
+/// right, then top to bottom, each tile row by row.
+fn tile_order(frame: &RgbImage) -> impl Iterator<Item = [u8; 3]> + '_ {
+    let tiles = SIDE / TILE;
+    (0..tiles).flat_map(move |ty| {
+        (0..tiles).flat_map(move |tx| {
+            (0..TILE).flat_map(move |y| {
+                (0..TILE).map(move |x| frame.get_pixel(tx * TILE + x, ty * TILE + y).0)
+            })
+        })
+    })
+}
+
+/// One frame chunk: `AA`, its length (u16 LE), 500 (u16 LE), `0C`, the
+/// colour count (u16 LE), the colours in order of first use, then 4096
+/// palette indices packed least significant bit first.
+fn encode_frame(frame: &RgbImage) -> Result<Vec<u8>, CliError> {
+    let mut palette: Vec<[u8; 3]> = Vec::new();
+    let mut index: HashMap<[u8; 3], usize> = HashMap::new();
+    let indices: Vec<usize> = tile_order(frame)
+        .map(|c| {
+            *index.entry(c).or_insert_with(|| {
+                palette.push(c);
+                palette.len() - 1
+            })
+        })
+        .collect();
+    if palette.len() > MAX_COLORS {
+        return Err(CliError::Other(format!(
+            "a frame has {} colours; the gallery format takes {MAX_COLORS}",
+            palette.len()
+        )));
+    }
+    let bits = index_bits(palette.len());
+    let packed_len = (SIDE * SIDE) as usize * bits / 8;
+    let len = 8 + 3 * palette.len() + packed_len;
+    let mut out = Vec::with_capacity(len);
+    out.push(0xAA);
+    out.extend_from_slice(&(len as u16).to_le_bytes());
+    out.extend_from_slice(&500u16.to_le_bytes());
+    out.push(0x0C);
+    out.extend_from_slice(&(palette.len() as u16).to_le_bytes());
+    for c in &palette {
+        out.extend_from_slice(c);
+    }
+    let mut packed = vec![0u8; packed_len];
+    for (k, &i) in indices.iter().enumerate() {
+        for b in 0..bits {
+            if (i >> b) & 1 == 1 {
+                let pos = k * bits + b;
+                packed[pos / 8] |= 1 << (pos % 8);
+            }
+        }
+    }
+    out.extend_from_slice(&packed);
+    debug_assert_eq!(out.len(), len);
+    Ok(out)
+}
+
+/// A 64×64 animation in Divoom's file type 26: `1A`, the frame count (u8),
+/// the frame time in ms (u16 BE), `04 04` (4×4 tiles), then each frame's
+/// length (u32 BE) and chunk.
+pub fn encode(frames: &[RgbImage], delay_ms: u32) -> Result<Vec<u8>, CliError> {
+    if frames.is_empty() {
+        return Err(CliError::Usage("nothing to publish: no frames".into()));
+    }
+    if frames.len() > MAX_FRAMES {
+        return Err(CliError::Usage(format!(
+            "{} frames; the gallery takes at most {MAX_FRAMES}",
+            frames.len()
+        )));
+    }
+    if let Some(f) = frames.iter().find(|f| f.dimensions() != (SIDE, SIDE)) {
+        return Err(CliError::Other(format!(
+            "a frame is {}×{}; the gallery takes 64×64",
+            f.width(),
+            f.height()
+        )));
+    }
+    let speed = delay_ms.clamp(MIN_SPEED_MS, u16::MAX as u32) as u16;
+    let mut out = vec![0x1A, frames.len() as u8];
+    out.extend_from_slice(&speed.to_be_bytes());
+    out.extend_from_slice(&[4, 4]);
+    for f in frames {
+        let chunk = encode_frame(f)?;
+        out.extend_from_slice(&(chunk.len() as u32).to_be_bytes());
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
+}
+
+fn md5_hex(bytes: &[u8]) -> String {
+    Md5::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The `FileMD5` the app sends: the MD5 of the frames' RGB bytes, row by
+/// row, frame after frame (not of the encoded file). The gallery refuses a
+/// second drawing with the same value.
+pub fn frames_md5(frames: &[RgbImage]) -> String {
+    let mut h = Md5::new();
+    for f in frames {
+        h.update(f.as_raw());
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The password as the app hashes it: each UTF-16 unit cut to its low byte,
+/// then MD5. The same as the MD5 of the UTF-8 bytes for an ASCII password.
+fn password_md5(password: &str) -> String {
+    let bytes: Vec<u8> = password.encode_utf16().map(|u| u as u8).collect();
+    md5_hex(&bytes)
+}
+
+/// A signed-in Divoom account. The token is what the app keeps; the
+/// password is never stored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub email: String,
+    pub user_id: i64,
+    pub token: i64,
+}
+
+/// What to publish, besides the drawing.
+#[derive(Debug, Clone)]
+pub struct Publication {
+    pub title: String,
+    pub description: String,
+    pub category: u8,
+    /// Only the owner sees it.
+    pub private: bool,
+    /// Others may not edit, save or share it.
+    pub locked: bool,
+}
+
+/// `#tag` words in the description, without the `#`, each once.
+fn hashtags(text: &str) -> Vec<String> {
+    let mut tags: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        if let Some(tag) = word.strip_prefix('#') {
+            let tag = tag.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '_');
+            if !tag.is_empty() && !tags.iter().any(|t| t == tag) {
+                tags.push(tag.to_string());
+            }
+        }
+    }
+    tags
+}
+
+/// The `json` field of the upload, as the app builds it for a 64×64
+/// animation (file type 3, size 4).
+pub fn upload_request(
+    session: Option<&Session>,
+    p: &Publication,
+    frames: usize,
+    md5: &str,
+) -> Value {
+    let version = if p.locked {
+        12
+    } else if frames > 60 {
+        9
+    } else {
+        5
+    };
+    let mut v = json!({
+        "FileName": p.title,
+        "Content": p.description,
+        "Classify": p.category,
+        "FileType": 3,
+        "FileSize": 4,
+        "Version": version,
+        "PrivateFlag": u8::from(p.private),
+        "CopyrightFlag": u8::from(p.locked),
+        "HideFlag": 0,
+        "PhotoFlag": 0,
+        "AIFlag": 0,
+        "ReviewFlag": 0,
+        "OriginalGalleryId": 0,
+        "IsAndroid": 1,
+        "DeviceId": 0,
+        "FileMD5": md5,
+    });
+    let tags = hashtags(&p.description);
+    if !tags.is_empty() {
+        v["FileTagArray"] = json!(tags);
+    }
+    if let Some(s) = session {
+        v["Token"] = json!(s.token);
+        v["UserId"] = json!(s.user_id);
+    }
+    v
+}
+
+fn client() -> Result<reqwest::blocking::Client, CliError> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(60))
+        // The token travels in the body, which a 307 or 308 would resend
+        // to wherever it points.
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| CliError::Other(format!("HTTP client: {e}")))
+}
+
+fn reply(what: &str, r: reqwest::blocking::Response) -> Result<Value, CliError> {
+    let status = r.status();
+    let text = r
+        .text()
+        .map_err(|e| CliError::Upstream(format!("{what}: reading the answer: {e}")))?;
+    if !status.is_success() {
+        return Err(CliError::Upstream(format!("{what}: HTTP {status}")));
+    }
+    serde_json::from_str(&text)
+        .map_err(|_| CliError::Upstream(format!("{what}: the answer is not JSON")))
+}
+
+fn return_code(v: &Value) -> Option<i64> {
+    v["ReturnCode"].as_i64()
+}
+
+/// Sign in. `time_zone` is the UTC offset in hours as the app sends it ("+1", "-5").
+pub fn login(email: &str, password: &Secret, time_zone: &str) -> Result<Session, CliError> {
+    let body = json!({
+        "Command": "UserLogin",
+        "Email": email,
+        "Password": password_md5(password.expose()),
+        "TimeZone": time_zone,
+        "CountryISOCode": "",
+        "Language": "en",
+        "DeviceId": 0,
+    });
+    let r = client()?
+        .post(format!("{API}/UserLogin"))
+        .json(&body)
+        .send()
+        .map_err(|e| CliError::Upstream(format!("signing in to Divoom: {e}")))?;
+    let v = reply("signing in to Divoom", r)?;
+    match return_code(&v) {
+        Some(0) => {}
+        _ => {
+            let msg = v["ReturnMessage"].as_str().unwrap_or("").trim();
+            return Err(CliError::Auth(if msg.is_empty() {
+                format!(
+                    "Divoom refused the sign-in (ReturnCode {})",
+                    v["ReturnCode"]
+                )
+            } else {
+                format!("Divoom refused the sign-in: {msg}")
+            }));
+        }
+    }
+    match (v["Token"].as_i64(), v["UserId"].as_i64()) {
+        (Some(token), Some(user_id)) => Ok(Session {
+            email: email.to_string(),
+            user_id,
+            token,
+        }),
+        _ => Err(CliError::Upstream(
+            "Divoom accepted the sign-in but sent no Token or UserId".into(),
+        )),
+    }
+}
+
+/// The gallery's answer to an upload.
+#[derive(Debug, Serialize)]
+pub struct Published {
+    /// `published`, or `in_review` when the gallery holds it for moderation.
+    pub state: &'static str,
+    pub gallery_id: Option<i64>,
+}
+
+/// What an upload's `ReturnCode` means, from the app's own table.
+pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
+    let gallery_id = v["GalleryId"].as_i64();
+    match return_code(v) {
+        Some(0) => Ok(Published {
+            state: "published",
+            gallery_id,
+        }),
+        Some(22) => Ok(Published {
+            state: "in_review",
+            gallery_id,
+        }),
+        Some(11) => Err(CliError::Auth(
+            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
+        )),
+        Some(16) => Err(CliError::Upstream(
+            "the gallery already has this exact drawing (same pixels)".into(),
+        )),
+        Some(19) => Err(CliError::Upstream(
+            "the gallery says this account is publishing too often; try later".into(),
+        )),
+        Some(24) => Err(CliError::Upstream(
+            "the gallery does not let this account publish".into(),
+        )),
+        code => {
+            let msg = v["ReturnMessage"].as_str().unwrap_or("").trim();
+            Err(CliError::Upstream(format!(
+                "the gallery refused the upload (ReturnCode {}){}",
+                code.map_or("missing".into(), |c| c.to_string()),
+                if msg.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {msg}")
+                }
+            )))
+        }
+    }
+}
+
+/// Publish `file` (from [`encode`]) with its request JSON (from [`upload_request`]).
+pub fn upload(file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
+    let part = reqwest::blocking::multipart::Part::bytes(file)
+        .file_name("pixelFile")
+        .mime_str("multipart/form-data")
+        .map_err(|e| CliError::Other(format!("building the upload: {e}")))?;
+    let form = reqwest::blocking::multipart::Form::new()
+        .part("pixelFile", part)
+        .text("json", request.to_string());
+    let r = client()?
+        .post(format!("{UPLOAD}/Cloud/GalleryUploadV3"))
+        .multipart(form)
+        .send()
+        .map_err(|e| CliError::Upstream(format!("publishing to the Divoom gallery: {e}")))?;
+    upload_outcome(&reply("publishing to the Divoom gallery", r)?)
+}
+
+/// Remove a drawing this account published: `POST {API}/DeleteGalleryV2`.
+pub fn delete(session: &Session, gallery_id: i64) -> Result<(), CliError> {
+    let body = json!({
+        "Command": "DeleteGalleryV2",
+        "GalleryId": gallery_id,
+        "Token": session.token,
+        "UserId": session.user_id,
+    });
+    let r = client()?
+        .post(format!("{API}/DeleteGalleryV2"))
+        .json(&body)
+        .send()
+        .map_err(|e| CliError::Upstream(format!("removing the drawing: {e}")))?;
+    delete_outcome(&reply("removing the drawing", r)?)
+}
+
+fn delete_outcome(v: &Value) -> Result<(), CliError> {
+    match return_code(v) {
+        Some(0) => Ok(()),
+        Some(11) => Err(CliError::Auth(
+            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
+        )),
+        code => Err(CliError::Upstream(format!(
+            "the gallery did not remove it (ReturnCode {})",
+            code.map_or("missing".into(), |c| c.to_string())
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::Rgb;
+
+    /// A port of APIxoo's `AnimMulti64Decoder` (the open-source reader of
+    /// this format), so the encoder is checked against a reader it did not
+    /// shape. Returns (frame time, frames).
+    fn decode(data: &[u8]) -> (u16, Vec<RgbImage>) {
+        assert_eq!(data[0], 0x1A);
+        let total = data[1] as usize;
+        let speed = u16::from_be_bytes([data[2], data[3]]);
+        assert_eq!((data[4], data[5]), (4, 4));
+        let mut pos = 6;
+        let mut frames = Vec::new();
+        for _ in 0..total {
+            let size = u32::from_be_bytes(data[pos..pos + 4].try_into().unwrap()) as usize;
+            pos += 4;
+            let chunk = &data[pos..pos + size];
+            pos += size;
+            assert_eq!(chunk[5], 0x0C);
+            // APIxoo reads the colour count from one byte and its bit width
+            // from the highest set bit.
+            let n = chunk[6] as usize;
+            let (bits, pal_len) = if n == 0 {
+                (8, 768)
+            } else {
+                let mut b: i32 = -1;
+                for i in 0..8 {
+                    if n >> i & 1 == 1 {
+                        b = if b == -1 { i } else { i + 1 };
+                    }
+                }
+                (b as usize, n * 3)
+            };
+            let base = 8 + pal_len;
+            let mut linear = Vec::with_capacity(4096);
+            for k in 0..4096usize {
+                let bit = k * bits;
+                let mut idx = 0usize;
+                for b in 0..bits {
+                    let p = bit + b;
+                    idx |= ((chunk[base + p / 8] >> (p % 8)) as usize & 1) << b;
+                }
+                let c = 8 + idx * 3;
+                linear.push([chunk[c], chunk[c + 1], chunk[c + 2]]);
+            }
+            // APIxoo's `_compact`: 16×16 tiles, left to right, then down.
+            let mut img = RgbImage::new(64, 64);
+            for (k, px) in linear.iter().enumerate() {
+                let tile = k / 256;
+                let (x, y) = ((k % 256) % 16, (k % 256) / 16);
+                let (gx, gy) = (tile % 4, tile / 4);
+                img.put_pixel((gx * 16 + x) as u32, (gy * 16 + y) as u32, Rgb(*px));
+            }
+            frames.push(img);
+        }
+        assert_eq!(pos, data.len(), "trailing bytes");
+        (speed, frames)
+    }
+
+    fn frame(colors: u32, seed: u32) -> RgbImage {
+        RgbImage::from_fn(64, 64, |x, y| {
+            let i = (x * 7 + y * 13 + seed) % colors;
+            Rgb([(i * 37 % 256) as u8, (i * 91 % 256) as u8, i as u8])
+        })
+    }
+
+    #[test]
+    fn frames_round_trip_through_an_independent_reader() {
+        for colors in [1, 2, 3, 4, 5, 16, 17, 128, 129, 255] {
+            let frames = vec![frame(colors, 0), frame(colors, 3)];
+            let file = encode(&frames, 120).unwrap();
+            let (speed, back) = decode(&file);
+            assert_eq!(speed, 120);
+            assert_eq!(back, frames, "{colors} colours");
+        }
+    }
+
+    #[test]
+    fn the_chunk_header_matches_the_app() {
+        let file = encode(&[frame(5, 0)], 100).unwrap();
+        let chunk = &file[10..];
+        assert_eq!(chunk[0], 0xAA);
+        assert_eq!(u16::from_le_bytes([chunk[1], chunk[2]]), 8 + 15 + 512 * 3);
+        assert_eq!(u16::from_le_bytes([chunk[3], chunk[4]]), 500);
+        assert_eq!(u16::from_le_bytes([chunk[6], chunk[7]]), 5);
+        assert_eq!(
+            u32::from_be_bytes(file[6..10].try_into().unwrap()) as usize,
+            chunk.len()
+        );
+    }
+
+    #[test]
+    fn index_widths_follow_the_colour_count() {
+        let want = [
+            (1, 0),
+            (2, 1),
+            (3, 2),
+            (4, 2),
+            (5, 3),
+            (16, 4),
+            (17, 5),
+            (255, 8),
+        ];
+        for (n, bits) in want {
+            assert_eq!(index_bits(n), bits, "{n}");
+        }
+    }
+
+    #[test]
+    fn limits_are_checked() {
+        assert!(encode(&[], 100).is_err());
+        let many = vec![frame(2, 0); MAX_FRAMES + 1];
+        assert!(encode(&many, 100).is_err());
+        let rich = RgbImage::from_fn(64, 64, |x, y| Rgb([x as u8, y as u8, 0]));
+        assert!(encode(&[rich], 100).is_err(), "4096 colours in one frame");
+        let small = RgbImage::new(32, 32);
+        assert!(encode(&[small], 100).is_err());
+        let (speed, _) = decode(&encode(&[frame(2, 0)], 10).unwrap());
+        assert_eq!(speed, 40, "the app's shortest frame time");
+    }
+
+    #[test]
+    fn the_password_is_hashed_as_the_app_does() {
+        // RFC 1321's test vector for "abc".
+        assert_eq!(password_md5("abc"), "900150983cd24fb0d6963f7d28e17f72");
+    }
+
+    #[test]
+    fn the_file_md5_covers_the_pixels_not_the_file() {
+        let frames = vec![frame(3, 0)];
+        let mut raw = Vec::new();
+        raw.extend_from_slice(frames[0].as_raw());
+        assert_eq!(frames_md5(&frames), md5_hex(&raw));
+        assert_eq!(frames_md5(&frames).len(), 32);
+    }
+
+    #[test]
+    fn the_request_matches_the_apps_fields() {
+        let p = Publication {
+            title: "Hearth".into(),
+            description: "Cozy #christmas fire #pixelart #christmas".into(),
+            category: 17,
+            private: false,
+            locked: false,
+        };
+        let want: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/gallery-upload-request.json"
+        ))
+        .unwrap();
+        let s = Session {
+            email: "someone@example.com".into(),
+            user_id: 100000001,
+            token: 100000002,
+        };
+        assert_eq!(upload_request(Some(&s), &p, 16, &"0".repeat(32)), want);
+        let locked = Publication {
+            locked: true,
+            ..p.clone()
+        };
+        assert_eq!(upload_request(None, &locked, 16, "x")["Version"], 12);
+        assert_eq!(upload_request(None, &p, 61, "x")["Version"], 9);
+        let plain = Publication {
+            description: "no tags".into(),
+            ..p
+        };
+        assert!(upload_request(None, &plain, 1, "x")
+            .get("FileTagArray")
+            .is_none());
+    }
+
+    #[test]
+    fn upload_answers_are_read_by_return_code() {
+        let ok = upload_outcome(&json!({"ReturnCode": 0, "GalleryId": 7})).unwrap();
+        assert_eq!((ok.state, ok.gallery_id), ("published", Some(7)));
+        assert_eq!(
+            upload_outcome(&json!({"ReturnCode": 22})).unwrap().state,
+            "in_review"
+        );
+        assert!(matches!(
+            upload_outcome(&json!({"ReturnCode": 11})),
+            Err(CliError::Auth(_))
+        ));
+        for code in [16, 19, 24, 99] {
+            assert!(matches!(
+                upload_outcome(&json!({"ReturnCode": code})),
+                Err(CliError::Upstream(_))
+            ));
+        }
+        assert!(upload_outcome(&json!({})).is_err());
+    }
+
+    #[test]
+    fn delete_answers_are_read_by_return_code() {
+        assert!(delete_outcome(&json!({"ReturnCode": 0})).is_ok());
+        assert!(matches!(
+            delete_outcome(&json!({"ReturnCode": 11})),
+            Err(CliError::Auth(_))
+        ));
+        assert!(matches!(
+            delete_outcome(&json!({"ReturnCode": 1})),
+            Err(CliError::Upstream(_))
+        ));
+    }
+
+    #[test]
+    fn categories_resolve_by_name() {
+        assert_eq!(category_code("Holiday"), Some(17));
+        assert_eq!(category_code("nope"), None);
+    }
+}

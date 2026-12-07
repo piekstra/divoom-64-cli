@@ -61,6 +61,15 @@ pub enum Command {
     Preview(PreviewArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
+    /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force.
+    Publish(PublishArgs),
+    /// Remove a drawing you published from the Divoom gallery. Asks first unless --force.
+    Unpublish {
+        /// The gallery id `publish` reported.
+        gallery_id: i64,
+        #[arg(long)]
+        force: bool,
+    },
     /// Design scenes: templates, validation, schema, the cheat sheet.
     #[command(subcommand)]
     Scene(SceneCmd),
@@ -275,6 +284,48 @@ pub struct ExportArgs {
     /// now. Off by default: in a shared GIF a clock would stand still.
     #[arg(long)]
     pub with_panel_text: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct PublishArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// The title shown in the gallery.
+    #[arg(long)]
+    pub title: String,
+    /// The text under it; #words become the gallery's tags.
+    #[arg(long, default_value = "")]
+    pub description: String,
+    /// The gallery category.
+    #[arg(long, default_value = "default", value_parser = crate::gallery::CATEGORIES.iter().map(|(n, _)| *n).collect::<Vec<_>>())]
+    pub category: String,
+    /// Visible only to you.
+    #[arg(long)]
+    pub private: bool,
+    /// Others may not edit, save or share it.
+    #[arg(long)]
+    pub locked: bool,
+    /// Burn the panel-drawn text (clock, date) in as it reads now.
+    #[arg(long)]
+    pub with_panel_text: bool,
+    /// Encode it and show what would be sent, without signing in or sending.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Publish without asking.
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct LoginArgs {
+    /// The e-mail address of your Divoom account.
+    #[arg(long)]
+    pub email: String,
+    /// Where the password comes from: --stdin or --from-env VAR; otherwise
+    /// it is asked for without echo. It is sent hashed, as the app does, and
+    /// not stored.
+    #[command(flatten)]
+    pub password: pk_cli_secrets::SecretSourceArgs,
 }
 
 #[derive(Args, Debug)]
@@ -511,15 +562,19 @@ pub enum ConfigCmd {
 
 #[derive(Subcommand, Debug)]
 pub enum AuthCmd {
-    /// Whether a GIPHY key is available (auth-status/v1). The panel itself needs no sign-in.
+    /// The Divoom account signed in for `publish`, and whether a GIPHY key
+    /// is available (auth-status/v1). The panel itself needs no sign-in.
     ///
+    /// `divoom_account` is the signed-in e-mail address or null.
     /// `giphy_key` is `env`, `keychain`, `none`, or `unavailable` when the
     /// keychain could not be read (no keychain service, access denied); then
     /// `giphy_key_error` says why. Nothing needs the key, so that is not a failure.
     Status,
+    /// Sign in to your Divoom account for `publish`; the session goes in the keychain.
+    Login(LoginArgs),
     /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
     SetCredential(SetCredentialArgs),
-    /// With --forget, delete the stored GIPHY key.
+    /// Sign out of Divoom; with --forget, also delete the stored GIPHY key.
     Logout(LogoutArgs),
 }
 
@@ -759,6 +814,31 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     );
                 }
             });
+            Ok(())
+        }
+        Command::Publish(a) => publish(cli, a, load),
+        Command::Unpublish { gallery_id, force } => {
+            if *gallery_id <= 0 {
+                return Err(CliError::Usage(
+                    "the gallery id is a positive number".into(),
+                ));
+            }
+            let session = divoom_session()?.ok_or_else(|| {
+                CliError::Auth(
+                    "not signed in to Divoom; run `pixoo auth login --email <address>`".into(),
+                )
+            })?;
+            pk_cli_core::confirm::gate(
+                &cli.common,
+                *force,
+                &format!("Remove drawing {gallery_id} from the Divoom gallery?"),
+            )?;
+            crate::gallery::delete(&session, *gallery_id)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-unpublish/v1", "gallery_id": gallery_id, "removed": true}),
+                |v| println!("removed drawing {}", v["gallery_id"]),
+            );
             Ok(())
         }
         Command::Preview(a) => {
@@ -1660,6 +1740,108 @@ fn shown_panel_text(
     Ok(Some(p.device_text).filter(|t| !t.is_empty()))
 }
 
+fn divoom_session() -> Result<Option<crate::gallery::Session>, CliError> {
+    let Some(raw) = crate::secrets::store().get(crate::gallery::SESSION_ACCOUNT)? else {
+        return Ok(None);
+    };
+    serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
+        CliError::Auth(
+            "the stored Divoom session cannot be read; run `pixoo auth login` again".into(),
+        )
+    })
+}
+
+/// The UTC offset in whole hours, as the Divoom app sends it ("+1", "-5").
+fn divoom_time_zone() -> String {
+    let hours = jiff::Zoned::now().offset().seconds() / 3600;
+    format!("{hours:+}")
+}
+
+fn publish(
+    cli: &Cli,
+    a: &PublishArgs,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::gallery;
+    let title = a.title.trim();
+    if title.is_empty() {
+        return Err(CliError::Usage("--title is empty".into()));
+    }
+    let category = gallery::category_code(&a.category)
+        .ok_or_else(|| CliError::Usage(format!("unknown --category {}", a.category)))?;
+    let app = load()?;
+    let what = what_from(&a.source, &app)?;
+    let p = app.prepare(&what)?;
+    let anim = if a.with_panel_text {
+        p.preview_anim()
+    } else {
+        p.anim.clone()
+    };
+    let frames = crate::render::export::limit_colors(&anim, gallery::MAX_COLORS);
+    let file = gallery::encode(&frames, anim.delay_ms)?;
+    let md5 = gallery::frames_md5(&frames);
+    let publication = gallery::Publication {
+        title: title.to_string(),
+        description: a.description.trim().to_string(),
+        category,
+        private: a.private,
+        locked: a.locked,
+    };
+    let mut v = json!({
+        "schema": "pixoo-publish/v1",
+        "title": publication.title,
+        "category": a.category.to_ascii_lowercase(),
+        "visibility": if a.private { "private" } else { "public" },
+        "frames": frames.len(),
+        "delay_ms": anim.delay_ms,
+        "bytes": file.len(),
+        "panel_text_left_out": !a.with_panel_text && !p.device_text.is_empty(),
+    });
+    if a.dry_run {
+        v["dry_run"] = json!(true);
+        v["request"] = gallery::upload_request(None, &publication, frames.len(), &md5);
+        emit(cli.common.json, &v, |v| {
+            println!(
+                "would publish \"{}\": {} frame(s), {} bytes, {}",
+                v["title"].as_str().unwrap_or(""),
+                v["frames"],
+                v["bytes"],
+                v["visibility"].as_str().unwrap_or("")
+            );
+        });
+        return Ok(());
+    }
+    let session = divoom_session()?.ok_or_else(|| {
+        CliError::Auth("not signed in to Divoom; run `pixoo auth login --email <address>`".into())
+    })?;
+    pk_cli_core::confirm::gate(
+        &cli.common,
+        a.force,
+        &format!(
+            "Publish \"{}\" ({} frame(s)) {} to the Divoom gallery as {}?",
+            publication.title,
+            frames.len(),
+            if a.private { "privately" } else { "publicly" },
+            session.email
+        ),
+    )?;
+    let request = gallery::upload_request(Some(&session), &publication, frames.len(), &md5);
+    let out = gallery::upload(file, &request)?;
+    v["state"] = json!(out.state);
+    v["gallery_id"] = json!(out.gallery_id);
+    emit(cli.common.json, &v, |v| {
+        let id = v["gallery_id"]
+            .as_i64()
+            .map(|i| format!(" (gallery id {i})"))
+            .unwrap_or_default();
+        match v["state"].as_str() {
+            Some("in_review") => println!("uploaded; the gallery holds it for review{id}"),
+            _ => println!("published{id}"),
+        }
+    });
+    Ok(())
+}
+
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
     let store = crate::secrets::store();
     match cmd {
@@ -1674,7 +1856,9 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             });
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
+            let account = divoom_session().ok().flatten().map(|s| s.email);
             let mut v = s.to_json();
+            v["divoom_account"] = json!(account);
             let (state, error) = giphy_key_state(read);
             v["giphy_key"] = json!(state);
             if let Some(e) = error {
@@ -1683,12 +1867,41 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             emit(cli.common.json, &v, |v| {
                 println!("the panel needs no sign-in");
                 println!(
+                    "Divoom account (publish): {}",
+                    v["divoom_account"].as_str().unwrap_or("not signed in")
+                );
+                println!(
                     "GIPHY key (music GIFs): {}",
                     v["giphy_key"].as_str().unwrap_or("none")
                 );
                 if let Some(e) = v["giphy_key_error"].as_str() {
                     eprintln!("the keychain could not be read: {e}");
                 }
+            });
+            Ok(())
+        }
+        AuthCmd::Login(a) => {
+            let email = a.email.trim();
+            if !email.contains('@') {
+                return Err(CliError::Usage("--email must be an e-mail address".into()));
+            }
+            let password = a.password.read(Some("Divoom password"))?;
+            if password.expose().is_empty() {
+                return Err(CliError::Usage("the password is empty".into()));
+            }
+            let session = crate::gallery::login(email, &password, &divoom_time_zone())?;
+            let raw = serde_json::to_string(&session).expect("session serializes");
+            store.set(
+                crate::gallery::SESSION_ACCOUNT,
+                &pk_cli_secrets::Secret::new(raw),
+            )?;
+            let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
+            v["divoom_account"] = json!(session.email);
+            emit(cli.common.json, &v, |v| {
+                eprintln!(
+                    "signed in to Divoom as {}",
+                    v["divoom_account"].as_str().unwrap_or("")
+                )
             });
             Ok(())
         }
@@ -1711,6 +1924,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             Ok(())
         }
         AuthCmd::Logout(a) => {
+            let signed_out = store.delete(crate::gallery::SESSION_ACCOUNT)?;
             let removed = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)?
             } else {
@@ -1718,11 +1932,20 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             };
             emit(
                 cli.common.json,
-                &json!({"schema": "auth-logout/v1", "credential_removed": removed}),
+                &json!({"schema": "auth-logout/v1", "signed_out": signed_out, "credential_removed": removed}),
                 |_| {
-                    if !a.forget {
+                    eprintln!(
+                        "{}",
+                        if signed_out {
+                            "signed out of Divoom"
+                        } else {
+                            "not signed in to Divoom"
+                        }
+                    );
+                    if a.forget {
                         eprintln!(
-                            "nothing to sign out of; `--forget` deletes the stored GIPHY key"
+                            "GIPHY key {}",
+                            if removed { "deleted" } else { "was not stored" }
                         );
                     }
                 },

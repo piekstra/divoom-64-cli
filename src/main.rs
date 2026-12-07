@@ -4,6 +4,7 @@ mod app;
 mod cli;
 mod config;
 mod device;
+mod gallery;
 mod guide;
 mod live;
 mod mcp;

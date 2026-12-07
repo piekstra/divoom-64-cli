@@ -98,14 +98,33 @@ start your own from.
 
 ## Sharing to the Divoom app
 
-`pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a with one palette,
-the shape the Divoom app imports. AirDrop it (or otherwise copy it) to your
-phone's photos, import it in the app, and share it from there. The
-panel-drawn clock and date are left out, since in a shared GIF they would
-stand still; `--with-panel-text` burns them in as they read now. The file
-is written whole or not at all, and never over its own source. `--json`
-reports `path`, `frames`, `delay_ms` and `colors` under the same names as
-`preview`, plus `bytes`.
+**Publish to the gallery** the way the Divoom app does, as your account:
+
+```sh
+pixoo auth login --email you@example.com          # asks for the password; keeps only the session
+pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday --dry-run
+pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday
+```
+
+`publish` renders the source like `show`, encodes it in the app's own
+64×64 format (at most 92 frames and 255 colours a frame) and asks before
+posting (`--force` skips the question). `#words` in the description become
+tags. `--private` shows it only to you; `--locked` stops others editing,
+saving or sharing it. The gallery refuses a drawing whose pixels it already
+has, so a post cannot be repeated; `--dry-run` shows what would be sent
+without signing in. The panel-drawn clock and date are left out, as below.
+`pixoo unpublish ID` removes a drawing (`publish` reports its id), and
+`auth logout` signs out. Divoom has no published API for this:
+`docs/divoom-cloud.md` records what the app sends.
+
+**Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
+with one palette, the shape the Divoom app imports. AirDrop it (or
+otherwise copy it) to your phone's photos, import it in the app, and share
+it from there. The panel-drawn clock and date are left out, since in a
+shared GIF they would stand still; `--with-panel-text` burns them in as
+they read now. The file is written whole or not at all, and never over its
+own source. `--json` reports `path`, `frames`, `delay_ms` and `colors` under
+the same names as `preview`, plus `bytes`.
 
 ## Live: the daemon
 
@@ -191,6 +210,7 @@ computer, so a web client gets its path and description, not the picture.
 | `status` | Reachability, settings, what is showing, the daemon |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
+| `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
@@ -200,11 +220,13 @@ computer, so a web client gets its path and description, not the picture.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command |
-| `config`, `auth`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
+| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, and the GIPHY key |
+| `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on
-success, 2 on bad usage, 4 when something named does not exist, 5 when the
-panel or a service fails, and 6 when confirmation is needed (`--force`).
+success, 2 on bad usage, 3 when a sign-in is missing or expired, 4 when
+something named does not exist, 5 when the panel or a service fails, and 6
+when confirmation is needed (`--force`).
 
 ## Notes
 
@@ -214,7 +236,8 @@ panel or a service fails, and 6 when confirmation is needed (`--force`).
   has it. `docs/device-api.md` has this and the other device quirks.
 - `discover` asks Divoom's cloud lookup service which panels share your
   public IP address. Nothing else leaves your network, except GIPHY searches
-  when you configure a key.
+  when you configure a key, and `auth login` and `publish`, which talk to
+  Divoom's servers.
 
 ## License
 
