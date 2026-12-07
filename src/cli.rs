@@ -451,11 +451,26 @@ pub enum ConfigCmd {
 #[derive(Subcommand, Debug)]
 pub enum AuthCmd {
     /// Whether a GIPHY key is available (auth-status/v1). The panel itself needs no sign-in.
+    ///
+    /// `giphy_key` is `env`, `keychain`, `none`, or `unavailable` when the
+    /// keychain could not be read (no keychain service, access denied); then
+    /// `giphy_key_error` says why. Nothing needs the key, so that is not a failure.
     Status,
     /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
     SetCredential(SetCredentialArgs),
     /// With --forget, delete the stored GIPHY key.
     Logout(LogoutArgs),
+}
+
+/// Where the GIPHY key comes from, given the keychain read (`None` when the
+/// environment supplies it), and the read's error if it failed.
+fn giphy_key_state(read: Option<Result<bool, String>>) -> (&'static str, Option<String>) {
+    match read {
+        None => ("env", None),
+        Some(Ok(true)) => ("keychain", None),
+        Some(Ok(false)) => ("none", None),
+        Some(Err(e)) => ("unavailable", Some(e)),
+    }
 }
 
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1464,28 +1479,29 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         AuthCmd::Status => {
             let from_env =
                 std::env::var(crate::secrets::GIPHY_ENV).is_ok_and(|v| !v.trim().is_empty());
-            // No keychain service (a headless Linux box) is "unavailable",
-            // not a failure: nothing here needs a credential.
-            let read = (!from_env).then(|| store.get(crate::secrets::GIPHY_ACCOUNT));
-            let in_keychain = match &read {
-                Some(Ok(v)) => Some(v.is_some()),
-                _ => None,
-            };
-            let mut s = AuthStatus::not_required();
-            s.credential_in_keychain = in_keychain;
-            let mut v = s.to_json();
-            v["giphy_key"] = json!(match (&read, in_keychain) {
-                (None, _) => "env",
-                (Some(Err(_)), _) => "unavailable",
-                (_, Some(true)) => "keychain",
-                _ => "none",
+            let read = (!from_env).then(|| {
+                store
+                    .get(crate::secrets::GIPHY_ACCOUNT)
+                    .map(|v| v.is_some())
+                    .map_err(|e| e.message().to_string())
             });
+            let mut s = AuthStatus::not_required();
+            s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
+            let mut v = s.to_json();
+            let (state, error) = giphy_key_state(read);
+            v["giphy_key"] = json!(state);
+            if let Some(e) = error {
+                v["giphy_key_error"] = json!(e);
+            }
             emit(cli.common.json, &v, |v| {
                 println!("the panel needs no sign-in");
                 println!(
                     "GIPHY key (music GIFs): {}",
                     v["giphy_key"].as_str().unwrap_or("none")
                 );
+                if let Some(e) = v["giphy_key_error"].as_str() {
+                    eprintln!("the keychain could not be read: {e}");
+                }
             });
             Ok(())
         }
@@ -1526,5 +1542,21 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             );
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn giphy_key_state_covers_every_source() {
+        assert_eq!(giphy_key_state(None), ("env", None));
+        assert_eq!(giphy_key_state(Some(Ok(true))), ("keychain", None));
+        assert_eq!(giphy_key_state(Some(Ok(false))), ("none", None));
+        assert_eq!(
+            giphy_key_state(Some(Err("no service".into()))),
+            ("unavailable", Some("no service".into()))
+        );
     }
 }
