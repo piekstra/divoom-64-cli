@@ -428,6 +428,41 @@ fn export_writes_a_gif_and_refuses_other_formats() {
 }
 
 #[test]
+fn music_layers_preview_for_scenes_and_are_refused_for_pictures() {
+    let dir = config_dir();
+    let plain = json_of(
+        &pixoo_in(&dir)
+            .args(["preview", "@fireplace", "--json", "-o"])
+            .arg(dir.join("a.png"))
+            .assert()
+            .success(),
+    );
+    let music = json_of(
+        &pixoo_in(&dir)
+            .args(["preview", "@fireplace", "--music", "--json", "-o"])
+            .arg(dir.join("b.png"))
+            .assert()
+            .success(),
+    );
+    assert_ne!(
+        std::fs::read(dir.join("a.png")).unwrap(),
+        std::fs::read(dir.join("b.png")).unwrap()
+    );
+    assert_eq!(plain["frames"], music["frames"]);
+    std::fs::write(dir.join("p.png"), std::fs::read(dir.join("a.png")).unwrap()).unwrap();
+    pixoo_in(&dir)
+        .arg("preview")
+        .arg(dir.join("p.png"))
+        .arg("--music")
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["music", "show", "--mode", "ambient"])
+        .assert()
+        .code(2);
+}
+
+#[test]
 fn feeds_are_validated_and_listed() {
     let dir = config_dir();
     pixoo_in(&dir)

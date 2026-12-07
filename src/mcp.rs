@@ -239,7 +239,7 @@ pub struct AutomateArgs {
     /// kind music: auto, spotify or music.
     #[serde(default)]
     pub player: Option<String>,
-    /// kind music: auto, art or gif.
+    /// kind music: auto, art, gif, or ambient (keep the ambient scene; add its music_layers while a track plays).
     #[serde(default)]
     pub mode: Option<String>,
     /// Seconds between polls.
@@ -576,9 +576,10 @@ fn parse_mode(s: Option<&str>) -> Result<MusicMode, CliError> {
         "auto" => MusicMode::Auto,
         "art" => MusicMode::Art,
         "gif" => MusicMode::Gif,
+        "ambient" => MusicMode::Ambient,
         o => {
             return Err(CliError::Usage(format!(
-                "mode is auto, art or gif, not `{o}`"
+                "mode is auto, art, gif or ambient, not `{o}`"
             )))
         }
     })

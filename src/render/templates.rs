@@ -163,6 +163,47 @@ fn mantel_runner() -> Value {
         "legend": {"d": "#1B4526", "g": "#2C6436", "l": "#4C8A46", "r": "#B3182A", "R": "#FF5A4F", "p": "#5A3620", "P": "#8A5A32"}})
 }
 
+/// A music note that bobs a pixel up and down, `phase` 0 or 1 setting which
+/// way it starts. `beamed` draws a pair of eighth notes.
+fn note(x: i32, y: i32, beamed: bool, color: &str, phase: usize) -> Value {
+    let shape: &[&str] = if beamed {
+        &["..xxxx", "..x..x", "..x..x", ".xx.xx", ".xx.xx"]
+    } else {
+        &["..xx", "..x.", "..x.", "xxx.", "xx.."]
+    };
+    let low: Vec<String> = std::iter::once(".".repeat(shape[0].len()))
+        .chain(shape.iter().map(|r| r.to_string()))
+        .collect();
+    let high: Vec<String> = shape
+        .iter()
+        .map(|r| r.to_string())
+        .chain(std::iter::once(".".repeat(shape[0].len())))
+        .collect();
+    // Four frames on each height: a slow bob, not a flicker.
+    let (a, b) = if phase == 0 { (low, high) } else { (high, low) };
+    let poses = vec![
+        a.clone(),
+        a.clone(),
+        a.clone(),
+        b.clone(),
+        b.clone(),
+        b.clone(),
+        b,
+    ];
+    json!({"type": "sprite", "x": x, "y": y, "rows": a, "poses": poses,
+        "legend": {"x": color}, "opacity": 0.9})
+}
+
+/// Notes beside the date, shown while music plays.
+fn music_notes() -> Vec<Value> {
+    vec![
+        note(3, 18, false, "#F7D08A", 0),
+        note(9, 18, true, "#F29A8E", 1),
+        note(48, 18, true, "#F29A8E", 0),
+        note(57, 18, false, "#F7D08A", 1),
+    ]
+}
+
 /// String lights along the top edge and baubles in both top corners, leaving
 /// the middle for the clock.
 fn festive_top() -> Vec<Value> {
@@ -331,7 +372,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
             layers.push(json!({"type": "effect", "effect": "snow", "x": 0, "y": 25, "w": 64, "h": 39, "count": 16, "opacity": 0.8}));
         }
         return Ok(
-            json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#000000", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+            json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#000000", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text, "music_layers": music_notes()}),
         );
     }
     layers.extend([
@@ -354,7 +395,7 @@ fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
     ]);
     layers.extend(festive_top());
     Ok(
-        json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#1B1325", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+        json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#1B1325", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text, "music_layers": music_notes()}),
     )
 }
 

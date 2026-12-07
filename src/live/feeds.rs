@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use super::music::{self, Track};
 use super::notify::Notification;
-use crate::app::{App, What};
+use crate::app::What;
 use crate::config::{Feed, FeedSource, MusicMode};
 use crate::render::scene::{Scene, SCHEMA};
 use crate::render::templates;
@@ -31,6 +31,9 @@ pub enum Update {
     Notify(Notification),
     /// The source has nothing to show (music stopped): give the panel back.
     Idle,
+    /// Music started (true) or stopped (false); the ambient scene shows or
+    /// drops its music layers.
+    Music(bool),
 }
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
@@ -254,12 +257,17 @@ pub struct MusicMemo {
 }
 
 pub fn music_update(
-    app: &App,
     mode: MusicMode,
     track: Option<Track>,
     memo: &mut MusicMemo,
     giphy_key: Option<&str>,
 ) -> Result<Option<Update>, CliError> {
+    if mode == MusicMode::Ambient {
+        let was = memo.track.is_some();
+        let now = track.is_some();
+        memo.track = track;
+        return Ok((was != now).then_some(Update::Music(now)));
+    }
     let Some(t) = track else {
         let was_playing = memo.track.take().is_some();
         return Ok(was_playing.then_some(Update::Idle));
@@ -269,7 +277,7 @@ pub fn music_update(
     }
     let want_gif = match mode {
         MusicMode::Gif => true,
-        MusicMode::Art => false,
+        MusicMode::Art | MusicMode::Ambient => false,
         MusicMode::Auto => giphy_key.is_some(),
     };
     let mut gif = None;
@@ -311,7 +319,6 @@ pub fn music_update(
     let summary = format!("{} - {}", t.title, t.artist);
     memo.gif = gif;
     memo.track = Some(t);
-    let _ = app;
     Ok(Some(Update::Show {
         what: What::Scene {
             scene,
@@ -421,6 +428,33 @@ mod tests {
 
     fn feed(v: Value) -> Feed {
         serde_json::from_value(v).unwrap()
+    }
+
+    fn track(id: &str) -> crate::live::music::Track {
+        crate::live::music::Track {
+            player: "Spotify",
+            id: id.into(),
+            title: "Song".into(),
+            artist: "Band".into(),
+            album: String::new(),
+            art: String::new(),
+        }
+    }
+
+    #[test]
+    fn ambient_music_mode_reports_only_starts_and_stops() {
+        let mut memo = MusicMemo::default();
+        let mut step = |t: Option<&str>| {
+            music_update(MusicMode::Ambient, t.map(track), &mut memo, None).unwrap()
+        };
+        assert!(matches!(step(Some("a")), Some(Update::Music(true))));
+        assert!(step(Some("a")).is_none());
+        assert!(
+            step(Some("b")).is_none(),
+            "a new song is still music playing"
+        );
+        assert!(matches!(step(None), Some(Update::Music(false))));
+        assert!(step(None).is_none());
     }
 
     #[test]

@@ -15,6 +15,9 @@ First release.
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and
   baubles across the top, and a quiet panel-drawn date.
+- Scenes take `music_layers`, drawn only while music plays: a music feed
+  in mode `ambient` adds them to the ambient scene, and `--music` previews
+  them. The fireplace has notes bobbing beside the date.
 - `notify`, `overlay`, and the panel settings commands.
 - The daemon: ambient scene, notifications that interrupt uploads, command,
   URL and music feeds, a localhost webhook; launchd and systemd install.

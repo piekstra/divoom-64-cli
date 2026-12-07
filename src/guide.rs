@@ -24,6 +24,9 @@ Layer types (every layer: "x","y","w","h" box — w/h default to the rest of the
 - sprite: {"type":"sprite","x","y","rows":["..rr..",".rrrr."],"legend":{"r":"#c0282d"},"scale":1} — '.' or ' ' is transparent.
   "to":[x,y] moves it there evenly over the loop (start off-panel, e.g. x -10 to 66, for a runner);
   "poses":[[rows…],…] alternate drawings shown in turn, one per frame (a walk cycle).
+- "music_layers": [layers…] at the scene's top level are drawn on top only while music plays:
+  a music feed in mode `ambient` adds them to the ambient scene (the fireplace has notes beside the date).
+  `pixoo preview SRC --music` shows them.
 device_text items (drawn by the panel itself; they stay current with no computer on, so prefer them for clocks):
  {"kind":clock (11:05)|clock_seconds|year|day|month (12)|month_name (DEC)|month_day (DEC-7)|date (7-DEC-2026)|weekday (MON)|weekday_long (MONDAY)
  |temperature|high|low|weather (Cloudy)|text,"x","y","w","h","color","align","text",

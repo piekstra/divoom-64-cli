@@ -48,6 +48,10 @@ pub struct Scene {
     /// with no computer running. Uses the device's own fonts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub device_text: Vec<DeviceText>,
+    /// Layers drawn on top only while music plays on this Mac (a music feed
+    /// in `ambient` mode, or `--music`), e.g. notes dancing beside the clock.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub music_layers: Vec<Layer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -511,6 +515,13 @@ impl Scene {
         Self::parse(v)
     }
 
+    /// The scene as it looks while music plays: `music_layers` drawn on top.
+    pub fn with_music(&self) -> Scene {
+        let mut s = self.clone();
+        s.layers.append(&mut s.music_layers);
+        s
+    }
+
     pub fn validate(&self) -> Result<(), CliError> {
         if let Some(s) = &self.schema {
             if s != SCHEMA {
@@ -545,6 +556,10 @@ impl Scene {
         for (i, l) in self.layers.iter().enumerate() {
             l.validate()
                 .map_err(|e| CliError::Usage(format!("layer {i}: {}", e.message())))?;
+        }
+        for (i, l) in self.music_layers.iter().enumerate() {
+            l.validate()
+                .map_err(|e| CliError::Usage(format!("music layer {i}: {}", e.message())))?;
         }
         for d in &self.device_text {
             if let Some(c) = &d.color {
@@ -1187,6 +1202,25 @@ mod tests {
             "{\"a\": 1} {Not A Key}"
         );
         assert_eq!(substitute("{time12}{ampm} {", &c), "6:05PM {");
+    }
+
+    #[test]
+    fn music_layers_draw_only_with_music() {
+        let s = Scene::parse(json!({"layers": [], "music_layers": [
+            {"type": "rect", "x": 0, "y": 0, "w": 2, "h": 2, "color": "#ff0000"}]}))
+        .unwrap();
+        assert_eq!(
+            render(&s, &ctx()).unwrap().frames[0].get_pixel(0, 0).0,
+            [0, 0, 0]
+        );
+        let m = s.with_music();
+        assert!(m.music_layers.is_empty());
+        assert_eq!(
+            render(&m, &ctx()).unwrap().frames[0].get_pixel(0, 0).0,
+            [255, 0, 0]
+        );
+        let bad = json!({"music_layers": [{"type": "rect", "x": 0, "y": 0, "w": 2, "h": 2, "color": "nope"}]});
+        assert!(Scene::parse(bad).is_err());
     }
 
     #[test]

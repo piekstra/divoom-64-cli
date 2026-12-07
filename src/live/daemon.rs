@@ -191,6 +191,8 @@ struct Daemon {
     giphy: Option<Option<String>>,
     /// A notification is waiting: stop uploading anything else.
     urgent: Arc<AtomicBool>,
+    /// A music feed in `ambient` mode hears a track playing.
+    music_on: bool,
 }
 
 impl Daemon {
@@ -228,6 +230,7 @@ impl Daemon {
             on_screen_live: false,
             giphy: None,
             urgent,
+            music_on: false,
         }
     }
 
@@ -290,7 +293,25 @@ impl Daemon {
         if let Some((what, label)) = self.base.clone() {
             self.display(&what, &label, None);
         } else if let Some(a) = self.ambient.clone() {
-            self.display(&a, "ambient", None);
+            let (a, detail) = match (self.music_on, a) {
+                (
+                    true,
+                    What::Scene {
+                        scene,
+                        base_dir,
+                        vars,
+                    },
+                ) if !scene.music_layers.is_empty() => (
+                    What::Scene {
+                        scene: scene.with_music(),
+                        base_dir,
+                        vars,
+                    },
+                    Some("music playing".to_string()),
+                ),
+                (_, a) => (a, None),
+            };
+            self.display(&a, "ambient", detail);
         } else {
             self.state.lock().expect("status lock").showing = "nothing".into();
         }
@@ -374,12 +395,15 @@ impl Daemon {
                         .unwrap_or_else(|_| std::env::temp_dir());
                     match music::now_playing(*player, &art_dir) {
                         Ok(track) => {
-                            if self.giphy.is_none() && *mode != crate::config::MusicMode::Art {
+                            let wants_gif = matches!(
+                                mode,
+                                crate::config::MusicMode::Auto | crate::config::MusicMode::Gif
+                            );
+                            if self.giphy.is_none() && wants_gif {
                                 self.giphy = Some(giphy_key());
                             }
                             let key = self.giphy.clone().flatten();
                             feeds::music_update(
-                                &self.app,
                                 *mode,
                                 track,
                                 &mut self.runners[i].memo,
@@ -426,6 +450,22 @@ impl Daemon {
                     if self.runners[i].last_key != Some(key) {
                         self.runners[i].last_key = Some(key);
                         self.notify(n);
+                    }
+                }
+                Ok(Some(Update::Music(on))) => {
+                    self.runners[i].status.last_error = None;
+                    self.runners[i].status.last_value =
+                        Some(if on { "playing" } else { "stopped" }.into());
+                    if self.music_on != on {
+                        self.music_on = on;
+                        let shows_ambient = self.base.is_none()
+                            && self.notification_until.is_none()
+                            && self.ambient.as_ref().is_some_and(|a| {
+                                matches!(a, What::Scene { scene, .. } if !scene.music_layers.is_empty())
+                            });
+                        if shows_ambient {
+                            self.show_current();
+                        }
                     }
                 }
                 Ok(Some(Update::Idle)) => {
