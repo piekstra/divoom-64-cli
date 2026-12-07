@@ -411,14 +411,51 @@ pub fn upload(file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
     upload_to(&host("PIXOO_DIVOOM_UPLOAD", UPLOAD)?, file, request)
 }
 
+/// A multipart boundary found in none of the parts.
+fn boundary(parts: &[&[u8]]) -> String {
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    boundary_from(seed, parts)
+}
+
+fn boundary_from(seed: u128, parts: &[&[u8]]) -> String {
+    (0u64..)
+        .map(|n| format!("{:032x}-{:x}-{n:x}", seed, std::process::id()))
+        .find(|b| {
+            parts
+                .iter()
+                .all(|p| !p.windows(b.len()).any(|w| w == b.as_bytes()))
+        })
+        .expect("some boundary is absent")
+}
+
+/// The upload's multipart body, laid out as reqwest's `multipart::Form`
+/// lays it out: `pixelFile` (the file, typed as the app types it), then
+/// `json`. Built whole so it goes as one fixed body. Reqwest's blocking
+/// client streams a form's body through a channel, and when the connection
+/// is refused that channel's error can come back before the connect error,
+/// which made a request that never left look like one that may have landed.
+fn upload_body(boundary: &str, file: &[u8], json: &str) -> Vec<u8> {
+    let mut b = Vec::with_capacity(file.len() + json.len() + 300);
+    b.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+    b.extend_from_slice(
+        b"Content-Disposition: form-data; name=\"pixelFile\"; filename=\"pixelFile\"\r\n\
+          Content-Type: multipart/form-data\r\n\r\n",
+    );
+    b.extend_from_slice(file);
+    b.extend_from_slice(format!("\r\n--{boundary}\r\n").as_bytes());
+    b.extend_from_slice(b"Content-Disposition: form-data; name=\"json\"\r\n\r\n");
+    b.extend_from_slice(json.as_bytes());
+    b.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    b
+}
+
 fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
-    let part = reqwest::blocking::multipart::Part::bytes(file)
-        .file_name("pixelFile")
-        .mime_str("multipart/form-data")
-        .map_err(|e| CliError::Other(format!("building the upload: {e}")))?;
-    let form = reqwest::blocking::multipart::Form::new()
-        .part("pixelFile", part)
-        .text("json", request.to_string());
+    let json = request.to_string();
+    let boundary = boundary(&[&file, json.as_bytes()]);
+    let body = upload_body(&boundary, &file, &json);
     let what = "publishing to the Divoom gallery";
     // Once the request may have reached the server, a failure says nothing
     // about whether the drawing was stored; saying "failed" would invite a
@@ -431,7 +468,11 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
     };
     let r = client()?
         .post(format!("{upload}/Cloud/GalleryUploadV3"))
-        .multipart(form)
+        .header(
+            reqwest::header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body)
         .send()
         .map_err(|e| {
             if e.is_connect() || e.is_builder() {
@@ -650,6 +691,69 @@ mod tests {
             }
         });
         addr
+    }
+
+    /// A one-request server on 127.0.0.1 that hands back the request's
+    /// Content-Type and body.
+    fn capture_once() -> (String, std::sync::mpsc::Receiver<(String, Vec<u8>)>) {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let addr = format!("http://{}", server.server_addr().to_ip().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            if let Ok(mut req) = server.recv() {
+                let ct = req
+                    .headers()
+                    .iter()
+                    .find(|h| h.field.equiv("Content-Type"))
+                    .map(|h| h.value.to_string())
+                    .unwrap_or_default();
+                let mut body = Vec::new();
+                let _ = std::io::Read::read_to_end(req.as_reader(), &mut body);
+                let _ = req.respond(tiny_http::Response::from_string("{}"));
+                let _ = tx.send((ct, body));
+            }
+        });
+        (addr, rx)
+    }
+
+    #[test]
+    fn the_upload_body_is_what_reqwest_s_form_sends() {
+        // Bytes that look like framing, to show nothing is escaped.
+        let file = b"GIF89a\x00\xff\r\n--x\r\n".to_vec();
+        let json = r#"{"FileName":"a \"b\"","Tag":[1]}"#;
+        let form = reqwest::blocking::multipart::Form::new()
+            .part(
+                "pixelFile",
+                reqwest::blocking::multipart::Part::bytes(file.clone())
+                    .file_name("pixelFile")
+                    .mime_str("multipart/form-data")
+                    .unwrap(),
+            )
+            .text("json", json);
+        let b = form.boundary().to_string();
+        let (addr, rx) = capture_once();
+        reqwest::blocking::Client::new()
+            .post(addr)
+            .multipart(form)
+            .send()
+            .unwrap();
+        let (ct, body) = rx.recv().unwrap();
+        assert_eq!(ct, format!("multipart/form-data; boundary={b}"));
+        assert_eq!(
+            String::from_utf8_lossy(&upload_body(&b, &file, json)),
+            String::from_utf8_lossy(&body)
+        );
+        assert_eq!(upload_body(&b, &file, json), body);
+    }
+
+    #[test]
+    fn the_boundary_is_in_none_of_the_parts() {
+        let first = boundary_from(7, &[b"abc"]);
+        assert!(first.len() >= 32 && first.ends_with("-0"), "{first}");
+        // A part holding the first candidate moves it on to the next.
+        let part = format!("GIF89a{first}");
+        let next = boundary_from(7, &[b"abc", part.as_bytes()]);
+        assert!(next.ends_with("-1") && !part.contains(&next), "{next}");
     }
 
     #[test]
