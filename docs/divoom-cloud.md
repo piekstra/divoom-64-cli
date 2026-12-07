@@ -25,6 +25,9 @@ contains `CN` uses others (`HttpCommand`).
 | Uploads | `https://appusa.divoom-gz.com` |
 | File downloads | `https://fin.divoom-gz.com` |
 
+`PIXOO_DIVOOM_API` and `PIXOO_DIVOOM_UPLOAD` replace the first two (https,
+or http to this machine), for an account served elsewhere or a test stub.
+
 The app sends no request signature, timestamp, nonce or version header:
 
 - the only headers are `Connection: close` and OkHttp's `User-Agent`;
@@ -46,7 +49,9 @@ The app sends no request signature, timestamp, nonce or version header:
 The answer's `ReturnCode` 0 means signed in. `Token` and `UserId` (both
 integers) then go in every request's JSON. `pixoo auth login` keeps those
 two and the e-mail address in the keychain (`piekstra.pixoo`, item
-`divoom-session`), never the password.
+`divoom-session`), never the password. The app defines a `UserLogout`
+command but never calls it, so `pixoo auth logout` only forgets the
+session here; the token lapses on Divoom's schedule.
 
 ## Publishing
 
@@ -91,6 +96,11 @@ The answer's `ReturnCode` decides the outcome (`HTTP_CODE`):
 | 19 | publishing too often |
 | 24 | the account may not publish |
 
+An upload cut off after it was sent (a timeout, a dropped connection, an
+HTTP error) has an unknown outcome: the server may have stored it. `publish`
+says so rather than reporting a failure, since a second attempt with the
+same pixels is refused with 16.
+
 ## Removing a drawing
 
 `POST /DeleteGalleryV2` on the commands host, JSON: `Command`
@@ -116,7 +126,9 @@ The file is a 6-byte header followed by one record per frame:
 | 2 | `04 04`: 4×4 tiles of 16×16 |
 | per frame | its chunk's length (u32 big-endian), then the chunk |
 
-The app reduces each frame to at most 255 colours first. A frame's pixels
+The app reduces each frame to at most 255 colours first. `publish` maps
+the whole animation to one palette of at most 255 colours, which is
+stricter. A frame's pixels
 are stored in 16×16 tiles, left to right then top to bottom, each tile row
 by row. Each chunk is laid out as follows:
 

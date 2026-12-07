@@ -156,6 +156,39 @@ mod tests {
     use image::{Rgb as Px, RgbImage};
 
     #[test]
+    fn limit_colors_caps_the_whole_animation_and_keeps_small_ones() {
+        let rich: Vec<RgbImage> = (0..2u32)
+            .map(|i| {
+                RgbImage::from_fn(64, 64, |x, y| {
+                    Px([(x * 4) as u8, (y * 4) as u8, (i * 9) as u8])
+                })
+            })
+            .collect();
+        let anim = Animation {
+            frames: rich,
+            delay_ms: 100,
+        };
+        let out = limit_colors(&anim, 255);
+        let distinct: std::collections::HashSet<[u8; 3]> =
+            out.iter().flat_map(|f| f.pixels().map(|p| p.0)).collect();
+        assert!(distinct.len() <= 255, "{}", distinct.len());
+        assert!(out.iter().all(|f| f.dimensions() == (64, 64)));
+
+        let few: Vec<RgbImage> = (0..2u32)
+            .map(|i| RgbImage::from_fn(64, 64, |x, _| Px([(x % 8) as u8, i as u8, 0])))
+            .collect();
+        let anim = Animation {
+            frames: few.clone(),
+            delay_ms: 100,
+        };
+        assert_eq!(
+            limit_colors(&anim, 255),
+            few,
+            "16 colours come back unchanged"
+        );
+    }
+
+    #[test]
     fn writes_a_global_palette_gif_that_reads_back() {
         let frames: Vec<RgbImage> = (0..3)
             .map(|i| RgbImage::from_fn(64, 64, |x, y| Px([(x * 4) as u8, (y * 4) as u8, i * 80])))

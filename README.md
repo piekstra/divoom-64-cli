@@ -107,14 +107,16 @@ pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --c
 ```
 
 `publish` renders the source like `show`, encodes it in the app's own
-64×64 format (at most 92 frames and 255 colours a frame) and asks before
-posting (`--force` skips the question). `#words` in the description become
+64×64 format (at most 92 frames, and 255 colours across the animation)
+and asks before posting (`--force` skips the question). `#words` in the description become
 tags. `--private` shows it only to you; `--locked` stops others editing,
 saving or sharing it. The gallery refuses a drawing whose pixels it already
 has, so a post cannot be repeated; `--dry-run` shows what would be sent
 without signing in. The panel-drawn clock and date are left out, as below.
-`pixoo unpublish ID` removes a drawing (`publish` reports its id), and
-`auth logout` signs out. Divoom has no published API for this:
+If an upload is cut off, its outcome is unknown and `publish` says so:
+look in your gallery in the app before trying again. `pixoo unpublish ID`
+removes a drawing (`publish` reports its id), and `auth logout` forgets
+the session here. Divoom has no published API for this:
 `docs/divoom-cloud.md` records what the app sends.
 
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a

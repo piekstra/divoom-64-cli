@@ -357,6 +357,7 @@ fn publish_dry_run_encodes_without_signing_in() {
     assert_eq!(v["request"]["Classify"], 17);
     assert_eq!(v["request"]["FileTagArray"], json!(["snow"]));
     assert!(v["request"].get("Token").is_none(), "{v}");
+    assert!(v["state"].is_null() && v["gallery_id"].is_null(), "{v}");
 }
 
 #[test]

@@ -574,7 +574,9 @@ pub enum AuthCmd {
     Login(LoginArgs),
     /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
     SetCredential(SetCredentialArgs),
-    /// Sign out of Divoom; with --forget, also delete the stored GIPHY key.
+    /// Sign out of Divoom (forgets the session here; Divoom has no sign-out
+    /// call, so the token lapses on its own schedule); with --forget, also
+    /// delete the stored GIPHY key.
     Logout(LogoutArgs),
 }
 
@@ -1796,9 +1798,14 @@ fn publish(
         "delay_ms": anim.delay_ms,
         "bytes": file.len(),
         "panel_text_left_out": !a.with_panel_text && !p.device_text.is_empty(),
+        "dry_run": a.dry_run,
+        // `request` only on a dry run (it would carry the session otherwise);
+        // `state` and `gallery_id` only after a post.
+        "request": null,
+        "state": null,
+        "gallery_id": null,
     });
     if a.dry_run {
-        v["dry_run"] = json!(true);
         v["request"] = gallery::upload_request(None, &publication, frames.len(), &md5);
         emit(cli.common.json, &v, |v| {
             println!(
@@ -1856,9 +1863,15 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             });
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
-            let account = divoom_session().ok().flatten().map(|s| s.email);
+            let (account, account_error) = match divoom_session() {
+                Ok(s) => (s.map(|s| s.email), None),
+                Err(e) => (None, Some(e.message().to_string())),
+            };
             let mut v = s.to_json();
             v["divoom_account"] = json!(account);
+            if let Some(e) = account_error {
+                v["divoom_account_error"] = json!(e);
+            }
             let (state, error) = giphy_key_state(read);
             v["giphy_key"] = json!(state);
             if let Some(e) = error {
@@ -1868,8 +1881,17 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                 println!("the panel needs no sign-in");
                 println!(
                     "Divoom account (publish): {}",
-                    v["divoom_account"].as_str().unwrap_or("not signed in")
+                    v["divoom_account"].as_str().unwrap_or(
+                        if v["divoom_account_error"].is_string() {
+                            "unreadable"
+                        } else {
+                            "not signed in"
+                        }
+                    )
                 );
+                if let Some(e) = v["divoom_account_error"].as_str() {
+                    eprintln!("the Divoom session could not be read: {e}");
+                }
                 println!(
                     "GIPHY key (music GIFs): {}",
                     v["giphy_key"].as_str().unwrap_or("none")
@@ -1924,12 +1946,14 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             Ok(())
         }
         AuthCmd::Logout(a) => {
-            let signed_out = store.delete(crate::gallery::SESSION_ACCOUNT)?;
-            let removed = if a.forget {
-                store.delete(crate::secrets::GIPHY_ACCOUNT)?
+            // Both deletions run; the first failure is reported after.
+            let session = store.delete(crate::gallery::SESSION_ACCOUNT);
+            let giphy = if a.forget {
+                store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {
-                false
+                Ok(false)
             };
+            let (signed_out, removed) = (session?, giphy?);
             emit(
                 cli.common.json,
                 &json!({"schema": "auth-logout/v1", "signed_out": signed_out, "credential_removed": removed}),
@@ -1947,6 +1971,8 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                             "GIPHY key {}",
                             if removed { "deleted" } else { "was not stored" }
                         );
+                    } else {
+                        eprintln!("`--forget` also deletes the stored GIPHY key");
                     }
                 },
             );

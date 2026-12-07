@@ -10,7 +10,6 @@
 //!   (field `json`).
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use image::RgbImage;
 use md5::{Digest, Md5};
@@ -19,8 +18,23 @@ use pk_cli_secrets::Secret;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+/// The hosts the app uses outside China. `PIXOO_DIVOOM_API` and
+/// `PIXOO_DIVOOM_UPLOAD` replace them (https, or http to this machine), for
+/// an account served elsewhere or a stub.
 pub const API: &str = "https://appin.divoom-gz.com";
 pub const UPLOAD: &str = "https://appusa.divoom-gz.com";
+
+fn host(var: &str, default: &str) -> Result<String, CliError> {
+    match std::env::var(var).ok().filter(|v| !v.trim().is_empty()) {
+        Some(v) => {
+            let v = v.trim().trim_end_matches('/').to_string();
+            pk_cli_core::transport::require_secure_url(&v)
+                .map_err(|e| CliError::Usage(format!("{var}: {}", e.message())))?;
+            Ok(v)
+        }
+        None => Ok(default.to_string()),
+    }
+}
 /// The keychain item holding the signed-in session (`Session` as JSON).
 pub const SESSION_ACCOUNT: &str = "divoom-session";
 
@@ -261,13 +275,19 @@ pub fn upload_request(
 }
 
 fn client() -> Result<reqwest::blocking::Client, CliError> {
-    reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(60))
-        // The token travels in the body, which a 307 or 308 would resend
-        // to wherever it points.
+    // The family's client (its User-Agent and 60 s limit). Redirects are
+    // off: the token travels in the body, which a 307 or 308 would resend
+    // to wherever it points. The app sends OkHttp's User-Agent; whether the
+    // server cares is not known, so this one names pixoo.
+    pk_cli_http::builder(crate::config::BIN, env!("CARGO_PKG_VERSION"))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| CliError::Other(format!("HTTP client: {e}")))
+}
+
+/// A transport error with what was being done, its URL cut to the origin.
+fn sending(what: &str, e: reqwest::Error) -> CliError {
+    CliError::Upstream(format!("{what}: {}", CliError::from(e).message()))
 }
 
 fn reply(what: &str, r: reqwest::blocking::Response) -> Result<Value, CliError> {
@@ -297,25 +317,27 @@ pub fn login(email: &str, password: &Secret, time_zone: &str) -> Result<Session,
         "Language": "en",
         "DeviceId": 0,
     });
+    let api = host("PIXOO_DIVOOM_API", API)?;
     let r = client()?
-        .post(format!("{API}/UserLogin"))
+        .post(format!("{api}/UserLogin"))
         .json(&body)
         .send()
-        .map_err(|e| CliError::Upstream(format!("signing in to Divoom: {e}")))?;
-    let v = reply("signing in to Divoom", r)?;
-    match return_code(&v) {
-        Some(0) => {}
-        _ => {
-            let msg = v["ReturnMessage"].as_str().unwrap_or("").trim();
-            return Err(CliError::Auth(if msg.is_empty() {
-                format!(
-                    "Divoom refused the sign-in (ReturnCode {})",
-                    v["ReturnCode"]
-                )
-            } else {
-                format!("Divoom refused the sign-in: {msg}")
-            }));
-        }
+        .map_err(|e| sending("signing in to Divoom", e))?;
+    login_outcome(email, &reply("signing in to Divoom", r)?)
+}
+
+fn login_outcome(email: &str, v: &Value) -> Result<Session, CliError> {
+    if return_code(v) != Some(0) {
+        let msg = v["ReturnMessage"].as_str().unwrap_or("").trim();
+        let why = if msg.is_empty() {
+            format!("ReturnCode {}", v["ReturnCode"])
+        } else {
+            msg.to_string()
+        };
+        return Err(CliError::Auth(format!(
+            "Divoom refused the sign-in: {why}. Check the address and password; an account \
+             registered in mainland China is served by other hosts (PIXOO_DIVOOM_API)"
+        )));
     }
     match (v["Token"].as_i64(), v["UserId"].as_i64()) {
         (Some(token), Some(user_id)) => Ok(Session {
@@ -353,7 +375,9 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
             "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
         )),
         Some(16) => Err(CliError::Upstream(
-            "the gallery already has this exact drawing (same pixels)".into(),
+            "the gallery already has a drawing with exactly these pixels, perhaps an earlier \
+             attempt whose outcome was unknown; look in your gallery in the Divoom app"
+                .into(),
         )),
         Some(19) => Err(CliError::Upstream(
             "the gallery says this account is publishing too often; try later".into(),
@@ -385,12 +409,30 @@ pub fn upload(file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
     let form = reqwest::blocking::multipart::Form::new()
         .part("pixelFile", part)
         .text("json", request.to_string());
+    let upload = host("PIXOO_DIVOOM_UPLOAD", UPLOAD)?;
+    let what = "publishing to the Divoom gallery";
+    // Once the request may have reached the server, a failure says nothing
+    // about whether the drawing was stored; saying "failed" would invite a
+    // retry that the gallery then refuses as a duplicate.
+    let unknown = |why: String| {
+        CliError::Upstream(format!(
+            "{what}: {why}. The outcome is unknown: the drawing may already be posted. \
+             Look in your gallery in the Divoom app before publishing it again"
+        ))
+    };
     let r = client()?
-        .post(format!("{UPLOAD}/Cloud/GalleryUploadV3"))
+        .post(format!("{upload}/Cloud/GalleryUploadV3"))
         .multipart(form)
         .send()
-        .map_err(|e| CliError::Upstream(format!("publishing to the Divoom gallery: {e}")))?;
-    upload_outcome(&reply("publishing to the Divoom gallery", r)?)
+        .map_err(|e| {
+            if e.is_connect() || e.is_builder() {
+                sending(what, e)
+            } else {
+                unknown(CliError::from(e).message().to_string())
+            }
+        })?;
+    let v = reply(what, r).map_err(|e| unknown(e.message().to_string()))?;
+    upload_outcome(&v)
 }
 
 /// Remove a drawing this account published: `POST {API}/DeleteGalleryV2`.
@@ -401,11 +443,12 @@ pub fn delete(session: &Session, gallery_id: i64) -> Result<(), CliError> {
         "Token": session.token,
         "UserId": session.user_id,
     });
+    let api = host("PIXOO_DIVOOM_API", API)?;
     let r = client()?
-        .post(format!("{API}/DeleteGalleryV2"))
+        .post(format!("{api}/DeleteGalleryV2"))
         .json(&body)
         .send()
-        .map_err(|e| CliError::Upstream(format!("removing the drawing: {e}")))?;
+        .map_err(|e| sending("removing the drawing", e))?;
     delete_outcome(&reply("removing the drawing", r)?)
 }
 
@@ -539,6 +582,12 @@ mod tests {
         assert!(encode(&many, 100).is_err());
         let rich = RgbImage::from_fn(64, 64, |x, y| Rgb([x as u8, y as u8, 0]));
         assert!(encode(&[rich], 100).is_err(), "4096 colours in one frame");
+        let edge = |n: u32| RgbImage::from_fn(64, 64, |x, y| Rgb([((y * 64 + x) % n) as u8, 0, 1]));
+        assert!(encode(&[edge(255)], 100).is_ok());
+        assert!(
+            encode(&[edge(256)], 100).is_err(),
+            "256 colours in one frame"
+        );
         let small = RgbImage::new(32, 32);
         assert!(encode(&[small], 100).is_err());
         let (speed, _) = decode(&encode(&[frame(2, 0)], 10).unwrap());
@@ -549,6 +598,44 @@ mod tests {
     fn the_password_is_hashed_as_the_app_does() {
         // RFC 1321's test vector for "abc".
         assert_eq!(password_md5("abc"), "900150983cd24fb0d6963f7d28e17f72");
+        // Each UTF-16 unit cut to its low byte: Latin-1 bytes here, not UTF-8.
+        // From Python: md5("pässwörd".encode("latin-1")).
+        assert_eq!(password_md5("pässwörd"), "2ca67a2dbf3a2f52ef5126a2ae8f8a2f");
+    }
+
+    #[test]
+    fn sign_in_answers_are_read_by_return_code() {
+        let s = login_outcome(
+            "someone@example.com",
+            &json!({"ReturnCode": 0, "Token": 100000002, "UserId": 100000001}),
+        )
+        .unwrap();
+        assert_eq!((s.token, s.user_id), (100000002, 100000001));
+        assert_eq!(s.email, "someone@example.com");
+        let refused = login_outcome("a@example.com", &json!({"ReturnCode": 1}));
+        assert!(matches!(refused, Err(CliError::Auth(m)) if m.contains("ReturnCode 1")));
+        let named = login_outcome(
+            "a@example.com",
+            &json!({"ReturnCode": 2, "ReturnMessage": "wrong password"}),
+        );
+        assert!(matches!(named, Err(CliError::Auth(m)) if m.contains("wrong password")));
+        assert!(matches!(
+            login_outcome("a@example.com", &json!({"ReturnCode": 0, "UserId": 1})),
+            Err(CliError::Upstream(_))
+        ));
+        assert!(login_outcome("a@example.com", &json!({})).is_err());
+    }
+
+    #[test]
+    fn hosts_can_be_replaced_only_with_secure_urls() {
+        assert_eq!(host("PIXOO_TEST_UNSET_HOST", API).unwrap(), API);
+        std::env::set_var("PIXOO_TEST_PLAIN_HOST", "http://example.com");
+        assert!(host("PIXOO_TEST_PLAIN_HOST", API).is_err());
+        std::env::set_var("PIXOO_TEST_LOCAL_HOST", "http://127.0.0.1:9/");
+        assert_eq!(
+            host("PIXOO_TEST_LOCAL_HOST", API).unwrap(),
+            "http://127.0.0.1:9"
+        );
     }
 
     #[test]
