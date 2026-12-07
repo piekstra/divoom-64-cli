@@ -1,0 +1,17 @@
+# CLAUDE.md
+
+The canonical agent guide is **[AGENTS.md](AGENTS.md)**: read it first.
+
+Claude Code specifics:
+
+- **Gate on `make verify`.** A change is done when it is green. Tests are
+  offline and never read the real keychain.
+- **Preview before sending.** `pixoo preview … -o x.png --grid` renders
+  exactly what the panel gets (panel-drawn text approximated); read the PNG.
+  Send to the panel only when the owner asks.
+- **Never poll `music`.** The first AppleScript call raises a macOS
+  Automation prompt; a loop raises it again and again.
+- **"Deployed" means installed.** `make install`, and restart the daemon
+  (`pixoo daemon install` or `launchctl kickstart`) so it runs the new build.
+- **Public repo.** No real IP addresses, device ids, MAC addresses or keys in
+  any diff, fixtures included.

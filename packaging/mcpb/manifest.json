@@ -1,0 +1,100 @@
+{
+  "manifest_version": "0.3",
+  "name": "pixoo",
+  "display_name": "Pixoo 64 (pixoo)",
+  "version": "0.1.0",
+  "description": "Design pixel art, scenes and notifications for a Divoom Pixoo 64 on your network, through the open-source pixoo CLI.",
+  "long_description": "Ask Claude to turn a picture, GIF or video into pixel art for your Pixoo 64, design a scene (a cozy fireplace with a live clock, snowfall, a status board), preview it as an image before anything reaches the panel, show it, flash a notification, change brightness or rotation, or set up a background service that keeps an ambient scene, polls a command or URL for status, and follows the music you play. Six tools: pixoo_status and pixoo_preview read; pixoo_show, pixoo_notify, pixoo_settings and pixoo_automate change the panel or its setup, and Claude asks you before each call. The panel is reached on your local network only. A GIPHY key is optional and used only to find a GIF for the song playing. Unofficial; not affiliated with or endorsed by Divoom.",
+  "author": {
+    "name": "piekstra",
+    "url": "https://github.com/piekstra"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/piekstra/divoom-64-cli"
+  },
+  "homepage": "https://github.com/piekstra/divoom-64-cli",
+  "documentation": "https://github.com/piekstra/divoom-64-cli#use-with-claude",
+  "support": "https://github.com/piekstra/divoom-64-cli/issues",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "divoom",
+    "pixoo",
+    "pixel-art",
+    "led-display"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/pixoo",
+    "mcp_config": {
+      "command": "${__dirname}/server/pixoo",
+      "args": [
+        "mcp"
+      ],
+      "env": {
+        "PIXOO_DEVICE": "${user_config.device}",
+        "GIPHY_API_KEY": "${user_config.giphy_api_key}"
+      },
+      "platform_overrides": {
+        "linux": {
+          "command": "${__dirname}/server/linux/pixoo",
+          "args": [
+            "mcp"
+          ],
+          "env": {
+            "PIXOO_DEVICE": "${user_config.device}",
+            "GIPHY_API_KEY": "${user_config.giphy_api_key}"
+          }
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "pixoo_status",
+      "description": "Whether the panel answers, its settings, what it shows, and the background service's state."
+    },
+    {
+      "name": "pixoo_preview",
+      "description": "Render a picture, scene, template or text as the panel would, to an image file. Touches nothing."
+    },
+    {
+      "name": "pixoo_show",
+      "description": "Put a picture, GIF, video, scene, template or text on the panel. Claude asks you first."
+    },
+    {
+      "name": "pixoo_notify",
+      "description": "Flash a short notification, then return to what was showing. Claude asks you first."
+    },
+    {
+      "name": "pixoo_settings",
+      "description": "Brightness, screen on or off, rotation, mirroring, channel, clock face. Claude asks you first."
+    },
+    {
+      "name": "pixoo_automate",
+      "description": "Set the ambient scene, add or remove a feed, start the background service. Claude asks you first."
+    }
+  ],
+  "tools_generated": false,
+  "user_config": {
+    "device": {
+      "type": "string",
+      "title": "Panel address",
+      "description": "The Pixoo's IP address on your network. Leave empty to use the one saved by `pixoo discover --save`.",
+      "required": false
+    },
+    "giphy_api_key": {
+      "type": "string",
+      "title": "GIPHY API key (optional)",
+      "description": "Only for showing a GIF that matches the song playing. From developers.giphy.com.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "linux"
+    ]
+  }
+}

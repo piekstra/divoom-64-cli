@@ -1,0 +1,19 @@
+# Test fixtures
+
+Scrubbed copies of real responses, kept for their shape: keys, nesting and
+types match what the services returned when captured (December 2026, a
+Pixoo 64 on current firmware, and Divoom's LAN lookup service).
+
+| File | Source |
+| --- | --- |
+| `same-lan-devices.json` | `POST https://app.divoom-gz.com/Device/ReturnSameLANDevice` |
+| `device-get-index.json` | `Channel/GetIndex` on the panel's `:9000/divoom_api` |
+| `device-clock-info.json` | `Channel/GetClockInfo` on the panel |
+
+Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
+`src/device/discover.rs`:
+
+- IP addresses are from the documentation range `192.0.2.0/24`.
+- Device ids are `1000000NN`; MAC addresses are `0000000000NN`.
+- Names are the model name, never a person's or a room's.
+- Every other value (codes, flags, settings) is a plausible dummy.

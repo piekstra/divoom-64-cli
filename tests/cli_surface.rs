@@ -1,0 +1,417 @@
+//! Offline surface tests: every command's help, exit codes, and the JSON
+//! output contract. Nothing here reaches a panel, the network, or the real
+//! keychain: each test gets its own empty config directory, no panel is
+//! configured, the daemon port points at nothing, and the keychain service
+//! is a throwaway name.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use assert_cmd::Command;
+use predicates::prelude::*;
+use serde_json::Value;
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+/// A fresh config directory per test, named by counter (not the clock:
+/// parallel tests read the same clock value often enough to collide).
+fn config_dir() -> PathBuf {
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("pixoo-surface-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("pixoo")).unwrap();
+    // A port nothing listens on, so a daemon running on this machine is not seen.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    std::fs::write(
+        dir.join("pixoo/config.json"),
+        format!("{{\"webhook_port\": {port}}}"),
+    )
+    .unwrap();
+    dir
+}
+
+fn pixoo_in(dir: &PathBuf) -> Command {
+    let mut c = Command::cargo_bin("pixoo").unwrap();
+    c.env("XDG_CONFIG_HOME", dir)
+        .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
+        .env_remove("PIXOO_DEVICE")
+        .env_remove("PIXOO_TRANSPORT")
+        .env_remove("PIXOO_WEBHOOK_TOKEN")
+        .env_remove("GIPHY_API_KEY")
+        .env_remove("NO_COLOR");
+    c
+}
+
+fn pixoo() -> Command {
+    pixoo_in(&config_dir())
+}
+
+fn json_of(out: &assert_cmd::assert::Assert) -> Value {
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    serde_json::from_str(&stdout)
+        .unwrap_or_else(|e| panic!("stdout is not one JSON document ({e}): {stdout}"))
+}
+
+/// Subcommand names listed under "Commands:" in a help page.
+fn subcommands(help: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in help.lines() {
+        if line.trim_end() == "Commands:" {
+            inside = true;
+            continue;
+        }
+        if inside {
+            if !line.starts_with("  ") {
+                break;
+            }
+            if let Some(name) = line.split_whitespace().next() {
+                if name != "help" {
+                    out.push(name.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_command_help_renders() {
+    // Walks the whole tree, so a new command is covered without editing this
+    // list. Catches clap runtime panics (a flag colliding with a global) that
+    // only show when that subtree is built.
+    let mut queue: Vec<Vec<String>> = vec![vec![]];
+    let mut seen = 0;
+    while let Some(path) = queue.pop() {
+        let out = pixoo().args(&path).arg("--help").assert().success();
+        let help = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+        assert!(help.contains("Usage:"), "{path:?}: {help}");
+        seen += 1;
+        for sub in subcommands(&help) {
+            let mut p = path.clone();
+            p.push(sub);
+            queue.push(p);
+        }
+    }
+    assert!(seen > 40, "walked only {seen} help pages");
+}
+
+#[test]
+fn top_level_help_lists_the_standard_surface() {
+    let out = pixoo().arg("--help").assert().success();
+    let help = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    for cmd in [
+        "show",
+        "preview",
+        "scene",
+        "notify",
+        "ambient",
+        "feed",
+        "daemon",
+        "auth",
+        "config",
+        "mcp",
+        "self-update",
+        "completions",
+        "info",
+        "api",
+    ] {
+        assert!(subcommands(&help).iter().any(|c| c == cmd), "missing {cmd}");
+    }
+    for flag in ["--json", "--quiet", "--no-color", "--device"] {
+        assert!(help.contains(flag), "missing {flag}");
+    }
+}
+
+#[test]
+fn info_describes_the_cli() {
+    let v = json_of(&pixoo().args(["info", "--json"]).assert().success());
+    assert_eq!(v["schema"], "cli-info/v1");
+    assert_eq!(v["name"], "pixoo");
+    assert_eq!(v["spec"], "piekstra-cli/1");
+    assert_eq!(v["auth"]["required"], false);
+    assert!(v["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c == "show"));
+}
+
+#[test]
+fn version_names_the_build() {
+    pixoo()
+        .arg("--version")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn no_color_is_accepted() {
+    pixoo()
+        .env("NO_COLOR", "1")
+        .args(["info"])
+        .assert()
+        .success();
+}
+
+#[test]
+fn completions_render_for_each_shell() {
+    for shell in ["bash", "zsh", "fish"] {
+        pixoo()
+            .args(["completions", shell])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("pixoo"));
+    }
+}
+
+#[test]
+fn a_command_needing_the_panel_says_how_to_configure_one() {
+    for args in [
+        vec!["status"],
+        vec!["brightness"],
+        vec!["api", "Channel/GetIndex"],
+        vec!["overlay", "clear"],
+    ] {
+        let out = pixoo().args(&args).arg("--json").assert().code(2);
+        let v = json_of(&out);
+        assert_eq!(v["error"]["code"], "usage", "{args:?}");
+        assert!(
+            v["error"]["remedy"]
+                .as_str()
+                .unwrap()
+                .contains("pixoo discover --save"),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn bad_arguments_fail_before_any_device_contact() {
+    // A configured but unreachable panel: these must fail on validation, fast.
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args(["config", "set", "device", "192.0.2.1"])
+        .assert()
+        .success();
+    for (args, code) in [
+        (vec!["brightness", "200"], 2),
+        (vec!["show", "/nonexistent/picture.png"], 4),
+        (vec!["preview", "@nope"], 4),
+        (vec!["scene", "template", "nope"], 4),
+        (vec!["show", "{\"layers\":[{\"type\":\"wat\"}]}"], 2),
+        (vec!["show", "@fireplace", "--set", "fire=1,2"], 2),
+    ] {
+        let out = pixoo_in(&dir)
+            .args(&args)
+            .arg("--json")
+            .timeout(std::time::Duration::from_secs(20))
+            .assert()
+            .code(code);
+        assert!(json_of(&out)["error"]["message"].is_string(), "{args:?}");
+    }
+}
+
+#[test]
+fn clap_rejects_out_of_range_choices() {
+    pixoo().args(["rotate", "45"]).assert().code(2);
+    pixoo().args(["screen", "maybe"]).assert().code(2);
+    pixoo()
+        .args(["music", "now", "--player", "nope"])
+        .assert()
+        .code(2);
+}
+
+#[test]
+fn destructive_commands_need_force_when_not_interactive() {
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args(["config", "set", "device", "192.0.2.1"])
+        .assert()
+        .success();
+    let v = json_of(&pixoo_in(&dir).args(["reboot", "--json"]).assert().code(6));
+    assert_eq!(v["error"]["code"], "confirmation_required");
+}
+
+#[test]
+fn config_round_trips_and_validates() {
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args(["config", "set", "device", "pixoo.local"])
+        .assert()
+        .success();
+    pixoo_in(&dir)
+        .args(["config", "set", "max_frames", "12"])
+        .assert()
+        .success();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["config", "show", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["device"], "pixoo.local");
+    assert_eq!(v["max_frames"], 12);
+    for (k, bad) in [
+        ("device", "999.1.1.1"),
+        ("device", "http://x"),
+        ("max_frames", "500"),
+        ("nope", "1"),
+    ] {
+        pixoo_in(&dir)
+            .args(["config", "set", k, bad])
+            .assert()
+            .code(2);
+    }
+    pixoo_in(&dir)
+        .args(["config", "unset", "device"])
+        .assert()
+        .success();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["config", "show", "--json"])
+            .assert()
+            .success(),
+    );
+    assert!(v.get("device").is_none());
+}
+
+#[test]
+fn auth_status_needs_no_credential() {
+    let v = json_of(
+        &pixoo()
+            .args(["auth", "status", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "auth-status/v1");
+    assert_eq!(v["required"], false);
+    assert_eq!(v["giphy_key"], "none");
+}
+
+#[test]
+fn templates_and_scene_tools_work_offline() {
+    let v = json_of(
+        &pixoo()
+            .args(["scene", "templates", "--json"])
+            .assert()
+            .success(),
+    );
+    let names: Vec<&str> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    for t in [
+        "fireplace",
+        "clock",
+        "snowfall",
+        "now-playing",
+        "notification",
+        "status",
+    ] {
+        assert!(names.contains(&t), "missing template {t}");
+    }
+    let v = json_of(
+        &pixoo()
+            .args(["scene", "template", "clock", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-scene/v1");
+    let v = json_of(
+        &pixoo()
+            .args(["scene", "schema", "--json"])
+            .assert()
+            .success(),
+    );
+    assert!(v.get("properties").is_some() || v.get("$defs").is_some());
+    pixoo()
+        .args(["scene", "guide"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("device_text"));
+}
+
+#[test]
+fn preview_writes_png_and_gif_without_a_panel() {
+    let dir = config_dir();
+    for (src, file) in [("@snowfall", "a.png"), ("@clock", "b.gif")] {
+        let out = dir.join(file);
+        let v = json_of(
+            &pixoo_in(&dir)
+                .args(["preview", src, "-o"])
+                .arg(&out)
+                .args(["--scale", "2", "--json"])
+                .assert()
+                .success(),
+        );
+        assert_eq!(v["schema"], "pixoo-preview/v1");
+        assert!(v["frames"].as_u64().unwrap() >= 1);
+        assert!(v["upload_secs"].as_f64().is_some());
+        assert!(out.exists(), "{}", out.display());
+    }
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["preview", "{\"layers\":[{\"type\":\"rect\",\"x\":0,\"y\":0,\"w\":64,\"h\":64,\"color\":\"#f00\",\"fill\":true}]}", "-o"])
+            .arg(dir.join("c.png"))
+            .arg("--json")
+            .assert()
+            .success(),
+    );
+    // A single flat colour is made of 4×4 blocks: it goes up at 16 px.
+    assert_eq!(v["upload_width"], 16);
+}
+
+#[test]
+fn feeds_are_validated_and_listed() {
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args([
+            "feed",
+            "add",
+            "builds",
+            "--command",
+            "echo ok",
+            "--interval",
+            "60",
+        ])
+        .assert()
+        .success();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["feed", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["items"][0]["name"], "builds");
+    pixoo_in(&dir)
+        .args(["feed", "add", "bad", "--url", "ftp://x", "--json"])
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["feed", "remove", "builds"])
+        .assert()
+        .success();
+    pixoo_in(&dir)
+        .args(["feed", "remove", "builds", "--json"])
+        .assert()
+        .code(4);
+}
+
+#[test]
+fn daemon_status_reports_none_running() {
+    let v = json_of(
+        &pixoo()
+            .args(["daemon", "status", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["running"], false);
+}

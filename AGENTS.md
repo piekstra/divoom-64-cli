@@ -1,0 +1,67 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and people) working in this repo. Tool-agnostic;
+`CLAUDE.md` points here.
+
+## What this is
+
+`pixoo`: a Rust CLI and MCP server for the Divoom Pixoo 64 LED panel. It
+renders pictures, GIFs, videos and JSON scenes into 64×64 frames offline,
+sends them to the panel over its local HTTP API, and runs a daemon for
+ambient scenes, notifications, data feeds and music. A thin layer over the
+shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
+crates (output, errors, config, secrets, self-update, auth shapes, MCP),
+pinned to tag **v0.43.0**, conforming to its `piekstra-cli/1` spec.
+
+## Build, test, lint
+
+```console
+make verify     # fmt-check + clippy -D warnings + tests + smoke: the CI gate
+make test
+make install    # cargo install --locked + re-sign
+```
+
+Tests are offline: no panel, no network, and the keychain only through the
+empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
+
+## Layout
+
+- `src/main.rs`: parse, run, `output::fail`. `src/cli.rs`: the clap tree and
+  every command's handler.
+- `src/app.rs`: `App` (config, panel address, transport), `What` (media,
+  scene or text), `prepare` (render offline) and `send`/`show`.
+- `src/device/`: the panel's HTTP API (`mod.rs`), the transport with the
+  macOS curl fallback (`transport.rs`), and Divoom's LAN lookup (`discover.rs`).
+- `src/render/`: everything that makes frames. `media.rs` loads pictures,
+  GIF/APNG/WebP and video (ffmpeg); `pixelate.rs` fits and quantizes
+  (Oklab k-means, Bayer and Floyd–Steinberg); `scene.rs` is the scene format
+  and renderer; `effects.rs` the procedural effects; `font.rs` the bitmap
+  fonts; `templates.rs` the built-in scenes; `preview.rs` PNG/GIF output.
+- `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),
+  feeds (`feeds.rs`), music (`music.rs`, AppleScript + GIPHY),
+  notifications (`notify.rs`), launchd/systemd install (`service.rs`).
+- `src/mcp.rs`: the six MCP tools. `src/guide.rs`: the scene cheat sheet,
+  shared by `scene guide` and the MCP server instructions.
+- `docs/device-api.md`: the panel's API and every trap found so far.
+
+## Conventions
+
+- `--json` on every command: one `schema`-tagged document on stdout.
+  Exit codes 0 / 2 usage / 4 not found / 5 upstream / 6 confirmation.
+- Validate arguments before contacting the panel, the network or the keychain.
+- A frame costs ~1.4 s to upload at 64 px. Keep templates at 8 to 20 frames,
+  and prefer `device_text` for anything that changes (clocks, dates): the
+  panel draws it and keeps it current.
+- Device findings (a command, a field, a quirk) go in `docs/device-api.md`
+  with how they were confirmed.
+- The tracked tree carries no personal data: documentation addresses
+  (192.0.2.x) and the fixture dummies only. `tests/tracked_content.rs`
+  enforces the shapes.
+
+## Safety
+
+- Commands that send to the panel change what a person sees in their home.
+  Use `preview` to check rendering; send to a real panel only when asked.
+- `music` talks to Spotify/Music through AppleScript, which raises a macOS
+  permission prompt the first time. Do not run it in a loop.
+- `reboot` and `api` need care: `reboot` confirms; `api` sends anything.

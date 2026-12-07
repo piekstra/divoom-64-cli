@@ -1,0 +1,345 @@
+//! What every surface (CLI, MCP, daemon) shares: resolving the panel, turning
+//! a request into frames, sending them, and remembering what is on screen.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use pk_cli_config::ConfigStore;
+use pk_cli_core::CliError;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::config::{self, Config};
+use crate::device::{transport::TransportMode, ApiRevision, Device};
+use crate::render::font::Font;
+use crate::render::pixelate::PixelOpts;
+use crate::render::scene::{self, DeviceText, Scene};
+use crate::render::{self, color, media::MediaKind, Animation, Summary, DEFAULT_FRAMES};
+
+pub struct App {
+    pub store: ConfigStore,
+    pub cfg: Config,
+    pub verbose: bool,
+    host_override: Option<String>,
+}
+
+/// Something to put on the panel. Serializable, so the daemon can be handed
+/// one and the last one shown can be shown again.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum What {
+    /// A picture, GIF or video: path, URL, data URI or "-".
+    Media {
+        src: String,
+        #[serde(default)]
+        pixel: PixelOpts,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_frames: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        speed: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fps: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        background: Option<String>,
+    },
+    /// A designed scene; relative image paths resolve against `base_dir`.
+    Scene {
+        scene: Scene,
+        #[serde(default)]
+        base_dir: String,
+        #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+        vars: HashMap<String, String>,
+    },
+    /// Words on a plain card.
+    Text {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        background: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        font: Option<Font>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<u32>,
+    },
+}
+
+impl Prepared {
+    /// The frames with the panel-drawn text approximated on top, for previews.
+    pub fn preview_anim(&self) -> Animation {
+        let mut a = self.anim.clone();
+        crate::render::scene::overlay_device_text(
+            &mut a.frames,
+            &self.device_text,
+            &jiff::Zoned::now(),
+        );
+        a
+    }
+}
+
+pub struct Prepared {
+    pub anim: Animation,
+    pub device_text: Vec<DeviceText>,
+    /// Shows the time: must be redrawn each minute.
+    pub live: bool,
+    pub kind: String,
+    pub source_size: Option<(u32, u32)>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShowResult {
+    pub schema: &'static str,
+    pub shown: String,
+    #[serde(flatten)]
+    pub summary: Summary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_size: Option<[u32; 2]>,
+    pub device: String,
+    pub transport: &'static str,
+    /// Device-drawn text items sent with it.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub device_text: usize,
+    /// For a scene showing the time: who keeps it current ("daemon", or "none" — frozen at send time).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+impl App {
+    pub fn load(
+        config: Option<&PathBuf>,
+        host: Option<String>,
+        verbose: bool,
+    ) -> Result<Self, CliError> {
+        let store = config::store(config);
+        let cfg: Config = store.load()?;
+        Ok(Self {
+            store,
+            cfg,
+            verbose,
+            host_override: host,
+        })
+    }
+
+    pub fn save(&self) -> Result<(), CliError> {
+        self.store.save(&self.cfg)
+    }
+
+    pub fn host(&self) -> Result<String, CliError> {
+        self.host_override
+            .clone()
+            .or_else(|| std::env::var("PIXOO_DEVICE").ok().filter(|s| !s.is_empty()))
+            .or_else(|| self.cfg.device.clone())
+            .ok_or_else(|| {
+                CliError::Usage("no panel configured".into())
+                    .with_remedy("run `pixoo discover --save`, or `pixoo config set device <ip>`")
+            })
+            .and_then(|h| crate::config::valid_host(&h))
+    }
+
+    pub fn transport(&self) -> TransportMode {
+        match std::env::var("PIXOO_TRANSPORT").ok().as_deref() {
+            Some("curl") => TransportMode::Curl,
+            Some("native") => TransportMode::Native,
+            Some("auto") => TransportMode::Auto,
+            _ => self.cfg.transport.unwrap_or_default(),
+        }
+    }
+
+    pub fn device(&self) -> Result<Device, CliError> {
+        let host = self.host()?;
+        let rev = self.cfg.api.as_deref().and_then(ApiRevision::parse);
+        Device::connect(&host, rev, self.transport(), self.verbose)
+    }
+
+    pub fn max_frames(&self) -> usize {
+        self.cfg.max_frames.unwrap_or(DEFAULT_FRAMES)
+    }
+
+    pub fn state_dir(&self) -> Result<PathBuf, CliError> {
+        config::state_dir(&self.store)
+    }
+
+    /// Render `what` into frames without touching the panel.
+    pub fn prepare(&self, what: &What) -> Result<Prepared, CliError> {
+        match what {
+            What::Media {
+                src,
+                pixel,
+                max_frames,
+                speed,
+                start,
+                duration,
+                fps,
+                background,
+            } => {
+                let mut pixel = pixel.clone();
+                if pixel.style.is_none() {
+                    pixel.style = self.cfg.style;
+                }
+                let bg = background
+                    .as_deref()
+                    .map(color::parse)
+                    .transpose()?
+                    .unwrap_or([0, 0, 0]);
+                let req = render::MediaRequest {
+                    src,
+                    pixel: &pixel,
+                    max_frames: max_frames.unwrap_or(self.max_frames()),
+                    speed: speed.unwrap_or(1.0),
+                    start: *start,
+                    duration: *duration,
+                    fps: *fps,
+                    background: bg,
+                };
+                let (anim, kind, size) = render::media_to_animation(&req)?;
+                Ok(Prepared {
+                    anim,
+                    device_text: vec![],
+                    live: false,
+                    kind: kind_name(kind).into(),
+                    source_size: Some(size),
+                })
+            }
+            What::Scene {
+                scene: s,
+                base_dir,
+                vars,
+            } => {
+                let mut ctx = scene::Context::new(base_dir);
+                ctx.vars = vars.clone();
+                let r = scene::render(s, &ctx)?;
+                Ok(Prepared {
+                    anim: Animation {
+                        frames: r.frames,
+                        delay_ms: r.delay_ms,
+                    },
+                    device_text: r.device_text,
+                    live: r.live,
+                    kind: "scene".into(),
+                    source_size: None,
+                })
+            }
+            What::Text {
+                text,
+                color: fg,
+                background,
+                font,
+                scale,
+            } => {
+                if text.trim().is_empty() {
+                    return Err(CliError::Usage("text is empty".into()));
+                }
+                let fg = color::parse(fg.as_deref().unwrap_or("white"))?;
+                let bg = color::parse(background.as_deref().unwrap_or("black"))?;
+                let scale = scale.unwrap_or(1);
+                if !(1..=4).contains(&scale) {
+                    return Err(CliError::Usage("scale must be 1-4".into()));
+                }
+                Ok(Prepared {
+                    anim: render::text_card(text, fg, bg, font.unwrap_or_default(), scale),
+                    device_text: vec![],
+                    live: false,
+                    kind: "text".into(),
+                    source_size: None,
+                })
+            }
+        }
+    }
+
+    /// Send prepared frames, record them as what is on screen.
+    pub fn send(&self, dev: &Device, what: &What, p: &Prepared) -> Result<ShowResult, CliError> {
+        dev.present(&p.anim, &p.device_text)?;
+        crate::state::record_shown(self, what);
+        Ok(ShowResult {
+            schema: "pixoo-show/v1",
+            shown: p.kind.clone(),
+            summary: p.anim.summary(),
+            source_size: p.source_size.map(|(w, h)| [w, h]),
+            device: dev.host.clone(),
+            transport: dev.transport_name(),
+            device_text: p.device_text.len(),
+            live: None,
+            hint: None,
+        })
+    }
+
+    /// Prepare, send, and hand a live scene to the daemon when one runs.
+    pub fn show(&self, what: &What) -> Result<ShowResult, CliError> {
+        let p = self.prepare(what)?;
+        self.show_prepared(what, &p)
+    }
+
+    pub fn show_prepared(&self, what: &What, p: &Prepared) -> Result<ShowResult, CliError> {
+        let dev = self.device()?;
+        let mut res = self.send(&dev, what, p)?;
+        if p.live {
+            if crate::live::daemon::hand_ambient(self, what).is_ok() {
+                res.live = Some("daemon");
+            } else {
+                res.live = Some("none");
+                res.hint = Some(
+                    "the clock is drawn at send time and will not advance; keep it current with \
+                     `pixoo ambient set <scene>` once the daemon runs (`pixoo daemon install`), \
+                     or with `pixoo show --live`"
+                        .into(),
+                );
+            }
+        }
+        Ok(res)
+    }
+}
+
+pub fn kind_name(k: MediaKind) -> &'static str {
+    match k {
+        MediaKind::Image => "image",
+        MediaKind::Gif => "gif",
+        MediaKind::Apng => "apng",
+        MediaKind::Webp => "webp",
+        MediaKind::Video => "video",
+    }
+}
+
+/// Read a scene from a file, a JSON string, or stdin ("-").
+pub fn load_scene(arg: &str) -> Result<(Scene, PathBuf), CliError> {
+    let t = arg.trim_start();
+    if t.starts_with('{') {
+        let v: Value = serde_json::from_str(t)
+            .map_err(|e| CliError::Usage(format!("scene is not JSON: {e}")))?;
+        return Ok((Scene::parse(v)?, cwd()));
+    }
+    if arg == "-" {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+        let v: Value = serde_json::from_str(&s)
+            .map_err(|e| CliError::Usage(format!("scene on stdin is not JSON: {e}")))?;
+        return Ok((Scene::parse(v)?, cwd()));
+    }
+    let path = Path::new(arg);
+    let base = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(cwd);
+    Ok((Scene::from_file(path)?, base))
+}
+
+pub fn cwd() -> PathBuf {
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// Does this argument name a scene rather than a picture?
+pub fn looks_like_scene(arg: &str) -> bool {
+    let t = arg.trim_start();
+    t.starts_with('{') || arg.to_ascii_lowercase().ends_with(".json")
+}

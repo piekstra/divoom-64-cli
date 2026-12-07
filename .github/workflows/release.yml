@@ -1,0 +1,209 @@
+name: release
+
+# Cut a release by pushing a tag like `v0.2.0`. Builds aarch64/x86_64 macOS
+# (one macOS job; the Intel slice is cross-compiled) and x86_64 Linux as
+# `pixoo-<target>.tar.gz` plus `.sha256`, the names `pixoo self-update`
+# resolves, then packs the Claude Desktop extension (`.mcpb`).
+#
+# Only `publish`, which runs on a tag and runs no build code, can write to the
+# repository. It attaches whatever was built to a draft and publishes only
+# when every expected asset is there.
+#
+# A pull request touching how releases are built, or the dependencies and
+# version, runs everything but `publish` as a dry run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "packaging/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: check versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag, Cargo.toml and manifest agree
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          manifest_version=$(jq -r .version packaging/mcpb/manifest.json)
+          if [ "$manifest_version" != "$version" ]; then
+            echo "::error::packaging/mcpb/manifest.json is $manifest_version but Cargo.toml is $version"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+  build:
+    name: build ${{ matrix.name }}
+    needs: versions
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: apple (aarch64 + x86_64)
+            targets: "aarch64-apple-darwin x86_64-apple-darwin"
+          - os: ubuntu-latest
+            name: linux x86_64
+            targets: "x86_64-unknown-linux-gnu"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install Linux build deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Build and package each target
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          set -euo pipefail
+          sha256() { if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi; }
+          for t in $TARGETS; do
+            rustup target add "$t"
+            cargo build --release --locked --target "$t"
+            tar -C "target/$t/release" -czf "pixoo-$t.tar.gz" pixoo
+            sha256 "pixoo-$t.tar.gz" > "pixoo-$t.tar.gz.sha256"
+            mkdir -p "bin/$t"
+            cp "target/$t/release/pixoo" "bin/$t/"
+          done
+      # Claude Desktop picks a binary by OS, not CPU: one universal macOS binary.
+      - name: Universal macOS binary
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p bin/universal-apple-darwin
+          lipo -create -output bin/universal-apple-darwin/pixoo \
+            bin/aarch64-apple-darwin/pixoo bin/x86_64-apple-darwin/pixoo
+          lipo -info bin/universal-apple-darwin/pixoo
+      - name: Run what this runner can run
+        env:
+          PIXOO_KEYCHAIN_SERVICE: piekstra.pixoo.hermetic-tests
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS" in
+            macOS) bins=(bin/aarch64-apple-darwin/pixoo bin/universal-apple-darwin/pixoo) ;;
+            *) bins=(bin/x86_64-unknown-linux-gnu/pixoo) ;;
+          esac
+          for b in "${bins[@]}"; do
+            "$b" --version
+            "$b" mcp --list-tools > /dev/null
+            "$b" preview @fireplace -o "$RUNNER_TEMP/smoke.png" -q
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bin-${{ runner.os }}
+          path: bin/
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist-${{ runner.os }}
+          path: |
+            pixoo-*.tar.gz
+            pixoo-*.tar.gz.sha256
+          retention-days: 3
+          if-no-files-found: error
+
+  mcpb:
+    name: pack the Claude Desktop extension
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: bin-*
+          path: bin
+          merge-multiple: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Assemble, validate and pack
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          stage="$RUNNER_TEMP/pixoo"
+          mkdir -p "$stage/server/linux"
+          cp packaging/mcpb/manifest.json LICENSE "$stage/"
+          cp bin/universal-apple-darwin/pixoo "$stage/server/pixoo"
+          cp bin/x86_64-unknown-linux-gnu/pixoo "$stage/server/linux/pixoo"
+          chmod +x "$stage/server/pixoo" "$stage/server/linux/pixoo"
+          npx -y @anthropic-ai/mcpb@2.1.2 validate "$stage/manifest.json"
+          npx -y @anthropic-ai/mcpb@2.1.2 pack "$stage" "pixoo-$version.mcpb"
+          sha256sum "pixoo-$version.mcpb" > "pixoo-$version.mcpb.sha256"
+          unzip -Z "pixoo-$version.mcpb"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist-mcpb
+          path: pixoo-*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: publish the release
+    needs: [versions, build, mcpb]
+    if: ${{ !cancelled() && needs.versions.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          draft: true
+          files: |
+            dist/pixoo-*.tar.gz
+            dist/pixoo-*.tar.gz.sha256
+            dist/pixoo-*.mcpb
+            dist/pixoo-*.mcpb.sha256
+          generate_release_notes: true
+      - name: Every expected asset was attached
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          missing=0
+          for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu; do
+            for f in "pixoo-$t.tar.gz" "pixoo-$t.tar.gz.sha256"; do
+              [ -f "dist/$f" ] || { echo "::error::missing $f"; missing=1; }
+            done
+          done
+          for f in "pixoo-$version.mcpb" "pixoo-$version.mcpb.sha256"; do
+            [ -f "dist/$f" ] || { echo "::error::missing $f"; missing=1; }
+          done
+          exit "$missing"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          newest=$(printf '%s\n%s\n' "$current" "$GITHUB_REF_NAME" | sort -V | tail -1)
+          latest=false; [ "$newest" = "$GITHUB_REF_NAME" ] && latest=true
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest="$latest"

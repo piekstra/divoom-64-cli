@@ -1,0 +1,45 @@
+[package]
+name = "divoom-64-cli"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Unofficial CLI and MCP server for the Divoom Pixoo 64: pixel-art images, GIFs and video, a scene designer, live feeds and now-playing music."
+license = "AGPL-3.0-only"
+repository = "https://github.com/piekstra/divoom-64-cli"
+readme = "README.md"
+keywords = ["divoom", "pixoo", "pixel-art", "led", "mcp"]
+categories = ["command-line-utilities", "multimedia::images"]
+publish = false
+
+[[bin]]
+name = "pixoo"
+path = "src/main.rs"
+
+[dependencies]
+pk-cli-core = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0", features = ["reqwest"] }
+pk-cli-secrets = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0" }
+pk-cli-config = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0" }
+pk-cli-selfupdate = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0" }
+pk-cli-auth = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0" }
+pk-cli-http = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0" }
+pk-cli-mcp = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0", features = ["stdio", "http"] }
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+schemars = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+image = { version = "0.25", default-features = false, features = ["gif", "png", "jpeg", "webp", "bmp"] }
+base64 = "0.22"
+jiff = "0.2"
+tiny_http = "0.12"
+
+[dev-dependencies]
+pk-cli-mcp = { git = "https://github.com/piekstra/cli-common", tag = "v0.43.0", features = ["test-util"] }
+assert_cmd = "2"
+predicates = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

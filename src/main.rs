@@ -1,0 +1,22 @@
+//! `pixoo` — an unofficial CLI and MCP server for the Divoom Pixoo 64.
+
+mod app;
+mod cli;
+mod config;
+mod device;
+mod guide;
+mod live;
+mod mcp;
+mod render;
+mod secrets;
+mod state;
+
+use clap::Parser;
+use pk_cli_core::output;
+
+fn main() {
+    let cli = cli::Cli::parse();
+    if let Err(e) = cli::run(&cli) {
+        std::process::exit(output::fail(&e, cli.common.json));
+    }
+}

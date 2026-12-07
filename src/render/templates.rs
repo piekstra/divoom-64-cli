@@ -1,0 +1,329 @@
+//! Built-in scenes. Each is plain `pixoo-scene/v1` JSON, so a template is
+//! also a worked example: print one, edit it, preview it, show it.
+
+use std::collections::HashMap;
+
+use pk_cli_core::CliError;
+
+use super::color;
+use serde_json::{json, Value};
+
+pub struct Template {
+    pub name: &'static str,
+    pub about: &'static str,
+    /// The `--set` keys the template reads.
+    pub params: &'static [&'static str],
+}
+
+pub const TEMPLATES: &[Template] = &[
+    Template {
+        name: "fireplace",
+        about: "Cozy Christmas fireplace: panel-drawn live clock and date, string lights, stockings, crackling fire. With `image`, the photo becomes the backdrop; `fire` = \"x,y,w,h\" puts flames on it.",
+        params: &["image", "fire"],
+    },
+    Template {
+        name: "clock",
+        about: "A large panel-drawn clock, weekday and date over a starry night, or over `image`.",
+        params: &["image", "color"],
+    },
+    Template {
+        name: "snowfall",
+        about: "Moonlit pines with falling snow and twinkling stars.",
+        params: &[],
+    },
+    Template {
+        name: "now-playing",
+        about: "Album art with dancing equalizer bars and the scrolling song title.",
+        params: &["art", "title", "artist"],
+    },
+    Template {
+        name: "now-playing-gif",
+        about: "A full-screen GIF with the song title scrolling along the bottom.",
+        params: &["gif", "title", "artist"],
+    },
+    Template {
+        name: "notification",
+        about: "A notification card: small title bar, wrapped message.",
+        params: &["title", "text", "color"],
+    },
+    Template {
+        name: "status",
+        about: "A status card for a feed: label, large value, detail line, accent colour.",
+        params: &["label", "value", "detail", "color"],
+    },
+];
+
+pub fn names() -> Vec<&'static str> {
+    TEMPLATES.iter().map(|t| t.name).collect()
+}
+
+fn get<'a>(p: &'a HashMap<String, String>, k: &str, d: &'a str) -> &'a str {
+    p.get(k)
+        .map(String::as_str)
+        .filter(|v| !v.is_empty())
+        .unwrap_or(d)
+}
+
+fn parse_box(s: &str) -> Result<[i64; 4], CliError> {
+    let v: Vec<i64> = s
+        .split(',')
+        .map(|n| n.trim().parse::<i64>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| CliError::Usage(format!("`{s}` is not x,y,w,h")))?;
+    match v.as_slice() {
+        [x, y, w, h] if *w > 0 && *h > 0 => Ok([*x, *y, *w, *h]),
+        _ => Err(CliError::Usage(format!(
+            "`{s}` is not x,y,w,h with positive w and h"
+        ))),
+    }
+}
+
+fn stocking(x: i32, y: i32, accent: &str) -> Value {
+    json!({"type": "sprite", "x": x, "y": y,
+        "rows": [".wwww.", ".rrrr.", ".rrrr.", ".rgrr.", ".rrrr.", ".rrrrr", "rrrrrr", "rrrr.."],
+        "legend": {"r": "#C0282D", "w": "#F4F1E8", "g": accent}})
+}
+
+/// A bauble hanging on a thread from the top edge.
+fn bauble(x: i32, drop: i32, color: &str) -> [Value; 2] {
+    [
+        json!({"type": "line", "from": [x + 1, 0], "to": [x + 1, drop - 1], "color": "#6A5A4A"}),
+        json!({"type": "sprite", "x": x, "y": drop,
+            "rows": [".c.", "rhr", "rrr", ".r."],
+            "legend": {"c": "#C9A227", "r": color, "h": "#FFF4D6"}}),
+    ]
+}
+
+/// String lights along the top edge and baubles in both top corners, leaving
+/// the middle for the clock.
+fn festive_top() -> Vec<Value> {
+    let mut v = vec![
+        json!({"type": "effect", "effect": "lights", "from": [0, 0], "to": [63, 0], "sag": 2, "count": 12}),
+    ];
+    for (x, drop, c) in [
+        (1, 6, "#C0282D"),
+        (6, 11, "#C9A227"),
+        (11, 4, "#2E7D4F"),
+        (50, 4, "#2C4A80"),
+        (55, 11, "#C0282D"),
+        (60, 6, "#C9A227"),
+    ] {
+        v.extend(bauble(x, drop, c));
+    }
+    v
+}
+
+fn pine(x: i32, y: i32) -> Value {
+    json!({"type": "sprite", "x": x, "y": y,
+        "rows": ["...w...", "..www..", "..ggg..", ".gwggg.", ".ggggg.", "gggwggg", "ggggggg", "...b..."],
+        "legend": {"g": "#1F5A3A", "w": "#E8F0FF", "b": "#4A2A14"}})
+}
+
+pub fn build(name: &str, p: &HashMap<String, String>) -> Result<Value, CliError> {
+    let known = TEMPLATES.iter().find(|t| t.name == name).ok_or_else(|| {
+        CliError::NotFound(format!(
+            "no template `{name}` — one of: {}",
+            names().join(", ")
+        ))
+    })?;
+    for k in p.keys() {
+        if !known.params.contains(&k.as_str()) {
+            return Err(CliError::Usage(format!(
+                "template `{name}` takes {}; not `{k}`",
+                if known.params.is_empty() {
+                    "no parameters".to_string()
+                } else {
+                    known.params.join(", ")
+                }
+            )));
+        }
+    }
+    let need = |k: &str| -> Result<(), CliError> {
+        if p.get(k).is_some_and(|v| !v.trim().is_empty()) {
+            Ok(())
+        } else {
+            Err(CliError::Usage(format!(
+                "template `{name}` needs `{k}` (--set {k}=…)"
+            )))
+        }
+    };
+    match name {
+        "now-playing" => need("art")?,
+        "now-playing-gif" => need("gif")?,
+        "notification" => need("text")?,
+        _ => {}
+    }
+    let scene = match name {
+        "fireplace" => fireplace(p)?,
+        "clock" => {
+            let mut layers = Vec::new();
+            if let Some(img) = p.get("image") {
+                layers.push(
+                    json!({"type": "image", "src": img, "style": "pixel", "brightness": 0.55}),
+                );
+            } else {
+                layers.push(json!({"type": "effect", "effect": "stars", "x": 0, "y": 0, "w": 64, "h": 64, "count": 22}));
+            }
+            let c = get(p, "color", "#FFE9C4");
+            color::parse(c)?;
+            json!({"schema": "pixoo-scene/v1", "name": "clock", "background": {"gradient": ["#05070F", "#141B38"]}, "frames": 12, "speed_ms": 150, "layers": layers,
+            "device_text": [
+                {"kind": "clock", "x": 0, "y": 20, "w": 64, "font": 22, "align": "center", "color": c},
+                {"kind": "weekday_long", "x": 0, "y": 37, "w": 64, "font": 2, "align": "center", "color": "#F7B44A"},
+                {"kind": "month_day", "x": 0, "y": 46, "w": 64, "font": 2, "align": "center", "color": "#9AA4B8"}
+            ]})
+        }
+        "snowfall" => json!({
+            "schema": "pixoo-scene/v1", "name": "snowfall",
+            "background": {"gradient": ["#05070F", "#1A2A55"]}, "frames": 20, "speed_ms": 120,
+            "layers": [
+                {"type": "effect", "effect": "stars", "x": 0, "y": 0, "w": 64, "h": 36, "count": 18},
+                {"type": "circle", "x": 50, "y": 12, "r": 6, "color": "#F2F4E6"},
+                {"type": "circle", "x": 52, "y": 10, "r": 5, "color": "#0B1124"},
+                {"type": "rect", "x": 0, "y": 54, "w": 64, "h": 10, "color": "#DCE6F5"},
+                pine(4, 46), pine(14, 42), pine(40, 45), pine(52, 47),
+                {"type": "effect", "effect": "snow", "x": 0, "y": 0, "w": 64, "h": 64, "count": 30}
+            ]
+        }),
+        "now-playing" => json!({
+            "schema": "pixoo-scene/v1", "name": "now-playing", "background": "#07070C", "frames": 12, "speed_ms": 110,
+            "layers": [
+                {"type": "image", "src": get(p, "art", ""), "x": 10, "y": 1, "w": 44, "h": 44, "style": "pixel"},
+                {"type": "effect", "effect": "equalizer", "x": 1, "y": 29, "w": 8, "h": 16, "count": 3, "seed": 3},
+                {"type": "effect", "effect": "equalizer", "x": 55, "y": 29, "w": 8, "h": 16, "count": 3, "seed": 9},
+                {"type": "text", "text": get(p, "title", "{title}"), "x": 0, "y": 47, "w": 64, "h": 9, "scroll": true, "color": "#FFFFFF"},
+                {"type": "text", "text": get(p, "artist", "{artist}"), "font": "tiny", "x": 0, "y": 58, "w": 64, "align": "center", "color": "#F7B44A"}
+            ]
+        }),
+        "now-playing-gif" => json!({
+            "schema": "pixoo-scene/v1", "name": "now-playing-gif", "background": "#000000", "frames": 16, "speed_ms": 100,
+            "layers": [
+                {"type": "image", "src": get(p, "gif", ""), "style": "photo"},
+                {"type": "rect", "x": 0, "y": 54, "w": 64, "h": 10, "color": "#000000", "opacity": 0.65},
+                {"type": "text", "text": format!("♪ {} - {}", get(p, "title", "{title}"), get(p, "artist", "{artist}")), "x": 0, "y": 55, "w": 64, "h": 9, "scroll": true, "color": "#FFFFFF"}
+            ]
+        }),
+        "notification" => {
+            let c = get(p, "color", "#3A7BD5");
+            json!({
+                "schema": "pixoo-scene/v1", "name": "notification", "background": "#0B0E16",
+                "layers": [
+                    {"type": "rect", "x": 0, "y": 0, "w": 64, "h": 9, "color": c},
+                    {"type": "text", "text": get(p, "title", "NOTICE"), "font": "tiny", "x": 0, "y": 2, "w": 64, "align": "center", "color": "#FFFFFF"},
+                    {"type": "text", "text": get(p, "text", ""), "x": 1, "y": 13, "w": 62, "h": 50, "align": "center", "wrap": true, "color": "#FFFFFF"}
+                ]
+            })
+        }
+        "status" => {
+            let c = get(p, "color", "#2ECC71");
+            json!({
+                "schema": "pixoo-scene/v1", "name": "status", "background": "#0B0E16",
+                "layers": [
+                    {"type": "rect", "x": 0, "y": 0, "w": 3, "h": 64, "color": c},
+                    {"type": "text", "text": get(p, "label", "{label}"), "font": "tiny", "x": 5, "y": 4, "w": 58, "color": "#9AA4B8"},
+                    {"type": "text", "text": get(p, "value", "{value}"), "scale": 2, "x": 4, "y": 20, "w": 60, "align": "center", "color": c},
+                    {"type": "text", "text": get(p, "detail", "{detail}"), "x": 5, "y": 46, "w": 58, "h": 17, "wrap": true, "color": "#E6E9F0"}
+                ]
+            })
+        }
+        _ => unreachable!("listed template without a builder"),
+    };
+    Ok(scene)
+}
+
+fn fireplace(p: &HashMap<String, String>) -> Result<Value, CliError> {
+    if let Some(b) = p.get("fire") {
+        parse_box(b)?;
+        if !p.contains_key("image") {
+            return Err(CliError::Usage(
+                "`fire` places flames on `image`; the drawn fireplace has its own".into(),
+            ));
+        }
+    }
+    // The panel draws the clock and a quiet date, so both stay current.
+    let device_text = json!([
+        {"kind": "clock", "x": 0, "y": 5, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
+        {"kind": "month_day", "x": 0, "y": 19, "w": 64, "font": 18, "align": "center", "color": "#7A5A40"}
+    ]);
+    let garland = json!({"type": "effect", "effect": "lights", "from": [2, 29], "to": [61, 29], "sag": 1, "count": 10});
+    let mut layers: Vec<Value> = Vec::new();
+    if let Some(img) = p.get("image") {
+        layers.push(json!({"type": "image", "src": img, "style": "pixel", "brightness": 0.8}));
+        layers.push(json!({"type": "rect", "x": 0, "y": 0, "w": 64, "h": 26, "color": "#000000", "opacity": 0.45}));
+        layers.extend(festive_top());
+        if let Some(b) = p.get("fire") {
+            let [x, y, w, h] = parse_box(b)?;
+            layers.push(json!({"type": "effect", "effect": "flicker", "x": x - w, "y": y - h, "w": w * 3, "h": h * 3, "radius": (w.max(h) * 3 / 2), "intensity": 0.3, "colors": ["#FF8A3A"]}));
+            layers
+                .push(json!({"type": "effect", "effect": "fire", "x": x, "y": y, "w": w, "h": h}));
+            layers.push(json!({"type": "effect", "effect": "embers", "x": x, "y": y - h / 2, "w": w, "h": h, "count": 5}));
+        } else {
+            layers.push(json!({"type": "effect", "effect": "flicker", "x": 0, "y": 32, "w": 64, "h": 64, "radius": 40, "intensity": 0.2, "colors": ["#FF8A3A"]}));
+            layers.push(json!({"type": "effect", "effect": "snow", "x": 0, "y": 25, "w": 64, "h": 39, "count": 16, "opacity": 0.8}));
+        }
+        return Ok(
+            json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#000000", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+        );
+    }
+    layers.extend([
+        json!({"type": "pattern", "pattern": "stripes", "x": 0, "y": 0, "w": 64, "h": 28, "colors": ["#2A1C2E", "#24172A"], "cell": 3}),
+        json!({"type": "rect", "x": 1, "y": 28, "w": 62, "h": 3, "color": "#6B3A1F"}),
+        json!({"type": "line", "from": [1, 28], "to": [62, 28], "color": "#8A4B2A"}),
+        json!({"type": "pattern", "pattern": "bricks", "x": 5, "y": 31, "w": 54, "h": 33, "colors": ["#7A2E22", "#3D1712"], "cell": 3}),
+        json!({"type": "rect", "x": 16, "y": 39, "w": 32, "h": 25, "color": "#120807"}),
+        json!({"type": "rect", "x": 18, "y": 37, "w": 28, "h": 2, "color": "#120807"}),
+        json!({"type": "effect", "effect": "flicker", "x": 0, "y": 30, "w": 64, "h": 52, "radius": 34, "intensity": 0.28, "colors": ["#FF8A3A"]}),
+        json!({"type": "effect", "effect": "fire", "x": 18, "y": 42, "w": 28, "h": 19, "intensity": 0.9}),
+        json!({"type": "effect", "effect": "embers", "x": 20, "y": 38, "w": 24, "h": 16, "count": 6}),
+        json!({"type": "rect", "x": 21, "y": 60, "w": 22, "h": 2, "color": "#4A2A14"}),
+        json!({"type": "rect", "x": 24, "y": 58, "w": 16, "h": 2, "color": "#5C3A21"}),
+        json!({"type": "rect", "x": 16, "y": 62, "w": 32, "h": 2, "color": "#2A1712"}),
+        stocking(7, 31, "#2E7D4F"),
+        stocking(51, 31, "#F7B44A"),
+        garland,
+    ]);
+    layers.extend(festive_top());
+    Ok(
+        json!({"schema": "pixoo-scene/v1", "name": "fireplace", "background": "#1B1325", "frames": 16, "speed_ms": 110, "layers": layers, "device_text": device_text}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::scene::{self, Scene};
+
+    #[test]
+    fn every_template_is_a_valid_scene() {
+        let mut p = HashMap::new();
+        for k in ["art", "gif"] {
+            p.insert(k.to_string(), "/nonexistent/cover.png".to_string());
+        }
+        p.insert("text".to_string(), "Build passed".to_string());
+        for t in TEMPLATES {
+            let mine: HashMap<String, String> = p
+                .iter()
+                .filter(|(k, _)| t.params.contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            let v = build(t.name, &mine).unwrap_or_else(|e| panic!("{}: {}", t.name, e.message()));
+            let s =
+                Scene::parse(v.clone()).unwrap_or_else(|e| panic!("{}: {}", t.name, e.message()));
+            if !t.name.starts_with("now-playing") {
+                scene::render(&s, &scene::Context::new("."))
+                    .unwrap_or_else(|e| panic!("{}: {}", t.name, e.message()));
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_names_and_params_are_refused() {
+        assert!(build("nope", &HashMap::new()).is_err());
+        let mut p = HashMap::new();
+        p.insert("colour".to_string(), "red".to_string());
+        assert!(build("status", &p).is_err());
+        p.clear();
+        p.insert("fire".to_string(), "1,2,3".to_string());
+        assert!(build("fireplace", &p).is_err());
+    }
+}

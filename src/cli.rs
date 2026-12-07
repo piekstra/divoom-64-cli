@@ -1,0 +1,1529 @@
+//! The command tree and its handlers.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use clap::{Args, CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
+use pk_cli_auth::{AuthStatus, LogoutArgs, SetCredentialArgs};
+use pk_cli_core::info::{AuthInfo, CliInfo};
+use pk_cli_core::{output, CliError, CommonArgs};
+use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
+use serde_json::{json, Value};
+
+use crate::app::{self, App, What};
+use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
+use crate::device::{self, discover};
+use crate::live::{daemon, feeds, music, notify::Notification, service};
+use crate::render::font::{Align, Font};
+use crate::render::pixelate::{Dither, Fit, PixelOpts, Style};
+use crate::render::preview::{self, PreviewOpts};
+use crate::render::{color, effects, scene, templates};
+
+const REPO: &str = "piekstra/divoom-64-cli";
+
+/// Unofficial CLI for the Divoom Pixoo 64: pictures, GIFs and video as pixel
+/// art, a scene designer, live feeds, notifications and now-playing music.
+#[derive(Parser, Debug)]
+#[command(name = BIN, version, long_version = pk_cli_core::version!(), about, long_about = None)]
+pub struct Cli {
+    #[command(flatten)]
+    pub common: CommonArgs,
+
+    /// The panel's IP address or host name (default: config `device`, or $PIXOO_DEVICE).
+    #[arg(long, global = true, value_name = "IP")]
+    pub device: Option<String>,
+
+    /// Use this config file instead of ~/.config/pixoo/config.json.
+    #[arg(long, global = true, value_name = "PATH")]
+    pub config: Option<PathBuf>,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Command {
+    /// Find Pixoo panels on this network (asks Divoom's lookup service).
+    Discover {
+        /// Save the first panel found as the default device.
+        #[arg(long)]
+        save: bool,
+    },
+    /// The panel's state: reachability, brightness, channel, what is showing, the daemon.
+    Status,
+    /// Show a picture, GIF, video, scene file, inline scene JSON, or @template.
+    Show(ShowArgs),
+    /// Show words on a card.
+    Text(TextArgs),
+    /// Render to a PNG or GIF file without touching the panel.
+    Preview(PreviewArgs),
+    /// Design scenes: templates, validation, schema, the cheat sheet.
+    #[command(subcommand)]
+    Scene(SceneCmd),
+    /// Show a notification, then put back what was showing.
+    Notify(NotifyArgs),
+    /// Device-drawn text over the current picture (scrolls when long).
+    #[command(subcommand)]
+    Overlay(OverlayCmd),
+    /// Read or set brightness (0-100).
+    Brightness {
+        /// New level; omit to read the current one.
+        level: Option<u8>,
+    },
+    /// Turn the display on or off.
+    Screen {
+        #[arg(value_parser = ["on", "off"])]
+        state: String,
+    },
+    /// Switch channel: clock, cloud, visualizer, custom (or a number).
+    Channel { channel: String },
+    /// Switch to the clock channel, optionally choosing a clock face by id.
+    Clock { id: Option<u32> },
+    /// Rotate the picture: 0, 90, 180 or 270 degrees.
+    Rotate {
+        #[arg(value_parser = ["0", "90", "180", "270"])]
+        degrees: String,
+    },
+    /// Mirror the picture horizontally.
+    Mirror {
+        #[arg(value_parser = ["on", "off"])]
+        state: String,
+    },
+    /// Set the panel's clock from this computer.
+    SyncTime,
+    /// Sound the panel's buzzer.
+    Buzz {
+        /// Total milliseconds.
+        #[arg(long, default_value_t = 500)]
+        ms: u32,
+    },
+    /// Restart the panel. Asks first unless --force.
+    Reboot {
+        #[arg(long)]
+        force: bool,
+    },
+    /// The scene the daemon returns to between feeds and keeps live.
+    #[command(subcommand)]
+    Ambient(AmbientCmd),
+    /// Live data feeds the daemon puts on the panel.
+    #[command(subcommand)]
+    Feed(FeedCmd),
+    /// What Spotify / Apple Music is playing (macOS).
+    #[command(subcommand)]
+    Music(MusicCmd),
+    /// The background process that runs feeds, notifications and the webhook.
+    #[command(subcommand)]
+    Daemon(DaemonCmd),
+    /// Send a raw device command, e.g. `pixoo api Channel/GetIndex`.
+    Api {
+        /// The panel's command name.
+        command: String,
+        /// Extra JSON fields for the command.
+        #[arg(long)]
+        data: Option<String>,
+    },
+    /// Non-secret settings.
+    #[command(subcommand)]
+    Config(ConfigCmd),
+    /// The optional GIPHY API key (for music GIFs).
+    #[command(subcommand)]
+    Auth(AuthCmd),
+    /// Serve this CLI's tools to Claude and other MCP clients over stdio.
+    Mcp(pk_cli_mcp::McpArgs),
+    /// Update to the latest release from GitHub.
+    SelfUpdate(SelfUpdateArgs),
+    /// Print a shell completion script.
+    Completions { shell: Shell },
+    /// Machine-readable capability discovery (cli-info/v1).
+    Info,
+}
+
+#[derive(Args, Debug, Clone, Default)]
+pub struct PixelArgs {
+    /// Preset: photo, pixel (default), retro, cartoon.
+    #[arg(long, value_enum)]
+    pub style: Option<Style>,
+    /// cover (default), contain, stretch.
+    #[arg(long, value_enum)]
+    pub fit: Option<Fit>,
+    /// Crop anchor for cover, "x,y" in 0..1 (e.g. 0.5,0.3 keeps the upper middle).
+    #[arg(long, value_name = "X,Y")]
+    pub focus: Option<String>,
+    /// Reduce to this many colours (0 = full colour).
+    #[arg(long)]
+    pub colors: Option<u16>,
+    /// A named palette: retro16, handheld, cozy, frost, mono, neon.
+    #[arg(long)]
+    pub palette: Option<String>,
+    /// none, ordered, diffuse.
+    #[arg(long, value_enum)]
+    pub dither: Option<Dither>,
+    #[arg(long)]
+    pub saturation: Option<f32>,
+    #[arg(long)]
+    pub contrast: Option<f32>,
+    /// Brightness multiplier for the picture (1 = unchanged).
+    #[arg(long = "lighten", value_name = "FACTOR")]
+    pub brightness: Option<f32>,
+    /// Darken strong edges for a drawn look (0-1).
+    #[arg(long)]
+    pub outline: Option<f32>,
+}
+
+impl PixelArgs {
+    fn opts(&self) -> Result<PixelOpts, CliError> {
+        let focus = self
+            .focus
+            .as_deref()
+            .map(|s| {
+                let v: Vec<f32> = s.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                match v.as_slice() {
+                    [x, y] => Ok([*x, *y]),
+                    _ => Err(CliError::Usage(format!("--focus takes x,y, not `{s}`"))),
+                }
+            })
+            .transpose()?;
+        let o = PixelOpts {
+            style: self.style,
+            fit: self.fit,
+            focus,
+            colors: self.colors,
+            palette: self.palette.clone(),
+            dither: self.dither,
+            saturation: self.saturation,
+            contrast: self.contrast,
+            brightness: self.brightness,
+            outline: self.outline,
+        };
+        o.resolve()?;
+        Ok(o)
+    }
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct SourceArgs {
+    /// A picture/GIF/video (path, URL, data URI, "-"), a scene (.json file or inline JSON), or @template.
+    pub src: String,
+    #[command(flatten)]
+    pub pixel: PixelArgs,
+    /// Most frames to send (1-60; default 40).
+    #[arg(long)]
+    pub frames: Option<usize>,
+    /// Playback speed multiplier.
+    #[arg(long)]
+    pub speed: Option<f32>,
+    /// Video: start at this many seconds.
+    #[arg(long)]
+    pub start: Option<f32>,
+    /// Video: take this many seconds.
+    #[arg(long)]
+    pub duration: Option<f32>,
+    /// Video: frames per second to sample.
+    #[arg(long)]
+    pub fps: Option<f32>,
+    /// Colour behind transparent pixels.
+    #[arg(long)]
+    pub background: Option<String>,
+    /// Template parameter or scene placeholder value, key=value (repeatable).
+    #[arg(long = "set", value_name = "KEY=VALUE")]
+    pub set: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct ShowArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// Stay running and redraw a live scene (one showing the time) every minute.
+    #[arg(long)]
+    pub live: bool,
+    /// Render and report, but send nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct TextArgs {
+    pub text: String,
+    #[arg(long)]
+    pub color: Option<String>,
+    #[arg(long)]
+    pub background: Option<String>,
+    #[arg(long, value_enum)]
+    pub font: Option<Font>,
+    /// Pixel scale 1-4.
+    #[arg(long)]
+    pub scale: Option<u32>,
+}
+
+#[derive(Args, Debug)]
+pub struct PreviewArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// Output file: .png (a contact sheet for animations) or .gif. Default: a temp file.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+    /// Pixels per panel pixel.
+    #[arg(long, default_value_t = 8)]
+    pub scale: u32,
+    /// Draw a labelled 8-pixel coordinate grid.
+    #[arg(long)]
+    pub grid: bool,
+    /// Draw round LED dots like the panel.
+    #[arg(long)]
+    pub led: bool,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum SceneCmd {
+    /// List the built-in templates.
+    #[command(visible_alias = "ls")]
+    Templates,
+    /// Print a template as scene JSON to edit.
+    Template {
+        name: String,
+        /// key=value template parameters (repeatable).
+        #[arg(long = "set", value_name = "KEY=VALUE")]
+        set: Vec<String>,
+    },
+    /// Check a scene file and report what it renders to.
+    Validate { scene: String },
+    /// The JSON Schema of pixoo-scene/v1.
+    Schema,
+    /// The designer's cheat sheet: layers, effects, placeholders, palettes.
+    Guide,
+}
+
+#[derive(Args, Debug)]
+pub struct NotifyArgs {
+    pub text: String,
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub color: Option<String>,
+    /// Seconds on screen (1-300, default 8).
+    #[arg(long)]
+    pub duration: Option<u64>,
+    /// Beep the buzzer.
+    #[arg(long)]
+    pub sound: bool,
+    /// Leave the notification up instead of restoring the previous picture.
+    #[arg(long)]
+    pub no_restore: bool,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum OverlayCmd {
+    /// Draw text with the panel's own font, over whatever is showing.
+    Text {
+        text: String,
+        #[arg(long, default_value_t = 0)]
+        x: u32,
+        #[arg(long, default_value_t = 48)]
+        y: u32,
+        #[arg(long, default_value_t = 64)]
+        width: u32,
+        /// Device font id.
+        #[arg(long, default_value_t = 2)]
+        font: u32,
+        #[arg(long, default_value = "white")]
+        color: String,
+        /// Scroll step in ms (lower is faster).
+        #[arg(long, default_value_t = 60)]
+        speed: u32,
+        #[arg(long, value_enum, default_value = "left")]
+        align: Align,
+        /// Overlay slot 1-19; a new text in the same slot replaces it.
+        #[arg(long, default_value_t = 1)]
+        slot: u32,
+    },
+    /// Remove all device-drawn text.
+    Clear,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AmbientCmd {
+    /// Make a scene (file, JSON or @template) the ambient scene.
+    Set {
+        scene: String,
+        #[arg(long = "set", value_name = "KEY=VALUE")]
+        set: Vec<String>,
+    },
+    /// Clear the ambient scene.
+    Clear,
+    /// Print the ambient scene.
+    Show,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum FeedCmd {
+    /// List configured feeds.
+    #[command(visible_alias = "ls")]
+    List,
+    /// Add or replace a feed.
+    Add(FeedAddArgs),
+    /// Remove a feed.
+    Remove { name: String },
+    /// Run a feed once and show (or preview) what it produces.
+    Test {
+        name: String,
+        /// Write a preview PNG here instead of sending to the panel.
+        #[arg(long)]
+        preview: Option<PathBuf>,
+    },
+}
+
+#[derive(Args, Debug)]
+pub struct FeedAddArgs {
+    pub name: String,
+    /// Run this shell command; its stdout (JSON or text) is the data.
+    #[arg(long, conflicts_with_all = ["url", "music"])]
+    pub command: Option<String>,
+    /// GET this URL (JSON).
+    #[arg(long, conflicts_with = "music")]
+    pub url: Option<String>,
+    /// Environment variable holding one "Header: value" for --url.
+    #[arg(long, requires = "url")]
+    pub header_env: Option<String>,
+    /// JSON pointer selecting part of the --url answer, e.g. /data/0.
+    #[arg(long, requires = "url")]
+    pub select: Option<String>,
+    /// Follow what Spotify / Apple Music plays.
+    #[arg(long)]
+    pub music: bool,
+    #[arg(long, value_enum, requires = "music")]
+    pub player: Option<MusicPlayer>,
+    /// art (album cover), gif (GIPHY), auto.
+    #[arg(long, value_enum, requires = "music")]
+    pub mode: Option<MusicMode>,
+    /// Seconds between polls.
+    #[arg(long)]
+    pub interval: Option<u64>,
+    /// Built-in template the values fill (default status).
+    #[arg(long)]
+    pub template: Option<String>,
+    /// A scene file whose {placeholders} the values fill.
+    #[arg(long)]
+    pub scene: Option<PathBuf>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum MusicCmd {
+    /// Print the playing track.
+    Now {
+        #[arg(long, value_enum, default_value = "auto")]
+        player: MusicPlayer,
+    },
+    /// Show the playing track on the panel once.
+    Show {
+        #[arg(long, value_enum, default_value = "auto")]
+        player: MusicPlayer,
+        #[arg(long, value_enum, default_value = "auto")]
+        mode: MusicMode,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum DaemonCmd {
+    /// Run in the foreground (what the service runs).
+    Run,
+    /// Install and start it as a login service (launchd / systemd).
+    Install,
+    /// Stop and remove the service.
+    Uninstall,
+    /// Whether it runs, and what it is doing.
+    Status,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ConfigCmd {
+    /// Print the config file path.
+    Path,
+    /// Show the configuration.
+    Show,
+    /// Set a key: device, api, transport, max_frames, style, webhook_port.
+    Set { key: String, value: String },
+    /// Remove a key.
+    Unset { key: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AuthCmd {
+    /// Whether a GIPHY key is available (auth-status/v1). The panel itself needs no sign-in.
+    Status,
+    /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
+    SetCredential(SetCredentialArgs),
+    /// With --forget, delete the stored GIPHY key.
+    Logout(LogoutArgs),
+}
+
+static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// One JSON document with --json; otherwise the human text, unless --quiet.
+fn emit(json_mode: bool, v: &Value, text: impl FnOnce(&Value)) {
+    if json_mode {
+        output::json(v);
+    } else if !QUIET.load(std::sync::atomic::Ordering::Relaxed) {
+        text(v);
+    }
+}
+
+fn kv_pairs(set: &[String]) -> Result<HashMap<String, String>, CliError> {
+    set.iter()
+        .map(|s| {
+            s.split_once('=')
+                .map(|(k, v)| (k.trim().to_string(), v.to_string()))
+                .filter(|(k, _)| !k.is_empty())
+                .ok_or_else(|| CliError::Usage(format!("--set takes key=value, not `{s}`")))
+        })
+        .collect()
+}
+
+/// Interpret a source argument as a scene, template or media request.
+fn what_from(a: &SourceArgs, _app: &App) -> Result<What, CliError> {
+    let vars = kv_pairs(&a.set)?;
+    if let Some(name) = a.src.strip_prefix('@') {
+        let v = templates::build(name, &vars)?;
+        return Ok(What::Scene {
+            scene: scene::Scene::parse(v)?,
+            base_dir: app::cwd().display().to_string(),
+            vars: HashMap::new(),
+        });
+    }
+    if app::looks_like_scene(&a.src) {
+        let (s, base) = app::load_scene(&a.src)?;
+        return Ok(What::Scene {
+            scene: s,
+            base_dir: base.display().to_string(),
+            vars,
+        });
+    }
+    if !vars.is_empty() {
+        return Err(CliError::Usage(
+            "--set applies to scenes and @templates, not pictures".into(),
+        ));
+    }
+    if let Some(n) = a.frames {
+        if n == 0 || n > crate::render::MAX_FRAMES {
+            return Err(CliError::Usage("--frames must be 1-60".into()));
+        }
+    }
+    if let Some(bg) = &a.background {
+        color::parse(bg)?;
+    }
+    Ok(What::Media {
+        src: a.src.clone(),
+        pixel: a.pixel.opts()?,
+        max_frames: a.frames,
+        speed: a.speed,
+        start: a.start,
+        duration: a.duration,
+        fps: a.fps,
+        background: a.background.clone(),
+    })
+}
+
+fn print_show(v: &Value) {
+    let s = &v;
+    eprintln!(
+        "showing {} on {} — {} frame(s) at {} ms, {} colours",
+        s["shown"].as_str().unwrap_or("?"),
+        s["device"].as_str().unwrap_or("?"),
+        s["frames"],
+        s["delay_ms"],
+        s["colors"]
+    );
+    if let Some(h) = s["hint"].as_str() {
+        eprintln!("note: {h}");
+    }
+    if s["live"] == "daemon" {
+        eprintln!("the daemon keeps its clock current");
+    }
+}
+
+pub fn run(cli: &Cli) -> Result<(), CliError> {
+    let json_mode = cli.common.json;
+    QUIET.store(cli.common.quiet, std::sync::atomic::Ordering::Relaxed);
+    let load = || App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose);
+    match &cli.command {
+        Command::Discover { save } => {
+            let found = discover::lookup()?;
+            if *save {
+                let first = found.first().ok_or_else(|| {
+                    CliError::NotFound("no Pixoo reported in from this network".into())
+                })?;
+                let mut app = load()?;
+                app.cfg.device = Some(first.ip.clone());
+                app.save()?;
+            }
+            let v = json!({"schema": "pixoo-discover/v1", "items": found, "saved": save});
+            emit(json_mode, &v, |v| {
+                let items = v["items"].as_array().cloned().unwrap_or_default();
+                if items.is_empty() {
+                    eprintln!("no panels found — is it on the same network as this computer?");
+                } else {
+                    output::table(&output::table_view(
+                        &items,
+                        &["name", "ip", "device_id", "mac"],
+                    ));
+                }
+                if *save && !items.is_empty() {
+                    eprintln!(
+                        "saved {} as the default device",
+                        items[0]["ip"].as_str().unwrap_or("")
+                    );
+                }
+            });
+            Ok(())
+        }
+        Command::Status => {
+            let app = load()?;
+            let v = status(&app)?;
+            emit(json_mode, &v, |v| output::kv(v, 0));
+            Ok(())
+        }
+        Command::Show(a) => {
+            let app = load()?;
+            let what = what_from(&a.source, &app)?;
+            if a.dry_run {
+                let p = app.prepare(&what)?;
+                let mut v = serde_json::to_value(p.anim.summary()).expect("summary");
+                v["schema"] = json!("pixoo-render/v1");
+                v["shown"] = json!(p.kind);
+                v["live"] = json!(p.live);
+                emit(json_mode, &v, |v| output::kv(v, 0));
+                return Ok(());
+            }
+            let res = app.show(&what)?;
+            let v = serde_json::to_value(&res).expect("result serializes");
+            emit(json_mode, &v, |v| {
+                if !cli.common.quiet {
+                    print_show(v)
+                }
+            });
+            if a.live {
+                live_loop(&app, &what, cli.common.quiet)?;
+            }
+            Ok(())
+        }
+        Command::Text(a) => {
+            let app = load()?;
+            let what = What::Text {
+                text: a.text.clone(),
+                color: a.color.clone(),
+                background: a.background.clone(),
+                font: a.font,
+                scale: a.scale,
+            };
+            app.prepare(&what)?;
+            let v = serde_json::to_value(app.show(&what)?).expect("result");
+            emit(json_mode, &v, |v| {
+                if !cli.common.quiet {
+                    print_show(v)
+                }
+            });
+            Ok(())
+        }
+        Command::Preview(a) => {
+            let app = load()?;
+            let what = what_from(&a.source, &app)?;
+            if a.scale == 0 || a.scale > 32 {
+                return Err(CliError::Usage("--scale must be 1-32".into()));
+            }
+            let p = app.prepare(&what)?;
+            let out = a
+                .output
+                .clone()
+                .unwrap_or_else(|| default_preview_path("png"));
+            let written = preview::write(
+                &p.preview_anim(),
+                &out,
+                &PreviewOpts {
+                    scale: a.scale,
+                    grid: a.grid,
+                    led: a.led,
+                    ..Default::default()
+                },
+            )?;
+            let mut v = serde_json::to_value(&written).expect("written");
+            v["schema"] = json!("pixoo-preview/v1");
+            let s = serde_json::to_value(p.anim.summary()).expect("summary");
+            for (k, x) in s.as_object().expect("object") {
+                v[k] = x.clone();
+            }
+            v["live"] = json!(p.live);
+            emit(json_mode, &v, |v| {
+                println!("{}", v["path"].as_str().unwrap_or(""));
+                if !cli.common.quiet {
+                    eprintln!(
+                        "{} frame(s) at {} ms, {} colours",
+                        v["frames"], v["delay_ms"], v["colors"]
+                    );
+                }
+            });
+            Ok(())
+        }
+        Command::Scene(cmd) => scene_cmd(cli, cmd),
+        Command::Notify(a) => {
+            let app = load()?;
+            let n = Notification {
+                text: a.text.clone(),
+                title: a.title.clone(),
+                color: a.color.clone(),
+                duration: a.duration,
+                sound: a.sound.then_some(true),
+            };
+            let v = notify(&app, &n, !a.no_restore)?;
+            emit(json_mode, &v, |v| {
+                if !cli.common.quiet {
+                    eprintln!("notified via {}", v["via"].as_str().unwrap_or("?"));
+                }
+            });
+            Ok(())
+        }
+        Command::Overlay(cmd) => {
+            let app = load()?;
+            match cmd {
+                OverlayCmd::Text {
+                    text,
+                    x,
+                    y,
+                    width,
+                    font,
+                    color: c,
+                    speed,
+                    align,
+                    slot,
+                } => {
+                    if !(1..=19).contains(slot) {
+                        return Err(CliError::Usage("--slot must be 1-19".into()));
+                    }
+                    let c = color::parse(c)?;
+                    if text.is_empty() || text.chars().count() > 512 {
+                        return Err(CliError::Usage(
+                            "overlay text must be 1-512 characters".into(),
+                        ));
+                    }
+                    let dev = app.device()?;
+                    dev.send_text(*slot, text, *x, *y, *width, *font, c, *speed, *align)?;
+                    let v = json!({"schema": "pixoo-overlay/v1", "slot": slot, "text": text});
+                    emit(json_mode, &v, |_| {});
+                }
+                OverlayCmd::Clear => {
+                    app.device()?.clear_text()?;
+                    emit(
+                        json_mode,
+                        &json!({"schema": "pixoo-overlay/v1", "cleared": true}),
+                        |_| {},
+                    );
+                }
+            }
+            Ok(())
+        }
+        Command::Brightness { level } => {
+            let app = load()?;
+            if let Some(l) = level {
+                if *l > 100 {
+                    return Err(CliError::Usage("brightness is 0-100".into()));
+                }
+            }
+            let dev = app.device()?;
+            if let Some(l) = level {
+                dev.set_brightness(*l)?;
+            }
+            let (b, _) = dev.clock_info()?;
+            let v = json!({"schema": "pixoo-brightness/v1", "brightness": b});
+            emit(json_mode, &v, |v| println!("{}", v["brightness"]));
+            Ok(())
+        }
+        Command::Screen { state } => {
+            let app = load()?;
+            app.device()?.screen(state == "on")?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-screen/v1", "screen": state}),
+                |_| {},
+            );
+            Ok(())
+        }
+        Command::Channel { channel } => {
+            let idx = device::CHANNELS
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(channel))
+                .map(|(_, i)| *i)
+                .or_else(|| channel.parse().ok())
+                .ok_or_else(|| {
+                    CliError::Usage(format!(
+                        "`{channel}` is not clock, cloud, visualizer, custom, or a number"
+                    ))
+                })?;
+            let app = load()?;
+            let dev = app.device()?;
+            dev.set_channel(idx)?;
+            let now = dev.index()?;
+            let v = json!({"schema": "pixoo-channel/v1", "channel": device::channel_name(now), "index": now});
+            emit(json_mode, &v, |v| {
+                println!("{}", v["channel"].as_str().unwrap_or(""))
+            });
+            Ok(())
+        }
+        Command::Clock { id } => {
+            let app = load()?;
+            let dev = app.device()?;
+            dev.set_channel(0)?;
+            if let Some(id) = id {
+                dev.set_clock(*id)?;
+            }
+            let (_, clock) = dev.clock_info()?;
+            let v = json!({"schema": "pixoo-clock/v1", "clock_id": clock});
+            emit(json_mode, &v, |v| println!("clock face {}", v["clock_id"]));
+            Ok(())
+        }
+        Command::Rotate { degrees } => {
+            let app = load()?;
+            let q: u8 = degrees.parse::<u16>().map(|d| (d / 90) as u8).unwrap_or(0);
+            app.device()?.set_rotation(q)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-rotate/v1", "degrees": degrees.parse::<u16>().unwrap_or(0)}),
+                |_| {},
+            );
+            Ok(())
+        }
+        Command::Mirror { state } => {
+            let app = load()?;
+            app.device()?.set_mirror(state == "on")?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-mirror/v1", "mirror": state}),
+                |_| {},
+            );
+            Ok(())
+        }
+        Command::SyncTime => {
+            let app = load()?;
+            let t = app.device()?.sync_time()?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-time/v1", "utc": t}),
+                |_| {},
+            );
+            Ok(())
+        }
+        Command::Buzz { ms } => {
+            if *ms == 0 || *ms > 10_000 {
+                return Err(CliError::Usage("--ms must be 1-10000".into()));
+            }
+            let app = load()?;
+            app.device()?.buzz(*ms, 0, *ms)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-buzz/v1", "ms": ms}),
+                |_| {},
+            );
+            Ok(())
+        }
+        Command::Reboot { force } => {
+            pk_cli_core::confirm::gate(&cli.common, *force, "Restart the panel?")?;
+            let app = load()?;
+            app.device()?.reboot()?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-reboot/v1", "rebooting": true}),
+                |_| eprintln!("the panel is restarting"),
+            );
+            Ok(())
+        }
+        Command::Ambient(cmd) => ambient_cmd(cli, cmd),
+        Command::Feed(cmd) => feed_cmd(cli, cmd),
+        Command::Music(cmd) => music_cmd(cli, cmd),
+        Command::Daemon(cmd) => daemon_cmd(cli, cmd),
+        Command::Api { command, data } => {
+            let body: Value = match data {
+                Some(d) => serde_json::from_str(d)
+                    .map_err(|e| CliError::Usage(format!("--data is not JSON: {e}")))?,
+                None => json!({}),
+            };
+            if !command.contains('/') {
+                return Err(CliError::Usage(format!(
+                    "`{command}` is not a device command (they look like Channel/GetIndex)"
+                )));
+            }
+            let app = load()?;
+            let v = app.device()?.raw(command, body)?;
+            output::json(&v);
+            Ok(())
+        }
+        Command::Config(cmd) => config_cmd(cli, cmd),
+        Command::Auth(cmd) => auth_cmd(cli, cmd),
+        Command::Mcp(args) => {
+            let tools = crate::mcp::PixooTools::new(cli.config.clone(), cli.device.clone());
+            pk_cli_mcp::run(args, tools)
+        }
+        Command::SelfUpdate(args) => Updater {
+            repo: REPO.into(),
+            binary: BIN.into(),
+            target: env!("BUILD_TARGET").into(),
+            current: env!("CARGO_PKG_VERSION").into(),
+        }
+        .run_noting(
+            args,
+            json_mode,
+            cli.common.quiet,
+            &pk_cli_mcp::restart_note(BIN),
+        ),
+        Command::Completions { shell } => {
+            clap_complete::generate(*shell, &mut Cli::command(), BIN, &mut std::io::stdout());
+            Ok(())
+        }
+        Command::Info => {
+            let info = CliInfo::new(
+                BIN,
+                env!("CARGO_PKG_VERSION"),
+                &format!("https://github.com/{REPO}"),
+                AuthInfo {
+                    required: false,
+                    method: "none".into(),
+                    login_hint: None,
+                },
+                &[
+                    "discover",
+                    "status",
+                    "show",
+                    "text",
+                    "preview",
+                    "scene",
+                    "notify",
+                    "overlay",
+                    "brightness",
+                    "screen",
+                    "channel",
+                    "clock",
+                    "ambient",
+                    "feed",
+                    "music",
+                    "daemon",
+                    "api",
+                    "mcp",
+                ],
+            )
+            .with_build(pk_cli_core::build_info!());
+            output::json(&serde_json::to_value(&info).expect("CliInfo serializes"));
+            Ok(())
+        }
+    }
+}
+
+fn default_preview_path(ext: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "pixoo-preview-{}.{ext}",
+        jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
+    ))
+}
+
+/// Redraw a live scene each minute until interrupted.
+fn live_loop(app: &App, what: &What, quiet: bool) -> Result<(), CliError> {
+    let p = app.prepare(what)?;
+    if !p.live {
+        return Err(CliError::Usage(
+            "--live is for scenes that show the time ({time}, {date}…)".into(),
+        ));
+    }
+    if !quiet {
+        eprintln!("redrawing every minute; Ctrl-C to stop");
+    }
+    let dev = app.device()?;
+    loop {
+        let wait = 60 - jiff::Zoned::now().second().max(0) as u64;
+        std::thread::sleep(Duration::from_secs(wait.max(1)));
+        let p = app.prepare(what)?;
+        if let Err(e) = app.send(&dev, what, &p) {
+            eprintln!("could not redraw: {}", e.message());
+        }
+    }
+}
+
+pub fn status(app: &App) -> Result<Value, CliError> {
+    let host = app.host()?;
+    let st = crate::state::load(app);
+    let mut v = json!({"schema": "pixoo-status/v1", "device": host});
+    match app.device() {
+        Ok(dev) => {
+            v["reachable"] = json!(true);
+            v["api"] = json!(dev.revision);
+            v["transport"] = json!(dev.transport_name());
+            if let Ok(i) = dev.index() {
+                v["channel"] = json!(device::channel_name(i));
+            }
+            if let Ok((b, c)) = dev.clock_info() {
+                v["brightness"] = json!(b);
+                v["clock_id"] = json!(c);
+            }
+        }
+        Err(e) => {
+            v["reachable"] = json!(false);
+            v["error"] = json!(e.message());
+        }
+    }
+    if let Some(shown) = &st.shown {
+        v["last_shown"] = describe(shown);
+        v["last_shown_at"] = json!(st.shown_at);
+    }
+    v["ambient"] = json!(st.ambient.as_ref().map(describe));
+    v["daemon"] = match daemon::status(app) {
+        Some(d) => {
+            json!({"running": true, "showing": d["showing"], "feeds": d["feeds"].as_array().map(|a| a.len()).unwrap_or(0)})
+        }
+        None => json!({"running": false, "installed": service::installed()}),
+    };
+    v["feeds"] = json!(app
+        .cfg
+        .feeds
+        .iter()
+        .map(|f| f.name.clone())
+        .collect::<Vec<_>>());
+    Ok(v)
+}
+
+pub fn describe(w: &What) -> Value {
+    match w {
+        What::Media { src, .. } => {
+            let s = if src.len() > 120 {
+                format!("{}…", &src[..120])
+            } else {
+                src.clone()
+            };
+            json!(format!("media {s}"))
+        }
+        What::Scene { scene, .. } => json!(format!(
+            "scene {}",
+            scene.name.clone().unwrap_or_else(|| "(unnamed)".into())
+        )),
+        What::Text { text, .. } => json!(format!("text {text}")),
+    }
+}
+
+/// Show a notification and restore what was there. Uses the daemon when it runs.
+pub fn notify(app: &App, n: &Notification, restore: bool) -> Result<Value, CliError> {
+    n.validate()?;
+    if restore && daemon::status(app).is_some() {
+        daemon::post(
+            app,
+            "/notify",
+            &serde_json::to_value(n).expect("notification"),
+        )?;
+        return Ok(
+            json!({"schema": "pixoo-notify/v1", "via": "daemon", "seconds": n.secs(), "restored": "by the daemon"}),
+        );
+    }
+    let before = crate::state::load(app).shown;
+    let what = n.what()?;
+    let p = app.prepare(&what)?;
+    let dev = app.device()?;
+    if n.sound.unwrap_or(false) {
+        let _ = dev.buzz(120, 80, 400);
+    }
+    dev.present(&p.anim, &p.device_text)?;
+    if !restore {
+        crate::state::record_shown(app, &what);
+        return Ok(
+            json!({"schema": "pixoo-notify/v1", "via": "direct", "seconds": n.secs(), "restored": false}),
+        );
+    }
+    std::thread::sleep(Duration::from_secs(n.secs()));
+    let restored = match &before {
+        Some(w) => match app.prepare(w).and_then(|p| app.send(&dev, w, &p)) {
+            Ok(_) => json!(true),
+            Err(e) => json!(format!("could not restore: {}", e.message())),
+        },
+        None => {
+            dev.set_channel(0)?;
+            json!("clock channel")
+        }
+    };
+    Ok(
+        json!({"schema": "pixoo-notify/v1", "via": "direct", "seconds": n.secs(), "restored": restored}),
+    )
+}
+
+fn scene_cmd(cli: &Cli, cmd: &SceneCmd) -> Result<(), CliError> {
+    let json_mode = cli.common.json;
+    match cmd {
+        SceneCmd::Templates => {
+            let items: Vec<Value> = templates::TEMPLATES
+                .iter()
+                .map(|t| json!({"name": t.name, "params": t.params.join(","), "about": t.about}))
+                .collect();
+            if json_mode {
+                output::json(&json!({"schema": "pixoo-templates/v1", "items": items}));
+            } else {
+                output::table(&output::table_view(&items, &["name", "params", "about"]));
+            }
+            Ok(())
+        }
+        SceneCmd::Template { name, set } => {
+            let v = templates::build(name, &kv_pairs(set)?)?;
+            println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+            Ok(())
+        }
+        SceneCmd::Validate { scene: s } => {
+            let (sc, base) = app::load_scene(s)?;
+            let r = scene::render(&sc, &scene::Context::new(base))?;
+            let v = json!({"schema": "pixoo-scene-check/v1", "valid": true, "frames": r.frames.len(), "delay_ms": r.delay_ms, "live": r.live, "layers": sc.layers.len(), "device_text": r.device_text.len()});
+            emit(json_mode, &v, |v| output::kv(v, 0));
+            Ok(())
+        }
+        SceneCmd::Schema => {
+            let schema = schemars::schema_for!(scene::Scene);
+            output::json(&serde_json::to_value(schema).expect("schema"));
+            Ok(())
+        }
+        SceneCmd::Guide => {
+            if json_mode {
+                output::json(
+                    &json!({"schema": "pixoo-guide/v1", "guide": crate::guide::SCENE_GUIDE, "effects": effects::KINDS, "palettes": color::PALETTES, "templates": templates::names()}),
+                );
+            } else {
+                println!("{}", crate::guide::SCENE_GUIDE);
+            }
+            Ok(())
+        }
+    }
+}
+
+fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let json_mode = cli.common.json;
+    match cmd {
+        AmbientCmd::Set { scene: s, set } => {
+            let src = SourceArgs {
+                src: s.clone(),
+                pixel: PixelArgs::default(),
+                frames: None,
+                speed: None,
+                start: None,
+                duration: None,
+                fps: None,
+                background: None,
+                set: set.clone(),
+            };
+            let what = what_from(&src, &app)?;
+            if !matches!(what, What::Scene { .. }) {
+                return Err(CliError::Usage(
+                    "the ambient scene must be a scene (.json, inline JSON, or @template)".into(),
+                ));
+            }
+            app.prepare(&what)?;
+            let via = if daemon::hand_ambient(&app, &what).is_ok() {
+                "daemon"
+            } else {
+                let mut st = crate::state::load(&app);
+                st.ambient = Some(what.clone());
+                crate::state::save(&app, &st)?;
+                "saved"
+            };
+            let v = json!({"schema": "pixoo-ambient/v1", "ambient": describe(&what), "via": via});
+            emit(json_mode, &v, |v| {
+                if v["via"] == "saved" {
+                    eprintln!("saved; the daemon is not running, so nothing changed on the panel yet — start it with `pixoo daemon install`");
+                } else {
+                    eprintln!("the daemon is showing it now");
+                }
+            });
+            Ok(())
+        }
+        AmbientCmd::Clear => {
+            let via = if daemon::post(&app, "/ambient", &json!({"what": null})).is_ok() {
+                "daemon"
+            } else {
+                "saved"
+            };
+            let mut st = crate::state::load(&app);
+            st.ambient = None;
+            crate::state::save(&app, &st)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-ambient/v1", "ambient": null, "via": via}),
+                |_| {},
+            );
+            Ok(())
+        }
+        AmbientCmd::Show => {
+            let st = crate::state::load(&app);
+            match st.ambient {
+                Some(What::Scene { scene, .. }) => {
+                    println!("{}", serde_json::to_string_pretty(&scene).expect("json"));
+                    Ok(())
+                }
+                _ => Err(CliError::NotFound("no ambient scene is set".into())),
+            }
+        }
+    }
+}
+
+fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
+    let mut app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let json_mode = cli.common.json;
+    match cmd {
+        FeedCmd::List => {
+            let items: Vec<Value> = app
+                .cfg
+                .feeds
+                .iter()
+                .map(|f| {
+                    let mut v = serde_json::to_value(f).expect("feed");
+                    v["interval"] = json!(feeds::default_interval(f));
+                    v
+                })
+                .collect();
+            if json_mode {
+                output::json(&json!({"schema": "pixoo-feeds/v1", "items": items}));
+            } else if items.is_empty() {
+                eprintln!(
+                    "no feeds — add one with `pixoo feed add <name> --command …|--url …|--music`"
+                );
+            } else {
+                output::table(&output::table_view(
+                    &items,
+                    &["name", "kind", "interval", "template", "command", "url"],
+                ));
+            }
+            Ok(())
+        }
+        FeedCmd::Add(a) => {
+            let source = match (&a.command, &a.url, a.music) {
+                (Some(c), None, false) => FeedSource::Command { command: c.clone() },
+                (None, Some(u), false) => FeedSource::Http {
+                    url: u.clone(),
+                    header_env: a.header_env.clone(),
+                    select: a.select.clone(),
+                },
+                (None, None, true) => FeedSource::Music {
+                    player: a.player.unwrap_or_default(),
+                    mode: a.mode.unwrap_or_default(),
+                },
+                _ => {
+                    return Err(CliError::Usage(
+                        "give exactly one of --command, --url or --music".into(),
+                    ))
+                }
+            };
+            let scene = a
+                .scene
+                .as_ref()
+                .map(|p| {
+                    let t = std::fs::read_to_string(p)
+                        .map_err(|e| CliError::Usage(format!("reading {}: {e}", p.display())))?;
+                    serde_json::from_str::<Value>(&t)
+                        .map_err(|e| CliError::Usage(format!("{} is not JSON: {e}", p.display())))
+                })
+                .transpose()?;
+            let feed = Feed {
+                name: a.name.clone(),
+                source,
+                interval: a.interval,
+                template: a.template.clone(),
+                scene,
+                enabled: true,
+            };
+            feeds::validate_feed(&feed)?;
+            app.cfg.feeds.retain(|f| f.name != feed.name);
+            app.cfg.feeds.push(feed.clone());
+            app.save()?;
+            let running = daemon::status(&app).is_some();
+            let v =
+                json!({"schema": "pixoo-feed/v1", "added": feed.name, "daemon_running": running});
+            emit(json_mode, &v, |_| {
+                if running {
+                    eprintln!("added; restart the daemon to pick it up: `pixoo daemon install`");
+                } else {
+                    eprintln!(
+                        "added; feeds run inside the daemon — start it with `pixoo daemon install`"
+                    );
+                }
+            });
+            Ok(())
+        }
+        FeedCmd::Remove { name } => {
+            let before = app.cfg.feeds.len();
+            app.cfg.feeds.retain(|f| &f.name != name);
+            if app.cfg.feeds.len() == before {
+                return Err(CliError::NotFound(format!("no feed named `{name}`")));
+            }
+            app.save()?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-feed/v1", "removed": name}),
+                |_| {},
+            );
+            Ok(())
+        }
+        FeedCmd::Test { name, preview: out } => {
+            let feed = app
+                .cfg
+                .feeds
+                .iter()
+                .find(|f| &f.name == name)
+                .cloned()
+                .ok_or_else(|| CliError::NotFound(format!("no feed named `{name}`")))?;
+            let update = match &feed.source {
+                FeedSource::Music { player, mode } => {
+                    let dir = app.state_dir()?;
+                    let track = music::now_playing(*player, &dir)?;
+                    let key = if *mode == MusicMode::Art {
+                        None
+                    } else {
+                        crate::secrets::giphy_key()
+                    };
+                    feeds::music_update(
+                        &app,
+                        *mode,
+                        track,
+                        &mut feeds::MusicMemo::default(),
+                        key.as_deref(),
+                    )?
+                }
+                _ => feeds::poll(&feed)?,
+            };
+            let (result, summary) = match update {
+                None => ("nothing to show".to_string(), None),
+                Some(feeds::Update::Idle) => ("idle (nothing playing)".to_string(), None),
+                Some(feeds::Update::Notify(n)) => match out {
+                    Some(path) => {
+                        let p = app.prepare(&n.what()?)?;
+                        preview::write(&p.preview_anim(), path, &PreviewOpts::default())?;
+                        (
+                            format!("notification previewed to {}", path.display()),
+                            Some(n.text),
+                        )
+                    }
+                    None => {
+                        notify(&app, &n, true)?;
+                        ("notification shown".to_string(), Some(n.text))
+                    }
+                },
+                Some(feeds::Update::Show { what, summary, .. }) => match out {
+                    Some(path) => {
+                        let p = app.prepare(&what)?;
+                        preview::write(&p.preview_anim(), path, &PreviewOpts::default())?;
+                        (format!("previewed to {}", path.display()), Some(summary))
+                    }
+                    None => {
+                        app.show(&what)?;
+                        ("shown".to_string(), Some(summary))
+                    }
+                },
+            };
+            let v = serde_json::to_value(feeds::FeedTest {
+                schema: "pixoo-feed-test/v1",
+                feed: name.clone(),
+                result,
+                summary,
+            })
+            .expect("json");
+            emit(json_mode, &v, |v| output::kv(v, 0));
+            Ok(())
+        }
+    }
+}
+
+fn music_cmd(cli: &Cli, cmd: &MusicCmd) -> Result<(), CliError> {
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let dir = app.state_dir()?;
+    match cmd {
+        MusicCmd::Now { player } => {
+            let t = music::now_playing(*player, &dir)?;
+            let v = json!({"schema": "pixoo-now-playing/v1", "playing": t.is_some(), "track": t});
+            emit(cli.common.json, &v, |v| match v["track"].as_object() {
+                Some(t) => println!(
+                    "{} — {} ({})",
+                    t["title"].as_str().unwrap_or(""),
+                    t["artist"].as_str().unwrap_or(""),
+                    t["player"].as_str().unwrap_or("")
+                ),
+                None => println!("nothing playing"),
+            });
+            Ok(())
+        }
+        MusicCmd::Show { player, mode } => {
+            let track = music::now_playing(*player, &dir)?
+                .ok_or_else(|| CliError::NotFound("nothing is playing".into()))?;
+            let key = if *mode == MusicMode::Art {
+                None
+            } else {
+                crate::secrets::giphy_key()
+            };
+            match feeds::music_update(
+                &app,
+                *mode,
+                Some(track),
+                &mut feeds::MusicMemo::default(),
+                key.as_deref(),
+            )? {
+                Some(feeds::Update::Show { what, summary, .. }) => {
+                    let mut v = serde_json::to_value(app.show(&what)?).expect("json");
+                    v["track"] = json!(summary);
+                    emit(cli.common.json, &v, print_show);
+                    Ok(())
+                }
+                _ => Err(CliError::NotFound("nothing is playing".into())),
+            }
+        }
+    }
+}
+
+fn daemon_cmd(cli: &Cli, cmd: &DaemonCmd) -> Result<(), CliError> {
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let config = cli.config.as_ref().map(|p| p.display().to_string());
+    match cmd {
+        DaemonCmd::Run => daemon::run(app),
+        DaemonCmd::Install => {
+            app.host()?;
+            let r = service::install(config.as_deref())?;
+            let v = serde_json::to_value(&r).expect("json");
+            emit(cli.common.json, &v, |v| {
+                eprintln!(
+                    "installed and started ({}); log: {}",
+                    v["manager"].as_str().unwrap_or(""),
+                    v["log"].as_str().unwrap_or("")
+                )
+            });
+            Ok(())
+        }
+        DaemonCmd::Uninstall => {
+            let r = service::uninstall()?;
+            emit(
+                cli.common.json,
+                &serde_json::to_value(&r).expect("json"),
+                |_| eprintln!("stopped and removed"),
+            );
+            Ok(())
+        }
+        DaemonCmd::Status => {
+            let v = match daemon::status(&app) {
+                Some(mut s) => {
+                    s["running"] = json!(true);
+                    s
+                }
+                None => {
+                    json!({"schema": "pixoo-daemon-status/v1", "running": false, "installed": service::installed()})
+                }
+            };
+            emit(cli.common.json, &v, |v| output::kv(v, 0));
+            Ok(())
+        }
+    }
+}
+
+fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
+    let mut app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    match cmd {
+        ConfigCmd::Path => {
+            println!("{}", app.store.path()?.display());
+            Ok(())
+        }
+        ConfigCmd::Show => {
+            let mut v = serde_json::to_value(&app.cfg).expect("config");
+            v["schema"] = json!("pixoo-config/v1");
+            emit(cli.common.json, &v, |v| output::kv(v, 0));
+            Ok(())
+        }
+        ConfigCmd::Set { key, value } => {
+            app.cfg.set(key, value)?;
+            app.save()?;
+            emit(
+                cli.common.json,
+                &json!({"schema": "pixoo-config/v1", "set": key, "value": value}),
+                |_| {},
+            );
+            Ok(())
+        }
+        ConfigCmd::Unset { key } => {
+            if !CONFIG_KEYS.contains(&key.as_str()) {
+                return Err(CliError::Usage(format!(
+                    "unknown config key `{key}` — one of: {}",
+                    CONFIG_KEYS.join(", ")
+                )));
+            }
+            app.cfg.unset(key)?;
+            app.save()?;
+            emit(
+                cli.common.json,
+                &json!({"schema": "pixoo-config/v1", "unset": key}),
+                |_| {},
+            );
+            Ok(())
+        }
+    }
+}
+
+fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
+    let store = crate::secrets::store();
+    match cmd {
+        AuthCmd::Status => {
+            let from_env =
+                std::env::var(crate::secrets::GIPHY_ENV).is_ok_and(|v| !v.trim().is_empty());
+            let in_keychain = if from_env {
+                None
+            } else {
+                Some(store.get(crate::secrets::GIPHY_ACCOUNT)?.is_some())
+            };
+            let mut s = AuthStatus::not_required();
+            s.credential_in_keychain = in_keychain;
+            let mut v = s.to_json();
+            v["giphy_key"] = json!(if from_env {
+                "env"
+            } else if in_keychain == Some(true) {
+                "keychain"
+            } else {
+                "none"
+            });
+            emit(cli.common.json, &v, |v| {
+                println!("the panel needs no sign-in");
+                println!(
+                    "GIPHY key (music GIFs): {}",
+                    v["giphy_key"].as_str().unwrap_or("none")
+                );
+            });
+            Ok(())
+        }
+        AuthCmd::SetCredential(a) => {
+            let secret = a.source.read(None)?;
+            if secret.expose().trim().is_empty() {
+                return Err(CliError::Usage("the key is empty".into()));
+            }
+            if !a.overwrite && store.get(crate::secrets::GIPHY_ACCOUNT)?.is_some() {
+                return Err(CliError::Usage(
+                    "a GIPHY key is already stored; pass --overwrite to replace it".into(),
+                ));
+            }
+            store.set(crate::secrets::GIPHY_ACCOUNT, &secret)?;
+            emit(
+                cli.common.json,
+                &pk_cli_auth::AuthLogin::stored(false).to_json(),
+                |_| eprintln!("GIPHY key stored in the keychain"),
+            );
+            Ok(())
+        }
+        AuthCmd::Logout(a) => {
+            let removed = if a.forget {
+                store.delete(crate::secrets::GIPHY_ACCOUNT)?
+            } else {
+                false
+            };
+            emit(
+                cli.common.json,
+                &json!({"schema": "auth-logout/v1", "credential_removed": removed}),
+                |_| {
+                    if !a.forget {
+                        eprintln!(
+                            "nothing to sign out of; `--forget` deletes the stored GIPHY key"
+                        );
+                    }
+                },
+            );
+            Ok(())
+        }
+    }
+}

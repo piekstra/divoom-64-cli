@@ -1,0 +1,191 @@
+# pixoo
+
+A command line and MCP server for the **Divoom Pixoo 64** LED panel. It
+turns pictures, GIFs and videos into pixel art, designs scenes (a cozy
+fireplace with a live clock, snowfall, a status board), previews them before
+anything reaches the panel, and runs a small background service that shows
+notifications, live data feeds and what your music player is playing.
+
+Everything a person can do from the terminal, an AI assistant can do through
+the MCP server, and the output of every command is available as JSON.
+
+Unofficial; not affiliated with or endorsed by Divoom.
+
+## Install
+
+```sh
+git clone https://github.com/piekstra/divoom-64-cli && cd divoom-64-cli
+make install            # cargo install --locked, into ~/.cargo/bin/pixoo
+```
+
+Or download a release binary (macOS arm64/x86_64, Linux x86_64) and later
+keep it current with `pixoo self-update`.
+
+Optional tools: `ffmpeg` for video (`brew install ffmpeg`), `yt-dlp` for
+video-site links.
+
+## Quick start
+
+```sh
+pixoo discover --save              # find the panel on this network and remember it
+pixoo status                       # reachable? brightness, channel, what is showing
+
+pixoo show photo.jpg               # a picture as pixel art
+pixoo show party.gif               # a GIF, retimed to fit the panel
+pixoo show clip.mp4 --start 12 --duration 3
+pixoo show @fireplace              # a built-in scene
+pixoo show @fireplace --set image=room.jpg --set fire=20,30,24,20
+pixoo text "Dinner's ready" --color gold
+pixoo notify "Build passed" --title CI --color green --duration 10
+```
+
+`pixoo preview <anything> -o out.png --grid` renders what the panel would
+show into a PNG contact sheet (or `.gif`) with a coordinate grid, without
+touching the panel. Use it to design.
+
+## Pixel art from pictures
+
+`show` and `preview` take a file, URL, `data:` URI or `-` (stdin), and these
+options:
+
+| Option | Effect |
+| --- | --- |
+| `--style photo\|pixel\|retro\|cartoon` | Preset: full colour; 24 punchy colours (default); 12 colours, ordered dither; 16 colours with outlines |
+| `--fit cover\|contain\|stretch`, `--focus X,Y` | How the picture fills the square, and where to crop |
+| `--colors N`, `--palette retro16\|handheld\|cozy\|frost\|mono\|neon` | Colour count, or a fixed palette |
+| `--dither none\|ordered\|diffuse` | Dithering |
+| `--saturation`, `--contrast`, `--lighten`, `--outline` | Adjustments |
+| `--frames N`, `--speed X`, `--start S`, `--duration S`, `--fps F` | Animation and video timing |
+
+Each 64×64 frame takes about 1.4 s to reach the panel, so animations default
+to 20 frames or fewer. Frames built from 2×2 or 4×4 blocks are sent at
+32 or 16 pixels and the panel scales them up, which is 2 to 30 times faster.
+`--json` output reports `upload_secs`.
+
+## Scenes
+
+A scene is JSON: a background, layers drawn bottom first (image, text,
+effect, rect, line, circle, pattern, sprite), and text the panel draws
+itself. `pixoo scene guide` prints the full grammar; `pixoo scene schema`
+prints the JSON Schema.
+
+```json
+{
+  "schema": "pixoo-scene/v1",
+  "background": {"gradient": ["#05070F", "#1A2A55"]},
+  "frames": 16,
+  "layers": [
+    {"type": "effect", "effect": "snow", "count": 40},
+    {"type": "image", "src": "tree.png", "x": 16, "y": 28, "w": 32, "h": 36, "style": "pixel"}
+  ],
+  "device_text": [
+    {"kind": "clock", "x": 0, "y": 4, "w": 64, "font": 22, "align": "center", "color": "#FFE9C4"},
+    {"kind": "weekday_long", "x": 0, "y": 18, "w": 64, "align": "center", "color": "#F7B44A"}
+  ]
+}
+```
+
+`device_text` items (clock, date, weekday, temperature, weather, fixed text)
+are drawn by the panel and stay current with no computer running.
+
+Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
+`now-playing-gif`, `notification`, `status`. `pixoo scene templates` lists
+their parameters; `pixoo scene template fireplace` prints one as JSON to
+start your own from.
+
+## Live: the daemon
+
+`pixoo daemon install` runs a background service (launchd on macOS, a
+systemd user unit on Linux) that:
+
+- keeps an **ambient** scene on the panel: `pixoo ambient set @fireplace`;
+- shows **notifications** over it and puts it back when they end;
+- runs **feeds**: a command or URL polled on an interval, or the music player;
+- listens on `127.0.0.1:7464` for other programs.
+
+```sh
+pixoo feed add builds --command 'gh run list -L1 --json conclusion -q ".[0].conclusion"' --interval 60
+pixoo feed add queue --url https://status.example.com/api.json --select data.pending --template status
+pixoo feed add music --music --mode auto      # album art, or a matching GIF with a GIPHY key
+pixoo feed test builds                        # run it once and show the result (--preview FILE renders it instead)
+```
+
+A feed's output decides what is shown: plain text becomes a status card;
+JSON can carry `notify`, a whole `scene`, `layers`, or values for the
+feed's template. Any program can also post to the daemon:
+
+```sh
+curl -s localhost:7464/notify -H 'Content-Type: application/json' \
+  -d '{"text": "Deploy finished", "title": "prod", "color": "green"}'
+```
+
+Endpoints: `POST /notify`, `/show`, `/ambient`, `/clear`; `GET /status`.
+Set `PIXOO_WEBHOOK_TOKEN` in the daemon's and the callers' environment to
+require a bearer token.
+
+**Music** (macOS) reads Spotify or Apple Music through AppleScript; macOS
+asks once for permission to control the player. GIFs for songs come from
+GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
+`GIPHY_API_KEY`.
+
+## Use with Claude
+
+The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
+image file, touches nothing), `pixoo_show`, `pixoo_notify`, `pixoo_settings`
+and `pixoo_automate` (ambient scene, feeds, starting the daemon). The scene
+guide is sent as server instructions, so the model designs with the same
+rules as `pixoo scene guide`.
+
+Claude Code:
+
+```sh
+claude mcp add pixoo -- pixoo mcp
+```
+
+Claude Desktop: install the `.mcpb` from a release, or add to
+`claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "pixoo": { "command": "/Users/you/.cargo/bin/pixoo", "args": ["mcp"] } } }
+```
+
+Then ask for things like "make a cozy Christmas fireplace with a clock and
+the date, using this photo of my living room", or "show a GIF matching
+each song that plays on Spotify".
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `discover [--save]` | Find panels on this network |
+| `status` | Reachability, settings, what is showing, the daemon |
+| `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
+| `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
+| `notify TEXT` | A notification that puts back what was showing |
+| `overlay text\|clear` | Panel-drawn text over the current picture |
+| `brightness`, `screen`, `channel`, `clock`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
+| `ambient set\|clear\|show` | The daemon's resting scene |
+| `feed list\|add\|remove\|test` | Live data feeds |
+| `music now\|show` | What is playing, and showing it |
+| `daemon run\|install\|uninstall\|status` | The background service |
+| `api COMMAND --data JSON` | A raw device command |
+| `config`, `auth`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
+
+Every command takes `--json` (one document on stdout) and exits 0 on
+success, 2 on bad usage, 4 when something named does not exist, 5 when the
+panel or a service fails, and 6 when confirmation is needed (`--force`).
+
+## Notes
+
+- The panel is reached over plain HTTP on the local network
+  (`http://<ip>:9000/divoom_api`). On macOS, a binary without Local Network
+  permission cannot reach it; `pixoo` falls back to `/usr/bin/curl`, which
+  has it. `docs/device-api.md` has this and the other device quirks.
+- `discover` asks Divoom's cloud lookup service which panels share your
+  public IP address. Nothing else leaves your network, except GIPHY searches
+  when you configure a key.
+
+## License
+
+Copyright (C) 2026 Caleb Piekstra. Licensed under the GNU Affero General
+Public License, version 3 only (AGPL-3.0-only); see LICENSE.

@@ -1,0 +1,409 @@
+//! The Pixoo 64's local HTTP API: one JSON command per POST.
+//!
+//! Two API revisions exist in the field. Current firmware answers on
+//! `http://<ip>:9000/divoom_api`; older firmware on `http://<ip>:80/post`.
+//! Both take the same commands and report success as `ReturnCode: 0`
+//! (current) or `error_code: 0` (older). See docs/device-api.md.
+
+pub mod discover;
+pub mod transport;
+
+use std::time::Duration;
+
+use base64::Engine;
+use pk_cli_core::CliError;
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::render::scene::{DeviceText, DeviceTextKind};
+use crate::render::{color, font::Align, Animation};
+use transport::{Transport, TransportMode};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApiRevision {
+    /// Port 9000, /divoom_api.
+    Current,
+    /// Port 80, /post.
+    Legacy,
+}
+
+impl ApiRevision {
+    pub fn url(self, host: &str) -> String {
+        match self {
+            Self::Current => format!("http://{host}:9000/divoom_api"),
+            Self::Legacy => format!("http://{host}/post"),
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "current" | "9000" => Some(Self::Current),
+            "legacy" | "80" => Some(Self::Legacy),
+            _ => None,
+        }
+    }
+}
+
+pub struct Device {
+    pub host: String,
+    pub revision: ApiRevision,
+    transport: Transport,
+    verbose: bool,
+}
+
+/// Channel indices the panel's `Channel/SetIndex` takes.
+pub const CHANNELS: &[(&str, u32)] =
+    &[("clock", 0), ("cloud", 1), ("visualizer", 2), ("custom", 3)];
+
+pub fn channel_name(i: u64) -> String {
+    CHANNELS
+        .iter()
+        .find(|(_, n)| *n as u64 == i)
+        .map(|(s, _)| s.to_string())
+        .unwrap_or_else(|| format!("channel-{i}"))
+}
+
+impl Device {
+    /// `revision` None probes current then legacy.
+    pub fn connect(
+        host: &str,
+        revision: Option<ApiRevision>,
+        mode: TransportMode,
+        verbose: bool,
+    ) -> Result<Self, CliError> {
+        let host = &crate::config::valid_host(host)?;
+        let transport = Transport::new(mode)?;
+        let mut d = Self {
+            host: host.to_string(),
+            revision: revision.unwrap_or(ApiRevision::Current),
+            transport,
+            verbose,
+        };
+        if revision.is_none() {
+            d.revision = d.probe()?;
+        }
+        Ok(d)
+    }
+
+    fn probe(&self) -> Result<ApiRevision, CliError> {
+        let body = json!({"Command": "Channel/GetIndex"});
+        let mut last = None;
+        for rev in [ApiRevision::Current, ApiRevision::Legacy] {
+            match self
+                .transport
+                .post(&rev.url(&self.host), &body, Duration::from_secs(4))
+            {
+                Ok(v) if v.get("ReturnCode").is_some() || v.get("error_code").is_some() => {
+                    return Ok(rev)
+                }
+                Ok(_) => {}
+                Err(e) => last = Some(e),
+            }
+        }
+        Err(CliError::Upstream(format!(
+            "no Pixoo answered at {} on port 9000 or 80{}",
+            self.host,
+            last.map(|e| format!(" ({})", e.message()))
+                .unwrap_or_default()
+        ))
+        .with_remedy(
+            "check the panel is on and on this network; `pixoo discover` finds its address",
+        ))
+    }
+
+    pub fn transport_name(&self) -> &'static str {
+        self.transport.active()
+    }
+
+    /// Send one command; an answer whose code is not 0 is an upstream error.
+    pub fn call(&self, body: Value) -> Result<Value, CliError> {
+        self.call_with(body, Duration::from_secs(10))
+    }
+
+    fn call_with(&self, body: Value, timeout: Duration) -> Result<Value, CliError> {
+        let cmd = body["Command"].as_str().unwrap_or("?").to_string();
+        if self.verbose {
+            eprintln!("→ {cmd}");
+        }
+        let v = self
+            .transport
+            .post(&self.revision.url(&self.host), &body, timeout)?;
+        check_reply(&cmd, v)
+    }
+
+    pub fn raw(&self, command: &str, mut data: Value) -> Result<Value, CliError> {
+        if !data.is_object() {
+            return Err(CliError::Usage("--data must be a JSON object".into()));
+        }
+        data["Command"] = Value::String(command.to_string());
+        self.call(data)
+    }
+
+    pub fn index(&self) -> Result<u64, CliError> {
+        let v = self.call(json!({"Command": "Channel/GetIndex"}))?;
+        Ok(v["SelectIndex"].as_u64().unwrap_or(0))
+    }
+
+    /// Brightness (0-100) and the selected clock face id.
+    pub fn clock_info(&self) -> Result<(Option<u64>, Option<u64>), CliError> {
+        let v = self.call(json!({"Command": "Channel/GetClockInfo"}))?;
+        Ok((v["Brightness"].as_u64(), v["ClockId"].as_u64()))
+    }
+
+    pub fn set_brightness(&self, b: u8) -> Result<(), CliError> {
+        self.call(json!({"Command": "Channel/SetBrightness", "Brightness": b.min(100)}))?;
+        Ok(())
+    }
+
+    pub fn screen(&self, on: bool) -> Result<(), CliError> {
+        self.call(json!({"Command": "Channel/OnOffScreen", "OnOff": if on { 1 } else { 0 }}))?;
+        Ok(())
+    }
+
+    pub fn set_channel(&self, index: u32) -> Result<(), CliError> {
+        self.call(json!({"Command": "Channel/SetIndex", "SelectIndex": index}))?;
+        Ok(())
+    }
+
+    pub fn set_clock(&self, id: u32) -> Result<(), CliError> {
+        self.call(json!({"Command": "Channel/SetClockSelectId", "ClockId": id}))?;
+        Ok(())
+    }
+
+    pub fn set_rotation(&self, quarter_turns: u8) -> Result<(), CliError> {
+        self.call(json!({"Command": "Device/SetScreenRotationAngle", "Mode": quarter_turns % 4}))?;
+        Ok(())
+    }
+
+    pub fn set_mirror(&self, on: bool) -> Result<(), CliError> {
+        self.call(json!({"Command": "Device/SetMirrorMode", "Mode": if on { 1 } else { 0 }}))?;
+        Ok(())
+    }
+
+    pub fn sync_time(&self) -> Result<i64, CliError> {
+        let now = jiff::Timestamp::now().as_second();
+        self.call(json!({"Command": "Device/SetUTC", "Utc": now}))?;
+        Ok(now)
+    }
+
+    pub fn buzz(&self, on_ms: u32, off_ms: u32, total_ms: u32) -> Result<(), CliError> {
+        self.call(json!({"Command": "Device/PlayBuzzer", "ActiveTimeInCycle": on_ms, "OffTimeInCycle": off_ms, "PlayTotalTime": total_ms}))?;
+        Ok(())
+    }
+
+    pub fn reboot(&self) -> Result<(), CliError> {
+        self.call(json!({"Command": "Device/SysReboot"}))?;
+        Ok(())
+    }
+
+    /// Upload an animation (or a single picture). The panel keeps a running
+    /// picture id; resetting it first keeps its memory from filling.
+    /// Replace what is on screen: frames, then panel-drawn text on top.
+    pub fn present(&self, anim: &Animation, items: &[DeviceText]) -> Result<(), CliError> {
+        self.present_unless(anim, items, &|| false).map(|_| ())
+    }
+
+    /// [`Self::present`], giving up between frames once `abort` says so.
+    /// Returns whether it finished.
+    pub fn present_unless(
+        &self,
+        anim: &Animation,
+        items: &[DeviceText],
+        abort: &dyn Fn() -> bool,
+    ) -> Result<bool, CliError> {
+        // Text overlays from an earlier scene would sit on top of the new one.
+        let _ = self.clear_text();
+        if !self.send_animation_unless(anim, abort)? {
+            return Ok(false);
+        }
+        if !items.is_empty() {
+            // Items sent while the panel is still loading the frames are dropped.
+            std::thread::sleep(Duration::from_millis(1500));
+            self.send_items(items)?;
+        }
+        Ok(true)
+    }
+
+    fn send_animation_unless(
+        &self,
+        anim: &Animation,
+        abort: &dyn Fn() -> bool,
+    ) -> Result<bool, CliError> {
+        if anim.frames.is_empty() {
+            return Err(CliError::Usage("nothing to show: no frames".into()));
+        }
+        self.call(json!({"Command": "Draw/ResetHttpGifId"}))?;
+        let (width, frames) = anim.wire_frames();
+        let n = frames.len();
+        for (i, f) in frames.iter().enumerate() {
+            if abort() {
+                return Ok(false);
+            }
+            let data = base64::engine::general_purpose::STANDARD.encode(f);
+            self.call_with(
+                json!({
+                    "Command": "Draw/SendHttpGif",
+                    "PicNum": n,
+                    "PicWidth": width,
+                    "PicOffset": i,
+                    "PicID": 1,
+                    "PicSpeed": anim.delay_ms,
+                    "PicData": data,
+                }),
+                Duration::from_secs(15),
+            )?;
+        }
+        Ok(true)
+    }
+
+    /// Remove device-drawn text overlays.
+    pub fn clear_text(&self) -> Result<(), CliError> {
+        self.call(json!({"Command": "Draw/ClearHttpText"}))?;
+        Ok(())
+    }
+
+    /// One line of device-drawn, optionally scrolling text over the picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_text(
+        &self,
+        id: u32,
+        text: &str,
+        x: u32,
+        y: u32,
+        width: u32,
+        font: u32,
+        color: color::Rgb,
+        speed_ms: u32,
+        align: Align,
+    ) -> Result<(), CliError> {
+        self.call(json!({
+            "Command": "Draw/SendHttpText",
+            "TextId": id,
+            "x": x,
+            "y": y,
+            "dir": 0,
+            "font": font,
+            "TextWidth": width,
+            "speed": speed_ms,
+            "TextString": text,
+            "color": color::hex(color),
+            "align": align_code(align),
+        }))?;
+        Ok(())
+    }
+
+    /// Device-rendered live items (clock, date, weather, text).
+    pub fn send_items(&self, items: &[DeviceText]) -> Result<(), CliError> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let list: Vec<Value> = items
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let mut v = json!({
+                    "TextId": 20 + i,
+                    "type": d.kind.code(),
+                    "x": d.x,
+                    "y": d.y,
+                    "dir": 0,
+                    "font": d.font.unwrap_or(2),
+                    "TextString": "",
+                    "TextWidth": d.w.unwrap_or(64 - d.x.min(63)),
+                    "Textheight": d.h.unwrap_or_else(|| crate::render::scene::device_font_height(d.font.unwrap_or(2))),
+                    "speed": 100,
+                    "align": align_code(d.align.unwrap_or(Align::Left)),
+                    "color": d.color.as_deref().map(|c| color::parse(c).map(color::hex)).transpose().ok().flatten().unwrap_or_else(|| "#FFFFFF".into()),
+                });
+                if d.kind == DeviceTextKind::Text {
+                    v["TextString"] = json!(d.text.clone().unwrap_or_default());
+                }
+                v
+            })
+            .collect();
+        self.call(json!({"Command": "Draw/SendHttpItemList", "ItemList": list}))?;
+        Ok(())
+    }
+}
+
+fn align_code(a: Align) -> u32 {
+    match a {
+        Align::Left => 1,
+        Align::Center => 2,
+        Align::Right => 3,
+    }
+}
+
+/// An answer whose code is not 0 is an upstream error.
+fn check_reply(cmd: &str, v: Value) -> Result<Value, CliError> {
+    let code = v
+        .get("ReturnCode")
+        .or_else(|| v.get("error_code"))
+        .and_then(Value::as_i64);
+    match code {
+        Some(0) => Ok(v),
+        Some(n) => Err(CliError::Upstream(format!(
+            "the panel refused {cmd} (code {n}{})",
+            v.get("ReturnMessage")
+                .and_then(Value::as_str)
+                .filter(|m| !m.is_empty())
+                .map(|m| format!(": {m}"))
+                .unwrap_or_default()
+        ))),
+        None => Err(CliError::Upstream(format!(
+            "the panel's answer to {cmd} has no result code: {v}"
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_are_checked_before_any_request() {
+        for bad in ["http://x", "a b", ""] {
+            let e = Device::connect(
+                bad,
+                Some(ApiRevision::Current),
+                TransportMode::Native,
+                false,
+            )
+            .err()
+            .unwrap();
+            assert!(matches!(e, CliError::Usage(_)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn replies_are_judged_by_their_code() {
+        let index: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/device-get-index.json"))
+                .unwrap();
+        assert_eq!(
+            check_reply("Channel/GetIndex", index).unwrap()["SelectIndex"],
+            0
+        );
+        let clock: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/device-clock-info.json"))
+                .unwrap();
+        let v = check_reply("Channel/GetClockInfo", clock).unwrap();
+        assert!(v["Brightness"].as_u64().is_some() && v["ClockId"].as_u64().is_some());
+        assert!(check_reply("x", json!({"error_code": 0})).is_ok());
+        let e = check_reply("x", json!({"ReturnCode": 1, "ReturnMessage": "bad"})).unwrap_err();
+        assert!(e.message().contains("code 1: bad"), "{}", e.message());
+        assert!(check_reply("x", json!({"hello": 1})).is_err());
+    }
+
+    #[test]
+    fn urls_per_revision() {
+        assert_eq!(
+            ApiRevision::Current.url("192.0.2.2"),
+            "http://192.0.2.2:9000/divoom_api"
+        );
+        assert_eq!(
+            ApiRevision::Legacy.url("192.0.2.2"),
+            "http://192.0.2.2/post"
+        );
+    }
+}

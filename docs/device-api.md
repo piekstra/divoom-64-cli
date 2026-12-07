@@ -1,0 +1,142 @@
+# The Pixoo 64's local API
+
+What the panel accepts, as confirmed against a Pixoo 64 on current firmware
+(December 2026) by sending each command and photographing the panel. Divoom
+publishes no complete reference; treat anything not listed here as unknown.
+
+## Endpoint
+
+| Firmware | URL | Success |
+| --- | --- | --- |
+| Current | `POST http://<ip>:9000/divoom_api` | `"ReturnCode": 0` |
+| Older | `POST http://<ip>:80/post` | `"error_code": 0` |
+
+Port 80 is closed on current firmware. `pixoo` probes the current endpoint,
+then the older one, with `Channel/GetIndex`. The body is a JSON object with
+`Command`; the reply echoes `Command` and carries `DeviceId`, `PacketFlag`,
+`DeviceType`, `ReturnCode`, `ReturnMessage` and `WifiSingal` (sic).
+
+## macOS Local Network privacy
+
+macOS blocks binaries without Local Network permission from reaching LAN
+addresses: `connect` fails with `EHOSTUNREACH` (os error 65) though the
+panel answers `ping`. Apple's `/usr/bin/curl` is allowed. `pixoo`'s
+transport (`PIXOO_TRANSPORT` or `config set transport`: `auto`, `native`,
+`curl`) tries native HTTP and, in `auto`, falls back to curl on errors 65
+and 113, sending the body on stdin (`--data-binary @-`).
+
+## Discovery
+
+`POST https://app.divoom-gz.com/Device/ReturnSameLANDevice` (empty JSON body)
+returns `DeviceList[]` with `DeviceName`, `DeviceId`, `DevicePrivateIP`,
+`DeviceMac`, `Hardware`: panels whose last check-in came from the same
+public IP address.
+
+## Reading state
+
+| Command | Returns |
+| --- | --- |
+| `Channel/GetIndex` | `SelectIndex`: 0 clock, 1 cloud, 2 visualizer, 3 custom |
+| `Channel/GetClockInfo` | `ClockId`, `Brightness` |
+| `Channel/GetAllConf` | Settings, but no brightness on this firmware |
+| `Device/GetTimeDialFontList` | An empty list on this firmware |
+
+## Pictures and animations
+
+1. `Draw/ResetHttpGifId` (no fields).
+2. One `Draw/SendHttpGif` per frame: `PicNum` (frame count), `PicWidth`,
+   `PicOffset` (0-based), `PicID` 1, `PicSpeed` (ms per frame), and
+   `PicData`, base64 of raw RGB bytes, row-major.
+
+- The panel plays the animation once it has `PicNum` frames.
+- Up to about 60 frames work; `pixoo` caps at 60.
+- `PicWidth` 16, 32 and 64 all fill the screen: 16 and 32 are scaled up
+  by 4 and 2. A 32-wide checkerboard of 4-pixel squares showed as 8-LED
+  squares.
+- **Upload is slow, and its cost depends on size.** Measured per frame:
+  64 wide 1.4–1.7 s, 32 wide 0.4–1.0 s, 16 wide 0.02 s. Small commands
+  answer in 40–100 ms.
+  - Time does not depend on content.
+  - Sending frames in parallel, or batching them in `Draw/CommandList`,
+    takes just as long (4 frames: 5.8 s either way).
+  - `pixoo` sends at 32 or 16 when every frame is made of uniform 2×2 or
+    4×4 blocks, which loses nothing.
+
+## Text the panel draws
+
+`Draw/SendHttpItemList` with `ItemList[]`. Each item has:
+
+- `TextId` (an item with the same id replaces the earlier one);
+- `type`, `x`, `y`, `dir` 0, `font`, `TextWidth`, `Textheight`, `speed`;
+- `align`: 1 left, 2 centre, 3 right;
+- `color` (`#RRGGBB`) and `TextString`.
+
+Items draw over the current picture and keep updating with no computer
+involved. `Draw/ClearHttpText` removes them.
+
+**Items sent while the panel is still taking in frames are dropped.**
+Wait about 1.5 s after the last frame (`Device::present` does).
+
+| `type` | Draws (12 h/24 h, language and units follow the panel's settings) |
+| --- | --- |
+| 5 | Time, `11:05` |
+| 6 | Time with seconds, `11:05:42` |
+| 7 | Year, `2026` |
+| 8 | Day of month, `07` |
+| 9 | Month number, `12` |
+| 10 | Month and year |
+| 11 | `DEC-7` |
+| 12 | `7-DEC-2026` |
+| 13 | `MO` |
+| 14 | `MON` |
+| 15 | `MONDAY` |
+| 16 | `DEC` |
+| 17 | Current temperature |
+| 18 | Today's high |
+| 19 | Today's low |
+| 20 | Weather in words (`Cloudy`) |
+| 21 | A two-digit reading, probably the noise level |
+| 22 | `TextString`, fixed text |
+| 23–25 | Nothing |
+
+| `font` | Look |
+| --- | --- |
+| 2 | Small, about 5 px wide digits (default) |
+| 4 | Small, thin |
+| 18 | Small, compact |
+| 22 | Large bold, about 11 px tall, the clock font |
+| 32 | Tall thin, about 10 px |
+| 52 | Medium thin, about 8 px |
+| 0, 1, 3, 6, 8 | Nothing |
+
+**`Textheight` must fit the font.** In a 10 px box, fonts 32 and 52 drew
+nothing; in a 16 px box they drew. A box slightly short clips the bottom
+rows. `pixoo` defaults the height per font: 14 for 22, 12 for 32, 11 for 52,
+9 otherwise.
+
+`Draw/SendHttpText` draws one scrolling line (`TextId`, `x`, `y`, `dir`,
+`font`, `TextWidth`, `speed`, `TextString`, `color`, `align`).
+
+## What did not work
+
+`Device/PlayTFGif` with `FileType` 2 and a `FileName` URL answers 0 and
+fetches the file (seen in the server log about 4 s later). Both GIFs below
+showed Divoom's red "HOT" heart instead, apparently its decode-failure
+picture:
+
+- a 64×64 animated GIF from the `image` crate (local colour tables);
+- a single-frame ffmpeg GIF with a global palette.
+
+## Other commands used
+
+| Command | Fields |
+| --- | --- |
+| `Channel/SetBrightness` | `Brightness` 0–100 |
+| `Channel/OnOffScreen` | `OnOff` 0/1 |
+| `Channel/SetIndex` | `SelectIndex` |
+| `Channel/SetClockSelectId` | `ClockId` |
+| `Device/SetScreenRotationAngle` | `Mode` 0–3 (×90°) |
+| `Device/SetMirrorMode` | `Mode` 0/1 |
+| `Device/SetUTC` | `Utc` (seconds) |
+| `Device/PlayBuzzer` | `ActiveTimeInCycle`, `OffTimeInCycle`, `PlayTotalTime` (ms) |
+| `Device/SysReboot` | none |
