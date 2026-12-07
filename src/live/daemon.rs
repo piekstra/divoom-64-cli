@@ -34,6 +34,10 @@ pub enum Event {
     Notify(Notification),
     Show {
         what: What,
+        /// Already on the panel (the command line sent it): record it,
+        /// send nothing.
+        #[serde(default)]
+        drawn: bool,
     },
     Ambient {
         what: Option<What>,
@@ -95,8 +99,10 @@ pub struct Status {
     pub pid: u32,
     pub started_at: String,
     pub device: String,
-    /// What is on screen: "ambient", "feed:<name>", "webhook", "notification",
-    /// "panel:<screen>" (one of the panel's own, under `/hold`), or "nothing".
+    /// What is on screen: "ambient", "feed:<name>", "webhook", "shown" (sent
+    /// by the command line), "notification", "panel:<screen>" (held off
+    /// under `/hold`: one of the panel's own screens, or a picture the
+    /// daemon cannot draw again), or "nothing".
     pub showing: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub showing_detail: Option<String>,
@@ -216,6 +222,90 @@ pub fn post(app: &App, path: &str, body: &Value) -> Result<Value, CliError> {
         )));
     }
     Ok(v)
+}
+
+/// What became of asking a running daemon to hold off the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hold {
+    /// The daemon stopped drawing.
+    Taken,
+    /// The daemon took the request but did not report stopping in time.
+    Unconfirmed,
+    /// The daemon refused the request: nothing is held.
+    Refused,
+}
+
+/// Before the panel shows one of its own screens (a clock face, the
+/// visualizer, a tool), tell a running daemon to stop drawing over it, and
+/// wait until it has: an upload it was making stops at its next frame.
+/// Returns `None` when no daemon runs.
+pub fn hold(app: &App, screen: &str) -> Option<Hold> {
+    status(app)?;
+    if let Err(e) = post(app, "/hold", &json!({"screen": screen})) {
+        let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
+        eprintln!(
+            "the daemon may draw over the {screen}: {}{remedy}",
+            e.message()
+        );
+        return Some(Hold::Refused);
+    }
+    let want = format!("panel:{screen}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        if status(app).is_some_and(|s| s["showing"] == want.as_str()) {
+            return Some(Hold::Taken);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    eprintln!("the daemon did not stop drawing within 10 s; it may draw over the {screen}");
+    Some(Hold::Unconfirmed)
+}
+
+/// Run `send` with a running daemon held off `screen` (when given), so it
+/// does not draw over what `send` puts on the panel. If `send` fails, the
+/// hold it took is ended rather than left over a screen that never
+/// appeared. Returns `send`'s value and whether the daemon was held (`None`
+/// when none runs or no screen was given).
+pub fn with_hold<T>(
+    app: &App,
+    screen: Option<&str>,
+    send: impl FnOnce() -> Result<T, CliError>,
+) -> Result<(T, Option<bool>), CliError> {
+    let hold = screen.and_then(|s| hold(app, s).map(|h| (s, h)));
+    match send() {
+        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
+        Err(e) => {
+            if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
+                // Named, so only this command's hold ends.
+                if let Err(r) = post(app, "/resume", &json!({"screen": s})) {
+                    eprintln!(
+                        "the daemon is still holding off the panel ({}); `pixoo ambient resume` hands it back",
+                        r.message()
+                    );
+                }
+            }
+            Err(e)
+        }
+    }
+}
+
+/// After the command line drew `what` under a hold, hand it to the daemon,
+/// which ends the hold, keeps it through the minute redraw and puts it back
+/// after a notification. What the daemon could not render again (stdin, a
+/// data URI) is not handed over: the hold stays, so the daemon leaves the
+/// panel alone until the next show, `ambient resume` or a notification.
+/// Returns a warning to print, if any.
+pub fn hand_shown(app: &App, what: &What) -> Option<String> {
+    let what = crate::app::replayable(what)?;
+    post(app, "/show", &json!({"what": what, "drawn": true}))
+        .err()
+        .map(|e| {
+            format!(
+                "the daemon could not take what was shown ({}); it leaves the panel alone until \
+                 `pixoo ambient resume` or the next show",
+                e.message()
+            )
+        })
 }
 
 pub fn hand_ambient(app: &App, what: &What) -> Result<(), CliError> {
@@ -453,12 +543,40 @@ impl Daemon {
     fn handle(&mut self, ev: Event) {
         match ev {
             Event::Notify(n) => self.notify(n),
-            Event::Show { what } => {
+            Event::Show { what, drawn: false } => {
                 self.base = Some((what, "webhook".into()));
                 self.held = None;
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
+            }
+            Event::Show { what, drawn: true } => {
+                // The command line drew it. Recording it stops the minute
+                // redraw from covering it, and a notification puts it back.
+                log("showing what the command line sent");
+                self.held = None;
+                self.on_screen_live = false;
+                self.on_screen_text = match &what {
+                    What::Media { .. } => Vec::new(),
+                    // A scene or a card renders in milliseconds; `/redraw`
+                    // needs its panel-drawn text.
+                    _ => match self.app.prepare(&what) {
+                        Ok(p) => p.device_text,
+                        Err(e) => {
+                            log(&format!(
+                                "could not read the panel-drawn text of what was shown: {}",
+                                e.message()
+                            ));
+                            Vec::new()
+                        }
+                    },
+                };
+                self.drawn_minute = Some(jiff::Zoned::now().minute());
+                self.base = Some((what, "shown".into()));
+                let mut st = self.state.lock().expect("status lock");
+                st.showing = "shown".into();
+                st.showing_detail = None;
+                st.last_error = None;
             }
             Event::Ambient { what } => {
                 let same = what.is_some()
@@ -809,9 +927,23 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
     let bad = |e: serde_json::Error| CliError::Usage(e.to_string());
     let ev = match path {
         "/notify" => Event::Notify(serde_json::from_value(v).map_err(bad)?),
-        "/show" => Event::Show {
-            what: serde_json::from_value(v.get("what").cloned().unwrap_or(v)).map_err(bad)?,
-        },
+        "/show" => {
+            // `drawn` goes beside `what`; a body without `what` is the thing
+            // to show.
+            let drawn = match (v.get("drawn"), v.get("what")) {
+                (None, _) => false,
+                (Some(Value::Bool(d)), Some(_)) => *d,
+                _ => {
+                    return Err(CliError::Usage(
+                        "/show takes {\"what\": …, \"drawn\": true|false}, or the thing to show".into(),
+                    ))
+                }
+            };
+            Event::Show {
+                drawn,
+                what: serde_json::from_value(v.get("what").cloned().unwrap_or(v)).map_err(bad)?,
+            }
+        }
         "/ambient" => {
             let w = v.get("what").cloned().unwrap_or(Value::Null);
             Event::Ambient {
@@ -850,7 +982,7 @@ pub fn parse_event(path: &str, v: Value) -> Result<Event, CliError> {
                 "/resume takes no body, or {\"screen\": name} as /hold does".into(),
             ));
         }
-        Event::Show { what } | Event::Ambient { what: Some(what) } => {
+        Event::Show { what, .. } | Event::Ambient { what: Some(what) } => {
             if let What::Scene { scene, .. } = what {
                 scene.validate()?;
             }
@@ -1005,6 +1137,158 @@ mod tests {
         .is_none());
     }
 
+    /// A stand-in daemon on 127.0.0.1: `/status` says it shows `showing`,
+    /// the paths in `refuse` answer 400, the rest 202. Hands back each POST's
+    /// path and body, before answering it.
+    fn stub_daemon(
+        showing: &'static str,
+        refuse: &'static [&'static str],
+    ) -> (App, mpsc::Receiver<(String, Value)>) {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = server.server_addr().to_ip().unwrap().port();
+        let dir = std::env::temp_dir().join(format!(
+            "pixoo-stub-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            for mut req in server.incoming_requests() {
+                let path = req.url().to_string();
+                let mut body = String::new();
+                let _ = std::io::Read::read_to_string(req.as_reader(), &mut body);
+                let (code, out) = if *req.method() == tiny_http::Method::Get {
+                    (200, json!({"showing": showing}))
+                } else {
+                    let _ = tx.send((
+                        path.clone(),
+                        serde_json::from_str(&body).unwrap_or(Value::Null),
+                    ));
+                    if refuse.contains(&path.as_str()) {
+                        (400, json!({"error": "refused"}))
+                    } else {
+                        (202, json!({"accepted": true}))
+                    }
+                };
+                let _ = req.respond(
+                    tiny_http::Response::from_string(out.to_string()).with_status_code(code),
+                );
+            }
+        });
+        (app, rx)
+    }
+
+    #[test]
+    fn a_failed_send_ends_only_the_hold_it_took() {
+        let fail =
+            || -> Result<(), CliError> { Err(CliError::Upstream("the panel refused".into())) };
+
+        let (app, posts) = stub_daemon("panel:picture", &[]);
+        assert!(with_hold(&app, Some("picture"), fail).is_err());
+        assert_eq!(
+            posts.try_iter().collect::<Vec<_>>(),
+            vec![
+                ("/hold".to_string(), json!({"screen": "picture"})),
+                ("/resume".to_string(), json!({"screen": "picture"})),
+            ]
+        );
+
+        // A refused hold took nothing, so there is nothing to end.
+        let (app, posts) = stub_daemon("ambient", &["/hold"]);
+        assert!(with_hold(&app, Some("picture"), fail).is_err());
+        assert_eq!(
+            posts.try_iter().map(|(p, _)| p).collect::<Vec<_>>(),
+            vec!["/hold"]
+        );
+
+        // A send that worked keeps the hold, and says it was taken.
+        let (app, posts) = stub_daemon("panel:clock", &[]);
+        let (_, held) = with_hold(&app, Some("clock"), || Ok(())).unwrap();
+        assert_eq!(held, Some(true));
+        assert_eq!(
+            posts.try_iter().map(|(p, _)| p).collect::<Vec<_>>(),
+            vec!["/hold"]
+        );
+    }
+
+    #[test]
+    fn what_was_shown_is_handed_over_only_when_the_daemon_can_draw_it_again() {
+        let media = |src: &str| -> What {
+            serde_json::from_value(json!({"kind": "media", "src": src})).unwrap()
+        };
+        let (app, posts) = stub_daemon("panel:picture", &[]);
+        assert_eq!(hand_shown(&app, &media("pics/fire.gif")), None);
+        let (path, body) = posts.try_recv().unwrap();
+        assert_eq!(path, "/show");
+        assert_eq!(body["drawn"], true);
+        let src = body["what"]["src"].as_str().unwrap();
+        assert!(
+            std::path::Path::new(src).is_absolute() && src.ends_with("fire.gif"),
+            "{src}"
+        );
+        assert_eq!(hand_shown(&app, &media("https://example.com/a.gif")), None);
+        assert_eq!(
+            posts.try_recv().unwrap().1["what"]["src"],
+            "https://example.com/a.gif"
+        );
+
+        // Stdin and data URIs stay with the hold: nothing is posted.
+        assert_eq!(hand_shown(&app, &media("-")), None);
+        assert_eq!(hand_shown(&app, &media("data:image/png;base64,AA==")), None);
+        assert!(posts.try_recv().is_err());
+
+        // A refusal leaves the hold, and the warning says what that means.
+        let (app, posts) = stub_daemon("panel:picture", &["/show"]);
+        let warning = hand_shown(&app, &media("/tmp/a.png")).unwrap();
+        assert!(warning.contains("leaves the panel alone"), "{warning}");
+        assert_eq!(
+            posts.try_iter().map(|(p, _)| p).collect::<Vec<_>>(),
+            vec!["/show"]
+        );
+    }
+
+    #[test]
+    fn a_picture_the_command_line_sent_is_recorded_not_sent_again() {
+        let dir = std::env::temp_dir().join(format!("pixoo-drawn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        // No panel is configured: a send would fail and set last_error.
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let state = Arc::new(Mutex::new(Status::default()));
+        let urgent = Arc::new(AtomicBool::new(false));
+        let mut d = Daemon::new(app, state.clone(), urgent);
+        d.handle(Event::Hold {
+            screen: "picture".into(),
+        });
+        d.on_screen_live = true;
+        let card = What::Text {
+            text: "hi".into(),
+            color: None,
+            background: None,
+            font: None,
+            scale: None,
+        };
+        d.handle(Event::Show {
+            what: card,
+            drawn: true,
+        });
+        let st = state.lock().unwrap().clone();
+        assert_eq!(st.showing, "shown");
+        assert_eq!(st.last_error, None, "nothing was sent");
+        assert!(d.may_draw(), "the hold ended");
+        assert!(!d.on_screen_live, "the minute redraw leaves it alone");
+        assert!(
+            matches!(&d.base, Some((What::Text { text, .. }, label)) if text == "hi" && label == "shown")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_hold_stops_drawing_until_the_daemon_is_handed_the_screen_again() {
         let dir = std::env::temp_dir().join(format!("pixoo-hold-{}", std::process::id()));
@@ -1093,8 +1377,27 @@ mod tests {
         assert!(parse_event("/notify", json!({"text": ""})).is_err());
         assert!(matches!(
             parse_event("/show", json!({"kind": "text", "text": "hi"})).unwrap(),
-            Event::Show { .. }
+            Event::Show { drawn: false, .. }
         ));
+        assert!(matches!(
+            parse_event(
+                "/show",
+                json!({"what": {"kind": "text", "text": "hi"}, "drawn": true})
+            )
+            .unwrap(),
+            Event::Show { drawn: true, .. }
+        ));
+        assert!(matches!(
+            parse_event("/show", json!({"what": {"kind": "text", "text": "hi"}})).unwrap(),
+            Event::Show { drawn: false, .. }
+        ));
+        // A misspelt `drawn` would turn a record into a second send: refused.
+        for bad in [
+            json!({"what": {"kind": "text", "text": "hi"}, "drawn": "true"}),
+            json!({"kind": "text", "text": "hi", "drawn": true}),
+        ] {
+            assert!(parse_event("/show", bad.clone()).is_err(), "{bad}");
+        }
         assert!(matches!(
             parse_event("/ambient", json!({})).unwrap(),
             Event::Ambient { what: None }

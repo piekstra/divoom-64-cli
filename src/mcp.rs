@@ -604,15 +604,14 @@ impl Toolset for PixooTools {
                 }
                 let mut daemon_held = None;
                 if let Some(id) = a.clock_id {
-                    daemon_held = crate::cli::with_hold(&app, Some("clock"), || {
+                    daemon_held = daemon::with_hold(&app, Some("clock"), || {
                         dev.set_channel(0)?;
                         dev.set_clock(id)
                     })?
                     .1;
                 } else if let Some(c) = channel {
                     let name = crate::device::channel_name(u64::from(c));
-                    daemon_held =
-                        crate::cli::with_hold(&app, Some(&name), || dev.set_channel(c))?.1;
+                    daemon_held = daemon::with_hold(&app, Some(&name), || dev.set_channel(c))?.1;
                 }
                 let mut tool_state = None;
                 if let Some(req) = &tool {
