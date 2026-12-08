@@ -176,16 +176,39 @@ temperature, weather, noise level and a line of text. Each has a switch,
 draws the hour and minute digits from picture strips (`HourHighPic`
 and the others, with a width and height per digit).
 
-`Channel/GetClockFont` with a `ClockId` lists the fonts a face offers
-(`FontList[{FontId, FontPixelImageId}]`, the second a preview picture).
+A font item (type 8) lists its choices through `Channel/ItemSearch`, with
+`ClockId`, the item's `ItemId`, `Key` (`""` for all), `StartNum`, `EndNum`
+and `Language`. It answers `SearchList[{ItemValue, ItemValueName}]`: the
+font id and its name. For 284 the ids are the ones `Draw/SendHttpItemList`
+takes for panel-drawn text ([device-api.md](device-api.md#text-the-panel-draws)):
+22 is "7*11 social dial time numerals" and 18 is "3*5; minimum pixel
+characters". Other names give the glyph size, such as 106 "11*23
+numerals". `Channel/GetClockFont` with a `ClockId` lists fonts with a
+preview picture each (`FontList[{FontId, FontPixelImageId}]`) for the
+font items of type 38.
 
 A gallery upload's `FileId` comes from `Cloud/GalleryInfo` with its
 `GalleryId`. `Cloud/UploadLocal` (multipart, part `upFile`) stores a
 drawing without publishing it and answers a `FileId`.
 
-Not tried yet: whether `ClockImg` takes an animated upload, and whether
-the panel shows a changed face at once or only when the face is next
-selected.
+**Tried on 2026-12-08:** a 16-frame scene published from this CLI, with its
+panel-drawn clock and date, re-made as DIY Digital Clock (284):
+
+- `ClockImg` set to the gallery upload's `FileId`.
+- The three animations, year, weekday, seconds, temperature, weather and
+  noise switched off.
+- Hour and minute in font 22 at y 6, and the text item holding ":"
+  between them.
+- Month name and day in font 18 at y 18.
+
+`SetClockConfig` answered 0 and `GetClockConfig` read every value back.
+After `SetClockSelectId` the face looked as the scene did, the clock and
+date where the panel-drawn text had been. The day draws as two digits
+(`08`). The face drew 12-hour time until the cloud's `Time24Flag` was set
+(see below).
+
+Not tried yet: whether the panel shows a changed face at once, or only
+when the face is next selected.
 
 ## Settings kept by the cloud
 
@@ -205,6 +228,23 @@ writes them. The app always sends all of them back. The fields include
 | Alarms | `Alarm/Get` | `Alarm/Set`, `Alarm/Del` | `AlarmList[]` |
 | Celebrations | `Memorial/Get` | `Memorial/Set` | |
 | Time planner | `TimePlan/GetList` | `TimePlan/Set` | |
+
+`Sys/GetConf` answers four fields in lower camel case (`autoPowerOff`,
+`bluetoothAutoConnect`, `notificationSound`, `onOffVolume`) that
+`Sys/SetConf` takes capitalised. The app's request has 32 fields.
+
+**Two 24-hour settings.** The panel keeps its own (`Device/SetTime24Flag`
+on the LAN, `pixoo time-format`), and panel-drawn text follows it. The
+cloud's `Time24Flag` is separate: setting the panel's did not change it.
+With the panel's at 24 and the cloud's at 0, panel-drawn text showed
+24-hour time and DIY Digital Clock showed 12-hour.
+
+**Tried on 2026-12-08:** `Sys/SetConf` with every field `Sys/GetConf`
+answered and `Time24Flag` 1 answered 0, and a read showed only that field
+changed. Within about ten minutes the panel showed "Setting Save" and
+stopped answering HTTP on ports 80 and 9000, while still answering ping.
+Unplugging it brought it back, showing the face in 24-hour time. Whether
+the write caused the hang is not known.
 
 ## Tools
 

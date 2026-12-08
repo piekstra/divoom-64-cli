@@ -121,7 +121,7 @@ involved. `Draw/ClearHttpText` removes them.
 **Items sent while the panel is still taking in frames are dropped.**
 Wait about 1.5 s after the last frame (`Device::present` does).
 
-| `type` | Draws (12 h/24 h, language and units follow the panel's settings) |
+| `type` | Draws (12 h/24 h follows the panel's `Device/SetTime24Flag`, not the cloud's `Time24Flag`; language and units follow the panel's settings) |
 | --- | --- |
 | 5 | Time, `11:05` |
 | 6 | Time with seconds, `11:05:42` |
