@@ -50,7 +50,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `docs/divoom-cloud.md` records sign-in and publishing.
 - `docs/divoom-app.md`: how the Divoom app reaches the cloud and the panel,
   clock faces and the settings the cloud keeps; `docs/divoom-app-commands.md`
-  lists every command the app knows.
+  lists every command the app knows. `api --cloud` parses its tables: a
+  command marked `read` there is sent without asking, so mark one `read`
+  only after checking it changes nothing.
 
 ## Conventions
 
