@@ -35,8 +35,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `src/render/`: everything that makes frames. `media.rs` loads pictures,
   GIF/APNG/WebP and video (ffmpeg); `pixelate.rs` fits and quantizes
   (Oklab k-means, Bayer and Floyd–Steinberg); `scene.rs` is the scene format
-  and renderer; `effects.rs` the procedural effects; `font.rs` the bitmap
-  fonts; `templates.rs` the built-in scenes; `preview.rs` PNG/GIF output.
+  and renderer; `check.rs` the scene check, over the renderer's own
+  layer-by-layer trace; `effects.rs` the procedural effects; `font.rs` the
+  bitmap fonts; `templates.rs` the built-in scenes; `preview.rs` PNG/GIF
+  output.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),
   feeds (`feeds.rs`), music (`music.rs`, AppleScript + GIPHY),
   notifications (`notify.rs`), launchd/systemd install (`service.rs`).
@@ -65,8 +67,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - Commands that send to the panel change what a person sees in their home.
   Use `preview` to check rendering; send to a real panel only when asked.
   `show`, `text`, `ambient set` and `publish` refuse what `pixoo check`
-  finds an error in; override it (`--override-check`, MCP `override_check`)
-  only when the owner has seen the finding and asked.
+  finds an error in (exit 6, reason `check_failed`); override it
+  (`--override-check`, MCP `override_check`) only when the owner has seen
+  the finding and asked.
 - `music` talks to Spotify/Music through AppleScript, which raises a macOS
   permission prompt the first time. Do not run it in a loop.
 - `reboot` and `api` need care: `reboot` confirms; `api` sends anything.

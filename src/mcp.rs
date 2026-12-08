@@ -102,7 +102,7 @@ pub struct PreviewArgs {
     /// Words on a card.
     #[serde(default)]
     pub text: Option<String>,
-    /// For src: pixel-art options, as for pixoo_show.
+    /// For src: as for pixoo_show.
     #[serde(default)]
     pub pixel: Option<Value>,
     /// src: frame cap, 1-60.
@@ -152,8 +152,8 @@ pub struct RenderInfo {
 pub struct PreviewOut {
     pub path: String,
     pub format: String,
-    /// The scene check's findings, "error: …" or "warning: …"; pixoo_show refuses errors.
-    pub check: Vec<String>,
+    /// One line per check finding, "error: …" or "warning: …".
+    pub findings: Vec<String>,
     #[serde(flatten)]
     pub render: RenderInfo,
 }
@@ -165,6 +165,7 @@ pub struct ShowOut {
     pub device: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub live_by: Option<String>,
+    /// Advice, and the check's warnings.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
 }
@@ -399,7 +400,7 @@ impl Toolset for PixooTools {
                 PREVIEW,
                 "Preview a design",
                 "Renders src, scene, template or text as the panel would, to an image, offline, and checks it for visible \
-                 mistakes. Use it before pixoo_show. Returns path, format, check and the render.",
+                 mistakes. Use it before pixoo_show. Returns path, format, findings and the render.",
             )
             .open_world(true)
             .input::<PreviewArgs>()
@@ -439,7 +440,7 @@ impl Toolset for PixooTools {
                 AUTOMATE,
                 "Automate the panel",
                 "Configures the daemon: a live ambient scene, feeds from a command, URL or music player, and starting at login. \
-                 Use it for live clocks, app status, or a GIF per song. Returns what it did and next_step.",
+                 Use it for live clocks, app status, or a GIF per song. Returns action, done, daemon_running, next_step.",
                 false,
             )
             .input::<AutomateArgs>()
@@ -459,8 +460,7 @@ impl Toolset for PixooTools {
                 let (display, format, grid) = a.split();
                 let app = self.app()?;
                 let what = display.what(&app)?;
-                let p = app.prepare(&what)?;
-                let report = app.check(&what, Purpose::Show)?;
+                let (p, report) = app.checked(&what, Purpose::Show)?;
                 let fmt = format.as_deref().unwrap_or("png");
                 if fmt != "png" && fmt != "gif" {
                     return Err(ToolError::usage("format is png or gif"));
@@ -485,7 +485,7 @@ impl Toolset for PixooTools {
                 ToolOutput::new(&PreviewOut {
                     path: w.path,
                     format: w.format.into(),
-                    check: report.lines(),
+                    findings: report.lines(),
                     render: info(&p),
                 })
             }
@@ -494,13 +494,12 @@ impl Toolset for PixooTools {
                 let a: DisplayArgs = parse_args(args)?;
                 let app = self.app()?;
                 let what = a.what(&app)?;
-                let report = app.gate(
+                let (p, report) = app.gate(
                     &what,
                     Purpose::Show,
                     a.override_check.unwrap_or(false),
                     "override_check: true",
                 )?;
-                let p = app.prepare(&what)?;
                 deadline.check()?;
                 let est = p.anim.upload_secs();
                 if est > SEND_DEADLINE.as_secs_f32() - 5.0 {
@@ -703,7 +702,6 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
                 _ => return Err(CliError::Usage("set_ambient takes scene or template".into())),
             };
             let what = What::Scene { scene: scene::Scene::parse(scene_v)?, base_dir: crate::app::cwd().display().to_string(), vars: HashMap::new() };
-            app.prepare(&what)?;
             // Up for days and redrawn every minute: only a scene that passes,
             // here. `pixoo ambient set --override-check` forces one.
             app.gate(&what, Purpose::Show, false, "`pixoo ambient set --override-check` on the command line")?;
@@ -834,8 +832,28 @@ mod tests {
         assert!(r.is_error() && r.text().contains("floats"), "{}", r.text());
         let r = call(&tools(), PREVIEW, json!({"scene": floating}));
         assert!(!r.is_error(), "{}", r.text());
-        let check = r.structured().unwrap()["check"].clone();
-        assert!(check[0].as_str().unwrap().starts_with("error: "), "{check}");
+        let findings = r.structured().unwrap()["findings"].clone();
+        assert!(
+            findings[0].as_str().unwrap().starts_with("error: "),
+            "{findings}"
+        );
+
+        // Overridden, it gets past the check. This one, 60 full frames, then
+        // stops at the upload estimate, before any panel or daemon is reached.
+        let mut long = floating.clone();
+        long["frames"] = json!(60);
+        let r = call(
+            &tools(),
+            SHOW,
+            json!({"scene": long, "override_check": true}),
+        );
+        assert!(
+            r.is_error() && r.text().contains("to upload"),
+            "{}",
+            r.text()
+        );
+        let r = call(&tools(), SHOW, json!({"scene": long}));
+        assert!(r.text().contains("floats"), "{}", r.text());
     }
 
     #[test]

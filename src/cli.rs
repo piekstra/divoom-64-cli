@@ -62,8 +62,9 @@ pub enum Command {
     Preview(PreviewArgs),
     /// Look for what a viewer would see as a mistake: something floating just
     /// above the ground, text cut off, painted over or hard to read, the
-    /// panel's clock against a drawing. `show`, `text`, `ambient set` and
-    /// `publish` run it first and stop on an error unless --override-check.
+    /// panel's clock against a drawing. Exits 1 when it finds an error.
+    /// `show`, `text`, `ambient set` and `publish` run it first and stop on
+    /// an error (exit 6) unless --override-check.
     Check(CheckArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
@@ -803,10 +804,9 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Show(a) => {
             let app = load()?;
             let what = what_from(&a.source, &app)?;
-            let report = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
+            let (p, report) = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
             warn(&report, cli.common.quiet);
             if a.dry_run {
-                let p = app.prepare(&what)?;
                 let mut v = serde_json::to_value(p.anim.summary()).expect("summary");
                 v["schema"] = json!("pixoo-render/v1");
                 v["shown"] = json!(p.kind);
@@ -815,7 +815,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 emit(json_mode, &v, |v| output::kv(v, 0));
                 return Ok(());
             }
-            let res = app.show(&what)?;
+            let res = app.show_prepared(&what, &p)?;
             let v = serde_json::to_value(&res).expect("result serializes");
             emit(json_mode, &v, |v| {
                 if !cli.common.quiet {
@@ -836,10 +836,9 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 font: a.font,
                 scale: a.scale,
             };
-            app.prepare(&what)?;
-            let report = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
+            let (p, report) = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
             warn(&report, cli.common.quiet);
-            let v = serde_json::to_value(app.show(&what)?).expect("result");
+            let v = serde_json::to_value(app.show_prepared(&what, &p)?).expect("result");
             emit(json_mode, &v, |v| {
                 if !cli.common.quiet {
                     print_show(v)
@@ -932,8 +931,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             if a.scale == 0 || a.scale > 32 {
                 return Err(CliError::Usage("--scale must be 1-32".into()));
             }
-            let p = app.prepare(&what)?;
-            let report = app.check(
+            let (p, report) = app.checked(
                 &what,
                 if a.as_published {
                     Purpose::Publish
@@ -992,7 +990,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             } else {
                 Purpose::Show
             };
-            let report = app.check(&what, purpose)?;
+            let (_, report) = app.checked(&what, purpose)?;
             emit(json_mode, &json!(report), |_| {
                 if report.checked == "media" {
                     println!("pictures, GIFs and video are not checked");
@@ -1009,8 +1007,10 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 }
             });
             if !report.passed {
-                // The report is the one JSON document; the exit says it failed.
-                std::process::exit(2);
+                // The report is the one JSON document, so the failure is an
+                // exit status, not an error document. 1, as a linter exits on
+                // a finding: 2 stays "the arguments or the scene were bad".
+                std::process::exit(1);
             }
             Ok(())
         }
@@ -1654,8 +1654,7 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
                     "the ambient scene must be a scene (.json, inline JSON, or @template)".into(),
                 ));
             }
-            app.prepare(&what)?;
-            let report = app.gate(&what, Purpose::Show, *override_check, OVERRIDE)?;
+            let (_, report) = app.gate(&what, Purpose::Show, *override_check, OVERRIDE)?;
             warn(&report, cli.common.quiet);
             let via = if daemon::hand_ambient(&app, &what).is_ok() {
                 "daemon"
@@ -2117,9 +2116,8 @@ fn publish(
     } else {
         Purpose::Publish
     };
-    let report = app.gate(&what, purpose, a.override_check, OVERRIDE)?;
+    let (p, report) = app.gate(&what, purpose, a.override_check, OVERRIDE)?;
     warn(&report, cli.common.quiet);
-    let p = app.prepare(&what)?;
     let anim = if a.with_panel_text {
         p.preview_anim()
     } else {

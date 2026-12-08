@@ -60,11 +60,39 @@ touching the panel. Use it to design. `--as-published` shows it as
 | `text_overflows_box`, `sprite_off_panel`, `identical_frames` | warning | Text bigger than its `w`/`h`, a still sprite partly off the panel, a loop whose frames are all the same |
 | `panel_text_left_out` | warning, with `--publish` | The gallery upload has no panel-drawn text |
 
-`show`, `text`, `ambient set` and `publish` run the check first and stop
-on an error (exit 2), listing what it found; `--override-check` sends it
-anyway. `preview` prints the findings and puts them in its JSON as
-`check`. Pictures, GIFs and video are not checked. `pixoo check` exits 2
-when it finds an error, after printing its report.
+`show`, `text`, `ambient set` and `publish` render once and check that
+render, so what is checked is what is sent. On an error they stop and list
+what the check found: exit 6, like any send that needs the owner's word,
+with `"reason": "check_failed"` in the `--json` error. `--override-check`
+sends it anyway. `preview` prints the findings and puts the report in its
+JSON as `check`. Pictures, GIFs and video are not checked.
+
+`pixoo check` prints its report and exits 1 when the report has an error;
+2 means the arguments or the scene could not be read. With `--json` the
+report is the one document on stdout:
+
+```json
+{
+  "schema": "pixoo-check/v1",
+  "checked": "scene",
+  "passed": false,
+  "errors": 1,
+  "warnings": 0,
+  "findings": [
+    {
+      "check": "floating",
+      "severity": "error",
+      "message": "layer 1 (sprite at 52,46) floats 4 row(s) above layer 0 (rect at 0,54): move it down 4 to stand on it",
+      "layer": 1
+    }
+  ]
+}
+```
+
+`checked` is `scene`, `text` or `media` (not checked). `layer` counts
+`layers` first, then `music_layers`; it is absent for a finding about the
+whole scene or its panel-drawn text. Findings about `music_layers` end in
+"(while music plays)".
 
 ## Pixel art from pictures
 
@@ -227,8 +255,10 @@ GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
 ## Use with Claude
 
 The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
-image file and returns the check's findings, touches nothing), `pixoo_show`
-(refuses a check error unless `override_check: true`), `pixoo_notify`, `pixoo_settings`
+image file and returns the check's `findings`, one line each, touches
+nothing), `pixoo_show` (refuses a check error with a
+`confirmation_required` error unless `override_check: true`; warnings come
+back in `hint`), `pixoo_notify`, `pixoo_settings`
 (also runs the timer, stopwatch, scoreboard, noise meter and visualizer, through
 its `tool` argument: `timer 5m`, `scoreboard 3-2`, `visualizer 4`) and
 `pixoo_automate` (ambient scene, feeds, starting the daemon, `resume_ambient`).

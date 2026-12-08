@@ -68,6 +68,25 @@ pub enum What {
     },
 }
 
+fn scene_ctx(base_dir: &str, vars: &HashMap<String, String>) -> scene::Context {
+    let mut ctx = scene::Context::new(base_dir);
+    ctx.vars = vars.clone();
+    ctx
+}
+
+fn scene_prepared(r: scene::Rendered) -> Prepared {
+    Prepared {
+        anim: Animation {
+            frames: r.frames,
+            delay_ms: r.delay_ms,
+        },
+        device_text: r.device_text,
+        live: r.live,
+        kind: "scene".into(),
+        source_size: None,
+    }
+}
+
 impl Prepared {
     /// The frames with the panel-drawn text approximated on top, for previews.
     pub fn preview_anim(&self) -> Animation {
@@ -214,21 +233,10 @@ impl App {
                 scene: s,
                 base_dir,
                 vars,
-            } => {
-                let mut ctx = scene::Context::new(base_dir);
-                ctx.vars = vars.clone();
-                let r = scene::render(s, &ctx)?;
-                Ok(Prepared {
-                    anim: Animation {
-                        frames: r.frames,
-                        delay_ms: r.delay_ms,
-                    },
-                    device_text: r.device_text,
-                    live: r.live,
-                    kind: "scene".into(),
-                    source_size: None,
-                })
-            }
+            } => Ok(scene_prepared(scene::render(
+                s,
+                &scene_ctx(base_dir, vars),
+            )?)),
             What::Text {
                 text,
                 color: fg,
@@ -256,43 +264,49 @@ impl App {
         }
     }
 
-    /// The scene check (`render::check`) for `what`. Pictures, GIFs and
-    /// video are not checked.
-    pub fn check(&self, what: &What, purpose: check::Purpose) -> Result<check::Report, CliError> {
+    /// Render `what` and run the scene check (`render::check`) on that
+    /// render, so the frames checked are the frames sent and a picture a
+    /// scene uses is loaded once. Pictures, GIFs and video are not checked.
+    pub fn checked(
+        &self,
+        what: &What,
+        purpose: check::Purpose,
+    ) -> Result<(Prepared, check::Report), CliError> {
         match what {
             What::Scene {
                 scene: s,
                 base_dir,
                 vars,
             } => {
-                let mut ctx = scene::Context::new(base_dir);
-                ctx.vars = vars.clone();
-                check::scene(s, &ctx, purpose)
+                let ctx = scene_ctx(base_dir, vars);
+                let tr = scene::trace(s, &ctx)?;
+                let report = check::traced(s, &ctx, &tr, purpose)?;
+                Ok((scene_prepared(tr.rendered), report))
             }
             What::Text {
                 text, font, scale, ..
-            } => Ok(check::card(
-                text,
-                font.unwrap_or_default(),
-                scale.unwrap_or(1),
-            )),
-            What::Media { .. } => Ok(check::Report::media()),
+            } => {
+                let p = self.prepare(what)?;
+                let report = check::card(text, font.unwrap_or_default(), scale.unwrap_or(1));
+                Ok((p, report))
+            }
+            What::Media { .. } => Ok((self.prepare(what)?, check::Report::media())),
         }
     }
 
-    /// Check `what` before it goes to the panel or the gallery: an error
-    /// stops it unless `override_check`, and `flag` names the override in
-    /// the remedy. Warnings are returned in the report.
+    /// Render and check `what` before it goes to the panel or the gallery:
+    /// an error stops it unless `override_check`, and `flag` names the
+    /// override in the refusal. Warnings are returned in the report.
     pub fn gate(
         &self,
         what: &What,
         purpose: check::Purpose,
         override_check: bool,
         flag: &str,
-    ) -> Result<check::Report, CliError> {
-        let r = self.check(what, purpose)?;
+    ) -> Result<(Prepared, check::Report), CliError> {
+        let (p, r) = self.checked(what, purpose)?;
         r.gate(override_check, flag)?;
-        Ok(r)
+        Ok((p, r))
     }
 
     /// Send prepared frames, record them as what is on screen.

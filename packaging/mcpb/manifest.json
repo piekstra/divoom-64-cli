@@ -72,7 +72,7 @@
     },
     {
       "name": "pixoo_automate",
-      "description": "Set or resume the ambient scene, add or remove a feed, start the background service. Claude asks you first."
+      "description": "Set or resume the ambient scene (only one that passes the check), add or remove a feed, start the background service. Claude asks you first."
     }
   ],
   "tools_generated": false,

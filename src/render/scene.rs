@@ -343,25 +343,38 @@ pub fn device_font_height(font: u32) -> u32 {
     }
 }
 
-/// Draw panel-drawn text approximately onto rendered frames, for previews.
-pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &Zoned) {
-    for item in items {
-        let s = item.kind.sample(now, item.text.as_deref());
-        let color = item
-            .color
-            .as_deref()
-            .and_then(|c| color::parse(c).ok())
-            .unwrap_or([255, 255, 255]);
+/// Where the panel draws one piece of its own text, as previews and the
+/// scene check approximate it.
+pub struct Footprint {
+    /// The pixels it lights, row-major, 64 by 64 (clipped to the panel).
+    pub mask: Vec<bool>,
+    /// Columns and rows it spans, not clipped: `left..right`, `top..bottom`.
+    pub left: i32,
+    pub right: i32,
+    pub top: i32,
+    pub bottom: i32,
+    /// The words drawn.
+    pub sample: String,
+}
+
+impl DeviceText {
+    /// Where this text lands on the panel, roughly: the nearest local font,
+    /// stretched to the height the panel draws.
+    pub fn footprint(&self, now: &Zoned) -> Footprint {
+        let s = self.kind.sample(now, self.text.as_deref());
         // The nearest local font, its glyph height, and the height the panel
         // draws, measured row by row in photographs of the panel: font 22 is
         // about 5 px wide and 11 tall, font 18 is 3 by 5. Both start at the
         // box top.
-        let (font, src_h, out_h) = match item.font {
+        let (font, src_h, out_h) = match self.font {
             Some(22) => (Font::Small, 7, 11),
             Some(18) => (Font::Tiny, 5, 5),
             _ => (Font::Small, 7, 7),
         };
-        let w = item.w.unwrap_or(64 - item.x.min(63));
+        // A scene keeps x and y within 0-63 (`Scene::validate`).
+        let (x, y) = (self.x.min(63), self.y.min(63));
+        let w = self.w.unwrap_or(64 - x).min(SIZE as u32);
+        let align = self.align.unwrap_or_default();
         let style = TextStyle {
             font,
             scale: 1,
@@ -369,25 +382,52 @@ pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &
             alpha: 1.0,
             outline: None,
             shadow: None,
-            align: item.align.unwrap_or_default(),
+            align,
             blend: Blend::Normal,
         };
         // Lay the line out at its natural size, then stretch it to the
         // panel's height.
-        let mut mask = Canvas::new(SIZE as u32, src_h, [0, 0, 0]);
-        font::draw(&mut mask, &s, item.x as i32, 0, Some(w), &style);
-        let mask = mask.to_rgb();
-        for f in frames.iter_mut() {
-            for ty in 0..out_h {
-                let y = item.y + ty;
-                if y >= SIZE as u32 {
-                    break;
+        let mut lines = Canvas::new(SIZE as u32, src_h, [0, 0, 0]);
+        font::draw(&mut lines, &s, x as i32, 0, Some(w), &style);
+        let lines = lines.to_rgb();
+        let mut mask = vec![false; SIZE * SIZE];
+        for ty in 0..out_h {
+            let row = y + ty;
+            if row >= SIZE as u32 {
+                break;
+            }
+            let sy = ty * src_h / out_h;
+            for col in 0..SIZE as u32 {
+                if lines.get_pixel(col, sy)[0] > 127 {
+                    mask[(row * SIZE as u32 + col) as usize] = true;
                 }
-                let sy = ty * src_h / out_h;
-                for x in 0..SIZE as u32 {
-                    if mask.get_pixel(x, sy)[0] > 127 {
-                        f.put_pixel(x, y, image::Rgb(color));
-                    }
+            }
+        }
+        let (lx, lw) = font::lines_x(&s, font, 1, x as i32, Some(w), align)[0];
+        Footprint {
+            mask,
+            left: lx,
+            right: lx + lw,
+            top: y as i32,
+            bottom: (y + out_h) as i32,
+            sample: s,
+        }
+    }
+}
+
+/// Draw panel-drawn text approximately onto rendered frames, for previews.
+pub fn overlay_device_text(frames: &mut [RgbImage], items: &[DeviceText], now: &Zoned) {
+    for item in items {
+        let color = item
+            .color
+            .as_deref()
+            .and_then(|c| color::parse(c).ok())
+            .unwrap_or([255, 255, 255]);
+        let fp = item.footprint(now);
+        for f in frames.iter_mut() {
+            for (i, lit) in fp.mask.iter().enumerate() {
+                if *lit {
+                    f.put_pixel((i % SIZE) as u32, (i / SIZE) as u32, image::Rgb(color));
                 }
             }
         }
@@ -634,7 +674,100 @@ impl Scene {
     }
 }
 
+/// A text layer's words and style as drawn.
+pub struct TextBlock {
+    /// Placeholders filled in, wrapped to the box when `wrap`.
+    pub text: String,
+    pub style: TextStyle,
+    /// The width lines align in, when not scrolling.
+    pub box_w: Option<u32>,
+}
+
+/// Where a still text layer's words land: `left..right`, `top..bottom`,
+/// not clipped to the panel.
+pub struct TextExtent {
+    pub text: String,
+    pub left: i32,
+    pub right: i32,
+    pub top: i32,
+    pub bottom: i32,
+    /// The size of the words, and of the box given, if any.
+    pub size: (u32, u32),
+    pub given: (Option<u32>, Option<u32>),
+}
+
 impl Layer {
+    /// For a text layer: its words and style as drawn.
+    pub fn text_block(&self, ctx: &Context) -> Result<Option<TextBlock>, CliError> {
+        let Layer::Text {
+            text,
+            at,
+            font: f,
+            scale,
+            color: col,
+            outline,
+            shadow,
+            align,
+            wrap,
+            ..
+        } = self
+        else {
+            return Ok(None);
+        };
+        let mut s = substitute(text, ctx);
+        if wrap.unwrap_or(false) {
+            let (bw, _) = at.size();
+            s = super::wrap(&s, f.unwrap_or_default(), scale.unwrap_or(1).max(1), bw).join("\n");
+        }
+        let style = TextStyle {
+            font: f.unwrap_or_default(),
+            scale: scale.unwrap_or(1),
+            color: color::parse(col.as_deref().unwrap_or("white"))?,
+            alpha: at.opacity(),
+            outline: outline.as_deref().map(color::parse).transpose()?,
+            shadow: shadow.as_deref().map(color::parse).transpose()?,
+            align: align.unwrap_or_default(),
+            blend: at.blend(),
+        };
+        let box_w = at
+            .w
+            .or_else(|| (style.align != Align::Left).then(|| (SIZE as i32 - at.x).max(0) as u32));
+        Ok(Some(TextBlock {
+            text: s,
+            style,
+            box_w,
+        }))
+    }
+
+    /// For a text layer that does not scroll: where its words land.
+    pub fn text_extent(&self, ctx: &Context) -> Result<Option<TextExtent>, CliError> {
+        let Layer::Text { at, scroll, .. } = self else {
+            return Ok(None);
+        };
+        if scroll.unwrap_or(false) {
+            return Ok(None);
+        }
+        let b = self.text_block(ctx)?.expect("a text layer");
+        let (tw, th) = font::measure(&b.text, b.style.font, b.style.scale.max(1));
+        let lines = font::lines_x(
+            &b.text,
+            b.style.font,
+            b.style.scale,
+            at.x,
+            b.box_w,
+            b.style.align,
+        );
+        Ok(Some(TextExtent {
+            left: lines.iter().map(|l| l.0).min().unwrap_or(at.x),
+            right: lines.iter().map(|l| l.0 + l.1).max().unwrap_or(at.x),
+            top: at.y,
+            bottom: at.y + th as i32,
+            text: b.text,
+            size: (tw, th),
+            given: (at.w, at.h),
+        }))
+    }
+
     fn validate(&self) -> Result<(), CliError> {
         let opacity_ok = |o: Option<f32>| match o {
             Some(v) if !(0.0..=1.0).contains(&v) => {
@@ -843,10 +976,13 @@ fn loop_of(scene: &Scene) -> (usize, u32) {
     (n, scene.speed_ms.unwrap_or(100))
 }
 
-type Loaded = (
-    HashMap<usize, ImageTrack>,
-    HashMap<usize, effects::Prepared>,
-);
+/// A scene's pictures and effects, loaded once for every frame.
+struct Loaded {
+    tracks: HashMap<usize, ImageTrack>,
+    prepared: HashMap<usize, effects::Prepared>,
+    n: usize,
+    speed: u32,
+}
 
 fn load_layers(scene: &Scene, ctx: &Context, n: usize, speed: u32) -> Result<Loaded, CliError> {
     // Load and pixelate every image layer once.
@@ -915,7 +1051,12 @@ fn load_layers(scene: &Scene, ctx: &Context, n: usize, speed: u32) -> Result<Loa
         }
     }
 
-    Ok((tracks, prepared))
+    Ok(Loaded {
+        tracks,
+        prepared,
+        n,
+        speed,
+    })
 }
 
 /// An empty frame in the scene's background.
@@ -931,21 +1072,34 @@ fn blank(scene: &Scene) -> Result<Canvas, CliError> {
     Ok(c)
 }
 
-/// Render `scene` into frames.
-pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
-    scene.validate()?;
-    let (n, speed) = loop_of(scene);
-    let (tracks, prepared) = load_layers(scene, ctx, n, speed)?;
-    let mut frames = Vec::with_capacity(n);
-    for t in 0..n {
+/// A way to draw one layer of one frame onto a canvas.
+type DrawLayer<'a> = &'a dyn Fn(&mut Canvas) -> Result<(), CliError>;
+
+/// Called before each layer of each frame is drawn: the frame and layer
+/// index, the frame so far, and a way to draw that layer elsewhere.
+type EachLayer<'a> = dyn FnMut(usize, usize, &Canvas, DrawLayer) -> Result<(), CliError> + 'a;
+
+/// Draw every frame, calling `each` before each layer is drawn with the
+/// frame and layer index, the frame so far, and a way to draw that layer on
+/// another canvas. The `finish` pass is applied to the frames returned.
+fn draw_frames(
+    scene: &Scene,
+    ctx: &Context,
+    l: &Loaded,
+    each: &mut EachLayer,
+) -> Result<Vec<RgbImage>, CliError> {
+    let mut out = Vec::with_capacity(l.n);
+    for t in 0..l.n {
         let mut c = blank(scene)?;
         for (i, layer) in scene.layers.iter().enumerate() {
-            draw_layer(&mut c, i, layer, t, n, speed, ctx, &tracks, &prepared)?;
+            let draw = |on: &mut Canvas| {
+                draw_layer(on, i, layer, t, l.n, l.speed, ctx, &l.tracks, &l.prepared)
+            };
+            each(t, i, &c, &draw)?;
+            draw(&mut c)?;
         }
-        frames.push(c);
+        out.push(c.to_rgb());
     }
-
-    let mut out: Vec<RgbImage> = frames.iter().map(|c| c.to_rgb()).collect();
     if let Some(finish) = &scene.finish {
         let r = finish.resolve()?;
         let rgba: Vec<RgbaImage> = out
@@ -958,8 +1112,17 @@ pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
             .map(|f| image::DynamicImage::ImageRgba8(f).to_rgb8())
             .collect();
     }
+    Ok(out)
+}
+
+/// Render `scene` into frames.
+pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
+    scene.validate()?;
+    let (n, speed) = loop_of(scene);
+    let l = load_layers(scene, ctx, n, speed)?;
+    let frames = draw_frames(scene, ctx, &l, &mut |_, _, _, _| Ok(()))?;
     Ok(Rendered {
-        frames: out,
+        frames,
         delay_ms: speed,
         live: scene.is_live(),
         device_text: scene.device_text.clone(),
@@ -981,61 +1144,72 @@ pub struct Drawn {
 pub struct Trace {
     /// `layers[frame][layer]`.
     pub layers: Vec<Vec<Drawn>>,
-    /// The frames, before the `finish` pass and the panel-drawn text.
-    pub frames: Vec<RgbImage>,
+    /// The frames, exactly as `render` makes them.
+    pub rendered: Rendered,
+    /// For a scene with `music_layers`: the same for the scene the daemon
+    /// draws while music plays, those layers after the rest.
+    pub music: Option<Box<Trace>>,
 }
 
-/// Draw `scene` layer by layer, for the scene check. Each layer is drawn
-/// alone on black and on white: the pixels that come out the same are the
+/// Render `scene` and draw each layer on its own as well, for the scene
+/// check, and the same for its music version. The pictures it uses are
+/// loaded once, so what is checked is what is sent. Each layer is drawn
+/// alone on black and on white; the pixels that come out the same are the
 /// ones it paints solidly.
 pub fn trace(scene: &Scene, ctx: &Context) -> Result<Trace, CliError> {
     scene.validate()?;
-    let (n, speed) = loop_of(scene);
-    let (tracks, prepared) = load_layers(scene, ctx, n, speed)?;
-    let mut layers = Vec::with_capacity(n);
-    let mut frames = Vec::with_capacity(n);
-    for t in 0..n {
-        let mut c = blank(scene)?;
-        let mut drawn = Vec::with_capacity(scene.layers.len());
-        for (i, layer) in scene.layers.iter().enumerate() {
-            let below = matches!(layer, Layer::Text { .. }).then(|| c.to_rgb());
-            let mut on_black = Canvas::new(SIZE as u32, SIZE as u32, [0, 0, 0]);
-            let mut on_white = Canvas::new(SIZE as u32, SIZE as u32, [255, 255, 255]);
-            draw_layer(
-                &mut on_black,
-                i,
-                layer,
-                t,
-                n,
-                speed,
-                ctx,
-                &tracks,
-                &prepared,
-            )?;
-            draw_layer(
-                &mut on_white,
-                i,
-                layer,
-                t,
-                n,
-                speed,
-                ctx,
-                &tracks,
-                &prepared,
-            )?;
-            let (b, w) = (on_black.to_rgb(), on_white.to_rgb());
-            let covered = b.pixels().zip(w.pixels()).map(|(p, q)| p == q).collect();
-            drawn.push(Drawn {
-                covered,
-                colors: b,
-                below,
-            });
-            draw_layer(&mut c, i, layer, t, n, speed, ctx, &tracks, &prepared)?;
-        }
-        layers.push(drawn);
-        frames.push(c.to_rgb());
+    let looped = loop_of(scene);
+    let music = (!scene.music_layers.is_empty()).then(|| scene.with_music());
+    if let Some(m) = &music {
+        m.validate()?;
     }
-    Ok(Trace { layers, frames })
+    // The music version has every layer of the scene at the same index, so
+    // one load serves both when they loop alike.
+    let shared = music.as_ref().filter(|m| loop_of(m) == looped);
+    let l = load_layers(shared.unwrap_or(scene), ctx, looped.0, looped.1)?;
+    let mut t = trace_with(scene, ctx, &l)?;
+    t.music = match music {
+        None => None,
+        Some(m) if loop_of(&m) == looped => Some(Box::new(trace_with(&m, ctx, &l)?)),
+        Some(m) => {
+            let (n, speed) = loop_of(&m);
+            Some(Box::new(trace_with(
+                &m,
+                ctx,
+                &load_layers(&m, ctx, n, speed)?,
+            )?))
+        }
+    };
+    Ok(t)
+}
+
+fn trace_with(scene: &Scene, ctx: &Context, l: &Loaded) -> Result<Trace, CliError> {
+    let mut layers: Vec<Vec<Drawn>> = (0..l.n).map(|_| Vec::new()).collect();
+    let frames = draw_frames(scene, ctx, l, &mut |t, i, so_far, draw| {
+        let below = matches!(scene.layers[i], Layer::Text { .. }).then(|| so_far.to_rgb());
+        let mut on_black = Canvas::new(SIZE as u32, SIZE as u32, [0, 0, 0]);
+        let mut on_white = Canvas::new(SIZE as u32, SIZE as u32, [255, 255, 255]);
+        draw(&mut on_black)?;
+        draw(&mut on_white)?;
+        let (b, w) = (on_black.to_rgb(), on_white.to_rgb());
+        let covered = b.pixels().zip(w.pixels()).map(|(p, q)| p == q).collect();
+        layers[t].push(Drawn {
+            covered,
+            colors: b,
+            below,
+        });
+        Ok(())
+    })?;
+    Ok(Trace {
+        layers,
+        rendered: Rendered {
+            frames,
+            delay_ms: l.speed,
+            live: scene.is_live(),
+            device_text: scene.device_text.clone(),
+        },
+        music: None,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1056,34 +1230,12 @@ fn draw_layer(
             let img = track.at(t as u64 * speed as u64);
             c.draw_image(img, at.x, at.y, at.opacity(), at.blend());
         }
-        Layer::Text {
-            text,
-            at,
-            font: f,
-            scale,
-            color: col,
-            outline,
-            shadow,
-            align,
-            scroll,
-            wrap,
-        } => {
-            let mut s = substitute(text, ctx);
-            if wrap.unwrap_or(false) {
-                let (bw, _) = at.size();
-                s = super::wrap(&s, f.unwrap_or_default(), scale.unwrap_or(1).max(1), bw)
-                    .join("\n");
-            }
-            let style = TextStyle {
-                font: f.unwrap_or_default(),
-                scale: scale.unwrap_or(1),
-                color: color::parse(col.as_deref().unwrap_or("white"))?,
-                alpha: at.opacity(),
-                outline: outline.as_deref().map(color::parse).transpose()?,
-                shadow: shadow.as_deref().map(color::parse).transpose()?,
-                align: align.unwrap_or_default(),
-                blend: at.blend(),
-            };
+        Layer::Text { at, scroll, .. } => {
+            let TextBlock {
+                text: s,
+                style,
+                box_w,
+            } = layer.text_block(ctx)?.expect("a text layer");
             if scroll.unwrap_or(false) {
                 let (tw, _) = font::measure(&s, style.font, style.scale);
                 let (bw, _) = at.size();
@@ -1093,9 +1245,6 @@ fn draw_layer(
                 st.align = Align::Left;
                 draw_clipped(c, &s, x, at, &st);
             } else {
-                let box_w = at.w.or_else(|| {
-                    (style.align != Align::Left).then(|| (SIZE as i32 - at.x).max(0) as u32)
-                });
                 font::draw(c, &s, at.x, at.y, box_w, &style);
             }
         }

@@ -4,17 +4,21 @@
 //! `pixoo check` and the previews report the same findings.
 //!
 //! It works on what the renderer draws, layer by layer (`scene::trace`),
-//! so every layer type is measured the same way.
+//! and on the renderer's own text layout and panel-text footprint, so it
+//! judges the picture that is sent.
 
 use image::RgbImage;
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::Serialize;
 
-use super::font::{self, Align, Font};
+use super::font::{self, Font};
 use super::scene::{self, Context, Layer, Scene, Trace};
 use super::SIZE;
 
 pub const SCHEMA: &str = "pixoo-check/v1";
+
+/// The `error.reason` of a send the check refused.
+pub const REFUSED: Reason = Reason::Provider("check_failed");
 
 /// A gap this many rows or fewer between a thing's lowest pixels and the
 /// surface under them reads as a near miss: the thing floats.
@@ -47,18 +51,51 @@ pub enum Severity {
     Warning,
 }
 
+/// What a finding is about. Its name in JSON is the variant in snake_case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Check {
+    Floating,
+    TextOffPanel,
+    TextOverflowsBox,
+    TextCovered,
+    LowContrast,
+    PanelTextOffPanel,
+    PanelTextOverlap,
+    PanelTextLowContrast,
+    SpriteOffPanel,
+    NothingDrawn,
+    IdenticalFrames,
+    CardTooLong,
+    PanelTextLeftOut,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Finding {
-    /// floating, text_off_panel, text_overflows_box, text_covered,
-    /// low_contrast, panel_text_off_panel, panel_text_overlap,
-    /// panel_text_low_contrast, sprite_off_panel, nothing_drawn,
-    /// identical_frames, card_too_long or panel_text_left_out.
-    pub check: &'static str,
+    pub check: Check,
     pub severity: Severity,
     pub message: String,
     /// The layer it is about (an index into `layers`, then `music_layers`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layer: Option<usize>,
+}
+
+impl Finding {
+    fn error(check: Check, layer: Option<usize>, message: String) -> Self {
+        Finding {
+            check,
+            severity: Severity::Error,
+            message,
+            layer,
+        }
+    }
+
+    fn warning(check: Check, layer: Option<usize>, message: String) -> Self {
+        Finding {
+            severity: Severity::Warning,
+            ..Finding::error(check, layer, message)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,7 +132,9 @@ impl Report {
         Report::new("media", Vec::new())
     }
 
-    /// Refuse when there is an error, unless `override_check`.
+    /// Refuse when there is an error, unless `override_check`. The refusal
+    /// is a confirmation the caller has not given (exit 6), with
+    /// `error.reason` [`REFUSED`].
     pub fn gate(&self, override_check: bool, flag: &str) -> Result<(), CliError> {
         if self.passed || override_check {
             return Ok(());
@@ -107,12 +146,13 @@ impl Report {
             .map(|f| format!("- {}", f.message))
             .collect();
         // The override goes in the message: an MCP error carries no remedy.
-        Err(CliError::Usage(format!(
+        Err(CliError::ConfirmationRequired(format!(
             "the check found {} problem(s) a viewer would see:\n{}\nfix them, or send it anyway \
              with {flag}",
             self.errors,
             lines.join("\n")
         ))
+        .because(REFUSED)
         .with_remedy("`pixoo preview` shows the frames; `pixoo check` lists the problems"))
     }
 
@@ -140,24 +180,25 @@ impl Report {
     }
 }
 
-/// Check a scene as it will be drawn, and again with its `music_layers`.
-pub fn scene(s: &Scene, ctx: &Context, purpose: Purpose) -> Result<Report, CliError> {
-    let mut findings = run(s, ctx, None)?;
-    if !s.music_layers.is_empty() {
-        findings.extend(run(&s.with_music(), ctx, Some(s.layers.len()))?);
+/// Check a scene from its trace (so the frames sent are the frames
+/// checked), and again with its `music_layers`, which the daemon draws
+/// while music plays.
+pub fn traced(s: &Scene, ctx: &Context, tr: &Trace, purpose: Purpose) -> Result<Report, CliError> {
+    let mut findings = run(s, ctx, tr, None)?;
+    if let Some(music) = &tr.music {
+        findings.extend(run(&s.with_music(), ctx, music, Some(s.layers.len()))?);
     }
     if purpose == Purpose::Publish && !s.device_text.is_empty() {
-        let kinds: Vec<String> = s.device_text.iter().map(kind_name).collect();
-        findings.push(Finding {
-            check: "panel_text_left_out",
-            severity: Severity::Warning,
-            message: format!(
+        let kinds: Vec<&str> = s.device_text.iter().map(kind_name).collect();
+        findings.push(Finding::warning(
+            Check::PanelTextLeftOut,
+            None,
+            format!(
                 "the gallery upload leaves out the panel-drawn text ({}); the space it takes \
                  on the panel shows what is under it (`pixoo preview --as-published`)",
                 kinds.join(", ")
             ),
-            layer: None,
-        });
+        ));
     }
     Ok(Report::new("scene", findings))
 }
@@ -170,29 +211,27 @@ pub fn card(text: &str, f: Font, scale: u32) -> Report {
     for line in &lines {
         let (w, _) = font::measure(line, f, scale);
         if w > SIZE as u32 {
-            findings.push(Finding {
-                check: "card_too_long",
-                severity: Severity::Error,
-                message: format!(
+            findings.push(Finding::error(
+                Check::CardTooLong,
+                None,
+                format!(
                     "\"{line}\" is {w} px wide and the panel 64: it is cut off; \
                      use a smaller scale or a shorter word"
                 ),
-                layer: None,
-            });
+            ));
         }
     }
     let (_, h) = font::measure(&lines.join("\n"), f, scale);
     if h > SIZE as u32 {
-        findings.push(Finding {
-            check: "card_too_long",
-            severity: Severity::Error,
-            message: format!(
+        findings.push(Finding::error(
+            Check::CardTooLong,
+            None,
+            format!(
                 "the words take {} lines, {h} rows, and the panel has 64: the start and end \
                  are cut off; shorten them or use a smaller scale",
                 lines.len()
             ),
-            layer: None,
-        });
+        ));
     }
     Report::new("text", findings)
 }
@@ -200,20 +239,24 @@ pub fn card(text: &str, f: Font, scale: u32) -> Report {
 /// The checks over one version of the scene. With `music_from`, only
 /// findings that involve a music layer (index at or past it) are kept,
 /// the rest having been reported for the scene without music.
-fn run(s: &Scene, ctx: &Context, music_from: Option<usize>) -> Result<Vec<Finding>, CliError> {
-    let tr = scene::trace(s, ctx)?;
+fn run(
+    s: &Scene,
+    ctx: &Context,
+    tr: &Trace,
+    music_from: Option<usize>,
+) -> Result<Vec<Finding>, CliError> {
     let names = Names {
         layers: &s.layers,
         music_from,
     };
     let mut out = Vec::new();
-    nothing_drawn(&tr, &mut out);
-    identical_frames(s, &tr, &mut out);
-    floating(s, &tr, &names, &mut out);
-    text_fit(s, ctx, &names, &mut out);
-    text_covered(s, &tr, &names, &mut out);
-    text_contrast(s, &tr, &names, &mut out);
-    panel_text(s, ctx, &tr, &names, &mut out);
+    nothing_drawn(s, tr, &mut out);
+    identical_frames(s, tr, &mut out);
+    floating(s, tr, &names, &mut out);
+    text_fit(s, ctx, &names, &mut out)?;
+    text_covered(s, tr, &names, &mut out);
+    text_contrast(s, tr, &names, &mut out);
+    panel_text(s, ctx, tr, &names, &mut out);
     sprite_off_panel(s, &names, &mut out);
     Ok(match music_from {
         None => out,
@@ -265,32 +308,36 @@ fn is_backdrop(covered: &[bool]) -> bool {
     covered.iter().filter(|c| **c).count() as f64 > BACKDROP_SHARE * (N * N) as f64
 }
 
-fn nothing_drawn(tr: &Trace, out: &mut Vec<Finding>) {
-    let first = tr.frames[0].get_pixel(0, 0);
-    if tr.frames.iter().all(|f| f.pixels().all(|p| p == first)) {
-        out.push(Finding {
-            check: "nothing_drawn",
-            severity: Severity::Error,
-            message: format!(
-                "every pixel of every frame is #{:02X}{:02X}{:02X}: nothing is drawn",
-                first[0], first[1], first[2]
+/// Every pixel one colour, and no panel-drawn text either.
+fn nothing_drawn(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
+    if !s.device_text.is_empty() {
+        return;
+    }
+    let frames = &tr.rendered.frames;
+    let first = frames[0].get_pixel(0, 0);
+    if frames.iter().all(|f| f.pixels().all(|p| p == first)) {
+        out.push(Finding::error(
+            Check::NothingDrawn,
+            None,
+            format!(
+                "every pixel of every frame is {}: nothing is drawn",
+                hex(first.0)
             ),
-            layer: None,
-        });
+        ));
     }
 }
 
 fn identical_frames(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
-    let n = tr.frames.len();
-    if s.frames.is_some_and(|f| f > 1) && tr.frames.iter().all(|f| *f == tr.frames[0]) {
-        out.push(Finding {
-            check: "identical_frames",
-            severity: Severity::Warning,
-            message: format!(
+    let frames = &tr.rendered.frames;
+    let n = frames.len();
+    if s.frames.is_some_and(|f| f > 1) && frames.iter().all(|f| *f == frames[0]) {
+        out.push(Finding::warning(
+            Check::IdenticalFrames,
+            None,
+            format!(
                 "all {n} frames are the same: \"frames\": 1 shows the same and uploads {n} times faster"
             ),
-            layer: None,
-        });
+        ));
     }
 }
 
@@ -299,11 +346,11 @@ fn identical_frames(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
 fn surface(l: &Layer) -> Option<(i32, i32, i32)> {
     match l {
         Layer::Rect { at, fill, .. } if fill.unwrap_or(true) => {
-            let w = at.w.unwrap_or((N - at.x).max(1) as u32) as i32;
+            let w = at.w.unwrap_or((N - at.x).max(1) as u32).min(SIZE as u32) as i32;
             Some((at.x, at.x + w, at.y))
         }
         Layer::Pattern { at, .. } => {
-            let w = at.w.unwrap_or((N - at.x).max(1) as u32) as i32;
+            let w = at.w.unwrap_or((N - at.x).max(1) as u32).min(SIZE as u32) as i32;
             Some((at.x, at.x + w, at.y))
         }
         Layer::Line { from, to, .. } if from[1] == to[1] => {
@@ -365,95 +412,63 @@ fn floating(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
             }
         }
         if let Some((j, gap)) = seen {
-            out.push(Finding {
-                check: "floating",
-                severity: Severity::Error,
-                message: format!(
+            out.push(Finding::error(
+                Check::Floating,
+                Some(i),
+                format!(
                     "{} floats {gap} row(s) above {}: move it down {gap} to stand on it",
                     names.of(i),
                     names.of(j)
                 ),
-                layer: Some(i),
-            });
+            ));
         }
     }
 }
 
-/// Text (not scrolling) that runs off the panel, or past the box it was given.
-fn text_fit(s: &Scene, ctx: &Context, names: &Names, out: &mut Vec<Finding>) {
+/// Text (not scrolling) that runs off the panel, or past the box it was
+/// given, laid out as the renderer lays it out.
+fn text_fit(
+    s: &Scene,
+    ctx: &Context,
+    names: &Names,
+    out: &mut Vec<Finding>,
+) -> Result<(), CliError> {
     for (i, l) in s.layers.iter().enumerate() {
-        let Layer::Text {
-            text,
-            at: a,
-            font: f,
-            scale,
-            align,
-            scroll,
-            wrap,
-            ..
-        } = l
-        else {
+        let Some(e) = l.text_extent(ctx)? else {
             continue;
         };
-        if scroll.unwrap_or(false) {
-            continue;
-        }
-        let f = f.unwrap_or_default();
-        let scale = scale.unwrap_or(1).max(1);
-        let align = align.unwrap_or_default();
-        let mut words = scene::substitute(text, ctx);
-        if wrap.unwrap_or(false) {
-            let bw = a.w.unwrap_or((N - a.x).max(1) as u32);
-            words = super::wrap(&words, f, scale, bw).join("\n");
-        }
-        let (tw, th) = font::measure(&words, f, scale);
-        let box_w =
-            a.w.or_else(|| (align != Align::Left).then(|| (N - a.x).max(0) as u32))
-                .unwrap_or(tw) as i32;
-        let data = font::data(f);
-        let (mut left, mut right) = (i32::MAX, i32::MIN);
-        for line in words.split('\n') {
-            let lw = (data.line_width(line) * scale) as i32;
-            let lx = match align {
-                Align::Left => a.x,
-                Align::Center => a.x + (box_w - lw) / 2,
-                Align::Right => a.x + box_w - lw,
-            };
-            left = left.min(lx);
-            right = right.max(lx + lw);
-        }
-        let bottom = a.y + th as i32;
-        if left < 0 || right > N || a.y < 0 || bottom > N {
-            out.push(Finding {
-                check: "text_off_panel",
-                severity: Severity::Error,
-                message: format!(
-                    "{} \"{}\" spans columns {left} to {} and rows {} to {}: the panel is 0 to 63, \
+        if e.left < 0 || e.right > N || e.top < 0 || e.bottom > N {
+            out.push(Finding::error(
+                Check::TextOffPanel,
+                Some(i),
+                format!(
+                    "{} \"{}\" spans columns {} to {} and rows {} to {}: the panel is 0 to 63, \
                      so part of it is cut off",
                     names.of(i),
-                    words.replace('\n', " "),
-                    right - 1,
-                    a.y,
-                    bottom - 1
+                    e.text.replace('\n', " "),
+                    e.left,
+                    e.right - 1,
+                    e.top,
+                    e.bottom - 1
                 ),
-                layer: Some(i),
-            });
+            ));
             continue;
         }
-        if a.w.is_some_and(|w| tw > w) || a.h.is_some_and(|h| th > h) {
-            out.push(Finding {
-                check: "text_overflows_box",
-                severity: Severity::Warning,
-                message: format!(
+        let ((tw, th), (gw, gh)) = (e.size, e.given);
+        if gw.is_some_and(|w| tw > w) || gh.is_some_and(|h| th > h) {
+            out.push(Finding::warning(
+                Check::TextOverflowsBox,
+                Some(i),
+                format!(
                     "{} needs {tw} by {th} px, more than its box ({} by {})",
                     names.of(i),
-                    a.w.map_or("any".into(), |w| w.to_string()),
-                    a.h.map_or("any".into(), |h| h.to_string()),
+                    gw.map_or("any".into(), |w| w.to_string()),
+                    gh.map_or("any".into(), |h| h.to_string()),
                 ),
-                layer: Some(i),
-            });
+            ));
         }
     }
+    Ok(())
 }
 
 /// Text that a layer drawn after it paints over.
@@ -481,25 +496,15 @@ fn text_covered(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
             }
         }
         if let Some((k, frames)) = cover {
-            let all = frames == shown;
-            out.push(Finding {
-                check: "text_covered",
-                severity: if all {
-                    Severity::Error
-                } else {
-                    Severity::Warning
-                },
-                message: format!(
-                    "{} paints over part of {}{}",
-                    names.of(k),
-                    names.of(i),
-                    if all {
-                        String::new()
-                    } else {
-                        format!(" in {frames} of {shown} frames")
-                    }
-                ),
-                layer: Some(k.max(i)),
+            let message = format!("{} paints over part of {}", names.of(k), names.of(i));
+            out.push(if frames == shown {
+                Finding::error(Check::TextCovered, Some(k.max(i)), message)
+            } else {
+                Finding::warning(
+                    Check::TextCovered,
+                    Some(k.max(i)),
+                    format!("{message} in {frames} of {shown} frames"),
+                )
             });
         }
     }
@@ -532,15 +537,19 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     Some(v[v.len() / 2])
 }
 
-/// The most common colour among the given pixels of `img`.
+/// The most common colour among the given pixels of `img`; of two as
+/// common, the brighter, so the answer does not depend on hashing order.
 fn main_color(img: &RgbImage, mask: &[bool]) -> Option<[u8; 3]> {
-    let mut counts: std::collections::HashMap<[u8; 3], usize> = Default::default();
+    let mut counts: std::collections::BTreeMap<[u8; 3], usize> = Default::default();
     for (p, m) in img.pixels().zip(mask) {
         if *m {
             *counts.entry(p.0).or_default() += 1;
         }
     }
-    counts.into_iter().max_by_key(|(_, n)| *n).map(|(c, _)| c)
+    counts
+        .into_iter()
+        .max_by_key(|(c, n)| (*n, *c))
+        .map(|(c, _)| c)
 }
 
 fn hex(c: [u8; 3]) -> String {
@@ -576,38 +585,42 @@ fn text_contrast(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
         }
         if let (Some(r), Some((ink, under))) = (median(ratios), pair) {
             if r < MIN_CONTRAST {
-                out.push(Finding {
-                    check: "low_contrast",
-                    severity: Severity::Error,
-                    message: format!(
+                out.push(Finding::error(
+                    Check::LowContrast,
+                    Some(i),
+                    format!(
                         "{}, {} on {}, has a contrast of {r:.1}:1, under {MIN_CONTRAST}:1: hard \
                          to read; pick a lighter or darker colour, or add an outline",
                         names.of(i),
                         hex(ink),
                         hex(under)
                     ),
-                    layer: Some(i),
-                });
+                ));
             }
         }
     }
 }
 
 /// A panel-drawn text's kind as scenes spell it: clock, month_day.
-fn kind_name(d: &scene::DeviceText) -> String {
-    serde_json::to_value(d.kind)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
-/// Where the panel draws a piece of its own text, roughly, as a mask.
-fn panel_text_mask(d: &scene::DeviceText, ctx: &Context) -> Vec<bool> {
-    let mut f = vec![RgbImage::new(SIZE as u32, SIZE as u32)];
-    let mut white = d.clone();
-    white.color = Some("#FFFFFF".into());
-    scene::overlay_device_text(&mut f, std::slice::from_ref(&white), &ctx.now);
-    f[0].pixels().map(|p| p[0] > 127).collect()
+fn kind_name(d: &scene::DeviceText) -> &'static str {
+    use scene::DeviceTextKind as K;
+    match d.kind {
+        K::Clock => "clock",
+        K::ClockSeconds => "clock_seconds",
+        K::Year => "year",
+        K::Day => "day",
+        K::Month => "month",
+        K::MonthName => "month_name",
+        K::MonthDay => "month_day",
+        K::Date => "date",
+        K::Weekday => "weekday",
+        K::WeekdayLong => "weekday_long",
+        K::Temperature => "temperature",
+        K::High => "high",
+        K::Low => "low",
+        K::Weather => "weather",
+        K::Text => "text",
+    }
 }
 
 fn grow(mask: &[bool]) -> Vec<bool> {
@@ -628,70 +641,49 @@ fn grow(mask: &[bool]) -> Vec<bool> {
     out
 }
 
-/// The panel-drawn clock, date and the like: on the panel, clear of drawn
-/// things and of each other, and readable on what is under them.
+/// The panel-drawn clock, date and the like, where the previews draw them:
+/// on the panel, clear of drawn things and of each other, and readable on
+/// what is under them.
 fn panel_text(s: &Scene, ctx: &Context, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
-    let masks: Vec<Vec<bool>> = s
+    let prints: Vec<scene::Footprint> = s
         .device_text
         .iter()
-        .map(|d| panel_text_mask(d, ctx))
+        .map(|d| d.footprint(&ctx.now))
         .collect();
     let label = |k: usize| format!("the panel-drawn {}", kind_name(&s.device_text[k]));
-    for (k, d) in s.device_text.iter().enumerate() {
-        let sample = d.kind.sample(&ctx.now, d.text.as_deref());
-        let f = if d.font == Some(18) {
-            Font::Tiny
-        } else {
-            Font::Small
-        };
-        let lw = font::measure(&sample, f, 1).0 as i32;
-        let box_w = d.w.unwrap_or(SIZE as u32 - d.x.min(63)) as i32;
-        let lx = d.x as i32
-            + match d.align.unwrap_or_default() {
-                Align::Left => 0,
-                Align::Center => (box_w - lw) / 2,
-                Align::Right => box_w - lw,
-            };
-        let tall = match d.font {
-            Some(22) => 11,
-            Some(18) => 5,
-            _ => 7,
-        };
-        if lx < 0 || lx + lw > N || d.y as i32 + tall > N {
-            out.push(Finding {
-                check: "panel_text_off_panel",
-                severity: Severity::Error,
-                message: format!(
-                    "{} (\"{sample}\") spans columns {lx} to {} and rows {} to {}: part of it is \
-                     off the panel",
+    for (k, (d, fp)) in s.device_text.iter().zip(&prints).enumerate() {
+        if fp.left < 0 || fp.right > N || fp.bottom > N {
+            out.push(Finding::error(
+                Check::PanelTextOffPanel,
+                None,
+                format!(
+                    "{} (\"{}\") spans columns {} to {} and rows {} to {}: part of it is off \
+                     the panel",
                     label(k),
-                    lx + lw - 1,
-                    d.y,
-                    d.y as i32 + tall - 1
+                    fp.sample,
+                    fp.left,
+                    fp.right - 1,
+                    fp.top,
+                    fp.bottom - 1
                 ),
-                layer: None,
-            });
+            ));
         }
-        let near = grow(&masks[k]);
-        // Other panel text too close.
-        for (j, other) in masks.iter().enumerate().skip(k + 1) {
-            if other.iter().zip(&near).any(|(a, b)| *a && *b) {
-                out.push(Finding {
-                    check: "panel_text_overlap",
-                    severity: Severity::Error,
-                    message: format!(
+        let near = grow(&fp.mask);
+        for (j, other) in prints.iter().enumerate().skip(k + 1) {
+            if other.mask.iter().zip(&near).any(|(a, b)| *a && *b) {
+                out.push(Finding::error(
+                    Check::PanelTextOverlap,
+                    None,
+                    format!(
                         "{} and {} touch or overlap: keep a row or column between them",
                         label(k),
                         label(j)
                     ),
-                    layer: None,
-                });
+                ));
             }
         }
-        // Drawn things under or against it.
-        let mut hit: Option<usize> = None;
-        for frame in &tr.layers {
-            if let Some(i) = frame.iter().enumerate().position(|(i, dl)| {
+        let hit = tr.layers.iter().find_map(|frame| {
+            frame.iter().enumerate().position(|(i, dl)| {
                 matches!(
                     s.layers[i],
                     Layer::Sprite { .. }
@@ -701,22 +693,18 @@ fn panel_text(s: &Scene, ctx: &Context, tr: &Trace, names: &Names, out: &mut Vec
                         | Layer::Line { .. }
                 ) && !is_backdrop(&dl.covered)
                     && dl.covered.iter().zip(&near).any(|(a, b)| *a && *b)
-            }) {
-                hit = Some(i);
-                break;
-            }
-        }
+            })
+        });
         if let Some(i) = hit {
-            out.push(Finding {
-                check: "panel_text_overlap",
-                severity: Severity::Error,
-                message: format!(
+            out.push(Finding::error(
+                Check::PanelTextOverlap,
+                Some(i),
+                format!(
                     "{} touches or overlaps {}: keep a pixel between them",
                     label(k),
                     names.of(i)
                 ),
-                layer: Some(i),
-            });
+            ));
         }
         let ink = d
             .color
@@ -725,8 +713,8 @@ fn panel_text(s: &Scene, ctx: &Context, tr: &Trace, names: &Names, out: &mut Vec
             .unwrap_or([255, 255, 255]);
         let mut ratios = Vec::new();
         let mut under = None;
-        for frame in &tr.frames {
-            for (p, m) in frame.pixels().zip(&masks[k]) {
+        for frame in &tr.rendered.frames {
+            for (p, m) in frame.pixels().zip(&fp.mask) {
                 if *m {
                     ratios.push(contrast(ink, p.0));
                     under.get_or_insert(p.0);
@@ -735,18 +723,17 @@ fn panel_text(s: &Scene, ctx: &Context, tr: &Trace, names: &Names, out: &mut Vec
         }
         if let (Some(r), Some(u)) = (median(ratios), under) {
             if r < MIN_CONTRAST {
-                out.push(Finding {
-                    check: "panel_text_low_contrast",
-                    severity: Severity::Error,
-                    message: format!(
+                out.push(Finding::error(
+                    Check::PanelTextLowContrast,
+                    None,
+                    format!(
                         "{}, {} on {}, has a contrast of {r:.1}:1, under {MIN_CONTRAST}:1: hard \
                          to read",
                         label(k),
                         hex(ink),
                         hex(u)
                     ),
-                    layer: None,
-                });
+                ));
             }
         }
     }
@@ -770,15 +757,14 @@ fn sprite_off_panel(s: &Scene, names: &Names, out: &mut Vec<Finding>) {
         let w = rows.iter().map(|r| r.chars().count()).max().unwrap_or(0) as i32 * sc;
         let h = rows.len() as i32 * sc;
         if *x < 0 || *y < 0 || x + w > N || y + h > N {
-            out.push(Finding {
-                check: "sprite_off_panel",
-                severity: Severity::Warning,
-                message: format!(
+            out.push(Finding::warning(
+                Check::SpriteOffPanel,
+                Some(i),
+                format!(
                     "{} is {w} by {h} px and part of it is off the panel",
                     names.of(i)
                 ),
-                layer: Some(i),
-            });
+            ));
         }
     }
 }
@@ -788,14 +774,21 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn scene(s: &Scene, ctx: &Context, purpose: Purpose) -> Result<Report, CliError> {
+        traced(s, ctx, &scene::trace(s, ctx)?, purpose)
+    }
+
     fn check(v: serde_json::Value) -> Report {
         let s = Scene::parse(v).unwrap();
         scene(&s, &Context::new("."), Purpose::Show).unwrap()
     }
 
-    fn checks(r: &Report) -> Vec<(&'static str, Severity)> {
+    fn checks(r: &Report) -> Vec<(Check, Severity)> {
         r.findings.iter().map(|f| (f.check, f.severity)).collect()
     }
+
+    use Check as C;
+    use Severity::{Error as E, Warning as W};
 
     fn pine(x: i32, y: i32) -> serde_json::Value {
         json!({"type": "sprite", "x": x, "y": y,
@@ -814,7 +807,7 @@ mod tests {
     fn a_tree_a_few_rows_above_the_ground_floats() {
         // The pine is 4 rows tall: at y 46 its trunk is on row 49, 4 above the snow.
         let r = check(ground_with(vec![pine(10, 46)]));
-        assert_eq!(checks(&r), vec![("floating", Severity::Error)]);
+        assert_eq!(checks(&r), vec![(C::Floating, E)]);
         assert!(
             r.findings[0].message.contains("floats 4 row(s)"),
             "{}",
@@ -839,17 +832,48 @@ mod tests {
     }
 
     #[test]
-    fn text_off_the_panel_or_painted_over_is_an_error() {
+    fn a_hop_that_lands_in_one_frame_is_not_floating() {
+        // Over 2 frames a sprite moving up a row is drawn at y and y - 1.
+        let hop = |y: i32| {
+            let mut v = ground_with(vec![pine(10, y)]);
+            v["layers"][1]["to"] = json!([10, y - 1]);
+            v["frames"] = json!(2);
+            check(v)
+        };
+        // Its trunk on the snow (row 53) in frame 0, a row above it in frame 1.
+        let r = hop(50);
+        assert!(r.passed, "{:?}", r.findings);
+        // A row higher, it never lands.
+        let r = hop(49);
+        assert_eq!(checks(&r), vec![(C::Floating, E)], "{:?}", r.findings);
+    }
+
+    #[test]
+    fn text_off_the_panel_past_its_box_or_painted_over_is_reported() {
         let r = check(json!({"layers": [
             {"type": "text", "text": "MERRY CHRISTMAS EVERYONE", "x": 2, "y": 2}
         ]}));
-        assert_eq!(checks(&r), vec![("text_off_panel", Severity::Error)]);
+        assert_eq!(checks(&r), vec![(C::TextOffPanel, E)]);
+
+        let r = check(json!({"layers": [
+            {"type": "text", "text": "HELLO", "x": 2, "y": 2, "w": 10}
+        ]}));
+        assert_eq!(checks(&r), vec![(C::TextOverflowsBox, W)]);
 
         let r = check(json!({"layers": [
             {"type": "text", "text": "HI", "x": 2, "y": 2},
             {"type": "rect", "x": 0, "y": 0, "w": 10, "h": 10, "color": "#FF0000"}
         ]}));
-        assert_eq!(checks(&r), vec![("text_covered", Severity::Error)]);
+        assert_eq!(checks(&r), vec![(C::TextCovered, E)]);
+
+        // A sprite crossing the text in some frames only: a warning.
+        let r = check(json!({"frames": 4, "layers": [
+            {"type": "text", "text": "HI", "x": 30, "y": 2},
+            {"type": "sprite", "x": 0, "y": 2, "to": [64, 2], "rows": ["xxxx", "xxxx"],
+             "legend": {"x": "#FF0000"}}
+        ]}));
+        assert_eq!(checks(&r), vec![(C::TextCovered, W)], "{:?}", r.findings);
+        assert!(r.findings[0].message.contains("of 4 frames"));
     }
 
     #[test]
@@ -857,13 +881,24 @@ mod tests {
         let r = check(json!({"background": "#202020", "layers": [
             {"type": "text", "text": "HI", "x": 2, "y": 2, "color": "#303030"}
         ]}));
-        assert_eq!(checks(&r), vec![("low_contrast", Severity::Error)]);
+        assert_eq!(checks(&r), vec![(C::LowContrast, E)]);
         // An outline carries it.
         let r = check(json!({"background": "#202020", "layers": [
             {"type": "text", "text": "HI", "x": 2, "y": 2, "color": "#303030", "outline": "#FFFFFF"}
         ]}));
         assert!(r.passed, "{:?}", r.findings);
         assert!(contrast([255, 255, 255], [0, 0, 0]) > 20.9);
+    }
+
+    #[test]
+    fn the_ink_colour_is_the_same_on_every_run() {
+        // Two colours, two pixels each: the brighter wins, whatever the order.
+        let mut img = RgbImage::new(2, 2);
+        img.put_pixel(0, 0, image::Rgb([10, 10, 10]));
+        img.put_pixel(1, 0, image::Rgb([200, 0, 0]));
+        img.put_pixel(0, 1, image::Rgb([10, 10, 10]));
+        img.put_pixel(1, 1, image::Rgb([200, 0, 0]));
+        assert_eq!(main_color(&img, &[true; 4]), Some([200, 0, 0]));
     }
 
     #[test]
@@ -881,26 +916,66 @@ mod tests {
             "layers": [{"type": "sprite", "x": 20, "y": 6, "rows": ["xxxx"], "legend": {"x": "#FF0000"}}]}),
         );
         assert!(
-            checks(&r).contains(&("panel_text_overlap", Severity::Error)),
+            checks(&r).contains(&(C::PanelTextOverlap, E)),
             "{:?}",
             r.findings
         );
 
+        // The date's top row against the clock's bottom row.
+        let r = check(json!({"background": "#000000", "device_text": [
+            clock(0, 2, "#FFFFFF"),
+            {"kind": "month_day", "x": 0, "y": 13, "w": 64, "color": "#FFFFFF"}]}));
+        assert_eq!(
+            checks(&r),
+            vec![(C::PanelTextOverlap, E)],
+            "{:?}",
+            r.findings
+        );
+        assert!(r.findings[0]
+            .message
+            .contains("clock and the panel-drawn month_day"));
+
         // Dark grey on black.
         let r = check(json!({"background": "#000000", "device_text": [clock(0, 2, "#222222")]}));
-        assert!(checks(&r).contains(&("panel_text_low_contrast", Severity::Error)));
+        assert!(checks(&r).contains(&(C::PanelTextLowContrast, E)));
 
         // Rows 58-68: off the bottom.
         let r = check(json!({"background": "#000000", "device_text": [clock(0, 58, "#FFFFFF")]}));
-        assert!(checks(&r).contains(&("panel_text_off_panel", Severity::Error)));
+        assert!(checks(&r).contains(&(C::PanelTextOffPanel, E)));
+    }
+
+    #[test]
+    fn music_layers_are_checked_as_drawn_while_music_plays() {
+        let mut v = ground_with(vec![pine(10, 50)]);
+        v["music_layers"] = json!([pine(30, 46)]);
+        let r = check(v);
+        assert_eq!(checks(&r), vec![(C::Floating, E)], "{:?}", r.findings);
+        assert_eq!(r.findings[0].layer, Some(2));
+        assert!(
+            r.findings[0].message.starts_with("music layer 0")
+                && r.findings[0].message.ends_with("(while music plays)"),
+            "{}",
+            r.findings[0].message
+        );
+    }
+
+    #[test]
+    fn a_still_sprite_partly_off_the_panel_is_a_warning() {
+        let r = check(ground_with(vec![pine(61, 50)]));
+        assert_eq!(checks(&r), vec![(C::SpriteOffPanel, W)], "{:?}", r.findings);
+        assert!(r.passed);
     }
 
     #[test]
     fn a_blank_scene_and_a_still_loop_are_reported() {
         let r = check(json!({"background": "#000000", "layers": []}));
-        assert_eq!(checks(&r), vec![("nothing_drawn", Severity::Error)]);
+        assert_eq!(checks(&r), vec![(C::NothingDrawn, E)]);
+        // The panel's own clock on black is a drawing.
+        let r = check(json!({"background": "#000000",
+            "device_text": [{"kind": "clock", "x": 0, "y": 20, "font": 22}]}));
+        assert!(r.passed, "{:?}", r.findings);
         let r = check(json!({"frames": 8, "layers": [pine(10, 50)]}));
-        assert_eq!(checks(&r), vec![("identical_frames", Severity::Warning)]);
+        assert_eq!(checks(&r), vec![(C::IdenticalFrames, W)]);
         assert!(r.passed);
     }
 
@@ -911,7 +986,8 @@ mod tests {
             "layers": [{"type": "rect", "x": 0, "y": 40, "w": 64, "h": 24, "color": "#204020"}]}))
         .unwrap();
         let r = scene(&s, &Context::new("."), Purpose::Publish).unwrap();
-        assert_eq!(checks(&r), vec![("panel_text_left_out", Severity::Warning)]);
+        assert_eq!(checks(&r), vec![(C::PanelTextLeftOut, W)]);
+        assert!(r.findings[0].message.contains("(clock)"));
         assert!(r.passed);
     }
 
@@ -919,7 +995,7 @@ mod tests {
     fn a_card_too_long_for_the_panel_is_an_error() {
         assert!(card("Build passed", Font::Small, 1).passed);
         let long = card("Supercalifragilistic", Font::Small, 2);
-        assert_eq!(checks(&long), vec![("card_too_long", Severity::Error)]);
+        assert_eq!(checks(&long), vec![(C::CardTooLong, E)]);
         let tall = card(&"word ".repeat(80), Font::Small, 1);
         assert!(!tall.passed);
     }
@@ -949,8 +1025,23 @@ mod tests {
     fn the_gate_refuses_errors_unless_overridden() {
         let r = check(ground_with(vec![pine(10, 46)]));
         let e = r.gate(false, "--override-check").unwrap_err();
-        assert_eq!(e.exit_code(), 2);
-        assert!(e.message().contains("floats 4 row(s)"), "{}", e.message());
+        assert_eq!(e.exit_code(), 6);
+        assert_eq!(e.reason(), Some(REFUSED));
+        assert!(
+            e.message().contains("floats 4 row(s)") && e.message().contains("--override-check"),
+            "{}",
+            e.message()
+        );
         assert!(r.gate(true, "--override-check").is_ok());
+    }
+
+    #[test]
+    fn the_check_judges_the_frames_render_makes() {
+        let s = Scene::parse(json!({"finish": {"palette": "cozy"}, "frames": 3,
+            "layers": [{"type": "effect", "effect": "snow", "count": 20}, pine(10, 50)]}))
+        .unwrap();
+        let ctx = Context::new(".");
+        let tr = scene::trace(&s, &ctx).unwrap();
+        assert_eq!(tr.rendered.frames, scene::render(&s, &ctx).unwrap().frames);
     }
 }
