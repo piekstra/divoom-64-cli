@@ -6,6 +6,15 @@ First release.
 
 - `show`, `text`, `preview`: pictures, GIFs, APNG/WebP and video (ffmpeg)
   as pixel art, with styles, palettes, dithering and timing options.
+- `check`: finds what a viewer would see as a mistake in a scene or card:
+  a thing floating 1-4 px above the ground, text cut off, painted over or
+  hard to read, the panel's clock touching a drawing. `show`, `text`,
+  `ambient set`, `publish` and MCP's `pixoo_show` and `set_ambient` stop on
+  an error (exit 6, reason `check_failed`) unless overridden
+  (`--override-check`, `override_check`), checking the same render they
+  send; `pixoo check` exits 1 on an error. `preview` and `pixoo_preview`
+  report the findings, and `preview --as-published` shows a scene as the
+  gallery gets it.
 - Scenes (`pixoo-scene/v1`): layers, procedural effects, sprites, patterns,
   and panel-drawn live text; seven templates; `scene guide` and
   `scene schema`.

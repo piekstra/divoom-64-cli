@@ -16,6 +16,7 @@ use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
 use crate::device::{self, discover, tools};
 use crate::live::{daemon, feeds, music, notify::Notification, service};
+use crate::render::check::Purpose;
 use crate::render::font::{Align, Font};
 use crate::render::pixelate::{Dither, Fit, PixelOpts, Style};
 use crate::render::preview::{self, PreviewOpts};
@@ -59,6 +60,12 @@ pub enum Command {
     Text(TextArgs),
     /// Render to a PNG or GIF file without touching the panel.
     Preview(PreviewArgs),
+    /// Look for what a viewer would see as a mistake: something floating just
+    /// above the ground, text cut off, painted over or hard to read, the
+    /// panel's clock against a drawing. Exits 1 when it finds an error.
+    /// `show`, `text`, `ambient set` and `publish` run it first and stop on
+    /// an error (exit 6) unless --override-check.
+    Check(CheckArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
     /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force.
@@ -288,9 +295,12 @@ pub struct ShowArgs {
     /// Stay running and redraw a live scene (one showing the time) every minute.
     #[arg(long)]
     pub live: bool,
-    /// Render and report, but send nothing.
+    /// Render, check and report, but send nothing.
     #[arg(long)]
     pub dry_run: bool,
+    /// Send it even when the scene check finds a problem a viewer would see (`pixoo check` lists them).
+    #[arg(long)]
+    pub override_check: bool,
 }
 
 #[derive(Args, Debug)]
@@ -305,6 +315,18 @@ pub struct TextArgs {
     /// Pixel scale 1-4.
     #[arg(long)]
     pub scale: Option<u32>,
+    /// Send it even when the scene check finds a problem a viewer would see (`pixoo check` lists them).
+    #[arg(long)]
+    pub override_check: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct CheckArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// Check it as `publish` sends it: without the panel-drawn text.
+    #[arg(long)]
+    pub publish: bool,
 }
 
 #[derive(Args, Debug)]
@@ -348,6 +370,9 @@ pub struct PublishArgs {
     /// Publish without asking.
     #[arg(long)]
     pub force: bool,
+    /// Publish it even when the scene check finds a problem a viewer would see (`pixoo check --publish` lists them).
+    #[arg(long)]
+    pub override_check: bool,
 }
 
 #[derive(Args, Debug)]
@@ -379,6 +404,9 @@ pub struct PreviewArgs {
     /// Draw round LED dots like the panel.
     #[arg(long)]
     pub led: bool,
+    /// Show it as `publish` uploads it: without the panel-drawn text.
+    #[arg(long)]
+    pub as_published: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -463,6 +491,9 @@ pub enum AmbientCmd {
         scene: String,
         #[arg(long = "set", value_name = "KEY=VALUE")]
         set: Vec<String>,
+        /// Use it even when the scene check finds a problem a viewer would see (`pixoo check` lists them).
+        #[arg(long)]
+        override_check: bool,
     },
     /// Clear the ambient scene.
     Clear,
@@ -773,16 +804,18 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Show(a) => {
             let app = load()?;
             let what = what_from(&a.source, &app)?;
+            let (p, report) = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
+            warn(&report, cli.common.quiet);
             if a.dry_run {
-                let p = app.prepare(&what)?;
                 let mut v = serde_json::to_value(p.anim.summary()).expect("summary");
                 v["schema"] = json!("pixoo-render/v1");
                 v["shown"] = json!(p.kind);
                 v["live"] = json!(p.live);
+                v["check"] = json!(report);
                 emit(json_mode, &v, |v| output::kv(v, 0));
                 return Ok(());
             }
-            let res = app.show(&what)?;
+            let res = app.show_prepared(&what, &p)?;
             let v = serde_json::to_value(&res).expect("result serializes");
             emit(json_mode, &v, |v| {
                 if !cli.common.quiet {
@@ -803,8 +836,9 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 font: a.font,
                 scale: a.scale,
             };
-            app.prepare(&what)?;
-            let v = serde_json::to_value(app.show(&what)?).expect("result");
+            let (p, report) = app.gate(&what, Purpose::Show, a.override_check, OVERRIDE)?;
+            warn(&report, cli.common.quiet);
+            let v = serde_json::to_value(app.show_prepared(&what, &p)?).expect("result");
             emit(json_mode, &v, |v| {
                 if !cli.common.quiet {
                     print_show(v)
@@ -897,13 +931,30 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             if a.scale == 0 || a.scale > 32 {
                 return Err(CliError::Usage("--scale must be 1-32".into()));
             }
-            let p = app.prepare(&what)?;
+            let (p, report) = app.checked(
+                &what,
+                if a.as_published {
+                    Purpose::Publish
+                } else {
+                    Purpose::Show
+                },
+            )?;
+            if !cli.common.quiet {
+                for line in report.lines() {
+                    eprintln!("{line}");
+                }
+            }
             let out = a
                 .output
                 .clone()
                 .unwrap_or_else(|| default_preview_path("png"));
+            let shown = if a.as_published {
+                p.anim.clone()
+            } else {
+                p.preview_anim()
+            };
             let written = preview::write(
-                &p.preview_anim(),
+                &shown,
                 &out,
                 &PreviewOpts {
                     scale: a.scale,
@@ -919,6 +970,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 v[k] = x.clone();
             }
             v["live"] = json!(p.live);
+            v["check"] = json!(report);
             emit(json_mode, &v, |v| {
                 println!("{}", v["path"].as_str().unwrap_or(""));
                 if !cli.common.quiet {
@@ -928,6 +980,35 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     );
                 }
             });
+            Ok(())
+        }
+        Command::Check(a) => {
+            let app = load()?;
+            let what = what_from(&a.source, &app)?;
+            let purpose = if a.publish {
+                Purpose::Publish
+            } else {
+                Purpose::Show
+            };
+            let (_, report) = app.checked(&what, purpose)?;
+            emit(json_mode, &json!(report), |_| {
+                if report.checked == "media" {
+                    println!("pictures, GIFs and video are not checked");
+                    return;
+                }
+                println!(
+                    "{}: {} error(s), {} warning(s)",
+                    if report.passed { "passed" } else { "failed" },
+                    report.errors,
+                    report.warnings
+                );
+                for line in report.lines() {
+                    println!("{line}");
+                }
+            });
+            if !report.passed {
+                std::process::exit(crate::render::check::FAILED_EXIT);
+            }
             Ok(())
         }
         Command::Scene(cmd) => scene_cmd(cli, cmd),
@@ -1254,6 +1335,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "show",
                     "text",
                     "preview",
+                    "check",
                     "export",
                     "scene",
                     "notify",
@@ -1546,7 +1628,11 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
     let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
     let json_mode = cli.common.json;
     match cmd {
-        AmbientCmd::Set { scene: s, set } => {
+        AmbientCmd::Set {
+            scene: s,
+            set,
+            override_check,
+        } => {
             let src = SourceArgs {
                 src: s.clone(),
                 pixel: PixelArgs::default(),
@@ -1565,7 +1651,8 @@ fn ambient_cmd(cli: &Cli, cmd: &AmbientCmd) -> Result<(), CliError> {
                     "the ambient scene must be a scene (.json, inline JSON, or @template)".into(),
                 ));
             }
-            app.prepare(&what)?;
+            let (_, report) = app.gate(&what, Purpose::Show, *override_check, OVERRIDE)?;
+            warn(&report, cli.common.quiet);
             let via = if daemon::hand_ambient(&app, &what).is_ok() {
                 "daemon"
             } else {
@@ -1994,6 +2081,18 @@ fn divoom_time_zone() -> String {
     format!("{hours:+}")
 }
 
+/// The flag that sends something the scene check refused.
+const OVERRIDE: &str = "--override-check";
+
+/// Print the check's warnings on stderr.
+fn warn(report: &crate::render::check::Report, quiet: bool) {
+    if !quiet {
+        for line in report.warning_lines() {
+            eprintln!("{line}");
+        }
+    }
+}
+
 fn publish(
     cli: &Cli,
     a: &PublishArgs,
@@ -2008,7 +2107,14 @@ fn publish(
         .ok_or_else(|| CliError::Usage(format!("unknown --category {}", a.category)))?;
     let app = load()?;
     let what = what_from(&a.source, &app)?;
-    let p = app.prepare(&what)?;
+    // Burnt-in panel text goes up with it; otherwise the gallery gets none.
+    let purpose = if a.with_panel_text {
+        Purpose::Show
+    } else {
+        Purpose::Publish
+    };
+    let (p, report) = app.gate(&what, purpose, a.override_check, OVERRIDE)?;
+    warn(&report, cli.common.quiet);
     let anim = if a.with_panel_text {
         p.preview_anim()
     } else {
@@ -2034,6 +2140,7 @@ fn publish(
         "bytes": file.len(),
         "panel_text_left_out": !a.with_panel_text && !p.device_text.is_empty(),
         "dry_run": a.dry_run,
+        "check": report,
         // `request` only on a dry run (it would carry the session otherwise);
         // `state` and `gallery_id` only after a post.
         "request": null,

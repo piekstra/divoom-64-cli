@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use crate::app::{App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer};
 use crate::live::{daemon, feeds, notify::Notification, service};
+use crate::render::check::Purpose;
 use crate::render::pixelate::PixelOpts;
 use crate::render::preview::{self, PreviewOpts};
 use crate::render::{scene, templates};
@@ -54,7 +55,7 @@ pub struct StatusArgs {}
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DisplayArgs {
-    /// Picture, GIF or video: absolute path, URL or data: URI.
+    /// Picture/GIF/video: absolute path, URL or data: URI.
     #[serde(default)]
     pub src: Option<String>,
     /// A pixoo-scene/v1 object.
@@ -72,18 +73,21 @@ pub struct DisplayArgs {
     /// For src: {style, fit, focus, colors, palette, dither, saturation, contrast, brightness, outline}.
     #[serde(default)]
     pub pixel: Option<Value>,
-    /// For src: frame cap, 1-60.
+    /// src: frame cap, 1-60.
     #[serde(default)]
     pub max_frames: Option<usize>,
-    /// For scene/template: draw its music_layers.
+    /// Draw the scene's music_layers.
     #[serde(default)]
     pub music: Option<bool>,
+    /// Send despite check errors.
+    #[serde(default)]
+    pub override_check: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PreviewArgs {
-    /// Picture, GIF or video: absolute path, URL or data: URI.
+    /// Picture/GIF/video: absolute path, URL or data: URI.
     #[serde(default)]
     pub src: Option<String>,
     /// A pixoo-scene/v1 object.
@@ -98,19 +102,19 @@ pub struct PreviewArgs {
     /// Words on a card.
     #[serde(default)]
     pub text: Option<String>,
-    /// For src: pixel-art options, as for pixoo_show.
+    /// For src: as for pixoo_show.
     #[serde(default)]
     pub pixel: Option<Value>,
-    /// For src: frame cap, 1-60.
+    /// src: frame cap, 1-60.
     #[serde(default)]
     pub max_frames: Option<usize>,
     /// png (default, up to 8 frames) or gif.
     #[serde(default)]
     pub format: Option<String>,
-    /// Coordinate grid (default on for png).
+    /// Coordinate grid (png default).
     #[serde(default)]
     pub grid: Option<bool>,
-    /// For scene/template: draw its music_layers.
+    /// Draw the scene's music_layers.
     #[serde(default)]
     pub music: Option<bool>,
 }
@@ -127,6 +131,7 @@ impl PreviewArgs {
                 pixel: self.pixel,
                 max_frames: self.max_frames,
                 music: self.music,
+                override_check: None,
             },
             self.format,
             self.grid,
@@ -147,6 +152,8 @@ pub struct RenderInfo {
 pub struct PreviewOut {
     pub path: String,
     pub format: String,
+    /// One line per check finding, "error: …" or "warning: …".
+    pub findings: Vec<String>,
     #[serde(flatten)]
     pub render: RenderInfo,
 }
@@ -158,6 +165,7 @@ pub struct ShowOut {
     pub device: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub live_by: Option<String>,
+    /// Advice, and the check's warnings.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
 }
@@ -206,7 +214,7 @@ pub struct SettingsArgs {
     /// 12- or 24-hour clocks.
     #[serde(default)]
     pub hours: Option<u32>,
-    /// timer 5m|stop, stopwatch start|stop|reset, scoreboard 3-2|reset, noise on|off, or visualizer [style: 0-11 built in].
+    /// timer 5m|stop, stopwatch start|stop|reset, scoreboard 3-2|reset, noise on|off, visualizer [style 0-11].
     #[serde(default)]
     pub tool: Option<String>,
 }
@@ -265,7 +273,7 @@ pub struct AutomateArgs {
     /// kind music: auto, spotify or music.
     #[serde(default)]
     pub player: Option<String>,
-    /// kind music: auto, art, gif, or ambient (the ambient scene's music_layers while a track plays).
+    /// kind music: auto, art, gif or ambient (music_layers while a track plays).
     #[serde(default)]
     pub mode: Option<String>,
     /// Seconds between polls.
@@ -382,8 +390,8 @@ impl Toolset for PixooTools {
             ToolDef::read(
                 STATUS,
                 "Panel status",
-                "Reports reachability, settings, tool states, what was last shown, and the daemon. Use it first, or to say what is on \
-                 the display. Returns device, reachable, brightness, channel, clock_id, screen_on, tools, last_shown, ambient, daemon, \
+                "Reports reachability, settings, tool states, what was last shown, and the daemon. Use it first, or to say what is \
+                 showing. Returns device, reachable, brightness, channel, clock_id, screen_on, tools, last_shown, ambient, daemon, \
                  feeds.",
             )
             .input::<StatusArgs>()
@@ -391,8 +399,8 @@ impl Toolset for PixooTools {
             ToolDef::read(
                 PREVIEW,
                 "Preview a design",
-                "Renders src, scene, template or text as the panel would, to an image file, offline. Use it to check a design before \
-                 pixoo_show. Returns path, format, frames, delay_ms, colors, live, kind.",
+                "Renders src, scene, template or text as the panel would, to an image, offline, and checks it for visible \
+                 mistakes. Use it before pixoo_show. Returns path, format, findings and the render.",
             )
             .open_world(true)
             .input::<PreviewArgs>()
@@ -400,8 +408,8 @@ impl Toolset for PixooTools {
             ToolDef::write(
                 SHOW,
                 "Show on the panel",
-                "Puts src, a scene, a template or text on the panel as pixel art. Use it once a design is right. Returns frames, \
-                 delay_ms, colors, live, kind, device, live_by, hint.",
+                "Puts src, a scene, a template or text on the panel as pixel art, refusing check errors unless override_check. Use \
+                 it once pixoo_preview looks right. Returns the render, device, live_by and hint.",
                 false,
             )
             .idempotent(true)
@@ -421,8 +429,7 @@ impl Toolset for PixooTools {
                 SETTINGS,
                 "Panel settings",
                 "Sets brightness, screen, channel, clock face or 12/24-hour time, or runs the timer, stopwatch, scoreboard, noise \
-                 meter or visualizer. Use it to dim or show a clock or tool; pixoo_status reads them. Returns brightness, channel, \
-                 clock_id, screen_on, hours, panel_text, daemon_held, tool.",
+                 meter or visualizer. Use it to dim or show a clock or tool; pixoo_status reads them. Returns what it set.",
                 false,
             )
             // A repeated `timer 5m` restarts the countdown.
@@ -453,7 +460,7 @@ impl Toolset for PixooTools {
                 let (display, format, grid) = a.split();
                 let app = self.app()?;
                 let what = display.what(&app)?;
-                let p = app.prepare(&what)?;
+                let (p, report) = app.checked(&what, Purpose::Show)?;
                 let fmt = format.as_deref().unwrap_or("png");
                 if fmt != "png" && fmt != "gif" {
                     return Err(ToolError::usage("format is png or gif"));
@@ -478,6 +485,7 @@ impl Toolset for PixooTools {
                 ToolOutput::new(&PreviewOut {
                     path: w.path,
                     format: w.format.into(),
+                    findings: report.lines(),
                     render: info(&p),
                 })
             }
@@ -486,7 +494,12 @@ impl Toolset for PixooTools {
                 let a: DisplayArgs = parse_args(args)?;
                 let app = self.app()?;
                 let what = a.what(&app)?;
-                let p = app.prepare(&what)?;
+                let (p, report) = app.gate(
+                    &what,
+                    Purpose::Show,
+                    a.override_check.unwrap_or(false),
+                    "override_check: true",
+                )?;
                 deadline.check()?;
                 let est = p.anim.upload_secs();
                 if est > SEND_DEADLINE.as_secs_f32() - 5.0 {
@@ -504,7 +517,12 @@ impl Toolset for PixooTools {
                     render: info(&p),
                     device: res.device,
                     live_by: res.live.map(str::to_string),
-                    hint: res.hint,
+                    // The check's warnings ride along with any hint.
+                    hint: {
+                        let mut h: Vec<String> = res.hint.into_iter().collect();
+                        h.extend(report.warning_lines());
+                        (!h.is_empty()).then(|| h.join("; "))
+                    },
                 })
             }
             NOTIFY => {
@@ -684,7 +702,9 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
                 _ => return Err(CliError::Usage("set_ambient takes scene or template".into())),
             };
             let what = What::Scene { scene: scene::Scene::parse(scene_v)?, base_dir: crate::app::cwd().display().to_string(), vars: HashMap::new() };
-            app.prepare(&what)?;
+            // Up for days and redrawn every minute: only a scene that passes,
+            // here. `pixoo ambient set --override-check` forces one.
+            app.gate(&what, Purpose::Show, false, "`pixoo ambient set --override-check` on the command line")?;
             let done = if running && daemon::hand_ambient(app, &what).is_ok() {
                 "the daemon is showing it and keeps it live".to_string()
             } else {
@@ -792,6 +812,48 @@ mod tests {
         let v = r.structured().unwrap();
         assert_eq!(v["frames"], 20);
         assert!(std::path::Path::new(v["path"].as_str().unwrap()).exists());
+    }
+
+    #[test]
+    fn show_and_set_ambient_refuse_a_scene_that_fails_the_check() {
+        // A pine whose trunk ends four rows above the snow.
+        let floating = json!({"background": "#101830", "layers": [
+            {"type": "rect", "x": 0, "y": 54, "w": 64, "h": 10, "color": "#DCE6F5"},
+            {"type": "sprite", "x": 10, "y": 46, "rows": ["..w..", ".ggg.", "ggggg", "..b.."],
+             "legend": {"g": "#1F5A3A", "w": "#E8F0FF", "b": "#4A2A14"}}]});
+        let r = call(&tools(), SHOW, json!({"scene": floating}));
+        assert!(r.is_error() && r.text().contains("floats"), "{}", r.text());
+        assert!(r.text().contains("override_check"), "{}", r.text());
+        let r = call(
+            &tools(),
+            AUTOMATE,
+            json!({"action": "set_ambient", "scene": floating}),
+        );
+        assert!(r.is_error() && r.text().contains("floats"), "{}", r.text());
+        let r = call(&tools(), PREVIEW, json!({"scene": floating}));
+        assert!(!r.is_error(), "{}", r.text());
+        let findings = r.structured().unwrap()["findings"].clone();
+        assert!(
+            findings[0].as_str().unwrap().starts_with("error: "),
+            "{findings}"
+        );
+
+        // Overridden, it gets past the check. This one, 60 full frames, then
+        // stops at the upload estimate, before any panel or daemon is reached.
+        let mut long = floating.clone();
+        long["frames"] = json!(60);
+        let r = call(
+            &tools(),
+            SHOW,
+            json!({"scene": long, "override_check": true}),
+        );
+        assert!(
+            r.is_error() && r.text().contains("to upload"),
+            "{}",
+            r.text()
+        );
+        let r = call(&tools(), SHOW, json!({"scene": long}));
+        assert!(r.text().contains("floats"), "{}", r.text());
     }
 
     #[test]

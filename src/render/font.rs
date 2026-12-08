@@ -307,20 +307,42 @@ pub struct TextStyle {
     pub blend: Blend,
 }
 
+/// Where each line of `text` starts and how wide it is, as `draw` places
+/// it: `align` positions each line inside the block's width (or `box_w`
+/// when given). Not clipped to the panel.
+pub fn lines_x(
+    text: &str,
+    font: Font,
+    scale: u32,
+    x: i32,
+    box_w: Option<u32>,
+    align: Align,
+) -> Vec<(i32, i32)> {
+    let f = data(font);
+    let scale = scale.max(1);
+    let (block_w, _) = measure(text, font, scale);
+    let box_w = box_w.unwrap_or(block_w) as i32;
+    text.split('\n')
+        .map(|line| {
+            let lw = (f.line_width(line) * scale) as i32;
+            let lx = match align {
+                Align::Left => x,
+                Align::Center => x + (box_w - lw) / 2,
+                Align::Right => x + box_w - lw,
+            };
+            (lx, lw)
+        })
+        .collect()
+}
+
 /// Draw `text` with its box's top-left at (x, y); `align` positions each
 /// line inside the block's width (or `box_w` when given).
 pub fn draw(c: &mut Canvas, text: &str, x: i32, y: i32, box_w: Option<u32>, s: &TextStyle) {
     let f = data(s.font);
     let scale = s.scale.max(1);
-    let (block_w, _) = measure(text, s.font, scale);
-    let box_w = box_w.unwrap_or(block_w) as i32;
+    let starts = lines_x(text, s.font, scale, x, box_w, s.align);
     for (li, line) in text.split('\n').enumerate() {
-        let lw = (f.line_width(line) * scale) as i32;
-        let lx = match s.align {
-            Align::Left => x,
-            Align::Center => x + (box_w - lw) / 2,
-            Align::Right => x + box_w - lw,
-        };
+        let lx = starts[li].0;
         let ly = y + (li as u32 * (f.line + 1) * scale) as i32;
         let mut pen = lx;
         let mut lit: Vec<(i32, i32)> = Vec::new();

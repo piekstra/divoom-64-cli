@@ -1,6 +1,7 @@
 //! Everything that turns a request into 64×64 frames, entirely offline.
 
 pub mod canvas;
+pub mod check;
 pub mod color;
 pub mod effects;
 pub mod export;

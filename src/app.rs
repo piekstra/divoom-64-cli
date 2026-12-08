@@ -14,7 +14,7 @@ use crate::device::{transport::TransportMode, ApiRevision, Device};
 use crate::render::font::Font;
 use crate::render::pixelate::PixelOpts;
 use crate::render::scene::{self, DeviceText, Scene};
-use crate::render::{self, color, media::MediaKind, Animation, Summary, DEFAULT_FRAMES};
+use crate::render::{self, check, color, media::MediaKind, Animation, Summary, DEFAULT_FRAMES};
 
 pub struct App {
     pub store: ConfigStore,
@@ -66,6 +66,25 @@ pub enum What {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<u32>,
     },
+}
+
+fn scene_ctx(base_dir: &str, vars: &HashMap<String, String>) -> scene::Context {
+    let mut ctx = scene::Context::new(base_dir);
+    ctx.vars = vars.clone();
+    ctx
+}
+
+fn scene_prepared(r: scene::Rendered) -> Prepared {
+    Prepared {
+        anim: Animation {
+            frames: r.frames,
+            delay_ms: r.delay_ms,
+        },
+        device_text: r.device_text,
+        live: r.live,
+        kind: "scene".into(),
+        source_size: None,
+    }
 }
 
 impl Prepared {
@@ -214,21 +233,10 @@ impl App {
                 scene: s,
                 base_dir,
                 vars,
-            } => {
-                let mut ctx = scene::Context::new(base_dir);
-                ctx.vars = vars.clone();
-                let r = scene::render(s, &ctx)?;
-                Ok(Prepared {
-                    anim: Animation {
-                        frames: r.frames,
-                        delay_ms: r.delay_ms,
-                    },
-                    device_text: r.device_text,
-                    live: r.live,
-                    kind: "scene".into(),
-                    source_size: None,
-                })
-            }
+            } => Ok(scene_prepared(scene::render(
+                s,
+                &scene_ctx(base_dir, vars),
+            )?)),
             What::Text {
                 text,
                 color: fg,
@@ -254,6 +262,51 @@ impl App {
                 })
             }
         }
+    }
+
+    /// Render `what` and run the scene check (`render::check`) on that
+    /// render, so the frames checked are the frames sent and a picture a
+    /// scene uses is loaded once. Pictures, GIFs and video are not checked.
+    pub fn checked(
+        &self,
+        what: &What,
+        purpose: check::Purpose,
+    ) -> Result<(Prepared, check::Report), CliError> {
+        match what {
+            What::Scene {
+                scene: s,
+                base_dir,
+                vars,
+            } => {
+                let ctx = scene_ctx(base_dir, vars);
+                let tr = scene::trace(s, &ctx)?;
+                let report = check::traced(s, &ctx, &tr, purpose)?;
+                Ok((scene_prepared(tr.scene.rendered), report))
+            }
+            What::Text {
+                text, font, scale, ..
+            } => {
+                let p = self.prepare(what)?;
+                let report = check::card(text, font.unwrap_or_default(), scale.unwrap_or(1));
+                Ok((p, report))
+            }
+            What::Media { .. } => Ok((self.prepare(what)?, check::Report::media())),
+        }
+    }
+
+    /// Render and check `what` before it goes to the panel or the gallery:
+    /// an error stops it unless `override_check`, and `flag` names the
+    /// override in the refusal. Warnings are returned in the report.
+    pub fn gate(
+        &self,
+        what: &What,
+        purpose: check::Purpose,
+        override_check: bool,
+        flag: &str,
+    ) -> Result<(Prepared, check::Report), CliError> {
+        let (p, r) = self.checked(what, purpose)?;
+        r.gate(override_check, flag)?;
+        Ok((p, r))
     }
 
     /// Send prepared frames, record them as what is on screen.
