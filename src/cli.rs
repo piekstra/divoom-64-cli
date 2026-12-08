@@ -105,17 +105,20 @@ pub enum Command {
         /// 0-11 are the built-in styles; 12 and up, visualizers made in the Divoom app.
         style: Option<u8>,
     },
-    /// The panel's countdown timer: start or stop it, or read it.
+    /// The panel's countdown timer: start or stop it, or read it. Reading
+    /// it brings it up on the panel too.
     Timer {
         #[command(subcommand)]
         action: Option<TimerCmd>,
     },
-    /// The panel's stopwatch: start, stop or reset it, or read it.
+    /// The panel's stopwatch: start, stop or reset it, or read it. Reading
+    /// it may bring it up on the panel too.
     Stopwatch {
         #[arg(value_parser = ["start", "stop", "reset"])]
         action: Option<String>,
     },
     /// The panel's red-and-blue scoreboard: set the scores, or read them.
+    /// Reading them brings it up on the panel too.
     Scoreboard {
         /// Red's score, 0-999.
         #[arg(long, value_parser = clap::value_parser!(u16).range(0..=999))]
