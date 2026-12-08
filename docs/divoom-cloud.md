@@ -6,12 +6,25 @@ here was read from the app's code, decompiled with jadx; the frame encoder,
 which is native, was read from `libtimebox.so`. Class names are the
 decompiled ones. `src/gallery.rs` implements it.
 
-**Not yet confirmed against the live service.** A first publish will
-settle these:
+**Tried against the live service on 2026-12-07,** with one account:
+
+- Sign-in with an e-mail address and its password worked. An account name
+  Divoom does not know is refused with the message "Email is not
+  registered", and a wrong password with "Password is not match".
+- A private publish answered 0 with a `GalleryId`, and the drawing showed
+  and animated in the app's list of the account's uploads. A public publish
+  answered 0 as well, not 22: it was not held for review.
+- Removing the private drawing answered 0.
+- A token was refused with 11 about ten minutes after sign-in, just after
+  the owner opened the app on their phone; a new sign-in worked. Opening or
+  signing in to the app probably replaces the account's token, so a session
+  here may not outlast the next use of the app.
+
+Still not known:
 
 - whether the server checks `FileMD5` against the file, or checks the file
-  at all;
-- how long a session's `Token` lasts;
+  at all (every upload so far sent the right one);
+- how long a token lasts when the app is not used;
 - whether the server looks at the `User-Agent`.
 
 ## Hosts

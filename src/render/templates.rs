@@ -293,7 +293,7 @@ pub fn build(name: &str, p: &HashMap<String, String>) -> Result<Value, CliError>
                 {"type": "circle", "x": 50, "y": 12, "r": 6, "color": "#F2F4E6"},
                 {"type": "circle", "x": 52, "y": 10, "r": 5, "color": "#0B1124"},
                 {"type": "rect", "x": 0, "y": 54, "w": 64, "h": 10, "color": "#DCE6F5"},
-                pine(4, 46), pine(14, 42), pine(40, 45), pine(52, 47),
+                pine(4, 49), pine(14, 47), pine(40, 48), pine(52, 50),
                 {"type": "effect", "effect": "snow", "x": 0, "y": 0, "w": 64, "h": 64, "count": 30}
             ]
         }),
@@ -426,6 +426,27 @@ mod tests {
                 scene::render(&s, &scene::Context::new("."))
                     .unwrap_or_else(|e| panic!("{}: {}", t.name, e.message()));
             }
+        }
+    }
+
+    #[test]
+    fn snowfall_trees_stand_in_the_snow() {
+        let v = build("snowfall", &HashMap::new()).unwrap();
+        let layers = v["layers"].as_array().unwrap();
+        let ground = layers
+            .iter()
+            .find(|l| l["type"] == "rect" && l["w"] == 64)
+            .map(|l| l["y"].as_i64().unwrap())
+            .unwrap();
+        let trees: Vec<_> = layers.iter().filter(|l| l["type"] == "sprite").collect();
+        assert_eq!(trees.len(), 4);
+        for t in trees {
+            let trunk = t["y"].as_i64().unwrap() + t["rows"].as_array().unwrap().len() as i64 - 1;
+            assert!(
+                (ground..64).contains(&trunk),
+                "a tree at x {} ends on row {trunk}, off the snow (rows {ground}-63)",
+                t["x"]
+            );
         }
     }
 
