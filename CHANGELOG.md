@@ -43,8 +43,8 @@ First release.
   drops them when the hour format changes. The daemon takes `POST /redraw` for that.
 - The panel's own tools: `timer`, `stopwatch`, `scoreboard`, `noise`,
   and `visualizer [STYLE]`; each reads its state with no action (reading
-  the timer, stopwatch or scoreboard brings it up on the panel, so those
-  hold the daemon too). `status` reports the noise meter and the
+  the timer or scoreboard brings it up on the panel, and the stopwatch
+  may, so those reads hold the daemon too). `status` reports the noise meter and the
   visualizer style, with `screen_on`, and changes nothing on screen. `screen` with no argument
   reads the display's state. In MCP, `pixoo_settings` runs them through
   its `tool` argument.

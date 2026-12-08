@@ -226,7 +226,7 @@ pub struct SettingsOut {
     pub clock_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen_on: Option<bool>,
-    /// The hour format just set (the panel does not report it).
+    /// The hour format set (the panel does not report it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hours: Option<u8>,
     /// With hours: daemon, resent or none if the panel's clock text was
@@ -390,8 +390,8 @@ impl Toolset for PixooTools {
             ToolDef::read(
                 STATUS,
                 "Panel status",
-                "Reports reachability, settings, tool states, what was last shown, and the daemon. Use it first, or to say what is \
-                 showing. Returns device, reachable, brightness, channel, clock_id, screen_on, tools, last_shown, ambient, daemon, \
+                "Reports reachability, settings, what was last shown and the daemon; not the timer, stopwatch or scoreboard, \
+                 as reading one shows it. Use it first. Returns device, reachable, brightness, channel, clock_id, screen_on, tools, last_shown, ambient, daemon, \
                  feeds.",
             )
             .input::<StatusArgs>()
@@ -429,7 +429,7 @@ impl Toolset for PixooTools {
                 SETTINGS,
                 "Panel settings",
                 "Sets brightness, screen, channel, clock face or 12/24-hour time, or runs the timer, stopwatch, scoreboard, noise \
-                 meter or visualizer. Use it to dim or show a clock or tool; pixoo_status reads them. Returns what it set.",
+                 meter or visualizer. Use it to dim or show a clock or tool. Returns what it set.",
                 false,
             )
             // A repeated `timer 5m` restarts the countdown.

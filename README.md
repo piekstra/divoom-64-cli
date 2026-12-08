@@ -227,7 +227,8 @@ The panel's own screens (a clock face, the visualizer, the timer,
 stopwatch, scoreboard and noise meter) are drawn by the panel, and a picture
 sent over them replaces them. `pixoo clock`, `channel`, `visualizer`,
 `noise on`, and any `timer`, `stopwatch` or `scoreboard` command, a read
-included (the panel brings a tool up when it is read), therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
+included (reading the timer or scoreboard brings it up, and the stopwatch
+may), therefore post `/hold` (`{"screen": "timer"}`) first and wait until the
 daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
 refuses the command, they post `/resume` with the same screen, which ends
 that hold and draws what the daemon was showing. A notification still
@@ -316,7 +317,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | Command | What it does |
 | --- | --- |
 | `discover [--save]` | Find panels on this network |
-| `status` | Reachability, settings, the noise meter and visualizer style, what is showing, the daemon. It does not read the timer, stopwatch or scoreboard: reading one puts it on the screen |
+| `status` | Reachability, settings, the noise meter and visualizer style, what is showing, the daemon. It does not read the timer, stopwatch or scoreboard, since reading one can put it on the screen; their own commands read them |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
@@ -325,7 +326,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
 | `brightness`, `screen [on\|off]`, `channel`, `clock`, `time-format 12\|24`, `rotate`, `mirror`, `sync-time`, `buzz`, `reboot` | Panel settings |
-| `timer start 5m\|stop`, `stopwatch start\|stop\|reset`, `scoreboard --red N --blue N\|--reset`, `noise on\|off` | The panel's tools; with no action, each reads its state, and reading the timer, stopwatch or scoreboard brings it up on the panel |
+| `timer start 5m\|stop`, `stopwatch start\|stop\|reset`, `scoreboard --red N --blue N\|--reset`, `noise on\|off` | The panel's tools; with no action, each reads its state. Reading the timer or scoreboard brings it up on the panel, and the stopwatch may |
 | `visualizer [STYLE]` | The music visualizer: 0-11 built in, 12 and up made in the Divoom app |
 | `ambient set\|clear\|show\|resume` | The daemon's resting scene; `resume` puts it back after the panel's own screens |
 | `feed list\|add\|remove\|test` | Live data feeds |
