@@ -127,12 +127,13 @@ impl ToolRequest {
         })
     }
 
-    /// Whether this brings the tool onto the panel's screen.
+    /// Whether this brings the tool onto the panel's screen. Reading the
+    /// timer or the scoreboard brings it up, as setting it does, and the
+    /// stopwatch is taken to as well (docs/device-api.md), so every request
+    /// for those three shows the tool.
     pub fn shows(&self) -> bool {
         match self {
-            Self::Timer(a) => matches!(a, Some(TimerAction::Start(_))),
-            Self::Stopwatch(a) => a.is_some(),
-            Self::Scoreboard { red, blue, reset } => *reset || red.is_some() || blue.is_some(),
+            Self::Timer(_) | Self::Stopwatch(_) | Self::Scoreboard { .. } => true,
             Self::NoiseMeter(on) => *on == Some(true),
             Self::Visualizer(_) => true,
         }
@@ -333,32 +334,59 @@ impl Device {
         )
     }
 
-    /// Every tool's state, for `status`. A read that fails is left out, so
-    /// one slow answer does not hide the rest.
+    /// The tool states `status` reads: see [`status_tools`].
     pub fn tool_states(&self) -> Value {
-        let mut v = json!({});
-        if let Ok(t) = self.timer() {
-            v["timer"] = json!(t);
-        }
-        if let Ok(s) = self.stopwatch() {
-            v["stopwatch"] = json!(s);
-        }
-        if let Ok(s) = self.scores() {
-            v["scoreboard"] = json!(s);
-        }
-        if let Ok(on) = self.noise_meter() {
-            v["noise_meter"] = json!(if on { "on" } else { "off" });
-        }
-        if let Ok(Some(style)) = self.visualizer_style() {
+        status_tools(|body| self.call(body))
+    }
+}
+
+/// The tool states `status` may read: the noise meter and the visualizer
+/// style. Reading the timer or the scoreboard brings that tool up on the
+/// panel, so a status check would change what is showing
+/// (docs/device-api.md); those, and the stopwatch, are read only by their
+/// own commands. A read that fails is left out, so one slow answer does not
+/// hide the rest.
+fn status_tools(call: impl Fn(Value) -> Result<Value, CliError>) -> Value {
+    let mut v = json!({});
+    if let Ok(r) = call(json!({"Command": "Tools/GetNoiseStatus"})) {
+        v["noise_meter"] = json!(if noise_on(&r) { "on" } else { "off" });
+    }
+    if let Ok(r) = call(json!({"Command": "Channel/GetEqPosition"})) {
+        if let Some(style) = r["EqPosition"].as_u64() {
             v["visualizer_style"] = json!(style);
         }
-        v
     }
+    v
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_reads_no_tool_that_takes_over_the_screen() {
+        // Reading the timer and then the scoreboard put each on the panel
+        // over a scene (docs/device-api.md), so status must not send them.
+        let sent = std::cell::RefCell::new(Vec::new());
+        let v = status_tools(|body| {
+            let command = body["Command"].as_str().unwrap().to_string();
+            sent.borrow_mut().push(command.clone());
+            Ok(match command.as_str() {
+                "Tools/GetNoiseStatus" => fixture("device-get-noise-status.json"),
+                "Channel/GetEqPosition" => fixture("device-get-eq-position.json"),
+                other => panic!("status sent {other}"),
+            })
+        });
+        assert_eq!(
+            *sent.borrow(),
+            ["Tools/GetNoiseStatus", "Channel/GetEqPosition"]
+        );
+        assert!(v["noise_meter"].is_string(), "{v}");
+        assert!(v["visualizer_style"].is_u64(), "{v}");
+        for tool in ["timer", "stopwatch", "scoreboard"] {
+            assert!(v.get(tool).is_none(), "{v}");
+        }
+    }
 
     fn fixture(name: &str) -> Value {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -541,27 +569,29 @@ mod tests {
     }
 
     #[test]
-    fn only_actions_that_bring_a_tool_on_screen_hold_the_daemon() {
-        assert!(ToolRequest::Timer(Some(TimerAction::Start(60))).shows());
-        assert!(!ToolRequest::Timer(Some(TimerAction::Stop)).shows());
-        assert!(!ToolRequest::Timer(None).shows());
-        assert!(ToolRequest::Stopwatch(Some(StopwatchAction::Stop)).shows());
-        assert!(!ToolRequest::Stopwatch(None).shows());
-        assert!(ToolRequest::Scoreboard {
+    fn only_requests_that_bring_a_tool_on_screen_hold_the_daemon() {
+        // Any request for the timer, stopwatch or scoreboard reads it, and
+        // reading brings it up; `timer stop` reads the time left first.
+        let scoreboard = |reset| ToolRequest::Scoreboard {
             red: None,
             blue: None,
-            reset: true
+            reset,
+        };
+        for req in [
+            ToolRequest::Timer(Some(TimerAction::Start(60))),
+            ToolRequest::Timer(Some(TimerAction::Stop)),
+            ToolRequest::Timer(None),
+            ToolRequest::Stopwatch(Some(StopwatchAction::Stop)),
+            ToolRequest::Stopwatch(None),
+            scoreboard(true),
+            scoreboard(false),
+            ToolRequest::NoiseMeter(Some(true)),
+            ToolRequest::Visualizer(None),
+        ] {
+            assert!(req.shows(), "{}", req.screen());
         }
-        .shows());
-        assert!(!ToolRequest::Scoreboard {
-            red: None,
-            blue: None,
-            reset: false
-        }
-        .shows());
-        assert!(ToolRequest::NoiseMeter(Some(true)).shows());
         assert!(!ToolRequest::NoiseMeter(Some(false)).shows());
-        assert!(ToolRequest::Visualizer(None).shows());
+        assert!(!ToolRequest::NoiseMeter(None).shows());
     }
 
     #[test]

@@ -41,11 +41,24 @@ public IP address.
 | `Channel/GetOnOffScreen` | `OnOff`: 1 when the display is on |
 | `Channel/GetEqPosition` | `EqPosition`: the visualizer style |
 | `Channel/GetConfig` | `RotationFlag`, `ClockTime`, `GalleryTime`, `SingleGalleyTime` (sic), `ChannelIndex`, `StartUpClockId`, `GalleryShowTimeFlag` |
-| `Tools/GetTimer` | `Minute`, `Second`, `Status` (1 counting down) |
-| `Tools/GetStopWatch` | `Status`: 1 running, 0 stopped, 2 reset |
-| `Tools/GetScoreBoard` | `RedScore`, `BlueScore` |
+| `Tools/GetTimer` | `Minute`, `Second`, `Status` (1 counting down). **Brings the timer up on the screen** (below) |
+| `Tools/GetStopWatch` | `Status`: 1 running, 0 stopped, 2 reset. May bring the stopwatch up (below) |
+| `Tools/GetScoreBoard` | `RedScore`, `BlueScore`. **Brings the scoreboard up on the screen** (below) |
 | `Tools/GetNoiseStatus` | `NoiseStatus`: 1 on; 2 was read with the meter off |
 | `Device/GetTimeDialFontList` | An empty list on this firmware |
+
+**Reading a tool can put it on the screen.** On 2026-12-08 `pixoo status`
+read `Tools/GetTimer`, `Tools/GetStopWatch`, `Tools/GetScoreBoard`,
+`Tools/GetNoiseStatus` and `Channel/GetEqPosition`, in that order, while a
+scene sent with `Draw/SendHttpGif` was showing. The owner, watching the
+panel, saw the scene, then the timer's bomb, then the scoreboard at 000 and
+000, which stayed. So `Tools/GetTimer` and `Tools/GetScoreBoard` switch the
+screen to their tool. `Tools/GetNoiseStatus` and `Channel/GetEqPosition`
+did not move it off the scoreboard. `Tools/GetStopWatch` came between the
+two that switched, so whether it switches was not seen; `pixoo` treats it
+as if it does. `Channel/GetIndex`, read first, answered 0 (clock) while
+the sent scene showed. `status` reads none of the three; each tool's own
+command reads it and holds the daemon, since the tool is then on screen.
 
 ### Replies that say nothing
 
