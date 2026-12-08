@@ -44,7 +44,11 @@ or http to this machine), for an account served elsewhere or a test stub.
 The app sends no request signature, timestamp, nonce or version header:
 
 - the only headers are `Connection: close` and OkHttp's `User-Agent`;
-- it pins no certificate (`OkHttpUtils`).
+- its trust manager accepts any certificate (`OkHttpUtils.initNormalSSL`);
+  this CLI checks certificates as usual.
+
+[divoom-app.md](divoom-app.md) covers the app's other commands: clock
+faces, settings, playlists and how it reaches the panel.
 
 ## Sign-in
 

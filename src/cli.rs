@@ -176,13 +176,29 @@ pub enum Command {
     /// The background process that runs feeds, notifications and the webhook.
     #[command(subcommand)]
     Daemon(DaemonCmd),
-    /// Send a raw device command, e.g. `pixoo api Channel/GetIndex`.
+    /// Send a raw command to the panel, e.g. `pixoo api Channel/GetIndex`, or
+    /// with --cloud to Divoom's cloud as the signed-in account. To the panel
+    /// it sends exactly what is given, without asking.
     Api {
-        /// The panel's command name.
+        /// The command name, e.g. Channel/GetIndex.
         command: String,
         /// Extra JSON fields for the command.
         #[arg(long)]
         data: Option<String>,
+        /// Send it to Divoom's cloud with the session from `auth login`, as
+        /// the app does: it acts on the account and its panels.
+        /// docs/divoom-app.md and docs/divoom-app-commands.md list the
+        /// commands. One that docs/divoom-app-commands.md does not mark as
+        /// a read, or whose name does not read like one, asks first unless
+        /// --force.
+        #[arg(long)]
+        cloud: bool,
+        /// With --cloud: send a command that may change something without asking.
+        #[arg(long, requires = "cloud")]
+        force: bool,
+        /// With --cloud: print the request, its token masked, and send nothing.
+        #[arg(long, requires = "cloud")]
+        dry_run: bool,
     },
     /// Non-secret settings.
     #[command(subcommand)]
@@ -1287,12 +1303,46 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Feed(cmd) => feed_cmd(cli, cmd),
         Command::Music(cmd) => music_cmd(cli, cmd),
         Command::Daemon(cmd) => daemon_cmd(cli, cmd),
-        Command::Api { command, data } => {
+        Command::Api {
+            command,
+            data,
+            cloud,
+            force,
+            dry_run,
+        } => {
             let body: Value = match data {
                 Some(d) => serde_json::from_str(d)
                     .map_err(|e| CliError::Usage(format!("--data is not JSON: {e}")))?,
                 None => json!({}),
             };
+            if *cloud {
+                crate::gallery::check_command(command)?;
+                if !body.is_object() {
+                    return Err(CliError::Usage("--data is a JSON object".into()));
+                }
+                // Asked before the keychain is read, so a refusal raises no dialog.
+                if !*dry_run && !crate::gallery::reads_only(command) {
+                    pk_cli_core::confirm::gate(
+                        &cli.common,
+                        *force,
+                        &format!(
+                            "Send {command} to Divoom as the signed-in account? It may change the account or the panel."
+                        ),
+                    )?;
+                }
+                let session = divoom_session()?.ok_or_else(|| {
+                    CliError::Auth(
+                        "not signed in to Divoom; run `pixoo auth login --account <account>`"
+                            .into(),
+                    )
+                })?;
+                if *dry_run {
+                    output::json(&crate::gallery::masked_request(&session, command, &body)?);
+                    return Ok(());
+                }
+                output::json(&crate::gallery::call(&session, command, &body)?);
+                return Ok(());
+            }
             if !command.contains('/') {
                 return Err(CliError::Usage(format!(
                     "`{command}` is not a device command (they look like Channel/GetIndex)"

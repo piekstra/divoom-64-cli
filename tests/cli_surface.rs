@@ -219,6 +219,56 @@ fn a_command_needing_the_panel_says_how_to_configure_one() {
 }
 
 #[test]
+fn a_cloud_command_is_checked_then_needs_a_divoom_sign_in() {
+    for args in [
+        vec!["api", "--cloud", "not a command"],
+        vec!["api", "--cloud", "../UserLogin"],
+        vec!["api", "--cloud", "//x"],
+        vec!["api", "--cloud", "UserLogin"],
+        vec!["api", "--cloud", "Sys/GetConf", "--data", "[1]"],
+        vec!["api", "--cloud", "Sys/GetConf", "--data", "{nope"],
+    ] {
+        let out = pixoo().args(&args).arg("--json").assert().code(2);
+        assert_eq!(json_of(&out)["error"]["code"], "usage", "{args:?}");
+    }
+    // --force and --dry-run belong to --cloud (clap's error, not JSON).
+    pixoo()
+        .args(["api", "--force", "Channel/GetIndex"])
+        .assert()
+        .code(2);
+    // A write asks first, before any keychain read: refused without a terminal.
+    for cmd in ["Channel/SetClockConfig", "SetUserInfo", "Draw/SetInfo"] {
+        let out = pixoo()
+            .args(["api", "--cloud", cmd, "--json"])
+            .assert()
+            .code(6);
+        assert_eq!(
+            json_of(&out)["error"]["code"],
+            "confirmation_required",
+            "{cmd}"
+        );
+    }
+    // A read, signed out: 3. Linux CI has no keychain service, where the
+    // read fails outright (1).
+    let out = pixoo()
+        .args(["api", "--cloud", "Sys/GetConf", "--json"])
+        .assert()
+        .failure();
+    let code = out.get_output().status.code();
+    if cfg!(target_os = "linux") {
+        assert!(code == Some(3) || code == Some(1), "{code:?}");
+    } else {
+        assert_eq!(code, Some(3));
+    }
+    if code == Some(3) {
+        assert!(json_of(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("auth login"));
+    }
+}
+
+#[test]
 fn bad_arguments_fail_before_any_device_contact() {
     // A configured but unreachable panel: these must fail on validation, fast.
     let dir = config_dir();

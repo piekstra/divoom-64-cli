@@ -12,8 +12,14 @@ publishes no complete reference; treat anything not listed here as unknown.
 | Older | `POST http://<ip>:80/post` | `"error_code": 0` |
 
 Port 80 is closed on current firmware. `pixoo` probes the current endpoint,
-then the older one, with `Channel/GetIndex`. The body is a JSON object with
-`Command`; the reply echoes `Command` and carries `DeviceId`, `PacketFlag`,
+then the older one, with `Channel/GetIndex`. The port may follow the model
+rather than the firmware: Divoom's own LAN MCP server
+(`DivoomDevelop/mcp-divoom-lan`) uses `:80/post` for its Pixoo 64
+hardware 90 and 92, and `:9000/divoom_api` for 96. The Divoom app talks
+HTTP to the panel only for the 5G Pixoo 64, which Divoom's cloud lists as
+`DeviceType` 96 to 199 ([divoom-app.md](divoom-app.md)).
+
+The body is a JSON object with `Command`; the reply echoes `Command` and carries `DeviceId`, `PacketFlag`,
 `DeviceType`, `ReturnCode`, `ReturnMessage` and `WifiSingal` (sic).
 
 ## macOS Local Network privacy
@@ -72,6 +78,12 @@ Divoom's cloud. `pixoo` says so in the error.
 These answer code 0 with no fields beyond the envelope: `Channel/GetAllConf`,
 `Device/GetDeviceTime`, `Device/GetWeatherInfo`, `Draw/GetHttpGifId`,
 `Channel/GetNightView`, `Channel/GetOnOff`, `Sys/GetConf`.
+
+Divoom's cloud answers `Sys/GetConf`, `Channel/GetNightView`,
+`Channel/GetOnOff` and `Alarm/Get` with their fields, as the signed-in
+account with the panel's `DeviceId` (tried 2026-12-08):
+`pixoo api --cloud Sys/GetConf --data '{"DeviceId": …}'`.
+[divoom-app.md](divoom-app.md) has the settings the cloud keeps.
 
 ## Pictures and animations
 
