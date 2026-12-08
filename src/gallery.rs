@@ -485,6 +485,65 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
     upload_outcome(&v)
 }
 
+/// Any cloud command, as the app sends it: `POST {API}/<command>` with
+/// `Command`, the session's `Token` and `UserId`, then `fields` on top.
+/// Answers the reply when `ReturnCode` is 0.
+pub fn call(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
+    let body = envelope(session, command, fields)?;
+    let api = host("PIXOO_DIVOOM_API", API)?;
+    let what = format!("Divoom's {command}");
+    let r = client()?
+        .post(format!("{api}/{command}"))
+        .json(&body)
+        .send()
+        .map_err(|e| sending(&what, e))?;
+    call_outcome(&what, reply(&what, r)?)
+}
+
+fn envelope(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
+    let mut body = json!({
+        "Command": command,
+        "Token": session.token,
+        "UserId": session.user_id,
+    });
+    match fields {
+        Value::Null => {}
+        Value::Object(extra) => {
+            for (k, v) in extra {
+                if matches!(k.as_str(), "Command" | "Token" | "UserId") {
+                    return Err(CliError::Usage(format!(
+                        "{k} comes from the command and the session, not --data"
+                    )));
+                }
+                body[k] = v.clone();
+            }
+        }
+        _ => return Err(CliError::Usage("--data is a JSON object".into())),
+    }
+    Ok(body)
+}
+
+fn call_outcome(what: &str, v: Value) -> Result<Value, CliError> {
+    match return_code(&v) {
+        Some(0) => Ok(v),
+        Some(11) => Err(CliError::Auth(
+            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
+        )),
+        Some(10) => Err(CliError::NotFound(format!(
+            "{what}: Divoom does not know the command (ReturnCode 10)"
+        ))),
+        code => Err(CliError::Upstream(format!(
+            "{what} answered ReturnCode {}{}",
+            code.map_or("missing".into(), |c| c.to_string()),
+            v["ReturnMessage"]
+                .as_str()
+                .filter(|m| !m.is_empty())
+                .map(|m| format!(": {m}"))
+                .unwrap_or_default()
+        ))),
+    }
+}
+
 /// Remove a drawing this account published: `POST {API}/DeleteGalleryV2`.
 pub fn delete(session: &Session, gallery_id: i64) -> Result<(), CliError> {
     let body = json!({
@@ -871,6 +930,48 @@ mod tests {
             delete_outcome(&json!({"ReturnCode": 1})),
             Err(CliError::Upstream(_))
         ));
+    }
+
+    #[test]
+    fn a_cloud_call_carries_the_session_under_its_fields() {
+        let s = Session {
+            email: "someone@example.com".into(),
+            user_id: 100000001,
+            token: 100000002,
+        };
+        let body = envelope(&s, "Channel/MyClockGetList", &json!({"StartNum": 1})).unwrap();
+        assert_eq!(
+            body,
+            json!({"Command": "Channel/MyClockGetList", "Token": 100000002,
+                   "UserId": 100000001, "StartNum": 1})
+        );
+        assert_eq!(
+            envelope(&s, "X/Y", &Value::Null).unwrap()["UserId"],
+            100000001
+        );
+        for bad in [json!({"Token": 1}), json!({"Command": "Z/Z"}), json!([1])] {
+            assert!(matches!(envelope(&s, "X/Y", &bad), Err(CliError::Usage(_))));
+        }
+    }
+
+    #[test]
+    fn cloud_answers_are_read_by_return_code() {
+        let ok = call_outcome("t", json!({"ReturnCode": 0, "ClockId": 5})).unwrap();
+        assert_eq!(ok["ClockId"], 5);
+        assert!(matches!(
+            call_outcome("t", json!({"ReturnCode": 11})),
+            Err(CliError::Auth(_))
+        ));
+        assert!(matches!(
+            call_outcome("t", json!({"ReturnCode": 10})),
+            Err(CliError::NotFound(_))
+        ));
+        let Err(e) = call_outcome("t", json!({"ReturnCode": 13, "ReturnMessage": "bad json"}))
+        else {
+            panic!("ReturnCode 13 is an error")
+        };
+        assert!(e.message().contains("13: bad json"), "{}", e.message());
+        assert!(call_outcome("t", json!({})).is_err());
     }
 
     #[test]

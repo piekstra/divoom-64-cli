@@ -176,13 +176,19 @@ pub enum Command {
     /// The background process that runs feeds, notifications and the webhook.
     #[command(subcommand)]
     Daemon(DaemonCmd),
-    /// Send a raw device command, e.g. `pixoo api Channel/GetIndex`.
+    /// Send a raw command to the panel, e.g. `pixoo api Channel/GetIndex`, or
+    /// with --cloud to Divoom's cloud as the signed-in account. Sends exactly
+    /// what is given: a write is not asked about first.
     Api {
-        /// The panel's command name.
+        /// The command name, e.g. Channel/GetIndex.
         command: String,
         /// Extra JSON fields for the command.
         #[arg(long)]
         data: Option<String>,
+        /// Send it to Divoom's cloud with the session from `auth login`, as
+        /// the app does; docs/divoom-cloud.md lists the commands.
+        #[arg(long)]
+        cloud: bool,
     },
     /// Non-secret settings.
     #[command(subcommand)]
@@ -1287,12 +1293,38 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Feed(cmd) => feed_cmd(cli, cmd),
         Command::Music(cmd) => music_cmd(cli, cmd),
         Command::Daemon(cmd) => daemon_cmd(cli, cmd),
-        Command::Api { command, data } => {
+        Command::Api {
+            command,
+            data,
+            cloud,
+        } => {
             let body: Value = match data {
                 Some(d) => serde_json::from_str(d)
                     .map_err(|e| CliError::Usage(format!("--data is not JSON: {e}")))?,
                 None => json!({}),
             };
+            if *cloud {
+                if command.is_empty()
+                    || !command
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '/')
+                {
+                    return Err(CliError::Usage(format!(
+                        "`{command}` is not a cloud command (they look like Channel/MyClockGetList or UserLogin)"
+                    )));
+                }
+                if !body.is_object() {
+                    return Err(CliError::Usage("--data is a JSON object".into()));
+                }
+                let session = divoom_session()?.ok_or_else(|| {
+                    CliError::Auth(
+                        "not signed in to Divoom; run `pixoo auth login --account <account>`"
+                            .into(),
+                    )
+                })?;
+                output::json(&crate::gallery::call(&session, command, &body)?);
+                return Ok(());
+            }
             if !command.contains('/') {
                 return Err(CliError::Usage(format!(
                     "`{command}` is not a device command (they look like Channel/GetIndex)"

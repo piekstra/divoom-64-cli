@@ -45,8 +45,12 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `src/mcp.rs`: the six MCP tools. `src/guide.rs`: the scene cheat sheet,
   shared by `scene guide` and the MCP server instructions.
 - `docs/device-api.md`: the panel's API and every trap found so far.
-- `src/gallery.rs`: Divoom's cloud sign-in and gallery upload, and the
-  app's 64×64 animation format; `docs/divoom-cloud.md` records both.
+- `src/gallery.rs`: Divoom's cloud sign-in, gallery upload and any cloud
+  command (`pixoo api --cloud`), and the app's 64×64 animation format;
+  `docs/divoom-cloud.md` records sign-in and publishing.
+- `docs/divoom-app.md`: how the Divoom app reaches the cloud and the panel,
+  clock faces and the settings the cloud keeps; `docs/divoom-app-commands.md`
+  lists every command the app knows.
 
 ## Conventions
 
@@ -74,7 +78,8 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   the finding and asked.
 - `music` talks to Spotify/Music through AppleScript, which raises a macOS
   permission prompt the first time. Do not run it in a loop.
-- `reboot` and `api` need care: `reboot` confirms; `api` sends anything.
+- `reboot` and `api` need care: `reboot` confirms; `api` sends anything,
+  to the panel or, with `--cloud`, to the signed-in Divoom account.
 - `publish` posts to Divoom's public gallery under the owner's name, and
   the gallery refuses the same pixels twice, so a post cannot be redone.
   Publish only when the owner asks for that drawing; check it with
