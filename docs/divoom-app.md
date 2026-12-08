@@ -9,9 +9,9 @@ sign-in and publishing, and [device-api.md](device-api.md) covers the
 panel's own LAN API, which is what the CLI mostly uses.
 
 `pixoo api --cloud <Command> --data '<json>'` sends any of these commands
-as the signed-in account (`pixoo auth login` first). A command that is not
-a read by its name (a `Get` in it, or `Search…`, `…Info`) asks first
-unless `--force`; `--dry-run` prints the request with the token masked.
+as the signed-in account (`pixoo auth login` first). A command that
+[divoom-app-commands.md](divoom-app-commands.md) does not mark as a read,
+or whose name does not read like one, asks first unless `--force`; `--dry-run` prints the request with the token masked.
 The sign-in and registration commands are refused.
 
 ## Three ways to reach a panel

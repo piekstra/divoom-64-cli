@@ -523,14 +523,36 @@ pub fn check_command(command: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Whether a command only reads, by the app's naming: a `Get` in its name
-/// (`Sys/GetConf`, `Channel/MyClockGetList`), or a name starting `Search`
-/// or ending `Info`. Anything else may change the account or the panel.
+/// docs/divoom-app-commands.md: every command the app knows, with whether
+/// the app uses it to read or to write.
+const CATALOGUE: &str = include_str!("../docs/divoom-app-commands.md");
+
+/// Verbs that change something, at the start of a command's name.
+const WRITE_VERBS: &[&str] = &[
+    "Set", "Add", "Del", "Remove", "Send", "Bind", "New", "Upload", "Report", "Clean", "Cover",
+    "Reset", "Start", "Stop", "Exit", "Enter", "Rename", "Insert", "Post", "Change", "Buy", "Join",
+    "Quit", "Hide", "Like", "Follow", "Notify", "Play", "Listen",
+];
+
+/// The commands the catalogue marks as reads.
+fn catalogue_reads() -> impl Iterator<Item = &'static str> {
+    CATALOGUE.lines().filter_map(|l| {
+        let cells: Vec<&str> = l.strip_prefix("| `")?.split('|').map(str::trim).collect();
+        (cells.get(3) == Some(&"read")).then(|| cells[0].trim_end_matches('`'))
+    })
+}
+
+/// Whether a command only reads, failing closed: the catalogue must mark
+/// it a read, and its name must read like one (`Get`, `Search`, `Info` or
+/// `List` in it, no write verb first). Anything else may change the
+/// account or the panel.
 pub fn reads_only(command: &str) -> bool {
     let name = command.rsplit('/').next().unwrap_or(command);
-    let name = name.trim_end_matches(|c: char| c.is_ascii_digit());
-    let name = name.strip_suffix('V').unwrap_or(name);
-    name.contains("Get") || name.starts_with("Search") || name.ends_with("Info")
+    let looks_read = ["Get", "Search", "Info", "List"]
+        .iter()
+        .any(|w| name.contains(w))
+        && !WRITE_VERBS.iter().any(|v| name.starts_with(v));
+    looks_read && catalogue_reads().any(|c| c == command)
 }
 
 /// The request `call` would send, with the token masked.
@@ -1052,6 +1074,14 @@ mod tests {
             assert!(reads_only(read), "{read}");
         }
         for write in [
+            "SetUserInfo",
+            "Draw/SetInfo",
+            "Channel/SetRGBInfo",
+            "Channel/DeviceGetMyClock",
+            "User/BindPhoneGetCode",
+            "PhoneGetRegisterCode",
+            "EveryDayMission",
+            "Channel/GetDialType",
             "Channel/SetClockConfig",
             "DeleteGalleryV2",
             "Cloud/SetGalleryPrivate",
@@ -1062,6 +1092,14 @@ mod tests {
         ] {
             assert!(!reads_only(write), "{write}");
         }
+    }
+
+    #[test]
+    fn the_catalogue_is_read_for_its_reads() {
+        let reads: Vec<&str> = catalogue_reads().collect();
+        assert!(reads.len() > 150, "{} reads", reads.len());
+        assert!(reads.contains(&"Sys/GetConf"));
+        assert!(!reads.contains(&"Channel/SetClockConfig"));
     }
 
     #[test]

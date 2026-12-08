@@ -78,8 +78,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   the finding and asked.
 - `music` talks to Spotify/Music through AppleScript, which raises a macOS
   permission prompt the first time. Do not run it in a loop.
-- `reboot` and `api` need care: `reboot` confirms; `api` sends anything,
-  to the panel or, with `--cloud`, to the signed-in Divoom account.
+- `reboot` and `api` need care: `reboot` confirms; `api` sends anything to
+  the panel without asking. With `--cloud` it acts as the signed-in Divoom
+  account: it asks first for anything that is not a read, and `--dry-run`
+  shows the request. Do not pass `--force` unless the owner asked.
 - `publish` posts to Divoom's public gallery under the owner's name, and
   the gallery refuses the same pixels twice, so a post cannot be redone.
   Publish only when the owner asks for that drawing; check it with

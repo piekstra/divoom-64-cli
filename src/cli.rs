@@ -188,8 +188,9 @@ pub enum Command {
         /// Send it to Divoom's cloud with the session from `auth login`, as
         /// the app does: it acts on the account and its panels.
         /// docs/divoom-app.md and docs/divoom-app-commands.md list the
-        /// commands. One that is not a read (no `Get` in its name, not
-        /// `Search…` or `…Info`) asks first unless --force.
+        /// commands. One that docs/divoom-app-commands.md does not mark as
+        /// a read, or whose name does not read like one, asks first unless
+        /// --force.
         #[arg(long)]
         cloud: bool,
         /// With --cloud: send a command that may change something without asking.
@@ -1319,6 +1320,16 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 if !body.is_object() {
                     return Err(CliError::Usage("--data is a JSON object".into()));
                 }
+                // Asked before the keychain is read, so a refusal raises no dialog.
+                if !*dry_run && !crate::gallery::reads_only(command) {
+                    pk_cli_core::confirm::gate(
+                        &cli.common,
+                        *force,
+                        &format!(
+                            "Send {command} to Divoom as the signed-in account? It may change the account or the panel."
+                        ),
+                    )?;
+                }
                 let session = divoom_session()?.ok_or_else(|| {
                     CliError::Auth(
                         "not signed in to Divoom; run `pixoo auth login --account <account>`"
@@ -1328,16 +1339,6 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 if *dry_run {
                     output::json(&crate::gallery::masked_request(&session, command, &body)?);
                     return Ok(());
-                }
-                if !crate::gallery::reads_only(command) {
-                    pk_cli_core::confirm::gate(
-                        &cli.common,
-                        *force,
-                        &format!(
-                            "Send {command} to Divoom as {}? It may change the account or the panel.",
-                            session.email
-                        ),
-                    )?;
                 }
                 output::json(&crate::gallery::call(&session, command, &body)?);
                 return Ok(());

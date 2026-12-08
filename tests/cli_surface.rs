@@ -236,13 +236,30 @@ fn a_cloud_command_is_checked_then_needs_a_divoom_sign_in() {
         .args(["api", "--force", "Channel/GetIndex"])
         .assert()
         .code(2);
-    // Signed out: 3. Linux CI has no keychain service, where the read fails (1).
+    // A write asks first, before any keychain read: refused without a terminal.
+    for cmd in ["Channel/SetClockConfig", "SetUserInfo", "Draw/SetInfo"] {
+        let out = pixoo()
+            .args(["api", "--cloud", cmd, "--json"])
+            .assert()
+            .code(6);
+        assert_eq!(
+            json_of(&out)["error"]["code"],
+            "confirmation_required",
+            "{cmd}"
+        );
+    }
+    // A read, signed out: 3. Linux CI has no keychain service, where the
+    // read fails outright (1).
     let out = pixoo()
         .args(["api", "--cloud", "Sys/GetConf", "--json"])
         .assert()
         .failure();
     let code = out.get_output().status.code();
-    assert!(code == Some(3) || code == Some(1), "{code:?}");
+    if cfg!(target_os = "linux") {
+        assert!(code == Some(3) || code == Some(1), "{code:?}");
+    } else {
+        assert_eq!(code, Some(3));
+    }
     if code == Some(3) {
         assert!(json_of(&out)["error"]["message"]
             .as_str()
