@@ -223,20 +223,32 @@ fn a_cloud_command_is_checked_then_needs_a_divoom_sign_in() {
     for args in [
         vec!["api", "--cloud", "not a command"],
         vec!["api", "--cloud", "../UserLogin"],
+        vec!["api", "--cloud", "//x"],
+        vec!["api", "--cloud", "UserLogin"],
         vec!["api", "--cloud", "Sys/GetConf", "--data", "[1]"],
         vec!["api", "--cloud", "Sys/GetConf", "--data", "{nope"],
     ] {
         let out = pixoo().args(&args).arg("--json").assert().code(2);
         assert_eq!(json_of(&out)["error"]["code"], "usage", "{args:?}");
     }
+    // --force and --dry-run belong to --cloud (clap's error, not JSON).
+    pixoo()
+        .args(["api", "--force", "Channel/GetIndex"])
+        .assert()
+        .code(2);
+    // Signed out: 3. Linux CI has no keychain service, where the read fails (1).
     let out = pixoo()
         .args(["api", "--cloud", "Sys/GetConf", "--json"])
         .assert()
-        .code(3);
-    assert!(json_of(&out)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("auth login"));
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
+    if code == Some(3) {
+        assert!(json_of(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("auth login"));
+    }
 }
 
 #[test]

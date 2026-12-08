@@ -22,7 +22,8 @@ First release.
 - `export`: a 64×64 global-palette GIF89a to import in the Divoom app.
 - `api --cloud COMMAND`: send any Divoom cloud command as the signed-in
   account, such as the panel's settings (`Sys/GetConf`) or clock faces
-  (`Channel/MyClockGetList`). `docs/divoom-app.md` and
+  (`Channel/MyClockGetList`). One that may change something asks first
+  unless `--force`; `--dry-run` shows the request. `docs/divoom-app.md` and
   `docs/divoom-app-commands.md` record what the Divoom app sends.
 - `publish`: post to the Divoom app's gallery as your account, in the
   app's own 64×64 format, after `auth login`. Asks first; `--dry-run`

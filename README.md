@@ -332,7 +332,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `feed list\|add\|remove\|test` | Live data feeds |
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
-| `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account (`docs/divoom-app.md`) |
+| `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
 | `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, and the GIPHY key |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 

@@ -377,9 +377,7 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
             state: "in_review",
             gallery_id,
         }),
-        Some(11) => Err(CliError::Auth(
-            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
-        )),
+        Some(11) => Err(CliError::Auth(EXPIRED.into())),
         Some(16) => Err(CliError::Upstream(
             "the gallery already has a drawing with exactly these pixels, perhaps an earlier \
              attempt whose outcome was unknown; look in your gallery in the Divoom app"
@@ -485,10 +483,68 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
     upload_outcome(&v)
 }
 
+const EXPIRED: &str =
+    "the Divoom session has expired; sign in again with `pixoo auth login --account <account>`";
+
+/// The commands that sign in or register: `pixoo auth login` signs in, and
+/// these must not carry the stored session.
+const SIGN_IN: &[&str] = &[
+    "UserLogin",
+    "ThirdLogin",
+    "TwitterLogin",
+    "QQLogin",
+    "UserRegister",
+    "PhoneRegister",
+    "PhoneGetRegisterCode",
+    "FindPassword",
+    "SendIdentifyCode",
+    "CheckIdentifyCode",
+    "User/NewGuest",
+];
+
+/// A cloud command name as the app writes them: `Module/Name` or `Name`,
+/// each part letters and digits. Sign-in and registration are refused.
+pub fn check_command(command: &str) -> Result<(), CliError> {
+    let parts: Vec<&str> = command.split('/').collect();
+    if parts.len() > 2
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric()))
+    {
+        return Err(CliError::Usage(format!(
+            "`{command}` is not a cloud command (they look like Channel/MyClockGetList or GetMyUploadListV3)"
+        )));
+    }
+    if SIGN_IN.contains(&command) {
+        return Err(CliError::Usage(format!(
+            "{command} signs in or registers; sign in with `pixoo auth login --account <account>`"
+        )));
+    }
+    Ok(())
+}
+
+/// Whether a command only reads, by the app's naming: a `Get` in its name
+/// (`Sys/GetConf`, `Channel/MyClockGetList`), or a name starting `Search`
+/// or ending `Info`. Anything else may change the account or the panel.
+pub fn reads_only(command: &str) -> bool {
+    let name = command.rsplit('/').next().unwrap_or(command);
+    let name = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let name = name.strip_suffix('V').unwrap_or(name);
+    name.contains("Get") || name.starts_with("Search") || name.ends_with("Info")
+}
+
+/// The request `call` would send, with the token masked.
+pub fn masked_request(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
+    let mut body = envelope(session, command, fields)?;
+    body["Token"] = json!("<session token>");
+    Ok(body)
+}
+
 /// Any cloud command, as the app sends it: `POST {API}/<command>` with
 /// `Command`, the session's `Token` and `UserId`, then `fields` on top.
 /// Answers the reply when `ReturnCode` is 0.
 pub fn call(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
+    check_command(command)?;
     let body = envelope(session, command, fields)?;
     let api = host("PIXOO_DIVOOM_API", API)?;
     let what = format!("Divoom's {command}");
@@ -526,9 +582,7 @@ fn envelope(session: &Session, command: &str, fields: &Value) -> Result<Value, C
 fn call_outcome(what: &str, v: Value) -> Result<Value, CliError> {
     match return_code(&v) {
         Some(0) => Ok(v),
-        Some(11) => Err(CliError::Auth(
-            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
-        )),
+        Some(11) => Err(CliError::Auth(EXPIRED.into())),
         Some(10) => Err(CliError::NotFound(format!(
             "{what}: Divoom does not know the command (ReturnCode 10)"
         ))),
@@ -564,9 +618,7 @@ pub fn delete(session: &Session, gallery_id: i64) -> Result<(), CliError> {
 fn delete_outcome(v: &Value) -> Result<(), CliError> {
     match return_code(v) {
         Some(0) => Ok(()),
-        Some(11) => Err(CliError::Auth(
-            "the Divoom session has expired; sign in again with `pixoo auth login`".into(),
-        )),
+        Some(11) => Err(CliError::Auth(EXPIRED.into())),
         code => Err(CliError::Upstream(format!(
             "the gallery did not remove it (ReturnCode {})",
             code.map_or("missing".into(), |c| c.to_string())
@@ -952,6 +1004,77 @@ mod tests {
         for bad in [json!({"Token": 1}), json!({"Command": "Z/Z"}), json!([1])] {
             assert!(matches!(envelope(&s, "X/Y", &bad), Err(CliError::Usage(_))));
         }
+    }
+
+    #[test]
+    fn cloud_command_names_are_checked() {
+        for ok in ["Sys/GetConf", "GetMyUploadListV3", "Channel/MyClockGetList"] {
+            assert!(check_command(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "",
+            "/",
+            "//x",
+            "A//B",
+            "A/",
+            "/A",
+            "A/B/C",
+            "../X",
+            "a b",
+            "Sys/Get Conf",
+        ] {
+            assert!(
+                matches!(check_command(bad), Err(CliError::Usage(_))),
+                "{bad:?}"
+            );
+        }
+        for sign_in in ["UserLogin", "User/NewGuest", "PhoneGetRegisterCode"] {
+            let Err(e) = check_command(sign_in) else {
+                panic!("{sign_in} is refused")
+            };
+            assert!(e.message().contains("auth login"), "{}", e.message());
+        }
+    }
+
+    #[test]
+    fn reads_are_told_from_writes_by_name() {
+        for read in [
+            "Sys/GetConf",
+            "Alarm/Get",
+            "Channel/MyClockGetList",
+            "Channel/StoreClockGetClassify",
+            "Device/GetListV2",
+            "GetMyUploadListV3",
+            "SearchGalleryV3",
+            "Cloud/GalleryInfo",
+            "GetSomeoneInfoV2",
+        ] {
+            assert!(reads_only(read), "{read}");
+        }
+        for write in [
+            "Channel/SetClockConfig",
+            "DeleteGalleryV2",
+            "Cloud/SetGalleryPrivate",
+            "Draw/SendRemote",
+            "Playlist/NewList",
+            "GalleryLikeV2",
+            "Channel/MyClockAdd",
+        ] {
+            assert!(!reads_only(write), "{write}");
+        }
+    }
+
+    #[test]
+    fn a_dry_run_masks_the_token() {
+        let s = Session {
+            email: "someone@example.com".into(),
+            user_id: 100000001,
+            token: 100000002,
+        };
+        let v = masked_request(&s, "Channel/SetClockConfig", &json!({"ClockId": 284})).unwrap();
+        assert_eq!(v["Token"], "<session token>");
+        assert_eq!(v["ClockId"], 284);
+        assert!(!v.to_string().contains("100000002"));
     }
 
     #[test]

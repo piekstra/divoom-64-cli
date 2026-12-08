@@ -177,8 +177,8 @@ pub enum Command {
     #[command(subcommand)]
     Daemon(DaemonCmd),
     /// Send a raw command to the panel, e.g. `pixoo api Channel/GetIndex`, or
-    /// with --cloud to Divoom's cloud as the signed-in account. Sends exactly
-    /// what is given: a write is not asked about first.
+    /// with --cloud to Divoom's cloud as the signed-in account. To the panel
+    /// it sends exactly what is given, without asking.
     Api {
         /// The command name, e.g. Channel/GetIndex.
         command: String,
@@ -186,9 +186,18 @@ pub enum Command {
         #[arg(long)]
         data: Option<String>,
         /// Send it to Divoom's cloud with the session from `auth login`, as
-        /// the app does; docs/divoom-cloud.md lists the commands.
+        /// the app does: it acts on the account and its panels.
+        /// docs/divoom-app.md and docs/divoom-app-commands.md list the
+        /// commands. One that is not a read (no `Get` in its name, not
+        /// `Search…` or `…Info`) asks first unless --force.
         #[arg(long)]
         cloud: bool,
+        /// With --cloud: send a command that may change something without asking.
+        #[arg(long, requires = "cloud")]
+        force: bool,
+        /// With --cloud: print the request, its token masked, and send nothing.
+        #[arg(long, requires = "cloud")]
+        dry_run: bool,
     },
     /// Non-secret settings.
     #[command(subcommand)]
@@ -1297,6 +1306,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             command,
             data,
             cloud,
+            force,
+            dry_run,
         } => {
             let body: Value = match data {
                 Some(d) => serde_json::from_str(d)
@@ -1304,15 +1315,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 None => json!({}),
             };
             if *cloud {
-                if command.is_empty()
-                    || !command
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '/')
-                {
-                    return Err(CliError::Usage(format!(
-                        "`{command}` is not a cloud command (they look like Channel/MyClockGetList or UserLogin)"
-                    )));
-                }
+                crate::gallery::check_command(command)?;
                 if !body.is_object() {
                     return Err(CliError::Usage("--data is a JSON object".into()));
                 }
@@ -1322,6 +1325,20 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                             .into(),
                     )
                 })?;
+                if *dry_run {
+                    output::json(&crate::gallery::masked_request(&session, command, &body)?);
+                    return Ok(());
+                }
+                if !crate::gallery::reads_only(command) {
+                    pk_cli_core::confirm::gate(
+                        &cli.common,
+                        *force,
+                        &format!(
+                            "Send {command} to Divoom as {}? It may change the account or the panel.",
+                            session.email
+                        ),
+                    )?;
+                }
                 output::json(&crate::gallery::call(&session, command, &body)?);
                 return Ok(());
             }
