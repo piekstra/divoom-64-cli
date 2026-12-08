@@ -12,13 +12,19 @@ use pk_cli_core::{CliError, Reason};
 use serde::Serialize;
 
 use super::font::{self, Font};
-use super::scene::{self, Context, Layer, Scene, Trace};
+use super::scene::{self, Context, Layer, Pass, Scene, Trace};
 use super::SIZE;
 
 pub const SCHEMA: &str = "pixoo-check/v1";
 
-/// The `error.reason` of a send the check refused.
+/// The `error.reason` of a send the check refused (exit 6).
 pub const REFUSED: Reason = Reason::Provider("check_failed");
+
+/// `pixoo check`'s exit status when its report has an error. The report is
+/// the command's one JSON document, so this is a status and not an error
+/// document; it is the family's 1, as `ppr check` exits 1 when it blocks.
+/// 2 stays for arguments or a scene that cannot be read.
+pub const FAILED_EXIT: i32 = 1;
 
 /// A gap this many rows or fewer between a thing's lowest pixels and the
 /// surface under them reads as a near miss: the thing floats.
@@ -184,9 +190,9 @@ impl Report {
 /// checked), and again with its `music_layers`, which the daemon draws
 /// while music plays.
 pub fn traced(s: &Scene, ctx: &Context, tr: &Trace, purpose: Purpose) -> Result<Report, CliError> {
-    let mut findings = run(s, ctx, tr, None)?;
-    if let Some(music) = &tr.music {
-        findings.extend(run(&s.with_music(), ctx, music, Some(s.layers.len()))?);
+    let mut findings = run(s, ctx, &tr.scene, None)?;
+    if let Some((with, pass)) = &tr.music {
+        findings.extend(run(with, ctx, pass, Some(s.layers.len()))?);
     }
     if purpose == Purpose::Publish && !s.device_text.is_empty() {
         let kinds: Vec<&str> = s.device_text.iter().map(kind_name).collect();
@@ -242,7 +248,7 @@ pub fn card(text: &str, f: Font, scale: u32) -> Report {
 fn run(
     s: &Scene,
     ctx: &Context,
-    tr: &Trace,
+    tr: &Pass,
     music_from: Option<usize>,
 ) -> Result<Vec<Finding>, CliError> {
     let names = Names {
@@ -309,7 +315,7 @@ fn is_backdrop(covered: &[bool]) -> bool {
 }
 
 /// Every pixel one colour, and no panel-drawn text either.
-fn nothing_drawn(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
+fn nothing_drawn(s: &Scene, tr: &Pass, out: &mut Vec<Finding>) {
     if !s.device_text.is_empty() {
         return;
     }
@@ -327,7 +333,7 @@ fn nothing_drawn(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
     }
 }
 
-fn identical_frames(s: &Scene, tr: &Trace, out: &mut Vec<Finding>) {
+fn identical_frames(s: &Scene, tr: &Pass, out: &mut Vec<Finding>) {
     let frames = &tr.rendered.frames;
     let n = frames.len();
     if s.frames.is_some_and(|f| f > 1) && frames.iter().all(|f| *f == frames[0]) {
@@ -362,7 +368,7 @@ fn surface(l: &Layer) -> Option<(i32, i32, i32)> {
 
 /// A sprite, picture or disc whose lowest pixels hang a few rows above a
 /// surface they sit over, with nothing in between, in every frame it shows.
-fn floating(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
+fn floating(s: &Scene, tr: &Pass, names: &Names, out: &mut Vec<Finding>) {
     let surfaces: Vec<(usize, (i32, i32, i32))> = s
         .layers
         .iter()
@@ -434,7 +440,7 @@ fn text_fit(
     out: &mut Vec<Finding>,
 ) -> Result<(), CliError> {
     for (i, l) in s.layers.iter().enumerate() {
-        let Some(e) = l.text_extent(ctx)? else {
+        let Some(e) = l.as_text().map(|t| t.extent(ctx)).transpose()?.flatten() else {
             continue;
         };
         if e.left < 0 || e.right > N || e.top < 0 || e.bottom > N {
@@ -472,7 +478,7 @@ fn text_fit(
 }
 
 /// Text that a layer drawn after it paints over.
-fn text_covered(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
+fn text_covered(s: &Scene, tr: &Pass, names: &Names, out: &mut Vec<Finding>) {
     for (i, l) in s.layers.iter().enumerate() {
         if !matches!(l, Layer::Text { .. }) {
             continue;
@@ -558,7 +564,7 @@ fn hex(c: [u8; 3]) -> String {
 
 /// Text without an outline or shadow that is too close in brightness to
 /// what is under it.
-fn text_contrast(s: &Scene, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
+fn text_contrast(s: &Scene, tr: &Pass, names: &Names, out: &mut Vec<Finding>) {
     for (i, l) in s.layers.iter().enumerate() {
         let Layer::Text {
             outline, shadow, ..
@@ -644,7 +650,7 @@ fn grow(mask: &[bool]) -> Vec<bool> {
 /// The panel-drawn clock, date and the like, where the previews draw them:
 /// on the panel, clear of drawn things and of each other, and readable on
 /// what is under them.
-fn panel_text(s: &Scene, ctx: &Context, tr: &Trace, names: &Names, out: &mut Vec<Finding>) {
+fn panel_text(s: &Scene, ctx: &Context, tr: &Pass, names: &Names, out: &mut Vec<Finding>) {
     let prints: Vec<scene::Footprint> = s
         .device_text
         .iter()
@@ -1042,6 +1048,9 @@ mod tests {
         .unwrap();
         let ctx = Context::new(".");
         let tr = scene::trace(&s, &ctx).unwrap();
-        assert_eq!(tr.rendered.frames, scene::render(&s, &ctx).unwrap().frames);
+        assert_eq!(
+            tr.scene.rendered.frames,
+            scene::render(&s, &ctx).unwrap().frames
+        );
     }
 }

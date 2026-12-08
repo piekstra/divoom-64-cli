@@ -1007,10 +1007,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 }
             });
             if !report.passed {
-                // The report is the one JSON document, so the failure is an
-                // exit status, not an error document. 1, as a linter exits on
-                // a finding: 2 stays "the arguments or the scene were bad".
-                std::process::exit(1);
+                std::process::exit(crate::render::check::FAILED_EXIT);
             }
             Ok(())
         }

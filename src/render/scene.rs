@@ -696,58 +696,58 @@ pub struct TextExtent {
     pub given: (Option<u32>, Option<u32>),
 }
 
-impl Layer {
-    /// For a text layer: its words and style as drawn.
-    pub fn text_block(&self, ctx: &Context) -> Result<Option<TextBlock>, CliError> {
-        let Layer::Text {
-            text,
-            at,
-            font: f,
-            scale,
-            color: col,
-            outline,
-            shadow,
-            align,
-            wrap,
-            ..
-        } = self
-        else {
-            return Ok(None);
-        };
-        let mut s = substitute(text, ctx);
-        if wrap.unwrap_or(false) {
+/// A text layer's fields, for code that has matched one.
+pub struct TextLayer<'a> {
+    pub text: &'a String,
+    pub at: &'a Common,
+    pub font: &'a Option<Font>,
+    pub scale: &'a Option<u32>,
+    pub color: &'a Option<String>,
+    pub outline: &'a Option<String>,
+    pub shadow: &'a Option<String>,
+    pub align: &'a Option<Align>,
+    pub scroll: &'a Option<bool>,
+    pub wrap: &'a Option<bool>,
+}
+
+impl TextLayer<'_> {
+    /// Its words and style as drawn.
+    pub fn block(&self, ctx: &Context) -> Result<TextBlock, CliError> {
+        let at = self.at;
+        let f = self.font.unwrap_or_default();
+        let scale = self.scale.unwrap_or(1);
+        let mut s = substitute(self.text, ctx);
+        if self.wrap.unwrap_or(false) {
             let (bw, _) = at.size();
-            s = super::wrap(&s, f.unwrap_or_default(), scale.unwrap_or(1).max(1), bw).join("\n");
+            s = super::wrap(&s, f, scale.max(1), bw).join("\n");
         }
         let style = TextStyle {
-            font: f.unwrap_or_default(),
-            scale: scale.unwrap_or(1),
-            color: color::parse(col.as_deref().unwrap_or("white"))?,
+            font: f,
+            scale,
+            color: color::parse(self.color.as_deref().unwrap_or("white"))?,
             alpha: at.opacity(),
-            outline: outline.as_deref().map(color::parse).transpose()?,
-            shadow: shadow.as_deref().map(color::parse).transpose()?,
-            align: align.unwrap_or_default(),
+            outline: self.outline.as_deref().map(color::parse).transpose()?,
+            shadow: self.shadow.as_deref().map(color::parse).transpose()?,
+            align: self.align.unwrap_or_default(),
             blend: at.blend(),
         };
         let box_w = at
             .w
             .or_else(|| (style.align != Align::Left).then(|| (SIZE as i32 - at.x).max(0) as u32));
-        Ok(Some(TextBlock {
+        Ok(TextBlock {
             text: s,
             style,
             box_w,
-        }))
+        })
     }
 
-    /// For a text layer that does not scroll: where its words land.
-    pub fn text_extent(&self, ctx: &Context) -> Result<Option<TextExtent>, CliError> {
-        let Layer::Text { at, scroll, .. } = self else {
-            return Ok(None);
-        };
-        if scroll.unwrap_or(false) {
+    /// Where its words land, unless it scrolls.
+    pub fn extent(&self, ctx: &Context) -> Result<Option<TextExtent>, CliError> {
+        if self.scroll.unwrap_or(false) {
             return Ok(None);
         }
-        let b = self.text_block(ctx)?.expect("a text layer");
+        let at = self.at;
+        let b = self.block(ctx)?;
         let (tw, th) = font::measure(&b.text, b.style.font, b.style.scale.max(1));
         let lines = font::lines_x(
             &b.text,
@@ -766,6 +766,38 @@ impl Layer {
             size: (tw, th),
             given: (at.w, at.h),
         }))
+    }
+}
+
+impl Layer {
+    /// A text layer's fields; `None` for any other layer.
+    pub fn as_text(&self) -> Option<TextLayer<'_>> {
+        match self {
+            Layer::Text {
+                text,
+                at,
+                font,
+                scale,
+                color,
+                outline,
+                shadow,
+                align,
+                scroll,
+                wrap,
+            } => Some(TextLayer {
+                text,
+                at,
+                font,
+                scale,
+                color,
+                outline,
+                shadow,
+                align,
+                scroll,
+                wrap,
+            }),
+            _ => None,
+        }
     }
 
     fn validate(&self) -> Result<(), CliError> {
@@ -1140,15 +1172,22 @@ pub struct Drawn {
     pub below: Option<RgbImage>,
 }
 
-/// Every layer of every frame drawn on its own, and the frames they make.
-pub struct Trace {
+/// One scene drawn layer by layer, and the frames it makes.
+pub struct Pass {
     /// `layers[frame][layer]`.
     pub layers: Vec<Vec<Drawn>>,
     /// The frames, exactly as `render` makes them.
     pub rendered: Rendered,
-    /// For a scene with `music_layers`: the same for the scene the daemon
-    /// draws while music plays, those layers after the rest.
-    pub music: Option<Box<Trace>>,
+}
+
+/// What the scene check reads: the scene as sent, and the scene the daemon
+/// draws while music plays.
+pub struct Trace {
+    pub scene: Pass,
+    /// For a scene with `music_layers`: that scene (those layers after the
+    /// rest) and its pass, kept together so the check reads the layers the
+    /// pass drew.
+    pub music: Option<(Scene, Pass)>,
 }
 
 /// Render `scene` and draw each layer on its own as well, for the scene
@@ -1167,23 +1206,23 @@ pub fn trace(scene: &Scene, ctx: &Context) -> Result<Trace, CliError> {
     // one load serves both when they loop alike.
     let shared = music.as_ref().filter(|m| loop_of(m) == looped);
     let l = load_layers(shared.unwrap_or(scene), ctx, looped.0, looped.1)?;
-    let mut t = trace_with(scene, ctx, &l)?;
-    t.music = match music {
+    let pass = pass_with(scene, ctx, &l)?;
+    let music = match music {
         None => None,
-        Some(m) if loop_of(&m) == looped => Some(Box::new(trace_with(&m, ctx, &l)?)),
         Some(m) => {
-            let (n, speed) = loop_of(&m);
-            Some(Box::new(trace_with(
-                &m,
-                ctx,
-                &load_layers(&m, ctx, n, speed)?,
-            )?))
+            let p = if loop_of(&m) == looped {
+                pass_with(&m, ctx, &l)?
+            } else {
+                let (n, speed) = loop_of(&m);
+                pass_with(&m, ctx, &load_layers(&m, ctx, n, speed)?)?
+            };
+            Some((m, p))
         }
     };
-    Ok(t)
+    Ok(Trace { scene: pass, music })
 }
 
-fn trace_with(scene: &Scene, ctx: &Context, l: &Loaded) -> Result<Trace, CliError> {
+fn pass_with(scene: &Scene, ctx: &Context, l: &Loaded) -> Result<Pass, CliError> {
     let mut layers: Vec<Vec<Drawn>> = (0..l.n).map(|_| Vec::new()).collect();
     let frames = draw_frames(scene, ctx, l, &mut |t, i, so_far, draw| {
         let below = matches!(scene.layers[i], Layer::Text { .. }).then(|| so_far.to_rgb());
@@ -1200,7 +1239,7 @@ fn trace_with(scene: &Scene, ctx: &Context, l: &Loaded) -> Result<Trace, CliErro
         });
         Ok(())
     })?;
-    Ok(Trace {
+    Ok(Pass {
         layers,
         rendered: Rendered {
             frames,
@@ -1208,7 +1247,6 @@ fn trace_with(scene: &Scene, ctx: &Context, l: &Loaded) -> Result<Trace, CliErro
             live: scene.is_live(),
             device_text: scene.device_text.clone(),
         },
-        music: None,
     })
 }
 
@@ -1230,12 +1268,35 @@ fn draw_layer(
             let img = track.at(t as u64 * speed as u64);
             c.draw_image(img, at.x, at.y, at.opacity(), at.blend());
         }
-        Layer::Text { at, scroll, .. } => {
+        Layer::Text {
+            text,
+            at,
+            font,
+            scale,
+            color,
+            outline,
+            shadow,
+            align,
+            scroll,
+            wrap,
+        } => {
+            let layer = TextLayer {
+                text,
+                at,
+                font,
+                scale,
+                color,
+                outline,
+                shadow,
+                align,
+                scroll,
+                wrap,
+            };
             let TextBlock {
                 text: s,
                 style,
                 box_w,
-            } = layer.text_block(ctx)?.expect("a text layer");
+            } = layer.block(ctx)?;
             if scroll.unwrap_or(false) {
                 let (tw, _) = font::measure(&s, style.font, style.scale);
                 let (bw, _) = at.size();

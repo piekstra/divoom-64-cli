@@ -281,7 +281,7 @@ impl App {
                 let ctx = scene_ctx(base_dir, vars);
                 let tr = scene::trace(s, &ctx)?;
                 let report = check::traced(s, &ctx, &tr, purpose)?;
-                Ok((scene_prepared(tr.rendered), report))
+                Ok((scene_prepared(tr.scene.rendered), report))
             }
             What::Text {
                 text, font, scale, ..
