@@ -746,3 +746,111 @@ fn daemon_status_reports_none_running() {
     );
     assert_eq!(v["running"], false);
 }
+
+/// A pine whose trunk ends four rows above the snow.
+const FLOATING: &str = r##"{"background": "#101830", "layers": [
+    {"type": "rect", "x": 0, "y": 54, "w": 64, "h": 10, "color": "#DCE6F5"},
+    {"type": "sprite", "x": 10, "y": 46, "rows": ["..w..", ".ggg.", "ggggg", "..b.."],
+     "legend": {"g": "#1F5A3A", "w": "#E8F0FF", "b": "#4A2A14"}}]}"##;
+
+fn all_output(out: &assert_cmd::assert::Assert) -> String {
+    let o = out.get_output();
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+#[test]
+fn check_reports_what_a_viewer_would_see() {
+    let v = json_of(
+        &pixoo()
+            .args(["check", "@snowfall", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-check/v1");
+    assert_eq!(v["passed"], true, "{v}");
+
+    // One JSON document, and exit 2.
+    let v = json_of(&pixoo().args(["check", FLOATING, "--json"]).assert().code(2));
+    assert_eq!(v["passed"], false);
+    assert_eq!(v["findings"][0]["check"], "floating");
+    assert_eq!(v["findings"][0]["severity"], "error");
+
+    let v = json_of(
+        &pixoo()
+            .args(["check", "@fireplace", "--publish", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["findings"][0]["check"], "panel_text_left_out", "{v}");
+    assert_eq!(v["findings"][0]["severity"], "warning");
+}
+
+#[test]
+fn a_scene_that_fails_the_check_is_not_sent_unless_overridden() {
+    let out = pixoo()
+        .args(["show", FLOATING, "--dry-run", "--json"])
+        .assert()
+        .code(2);
+    let text = all_output(&out);
+    assert!(
+        text.contains("floats 4 row(s)") && text.contains("--override-check"),
+        "{text}"
+    );
+    let v = json_of(
+        &pixoo()
+            .args(["show", FLOATING, "--dry-run", "--override-check", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["check"]["passed"], false, "{v}");
+
+    pixoo()
+        .args(["publish", FLOATING, "--title", "x", "--dry-run"])
+        .assert()
+        .code(2);
+    let v = json_of(
+        &pixoo()
+            .args([
+                "publish",
+                FLOATING,
+                "--title",
+                "x",
+                "--dry-run",
+                "--override-check",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["check"]["errors"], 1, "{v}");
+
+    pixoo().args(["ambient", "set", FLOATING]).assert().code(2);
+    // A word too wide for the panel at scale 4: refused before any device is looked for.
+    let out = pixoo()
+        .args(["text", "Supercalifragilistic", "--scale", "4"])
+        .assert()
+        .code(2);
+    assert!(all_output(&out).contains("cut off"), "{}", all_output(&out));
+}
+
+#[test]
+fn preview_as_published_leaves_the_panel_text_out_and_says_so() {
+    let dir = config_dir();
+    let png = dir.join("hearth.png");
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["preview", "@fireplace", "--as-published", "--json", "-o"])
+            .arg(&png)
+            .assert()
+            .success(),
+    );
+    assert!(png.exists());
+    assert_eq!(
+        v["check"]["findings"][0]["check"], "panel_text_left_out",
+        "{v}"
+    );
+}

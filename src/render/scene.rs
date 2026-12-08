@@ -833,16 +833,22 @@ fn pattern(
     }
 }
 
-/// Render `scene` into frames. `frames_override` replaces the scene's loop length.
-pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
-    scene.validate()?;
+/// Frames in the loop and milliseconds per frame.
+fn loop_of(scene: &Scene) -> (usize, u32) {
     let n = scene
         .frames
         .map(|f| f as usize)
         .unwrap_or(if scene.animated() { 16 } else { 1 })
         .clamp(1, MAX_FRAMES);
-    let speed = scene.speed_ms.unwrap_or(100);
+    (n, scene.speed_ms.unwrap_or(100))
+}
 
+type Loaded = (
+    HashMap<usize, ImageTrack>,
+    HashMap<usize, effects::Prepared>,
+);
+
+fn load_layers(scene: &Scene, ctx: &Context, n: usize, speed: u32) -> Result<Loaded, CliError> {
     // Load and pixelate every image layer once.
     let mut tracks: HashMap<usize, ImageTrack> = HashMap::new();
     let mut prepared: HashMap<usize, effects::Prepared> = HashMap::new();
@@ -909,23 +915,30 @@ pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
         }
     }
 
-    let bg = |c: &mut Canvas| {
-        if let Some(Background::Gradient { gradient }) = &scene.background {
-            c.vertical_gradient(
-                color::parse(&gradient[0]).unwrap(),
-                color::parse(&gradient[1]).unwrap(),
-            )
-        }
-    };
+    Ok((tracks, prepared))
+}
+
+/// An empty frame in the scene's background.
+fn blank(scene: &Scene) -> Result<Canvas, CliError> {
     let bg_color = match &scene.background {
         Some(Background::Color(s)) => color::parse(s)?,
         _ => [0, 0, 0],
     };
+    let mut c = Canvas::new(SIZE as u32, SIZE as u32, bg_color);
+    if let Some(Background::Gradient { gradient }) = &scene.background {
+        c.vertical_gradient(color::parse(&gradient[0])?, color::parse(&gradient[1])?);
+    }
+    Ok(c)
+}
 
+/// Render `scene` into frames.
+pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
+    scene.validate()?;
+    let (n, speed) = loop_of(scene);
+    let (tracks, prepared) = load_layers(scene, ctx, n, speed)?;
     let mut frames = Vec::with_capacity(n);
     for t in 0..n {
-        let mut c = Canvas::new(SIZE as u32, SIZE as u32, bg_color);
-        bg(&mut c);
+        let mut c = blank(scene)?;
         for (i, layer) in scene.layers.iter().enumerate() {
             draw_layer(&mut c, i, layer, t, n, speed, ctx, &tracks, &prepared)?;
         }
@@ -951,6 +964,78 @@ pub fn render(scene: &Scene, ctx: &Context) -> Result<Rendered, CliError> {
         live: scene.is_live(),
         device_text: scene.device_text.clone(),
     })
+}
+
+/// One layer in one frame, drawn on its own, for the scene check.
+pub struct Drawn {
+    /// Pixels the layer paints solidly, row-major, 64 by 64. A pixel drawn
+    /// see-through or with a blend other than normal is not counted.
+    pub covered: Vec<bool>,
+    /// The layer's own colours where it paints (black elsewhere).
+    pub colors: RgbImage,
+    /// For a text layer: the scene as drawn under it.
+    pub below: Option<RgbImage>,
+}
+
+/// Every layer of every frame drawn on its own, and the frames they make.
+pub struct Trace {
+    /// `layers[frame][layer]`.
+    pub layers: Vec<Vec<Drawn>>,
+    /// The frames, before the `finish` pass and the panel-drawn text.
+    pub frames: Vec<RgbImage>,
+}
+
+/// Draw `scene` layer by layer, for the scene check. Each layer is drawn
+/// alone on black and on white: the pixels that come out the same are the
+/// ones it paints solidly.
+pub fn trace(scene: &Scene, ctx: &Context) -> Result<Trace, CliError> {
+    scene.validate()?;
+    let (n, speed) = loop_of(scene);
+    let (tracks, prepared) = load_layers(scene, ctx, n, speed)?;
+    let mut layers = Vec::with_capacity(n);
+    let mut frames = Vec::with_capacity(n);
+    for t in 0..n {
+        let mut c = blank(scene)?;
+        let mut drawn = Vec::with_capacity(scene.layers.len());
+        for (i, layer) in scene.layers.iter().enumerate() {
+            let below = matches!(layer, Layer::Text { .. }).then(|| c.to_rgb());
+            let mut on_black = Canvas::new(SIZE as u32, SIZE as u32, [0, 0, 0]);
+            let mut on_white = Canvas::new(SIZE as u32, SIZE as u32, [255, 255, 255]);
+            draw_layer(
+                &mut on_black,
+                i,
+                layer,
+                t,
+                n,
+                speed,
+                ctx,
+                &tracks,
+                &prepared,
+            )?;
+            draw_layer(
+                &mut on_white,
+                i,
+                layer,
+                t,
+                n,
+                speed,
+                ctx,
+                &tracks,
+                &prepared,
+            )?;
+            let (b, w) = (on_black.to_rgb(), on_white.to_rgb());
+            let covered = b.pixels().zip(w.pixels()).map(|(p, q)| p == q).collect();
+            drawn.push(Drawn {
+                covered,
+                colors: b,
+                below,
+            });
+            draw_layer(&mut c, i, layer, t, n, speed, ctx, &tracks, &prepared)?;
+        }
+        layers.push(drawn);
+        frames.push(c.to_rgb());
+    }
+    Ok(Trace { layers, frames })
 }
 
 #[allow(clippy::too_many_arguments)]

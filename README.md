@@ -41,7 +41,30 @@ pixoo notify "Build passed" --title CI --color green --duration 10
 
 `pixoo preview <anything> -o out.png --grid` renders what the panel would
 show into a PNG contact sheet (or `.gif`) with a coordinate grid, without
-touching the panel. Use it to design.
+touching the panel. Use it to design. `--as-published` shows it as
+`publish` uploads it, without the panel-drawn clock and date.
+
+### The check
+
+`pixoo check <scene>` looks for what a viewer would take for a mistake:
+
+| Check | Severity | Finds |
+| --- | --- | --- |
+| `floating` | error | A sprite, picture or disc whose lowest pixels end 1-4 rows above a rect, pattern or level line under them, with nothing in between, in every frame |
+| `text_off_panel` | error | Text, not scrolling, that runs past the panel's edge |
+| `text_covered` | error, or warning when only some frames | A later layer painting over text |
+| `low_contrast` | error | Text with no outline or shadow under 2:1 contrast (WCAG's ratio) with what is under it |
+| `panel_text_off_panel`, `panel_text_overlap`, `panel_text_low_contrast` | error | The panel-drawn clock, date or weather off the panel, touching a drawing or each other, or under 2:1 contrast |
+| `card_too_long` | error | `text` words too wide or too many for the panel |
+| `nothing_drawn` | error | Every pixel the same colour |
+| `text_overflows_box`, `sprite_off_panel`, `identical_frames` | warning | Text bigger than its `w`/`h`, a still sprite partly off the panel, a loop whose frames are all the same |
+| `panel_text_left_out` | warning, with `--publish` | The gallery upload has no panel-drawn text |
+
+`show`, `text`, `ambient set` and `publish` run the check first and stop
+on an error (exit 2), listing what it found; `--override-check` sends it
+anyway. `preview` prints the findings and puts them in its JSON as
+`check`. Pictures, GIFs and video are not checked. `pixoo check` exits 2
+when it finds an error, after printing its report.
 
 ## Pixel art from pictures
 
@@ -204,10 +227,13 @@ GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
 ## Use with Claude
 
 The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
-image file, touches nothing), `pixoo_show`, `pixoo_notify`, `pixoo_settings`
+image file and returns the check's findings, touches nothing), `pixoo_show`
+(refuses a check error unless `override_check: true`), `pixoo_notify`, `pixoo_settings`
 (also runs the timer, stopwatch, scoreboard, noise meter and visualizer, through
 its `tool` argument: `timer 5m`, `scoreboard 3-2`, `visualizer 4`) and
-`pixoo_automate` (ambient scene, feeds, starting the daemon, `resume_ambient`). The scene
+`pixoo_automate` (ambient scene, feeds, starting the daemon, `resume_ambient`).
+`set_ambient` takes only a scene that passes the check; `pixoo ambient set
+--override-check` forces one. The scene
 guide is sent as server instructions, so the model designs with the same
 rules as `pixoo scene guide`.
 
@@ -262,6 +288,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `discover [--save]` | Find panels on this network |
 | `status` | Reachability, settings, the panel's tools, what is showing, the daemon |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
+| `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |

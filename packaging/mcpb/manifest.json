@@ -56,11 +56,11 @@
     },
     {
       "name": "pixoo_preview",
-      "description": "Render a picture, scene, template or text as the panel would, to an image file. Touches nothing."
+      "description": "Render a picture, scene, template or text as the panel would, to an image file, and check it for visible mistakes. Touches nothing."
     },
     {
       "name": "pixoo_show",
-      "description": "Put a picture, GIF, video, scene, template or text on the panel. Claude asks you first."
+      "description": "Put a picture, GIF, video, scene, template or text on the panel, unless the check finds a visible mistake. Claude asks you first."
     },
     {
       "name": "pixoo_notify",

@@ -37,5 +37,7 @@ Upload cost: each 64×64 frame takes ~1.4 s to reach the panel. Frames built fro
  Keep animations to 8-20 frames; a still picture is one frame.
 Colours: #rgb, #rrggbb, or names (white black red green blue yellow orange purple pink cyan gold warm cream gray navy night brown pine crimson).
 Workflow: start from a template (fireplace, clock, snowfall, now-playing, now-playing-gif, notification, status), preview it
-(a PNG contact sheet with a coordinate grid shows placement), adjust coordinates, then show it. Keep text inside 64 px:
+(a PNG contact sheet with a coordinate grid shows placement), adjust coordinates, then show it. Showing runs a check that
+refuses a thing floating 1-4 px above the ground under it, text cut off, painted over or under 2:1 contrast, and the
+panel's clock touching a drawing; preview lists the same findings. Keep text inside 64 px:
 small font scale 1 ≈ 6 px per character; scale 2 doubles it; a 5-character clock at scale 2 is ~50 px wide."##;
