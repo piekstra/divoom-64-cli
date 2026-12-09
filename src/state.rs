@@ -18,8 +18,9 @@ pub struct State {
     /// The scene the daemon returns to and keeps live.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambient: Option<What>,
-    /// The panel's own screen the daemon is held off (`panel:<screen>`), so
-    /// a restarted daemon leaves the panel on it.
+    /// The panel's own screen the daemon is held off, such as `clock` (the
+    /// daemon reports it as `panel:clock`), so a restarted daemon leaves the
+    /// panel on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<String>,
 }

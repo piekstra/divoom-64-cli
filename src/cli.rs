@@ -1734,6 +1734,11 @@ pub fn notify(app: &App, n: &Notification, restore: bool) -> Result<Value, CliEr
         let _ = dev.buzz(120, 80, 400);
     }
     dev.present(&p.anim, &p.device_text)?;
+    // Here `restore` means no daemon runs. Without one, the notification
+    // covers any screen a stopped daemon saved a hold for.
+    if restore || daemon::status(app).is_none() {
+        daemon::drawn_without_daemon(app, None);
+    }
     if !restore {
         crate::state::record_shown(app, &what);
         return Ok(

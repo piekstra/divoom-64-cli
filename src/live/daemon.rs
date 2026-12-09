@@ -110,6 +110,10 @@ pub struct Status {
     pub feeds: Vec<FeedStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+    /// Why the hold could not be saved: a restart may then draw over the
+    /// panel's screen, or leave it held when it should draw.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -273,7 +277,14 @@ pub fn with_hold<T>(
 ) -> Result<(T, Option<bool>), CliError> {
     let hold = screen.and_then(|s| hold(app, s).map(|h| (s, h)));
     match send() {
-        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
+        Ok(v) => {
+            if let (Some(s), None) = (screen, hold) {
+                // No daemon runs: the panel's screen is saved as the hold a
+                // daemon started later finds; a picture ends any saved hold.
+                drawn_without_daemon(app, (s != crate::app::SHOWN_HOLD).then_some(s));
+            }
+            Ok((v, hold.map(|(_, h)| h == Hold::Taken)))
+        }
         Err(e) => {
             if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
                 // Named, so only this command's hold ends.
@@ -286,6 +297,19 @@ pub fn with_hold<T>(
             }
             Err(e)
         }
+    }
+}
+
+/// With no daemon running, the command line put `screen` (one of the
+/// panel's own) or a picture (`None`) on the panel. Saved as the hold a
+/// daemon started later finds, so it neither draws over that screen nor
+/// stays held off a picture that replaced it.
+pub fn drawn_without_daemon(app: &App, screen: Option<&str>) {
+    if let Err(e) = crate::state::update(app, |st| st.held = screen.map(str::to_string)) {
+        eprintln!(
+            "could not save what is on the panel ({}); a daemon started later may draw over it",
+            e.message()
+        );
     }
 }
 
@@ -423,8 +447,14 @@ impl Daemon {
             return;
         }
         self.held = held.clone();
-        if let Err(e) = crate::state::update(&self.app, |st| st.held = held) {
-            log(&format!("could not save the hold: {}", e.message()));
+        let saved = crate::state::update(&self.app, |st| st.held = held);
+        let mut st = self.state.lock().expect("status lock");
+        match saved {
+            Ok(()) => st.hold_error = None,
+            Err(e) => {
+                log(&format!("could not save the hold: {}", e.message()));
+                st.hold_error = Some(e.message().to_string());
+            }
         }
     }
 
@@ -1409,6 +1439,73 @@ mod tests {
         drop(d);
         let (d, _) = daemon();
         assert!(d.may_draw());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_command_line_draws_with_no_daemon_replaces_a_saved_hold() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-nodaemon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A port nothing listens on: no daemon runs.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        let held = || crate::state::load(&app).held;
+        crate::state::update(&app, |st| st.held = Some("visualizer".into())).unwrap();
+
+        // A panel screen becomes the saved hold.
+        let (_, taken) = with_hold(&app, Some("clock"), || Ok(())).unwrap();
+        assert_eq!(taken, None, "no daemon was asked");
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A send that failed changes nothing.
+        let fail = || -> Result<(), CliError> { Err(CliError::Upstream("refused".into())) };
+        assert!(with_hold(&app, Some("visualizer"), fail).is_err());
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A tool that does not come on screen changes nothing.
+        with_hold(&app, None, || Ok(())).unwrap();
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A picture ends it, so a daemon started later draws again.
+        with_hold(&app, Some(crate::app::SHOWN_HOLD), || Ok(())).unwrap();
+        assert_eq!(held(), None);
+        let d = Daemon::new(
+            App::load(Some(&cfg), None, false).unwrap(),
+            Arc::new(Mutex::new(Status::default())),
+            Arc::new(AtomicBool::new(false)),
+        );
+        assert!(d.may_draw());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hold_that_cannot_be_saved_is_reported() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-unsaved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        // A file where the state directory should be: nothing can be saved.
+        let state_dir = app.state_dir().unwrap();
+        assert_eq!(
+            state_dir,
+            dir.join("state"),
+            "only the test's own directory"
+        );
+        std::fs::write(&state_dir, "").unwrap();
+        let state = Arc::new(Mutex::new(Status::default()));
+        let mut d = Daemon::new(app, state.clone(), Arc::new(AtomicBool::new(false)));
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        assert!(!d.may_draw(), "held in memory all the same");
+        assert!(state.lock().unwrap().hold_error.is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

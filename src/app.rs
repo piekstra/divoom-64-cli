@@ -351,6 +351,9 @@ impl App {
         if crate::live::daemon::hand_ambient(self, what).is_ok() {
             res.live = Some("daemon");
         } else {
+            if crate::live::daemon::status(self).is_none() {
+                crate::live::daemon::drawn_without_daemon(self, None);
+            }
             res.live = Some("none");
             res.hint = Some(
                 "the clock is drawn at send time and will not advance; keep it current with \
