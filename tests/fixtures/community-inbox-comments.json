@@ -1,0 +1,47 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "UnReadCnt": 0,
+ "LikeList": [
+  {
+   "ID": "1",
+   "NickName": "viewer-12",
+   "UserId": 100000012,
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 12,
+   "Relation": 0,
+   "GalleryId": 900001,
+   "GalleryFileId": "group1/M00/00/00/dummy-galleryfileid",
+   "CommentId": 202,
+   "Comment": "So cozy",
+   "AckUserId": 0,
+   "Date": 1000000000,
+   "CommentType": 0,
+   "ClockId": 0
+  },
+  {
+   "ID": "1",
+   "NickName": "viewer-11",
+   "UserId": 100000011,
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 31,
+   "Relation": 0,
+   "GalleryId": 900001,
+   "GalleryFileId": "group1/M00/00/00/dummy-galleryfileid",
+   "CommentId": 201,
+   "Comment": "Love the fire",
+   "AckUserId": 0,
+   "Date": 1000000000,
+   "CommentType": 0,
+   "ClockId": 0
+  }
+ ]
+}

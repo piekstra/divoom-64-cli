@@ -1,0 +1,33 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "UnReadCnt": "0",
+ "LikeList": [
+  {
+   "NickName": "viewer-15",
+   "UserId": "100000015",
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "Relation": 2,
+   "IsFollow": 0,
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 36,
+   "Date": 1000000000
+  },
+  {
+   "NickName": "viewer-16",
+   "UserId": "100000016",
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "Relation": 2,
+   "IsFollow": 0,
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 12,
+   "Date": 1000000000
+  }
+ ]
+}
