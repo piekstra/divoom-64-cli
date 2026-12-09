@@ -94,7 +94,10 @@ BUILT_IN = {
 
 
 def collection_of(template):
-    return next(c for c, members in MEMBERS.items() if template in members)
+    found = next((c for c, members in MEMBERS.items() if template in members), None)
+    if found is None:
+        raise SystemExit(f"{template} is in designs/catalogue.json but in no collection in MEMBERS")
+    return found
 
 
 def tags(description):

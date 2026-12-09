@@ -18,11 +18,13 @@ First release.
 - Scenes (`pixoo-scene/v1`): layers, procedural effects, sprites, patterns,
   and panel-drawn live text; seven templates; `scene guide` and
   `scene schema`.
-- 63 built-in designs (`pixoo show @<name>`): the Hearth, a room by the
-  fire with a sleeping cat, all year (`@hearth`) and at Christmas
-  (`@hearth-christmas`); the seasons and holidays, coasts, mountains,
-  countryside, forests, water, places and night. Each is a clock face and
-  an art version without the clock (`@<name>-art`).
+- 64 built-in designs (`pixoo show @<name>`) in ten collections: by the
+  fire (the Hearth, a room with a sleeping cat, all year as `@hearth` and
+  at Christmas as `@hearth-christmas`, and the Holiday Hearth,
+  `@fireplace`), the seasons, holidays, coasts, mountains, countryside,
+  forests, water, places and night. Each is a clock face; all but the
+  Holiday Hearth also come as an art version without the clock
+  (`@<name>-art`).
   `designs/` has their gallery and the Python that draws them; the design
   library site is built from it.
 - The design library site has a radio: its synthwave piece, three

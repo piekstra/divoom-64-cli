@@ -613,6 +613,29 @@ mod tests {
     }
 
     #[test]
+    fn the_catalogue_lists_each_collection_together_in_order() {
+        let catalogue: Value = serde_json::from_str(CATALOGUE).unwrap();
+        let ids: Vec<&str> = catalogue["collections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["id"].as_str().unwrap())
+            .collect();
+        let mut last = 0;
+        for d in catalogue["designs"].as_array().unwrap() {
+            let c = d["collection"].as_str().unwrap();
+            let i = ids.iter().position(|id| *id == c).unwrap();
+            assert!(
+                i >= last,
+                "{} is in {c} but listed among {}: designs/tools/export.py's MEMBERS and the catalogue disagree",
+                d["template"],
+                ids[last]
+            );
+            last = i;
+        }
+    }
+
+    #[test]
     fn every_design_is_in_the_catalogue_with_its_pictures() {
         let catalogue: Value = serde_json::from_str(CATALOGUE).unwrap();
         let designs = catalogue["designs"].as_array().unwrap();
