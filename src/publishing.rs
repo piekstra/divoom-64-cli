@@ -453,6 +453,8 @@ pub struct Posted {
 pub struct GalleryPost {
     pub gallery_id: i64,
     pub title: String,
+    pub description: String,
+    pub private: bool,
     pub file_id: String,
     /// Unix seconds.
     pub posted: Option<i64>,
@@ -496,19 +498,21 @@ pub enum Event {
         secs: u64,
         error: String,
     },
-    /// The gallery's answer to an upload was lost (a gateway timeout, say),
-    /// so the run looks for the post in the gallery after `secs`. `error`
-    /// is the lost answer, given with the first look only.
+    /// The upload's answer was lost (a gateway timeout, say), or the
+    /// gallery says it already has these pixels, so the run looks for the
+    /// post in the gallery after `secs`. `why` comes with the first look
+    /// only.
     Looking {
         id: u32,
         secs: u64,
-        error: Option<String>,
+        why: Option<String>,
     },
-    /// The post whose answer was lost is in the gallery.
+    /// The post looked for is in the gallery, made at `posted`.
     Found {
         id: u32,
         title: String,
         gallery_id: i64,
+        posted: Option<i64>,
     },
     /// The post whose answer was lost is not in the gallery after
     /// `secs`; it goes again in its turn.
@@ -596,30 +600,31 @@ const LOOK_S: [u64; 3] = [60, 120, 300];
 /// clocks that disagree.
 const CLOCK_SLACK_S: i64 = 120;
 
-/// Looks in the gallery for a job's post after the answer to its upload
-/// (sent at `sent`) was lost: a post with its title, made no earlier than
-/// the upload, that no other job holds. `None` when every look worked and
-/// none found it; an error when no look worked, or at once when signed
-/// out.
+/// Looks in the gallery for a job's post, uploaded at `sent`, whose answer
+/// was lost: a post with its title, description and visibility, made no
+/// earlier than the upload, that no other job holds. The gallery lists no
+/// pixel hash, so two posts alike in all of these cannot be told apart.
+/// `None` when the last look worked and no look found it; an error when
+/// the last look failed (the post may have come up since a look that
+/// worked), and at once when signed out.
 fn look_for_post(
     fx: &mut dyn Effects,
     dir: &Path,
     job: &Job,
     sent: i64,
-    lost: &str,
+    why: &str,
 ) -> Result<Option<GalleryPost>, CliError> {
-    let mut failed = None;
-    let mut looked = false;
+    let mut last_failed = None;
     for (n, secs) in LOOK_S.into_iter().enumerate() {
         fx.event(Event::Looking {
             id: job.id,
             secs,
-            error: (n == 0).then(|| lost.to_string()),
+            why: (n == 0).then(|| why.to_string()),
         });
         fx.sleep(secs);
         match fx.recent_posts() {
             Ok(posts) => {
-                looked = true;
+                last_failed = None;
                 let q = read(dir)?;
                 let held = |g: i64| {
                     q.jobs
@@ -628,6 +633,8 @@ fn look_for_post(
                 };
                 let found = posts.into_iter().find(|p| {
                     p.title == job.title
+                        && p.description == job.description
+                        && p.private == job.private
                         && p.posted.is_some_and(|t| t >= sent - CLOCK_SLACK_S)
                         && !held(p.gallery_id)
                 });
@@ -636,12 +643,12 @@ fn look_for_post(
                 }
             }
             Err(e) if e.is_auth() => return Err(e),
-            Err(e) => failed = Some(e),
+            Err(e) => last_failed = Some(e),
         }
     }
-    match failed {
-        Some(e) if !looked => Err(e),
-        _ => Ok(None),
+    match last_failed {
+        Some(e) => Err(e),
+        None => Ok(None),
     }
 }
 
@@ -779,13 +786,25 @@ pub fn run(
                     set_state(dir, job.id, JobState::Queued)?;
                     return Err(e);
                 }
-                // The answer was lost: the post may be up. Look before
-                // stopping or sending it again. The job stays `Sending`
-                // meanwhile, so a run cut off here leaves it unknown.
-                Err(e) if e.reason() == Some(gallery::OUTCOME_UNKNOWN) => {
+                // The answer was lost, so the post may be up; or the
+                // gallery already has these pixels, so an earlier try is.
+                // Look before stopping or sending it again. The job stays
+                // `Sending` meanwhile, so a run cut off here leaves it
+                // unknown.
+                Err(e)
+                    if e.reason() == Some(gallery::OUTCOME_UNKNOWN)
+                        || e.reason() == Some(gallery::ALREADY_POSTED) =>
+                {
                     not_sent = 0;
+                    let exists = e.reason() == Some(gallery::ALREADY_POSTED);
                     let lost = e.message().to_string();
-                    match look_for_post(fx, dir, &job, sent, &lost) {
+                    let why = if exists {
+                        "the gallery already has these pixels, so an earlier try was posted"
+                            .to_string()
+                    } else {
+                        format!("the gallery's answer was lost ({lost})")
+                    };
+                    match look_for_post(fx, dir, &job, sent, &why) {
                         Ok(Some(found)) => {
                             let p = Posted {
                                 gallery_id: Some(found.gallery_id),
@@ -799,7 +818,14 @@ pub fn run(
                                 id: job.id,
                                 title: job.title.clone(),
                                 gallery_id: found.gallery_id,
+                                posted: found.posted,
                             });
+                        }
+                        Ok(None) if exists => {
+                            let why = format!(
+                                "{lost}, but no post with its title, description and visibility is among the account's newest"
+                            );
+                            return Err(stop(dir, job.id, JobState::Unknown, why));
                         }
                         Ok(None) if !went_missing.contains(&job.id) => {
                             went_missing.push(job.id);
@@ -923,12 +949,14 @@ fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
         Ok(())
     });
     let next = if state == JobState::Unknown {
-        "look in your gallery in the Divoom app; if it is not there, `pixoo publish-queue retry"
+        format!(
+            "look in your gallery (`pixoo community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
+        )
     } else {
-        "fix the cause, then `pixoo publish-queue retry"
+        format!("fix the cause, then `pixoo publish-queue retry {id}`")
     };
     CliError::Upstream(format!(
-        "the publish queue stopped at job {id}: {why}. {next} {id}`, or `pixoo publish-queue remove {id}`"
+        "the publish queue stopped at job {id}: {why}. {next}, or `pixoo publish-queue remove {id}`"
     ))
 }
 
@@ -1224,9 +1252,12 @@ mod tests {
     }
 
     fn in_gallery(g: i64, title: &str, posted: i64) -> GalleryPost {
+        let p = new_job(title, None).publication;
         GalleryPost {
             gallery_id: g,
             title: title.into(),
+            description: p.description,
+            private: p.private,
             file_id: format!("group1/M00/{g}"),
             posted: Some(posted),
         }
@@ -1254,7 +1285,8 @@ mod tests {
         assert!(fx.events.contains(&Event::Found {
             id: 1,
             title: "A".into(),
-            gallery_id: 7
+            gallery_id: 7,
+            posted: Some(1_000_040),
         }));
         let q = read(&d).unwrap();
         assert_eq!(q.jobs[0].gallery_id, Some(7));
@@ -1287,6 +1319,78 @@ mod tests {
         assert_eq!((s.posted, s.needs_a_look), (2, 0));
         assert!(fx.events.contains(&Event::NotFound { id: 2, secs: 480 }));
         assert_eq!(read(&d).unwrap().jobs[1].gallery_id, Some(9));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_post_with_the_title_but_another_description_or_visibility_is_not_taken() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost(), ok(9)]);
+        let mut other_words = in_gallery(4, "A", 1_000_030);
+        other_words.description = "Something else".into();
+        let mut private = in_gallery(5, "A", 1_000_030);
+        private.private = true;
+        fx.recent = vec![Ok(vec![other_words, private]); 3];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(fx.posts.len(), 2, "neither is it, so it went again");
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(9));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_last_look_that_fails_leaves_the_job_unknown_after_one_that_worked() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        let down = || Err(CliError::Upstream("Failed".into()));
+        fx.recent = vec![Ok(vec![]), down(), down()];
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("--gallery-id"), "{}", e.message());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 3));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn pixels_the_gallery_already_has_are_looked_for_and_never_sent_again() {
+        let already =
+            || Err(CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED));
+        // Found: recorded as posted.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![already()]);
+        fx.recent = vec![Ok(vec![in_gallery(8, "A", 1_000_010)])];
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, fx.posts.len()), (1, 1));
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(8));
+        std::fs::remove_dir_all(d).unwrap();
+        // Not found: unknown, and not sent again.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![already()]);
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 3));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_retry_with_another_gallery_id_than_the_job_holds_is_refused() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![ok(5)]);
+        fx.share_fails = true;
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Failed);
+        assert!(retry(&d, 1, Some(6)).is_err());
+        let j = &read(&d).unwrap().jobs[0];
+        assert_eq!(
+            (j.state, j.gallery_id),
+            (JobState::Failed, Some(5)),
+            "left as it was"
+        );
+        assert_eq!(retry(&d, 1, Some(5)).unwrap(), JobState::Posted);
         std::fs::remove_dir_all(d).unwrap();
     }
 

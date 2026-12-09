@@ -2865,13 +2865,26 @@ impl crate::publishing::Effects for LiveQueue<'_> {
         let v = crate::gallery::call(
             &self.session,
             "GetMyUploadListV3",
-            &crate::community::uploads_request(1, 20),
+            &crate::community::uploads_request(1, 50),
         )?;
+        // `community::posts` keeps no description; it is `Content` in the
+        // same entries, in the same order.
+        let descriptions: Vec<String> = v["FileList"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|p| p["Content"].as_str().unwrap_or_default().to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
         Ok(crate::community::posts(&v)?
             .into_iter()
-            .map(|p| crate::publishing::GalleryPost {
+            .zip(descriptions)
+            .map(|(p, description)| crate::publishing::GalleryPost {
                 gallery_id: p.gallery_id,
                 title: p.title,
+                description,
+                private: p.private,
                 file_id: p.file_id,
                 posted: p
                     .posted
@@ -2957,10 +2970,8 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             Event::Looking {
                 id,
                 secs,
-                error: Some(error),
-            } => format!(
-                "job {id}: the gallery's answer was lost ({error}); looking for the post in the gallery in {secs} s"
-            ),
+                why: Some(why),
+            } => format!("job {id}: {why}; looking for the post in the gallery in {secs} s"),
             Event::Looking { id, secs, .. } => {
                 format!("job {id}: not in the gallery yet; looking again in {secs} s")
             }
@@ -2968,7 +2979,13 @@ impl crate::publishing::Effects for LiveQueue<'_> {
                 id,
                 title,
                 gallery_id,
-            } => format!("job {id}: \"{title}\" is in the gallery after all, gallery id {gallery_id}"),
+                posted,
+            } => format!(
+                "job {id}: \"{title}\" is in the gallery after all: gallery id {gallery_id}{}",
+                posted
+                    .map(|t| format!(", posted at {}", clock(t)))
+                    .unwrap_or_default()
+            ),
             Event::NotFound { id, secs } => format!(
                 "job {id}: not in the gallery {} min later, so it was not posted; it goes again in its turn",
                 secs / 60

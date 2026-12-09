@@ -117,7 +117,8 @@ An upload cut off after it was sent (a timeout, a dropped connection, an
 HTTP error) has an unknown outcome: the server may have stored it. `publish`
 says so rather than reporting a failure, since a second attempt with the
 same pixels is refused with 16. Its `error.reason` is `outcome_unknown`;
-an upload that never left (no connection) is `not_sent`.
+an upload that never left (no connection) is `not_sent`; one refused with
+16 is `already_posted`.
 
 A gateway timeout (HTTP 504) is the usual case. Two seen in one queue run,
 16 minutes apart, went both ways: one post was in the gallery a minute
@@ -161,20 +162,28 @@ How the CLI deals with it:
   then. `publish-queue run` posts the queue one at a time, 5 minutes apart
   by default (`--gap`), and waits out each refusal on the same schedule.
   It stops at a post that fails for any other reason. When the answer to
-  an upload is lost, the run looks for the post in the account's newest
+  an upload is lost, or the gallery refuses it with 16 (it already has
+  those pixels), the run looks for the post in the account's 50 newest
   posts (`GetMyUploadListV3`) after 1, 3 and 8 minutes: a post with the
-  job's title, made no earlier than the upload, that no other job holds.
-  Found, it is recorded as posted and its face shared; still missing
-  after 8 minutes, it goes again in its turn. A second lost answer for
-  the same job that run, or looks that cannot reach the gallery, stop the
-  run with the job unknown, as does a run stopped while sending. An
-  unknown job waits for `publish-queue retry` or `remove`, after a look in
-  the app; `retry --gallery-id ID` records one found there, so only its
-  face share is left. Queued
+  job's title, description and visibility, made no earlier than the
+  upload, that no other job holds. The list has no pixel hash, so this
+  relies on those three telling the account's posts apart: two alike
+  posted in the same minutes, from the app or another machine, could be
+  taken for each other. Found, the job is recorded as posted, with the
+  FileId from the list, and the log names the gallery id and the time it
+  went up. A lost answer still missing after 8 minutes goes again in its
+  turn; a second one for the same job that run, a 16 with no post found,
+  and a last look that fails all stop the run with the job unknown.
+  Signed out during a look stops it at once (exit 3), the job unknown. So
+  does a run stopped while sending. An unknown job waits for
+  `publish-queue retry` or `remove`, after a look in the app; `retry
+  --gallery-id ID` records one found there, so only its face share is
+  left. Queued
   posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
-  The FileId comes from `Cloud/GalleryInfo`, which can answer "Failed"
-  for a post made seconds before; the lookup is asked again after 30
+  The FileId comes from `Cloud/GalleryInfo` (a post the run found by
+  looking already has it), which can answer "Failed" for a post made
+  seconds before; the lookup is asked again after 30
   seconds, 2 minutes and 5 minutes before the run stops. The share
   itself (`Channel/UploadClockConfig`) publishes, so it is sent once. A
   job stopped at either keeps its gallery id, so `publish-queue retry`
