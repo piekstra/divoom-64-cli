@@ -147,6 +147,12 @@ Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 their parameters; `pixoo scene template fireplace` prints one as JSON to
 start your own from.
 
+Seasonal scenes, one for each season and holiday through the year:
+`new-year`, `valentines`, `st-patricks`, `spring`, `easter`, `summer`,
+`fourth-of-july`, `autumn`, `halloween`, `thanksgiving`, `winter`. Each
+puts the panel's clock and date where the fireplace does, so the same
+clock-face settings fit every one of them.
+
 ## Sharing to the Divoom app
 
 **Publish to the gallery** the way the Divoom app does, as your account:

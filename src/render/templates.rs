@@ -32,6 +32,61 @@ pub const TEMPLATES: &[Template] = &[
         params: &[],
     },
     Template {
+        name: "spring",
+        about: "A cherry tree in bloom at dusk, with a stone lantern, tulips and drifting petals.",
+        params: &[],
+    },
+    Template {
+        name: "st-patricks",
+        about: "St. Patrick's Day: a rainbow over the green, shamrocks and a pot of gold.",
+        params: &[],
+    },
+    Template {
+        name: "easter",
+        about: "Easter: a basket of painted eggs among tulips, with eggs hanging from the top.",
+        params: &[],
+    },
+    Template {
+        name: "summer",
+        about: "A summer sunset over the sea, with a palm, a beach umbrella and the tide.",
+        params: &[],
+    },
+    Template {
+        name: "fourth-of-july",
+        about: "The Fourth of July: fireworks and fireflies over the trees, from a porch hung with bunting.",
+        params: &[],
+    },
+    Template {
+        name: "autumn",
+        about: "Red and gold maples, a park bench, a leaf pile and tumbling leaves.",
+        params: &[],
+    },
+    Template {
+        name: "halloween",
+        about: "Halloween: three flickering jack-o'-lanterns, an owl in a bare tree and a full moon.",
+        params: &[],
+    },
+    Template {
+        name: "thanksgiving",
+        about: "Thanksgiving: a harvest table with turkey, pie, a cornucopia and candles.",
+        params: &[],
+    },
+    Template {
+        name: "new-year",
+        about: "New Year's Eve: the ball drops over the city skyline at midnight.",
+        params: &[],
+    },
+    Template {
+        name: "winter",
+        about: "Snow falling past a frosted window, with cocoa and a candle on the sill.",
+        params: &[],
+    },
+    Template {
+        name: "valentines",
+        about: "Valentine's Day: roses, a love letter, glasses and candlelight.",
+        params: &[],
+    },
+    Template {
         name: "now-playing",
         about: "Album art with dancing equalizer bars and the scrolling song title.",
         params: &["art", "title", "artist"],
@@ -51,6 +106,23 @@ pub const TEMPLATES: &[Template] = &[
         about: "A status card for a feed: label, large value, detail line, accent colour.",
         params: &["label", "value", "detail", "color"],
     },
+];
+
+/// The seasonal scenes, kept as scene JSON. Each has the panel's clock and
+/// date where the fireplace has them, so one clock-face layout fits them all
+/// (docs/divoom-app.md, "A scene as a DIY Digital Clock").
+const SEASONAL: &[(&str, &str)] = &[
+    ("spring", include_str!("scenes/spring.json")),
+    ("st-patricks", include_str!("scenes/st-patricks.json")),
+    ("easter", include_str!("scenes/easter.json")),
+    ("summer", include_str!("scenes/summer.json")),
+    ("fourth-of-july", include_str!("scenes/fourth-of-july.json")),
+    ("autumn", include_str!("scenes/autumn.json")),
+    ("halloween", include_str!("scenes/halloween.json")),
+    ("thanksgiving", include_str!("scenes/thanksgiving.json")),
+    ("new-year", include_str!("scenes/new-year.json")),
+    ("winter", include_str!("scenes/winter.json")),
+    ("valentines", include_str!("scenes/valentines.json")),
 ];
 
 pub fn names() -> Vec<&'static str> {
@@ -338,7 +410,15 @@ pub fn build(name: &str, p: &HashMap<String, String>) -> Result<Value, CliError>
                 ]
             })
         }
-        _ => unreachable!("listed template without a builder"),
+        n => {
+            let (_, text) = SEASONAL
+                .iter()
+                .find(|(s, _)| *s == n)
+                .unwrap_or_else(|| unreachable!("listed template without a builder"));
+            serde_json::from_str(text).map_err(|e| {
+                CliError::Other(format!("built-in scene `{n}` is not valid JSON: {e}"))
+            })?
+        }
     };
     Ok(scene)
 }
@@ -447,6 +527,45 @@ mod tests {
                 "a tree at x {} ends on row {trunk}, off the snow (rows {ground}-63)",
                 t["x"]
             );
+        }
+    }
+
+    #[test]
+    fn seasonal_scenes_are_listed_named_and_free_of_findings() {
+        use crate::render::check::{self, Purpose};
+        for (n, _) in SEASONAL {
+            assert!(names().contains(n), "{n} is not in TEMPLATES");
+            let v = build(n, &HashMap::new()).unwrap();
+            assert_eq!(v["name"], *n);
+            let s = Scene::parse(v).unwrap();
+            let ctx = scene::Context::new(".");
+            let r =
+                check::traced(&s, &ctx, &scene::trace(&s, &ctx).unwrap(), Purpose::Show).unwrap();
+            assert!(r.findings.is_empty(), "{n}: {:?}", r.findings);
+        }
+    }
+
+    #[test]
+    fn seasonal_scenes_put_the_clock_and_date_where_the_fireplace_does() {
+        let fire = build("fireplace", &HashMap::new()).unwrap();
+        let at = |v: &Value, kind: &str| -> Vec<Value> {
+            let t = v["device_text"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["kind"] == kind)
+                .unwrap_or_else(|| panic!("{}: no {kind}", v["name"]));
+            ["x", "y", "w", "font", "align"]
+                .iter()
+                .map(|k| t[*k].clone())
+                .collect()
+        };
+        for (n, _) in SEASONAL {
+            let v = build(n, &HashMap::new()).unwrap();
+            assert_eq!(v["device_text"].as_array().unwrap().len(), 2, "{n}");
+            for kind in ["clock", "month_day"] {
+                assert_eq!(at(&v, kind), at(&fire, kind), "{n}: {kind}");
+            }
         }
     }
 

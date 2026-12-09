@@ -210,6 +210,24 @@ date where the panel-drawn text had been. The day draws as two digits
 Not tried yet: whether the panel shows a changed face at once, or only
 when the face is next selected.
 
+### Sharing a face's settings
+
+The app's "Share config" asks for a name and a description, neither empty,
+then sends `Channel/UploadClockConfig` with `ClockId`, `Name`, `Explain`
+and the `ItemList` part of the form only (`WifiChannelModel.G0`). Before
+sending it makes each missing `ControlOtherItemShow` an empty list, and
+moves the first of a weekday item's (`ItemType` 28) seven values to the
+end. Divoom reviews the share. The app's only word on the result is a
+later system notification: no command reads a share back.
+
+**Tried on 2026-12-09:** twelve shares of DIY Digital Clock (284), each
+with `DeviceId`, `Language` and the form `GetClockConfig` answered, its
+own `ClockImg`, colours, name and description. Every one answered 0.
+`Channel/StoreMyWorkshopClockList` (`DeviceId`, `Flag`, `StartNum`,
+`EndNum`) stayed empty before and after: it lists the faces made in the
+app's clock designer, not shares. Whether a later share of the same face
+replaces an earlier one is not known yet.
+
 ## Settings kept by the cloud
 
 `Sys/GetConf` answers the panel's system settings, and `Sys/SetConf`
@@ -246,6 +264,17 @@ stopped answering HTTP on ports 80 and 9000, while still answering ping.
 Unplugging it brought it back, showing the face in 24-hour time. Whether
 the write caused the hang is not known.
 
+## Profile
+
+| Need | Command | Fields |
+| --- | --- | --- |
+| Someone's profile | `GetSomeoneInfoV2` | `SomeOneUserId`; answers `HeadId` (the avatar), `NickName` and counts |
+| Set the avatar | `User/SetUserHeadV3` | `FileId` of any drawing; the app passes a gallery pick's as is (`HeadModel.b`) |
+
+**Tried on 2026-12-09:** `User/SetUserHeadV3` with the `FileId` of a
+private gallery upload answered 0, and `GetSomeoneInfoV2` then answered
+that `FileId` as `HeadId`.
+
 ## Tools
 
 The app reads a tool's state with `Tools/GetTimer`, `Tools/GetStopWatch`,
@@ -275,7 +304,10 @@ bitmask: 1 16×16, 2 32×32, 4 64×64, 16 128×128) and `Classify`.
 | Keep a `FileId` on a custom page | `Channel/SetCustom` with `ClockId`, `CustomPageIndex`, `CustomId`, `FileId`; read with `Channel/GetCustomList` |
 
 `Cloud/GalleryInfo` answers an upload's `FileId` and its counts (tried
-2026-12-08).
+2026-12-08), and its author's `UserId` and avatar (`UserHeaderId`).
+
+A private upload is not secret. `fin.divoom-gz.com/<FileId>` serves its
+file without sign-in, as for a public one (tried 2026-12-09).
 
 The app sends a drawing to a 5G panel over the LAN as one multipart
 `POST` to `http://<panel>:9000/upload`: a `json` part with

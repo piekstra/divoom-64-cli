@@ -1,0 +1,628 @@
+{
+ "schema": "pixoo-scene/v1",
+ "name": "summer",
+ "background": "#17143C",
+ "frames": 16,
+ "speed_ms": 110,
+ "layers": [
+  {
+   "type": "sprite",
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+    "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU",
+    "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+    "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+   ],
+   "legend": {
+    "A": "#17143C",
+    "B": "#18143D",
+    "C": "#19153F",
+    "D": "#1A1540",
+    "E": "#1B1642",
+    "F": "#1C1643",
+    "G": "#1D1644",
+    "H": "#1E1746",
+    "I": "#1F1747",
+    "J": "#201849",
+    "K": "#22184A",
+    "L": "#23184B",
+    "M": "#24194D",
+    "N": "#25194E",
+    "O": "#261A50",
+    "P": "#271A51",
+    "Q": "#281A52",
+    "R": "#291B54",
+    "S": "#2A1B55",
+    "T": "#2B1C57",
+    "U": "#2C1C58",
+    "V": "#321D5A",
+    "W": "#381E5C",
+    "X": "#3D1F5E",
+    "Y": "#432060",
+    "Z": "#492162",
+    "a": "#4E2264",
+    "b": "#542366",
+    "c": "#5A2468",
+    "d": "#662867",
+    "e": "#722D66",
+    "f": "#7E3165",
+    "g": "#8A3564",
+    "h": "#963A63",
+    "i": "#A23E62",
+    "j": "#B2495C",
+    "k": "#C15456",
+    "l": "#D05F50",
+    "m": "#E06A4A",
+    "n": "#F39A4C"
+   }
+  },
+  {
+   "type": "effect",
+   "effect": "flicker",
+   "x": 19,
+   "y": 27,
+   "w": 26,
+   "h": 26,
+   "radius": 13,
+   "intensity": 0.3,
+   "speed": 1,
+   "colors": [
+    "#FF9A50"
+   ]
+  },
+  {
+   "type": "sprite",
+   "x": 24,
+   "y": 32,
+   "rows": [
+    "......ssss......",
+    "....ssssssss....",
+    "..sssssSSsssss..",
+    ".ssssSSSSSSssss.",
+    ".ssSSSSSSSSSSss.",
+    "sssSSSSSSSSSSsss",
+    "ssSSSSSSSSSSSSss",
+    "ssSSSSSSSSSSSSss"
+   ],
+   "legend": {
+    "s": "#FFB45A",
+    "S": "#FFE08A"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 0,
+   "y": 40,
+   "rows": [
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+   ],
+   "legend": {
+    "A": "#6A3C7A",
+    "B": "#5B3775",
+    "C": "#4D3371",
+    "D": "#3E2E6C",
+    "E": "#3B2D6A",
+    "F": "#382C68",
+    "G": "#352C66",
+    "H": "#322B64",
+    "I": "#302A62",
+    "J": "#2D2960",
+    "K": "#2A295E",
+    "L": "#27285C",
+    "M": "#24275A"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 22,
+   "y": 41,
+   "rows": [
+    ".gggggggg..ggggggggg",
+    "....................",
+    "...oooooooooooooo...",
+    "....................",
+    "....ooooo..oooooo...",
+    "....................",
+    "......rrrrrrrr......",
+    "....................",
+    ".....rrr...rrrr....."
+   ],
+   "legend": {
+    "g": "#FFD27A",
+    "o": "#F49A50",
+    "r": "#C8604E"
+   },
+   "poses": [
+    [
+     ".gggggggg..ggggggggg",
+     "....................",
+     "...oooooooooooooo...",
+     "....................",
+     "....ooooo..oooooo...",
+     "....................",
+     "......rrrrrrrr......",
+     "....................",
+     "......rrr..rrrr....."
+    ],
+    [
+     ".gggggggg.ggggggggg.",
+     "....................",
+     "...oooooooooooooo...",
+     "....................",
+     "....ooooo..oooooo...",
+     "....................",
+     ".....rrrrrrrr.......",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "gggggggg..ggggggggg.",
+     "....................",
+     "..oooooooooooooo....",
+     "....................",
+     "....ooooo..oooooo...",
+     "....................",
+     ".....rrrrrrrr.......",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "gggggggg..ggggggggg.",
+     "....................",
+     "..oooooooooooooo....",
+     "....................",
+     ".....ooooo.oooooo...",
+     "....................",
+     ".....rrrrrrrr.......",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "gggggggg.ggggggggg..",
+     "....................",
+     "..oooooooooooooo....",
+     "....................",
+     ".....ooooooooooo....",
+     "....................",
+     ".....rrrrrrrr.......",
+     "....................",
+     ".......rrrrrrr......"
+    ],
+    [
+     "gggggggg.ggggggggg..",
+     "....................",
+     "..oooooooooooooo....",
+     "....................",
+     ".....ooooooooooo....",
+     "....................",
+     ".....rrrrrrrr.......",
+     "....................",
+     ".......rrrrrr......."
+    ],
+    [
+     "gggggggg.ggggggggg..",
+     "....................",
+     "..oooooooooooooo....",
+     "....................",
+     ".....ooooooooooo....",
+     "....................",
+     "......rrrrrrrr......",
+     "....................",
+     ".......rrrrrr......."
+    ],
+    [
+     ".ggggggggggggggggg..",
+     "....................",
+     "...oooooooooooooo...",
+     "....................",
+     "....ooooooooooo.....",
+     "....................",
+     "......rrrrrrrr......",
+     "....................",
+     ".......rrrrrr......."
+    ],
+    [
+     ".ggggggggggggggggg..",
+     "....................",
+     "...oooooooooooooo...",
+     "....................",
+     "....ooooooooooo.....",
+     "....................",
+     "......rrrrrrrr......",
+     "....................",
+     "......rrrrrrr......."
+    ],
+    [
+     ".gggggggg.ggggggggg.",
+     "....................",
+     "...oooooooooooooo...",
+     "....................",
+     "....ooooooooooo.....",
+     "....................",
+     ".......rrrrrrrr.....",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "..ggggggggggggggggg.",
+     "....................",
+     "....oooooooooooooo..",
+     "....................",
+     "....ooooooooooo.....",
+     "....................",
+     ".......rrrrrrrr.....",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "..ggggggggggggggggg.",
+     "....................",
+     "....oooooooooooooo..",
+     "....................",
+     "...ooooo.oooooo.....",
+     "....................",
+     ".......rrrrrrrr.....",
+     "....................",
+     "......rrr.rrrr......"
+    ],
+    [
+     "..gggggggg.ggggggggg",
+     "....................",
+     "....oooooooooooooo..",
+     "....................",
+     "...ooooo..oooooo....",
+     "....................",
+     ".......rrrrrrrr.....",
+     "....................",
+     ".....rrr..rrrr......"
+    ],
+    [
+     "..gggggggg.ggggggggg",
+     "....................",
+     "....oooooooooooooo..",
+     "....................",
+     "...ooooo..oooooo....",
+     "....................",
+     ".......rrrrrrrr.....",
+     "....................",
+     ".....rrr...rrrr....."
+    ],
+    [
+     "..gggggggg.ggggggggg",
+     "....................",
+     "....oooooooooooooo..",
+     "....................",
+     "...ooooo..oooooo....",
+     "....................",
+     "......rrrrrrrr......",
+     "....................",
+     ".....rrr...rrrr....."
+    ]
+   ]
+  },
+  {
+   "type": "rect",
+   "x": 0,
+   "y": 53,
+   "w": 64,
+   "h": 11,
+   "color": "#B9785A"
+  },
+  {
+   "type": "sprite",
+   "x": 0,
+   "y": 53,
+   "rows": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "..dd......ld......................d...d................l......l.",
+    "............l.d............l.d......l.....d....d.........d....l.",
+    "...d..........d..................d..........d..........l..l..d..",
+    "..........d.d....d.dd..d...d..d.d....l.....l..d.........d.......",
+    "...........................l.d...........................l......",
+    "d..d....d....d......d...........d.......l..l.........d.........d",
+    "..........................l.......l.d........d..........d.......",
+    ".............l..l...........d.....d.................dd..d.d...l.",
+    "ld..............ll..d.....d......d..dl....d..........d..........",
+    "......dd..............l...l....ld......l.l....d.l........l......"
+   ],
+   "legend": {
+    "d": "#A0664E",
+    "l": "#CF9068",
+    "w": "#8E5A54"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 1,
+   "y": 44,
+   "rows": [
+    "..www........wwwww............................wwwww.....www..",
+    ".............................................................",
+    ".............................................................",
+    ".......wwwww.......................................wwww......",
+    ".............................................................",
+    ".............................................................",
+    "wwww............wwwww......................wwwww.........wwww"
+   ],
+   "legend": {
+    "w": "#4A3C82"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 0,
+   "y": 28,
+   "rows": [
+    ".....kkkkk...kkkkk...",
+    "....kkkkkkk.kkkkkkk..",
+    "...kkkkkkkk.kkkkkkkk.",
+    "...kkkkkkkccckkkkkkk.",
+    "..kkkkkkkkccckkkkk...",
+    "..kkkkkkkkkckkkkkkk..",
+    ".kkk...kkkkn.kkkkkk..",
+    "kkk....kk.kk..kkk.kk.",
+    "kk....kkk.kk...kkk.k.",
+    "k.....kk..kn....kk.k.",
+    "......k...kk.....k..k",
+    ".....kk...kk.....kk.k",
+    ".....k....kn......k..",
+    ".....k....kk......k..",
+    ".....k....kk......k..",
+    ".........kn..........",
+    ".........kk..........",
+    ".........kk..........",
+    ".........kn..........",
+    ".........kk..........",
+    ".........kk..........",
+    "........kkn..........",
+    "........kkk..........",
+    "........kkk..........",
+    "........kkn..........",
+    "........kkk..........",
+    ".......kkk...........",
+    ".......kkn...........",
+    ".......kkk...........",
+    ".......kkk...........",
+    "......kkn............",
+    "......kkk............",
+    "......kkk............",
+    "......kkn............",
+    ".....kkk.............",
+    ".....kkk............."
+   ],
+   "legend": {
+    "k": "#1C1230",
+    "n": "#2C1E46",
+    "c": "#2A1A36"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 42,
+   "y": 44,
+   "rows": [
+    ".......baaab.......",
+    "....bbbbaaabbbb....",
+    "..aabbbbaaabbbbaa..",
+    ".aaabbbbaaabbbbaaa.",
+    "aaaabbbbaaabbbbaaaa",
+    "a.a.b.b.apa.b.b.a.a",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p.........",
+    ".........p........."
+   ],
+   "legend": {
+    "a": "#E86A5A",
+    "b": "#F2E2C8",
+    "p": "#5A3A40"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 37,
+   "y": 59,
+   "rows": [
+    "tttttttttttt",
+    "TTTTTTTTTTTT",
+    "tttttttttttt"
+   ],
+   "legend": {
+    "t": "#3F9AA8",
+    "T": "#F2E2C8"
+   }
+  },
+  {
+   "type": "sprite",
+   "x": 0,
+   "y": 52,
+   "rows": [
+    "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+    "................................................................"
+   ],
+   "legend": {
+    "f": "#E8D8E8",
+    "F": "#A898C8"
+   },
+   "poses": [
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "................................................................"
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     ".....................................................F.........."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "........................FFF...FFF...FFF..............F...FFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFF...FFFFFFFFF...FFF..............F...FFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFFFFFFFFFFFFFF...FFF..............FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFFFFFFFFFFFFFF...FFF...FFFFFFFF...FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "...FFF............FFFFFFFFFFFFFFF...FFF...FFFFFFFF...FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "...FFF.........FFFFFFFFFFFFFFFFFF...FFF...FFFFFFFF...FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "...FFF............FFFFFFFFFFFFFFF...FFF...FFFFFFFF...FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFFFFFFFFFFFFFF...FFF...FFFFFFFF...FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFFFFFFFFFFFFFF...FFF..............FFFFFFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "..................FFF...FFFFFFFFF...FFF..............F...FFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "........................FFF...FFF...FFF..............F...FFFFFF."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     ".....................................................F.........."
+    ],
+    [
+     "fFfFff......fFFffFfFffffF.FFfF..ffFfffFf..ffFffFff...FfF.fffF.ff",
+     "................................................................"
+    ]
+   ]
+  },
+  {
+   "type": "effect",
+   "effect": "stars",
+   "x": 1,
+   "y": 1,
+   "w": 11,
+   "h": 15,
+   "count": 3,
+   "seed": 12,
+   "colors": [
+    "#FFF0E0"
+   ],
+   "intensity": 0.75
+  },
+  {
+   "type": "effect",
+   "effect": "stars",
+   "x": 52,
+   "y": 1,
+   "w": 11,
+   "h": 15,
+   "count": 3,
+   "seed": 6,
+   "colors": [
+    "#FFF0E0"
+   ],
+   "intensity": 0.75
+  },
+  {
+   "type": "sprite",
+   "x": 47,
+   "y": 27,
+   "rows": [
+    "k.k...",
+    ".k....",
+    "....k.k",
+    ".....k."
+   ],
+   "legend": {
+    "k": "#2A1A40"
+   }
+  }
+ ],
+ "device_text": [
+  {
+   "kind": "clock",
+   "x": 0,
+   "y": 6,
+   "w": 64,
+   "font": 22,
+   "align": "center",
+   "color": "#FFF1DC"
+  },
+  {
+   "kind": "month_day",
+   "x": 0,
+   "y": 18,
+   "w": 64,
+   "font": 18,
+   "align": "center",
+   "color": "#F7A96A"
+  }
+ ]
+}
