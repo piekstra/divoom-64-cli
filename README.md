@@ -1,6 +1,6 @@
 # pixoo
 
-A command line and MCP server for the **Divoom Pixoo 64** LED panel. It
+A command line and MCP server for the [**Divoom Pixoo 64**](https://divoom.com/products/pixoo-64) LED panel. It
 turns pictures, GIFs and videos into pixel art, designs scenes (a cozy
 fireplace with a live clock, snowfall, a status board), previews them before
 anything reaches the panel, and runs a small background service that shows
