@@ -1,4 +1,92 @@
 {"tunes": [
+ {"id": "hearth", "title": "Cat on the Hearthrug", "bpm": 84, "swing": 0.1, "gain": 1.14,
+  "voices": {
+   "lead": {"wave":"pulse25","env":"organ","vol":0.4,"vibrato":0.2,"echo":0.25},
+   "keys": {"wave":"pulse12","env":"organ","vol":0.16,"pan":-0.3,"arp":9},
+   "bass": {"wave":"triangle","env":"bass","vol":0.85},
+   "crackle": {"wave":"noise","vol":0.8,"pan":0.3}
+  },
+  "patterns": {
+   "A": {
+    "lead": "B4 . . . D5 . . . F#5 . . . E5 . D5 . | E5 . . . . . . . G4 . . . B4 . . . | C5 . . . E5 . . . G5 . . . F#5 . E5 . | D5 . . . . . . . . . . . - . . .",
+    "keys": "G3:maj7 . . . . . . . G3:maj7 . . . . . . . | E3:min7 . . . . . . . E3:min7 . . . . . . . | C4:maj7 . . . . . . . C4:maj7 . . . . . . . | D3:sus4 . . . . . . . D3:7 . . . . . . .",
+    "bass": "G2 . . . . . . . D2 . . . . . . . | E2 . . . . . . . B1 . . . . . . . | C2 . . . . . . . G2 . . . . . . . | D2 . . . . . . . A1 . . . D2 . . .",
+    "crackle": "h . . . . . . b . . . . . . h . | . . . . h . . . . . . . . b . . | . . h . . . . . . . . h . . . . | b . . . . . . . h . . . . . . ."
+   },
+   "B": {
+    "lead": "C5 . . . A4 . . . E5 . . . D5 . C5 . | D5 . . . F#4 . . . A4 . . . C5 . . . | B4 . . . D5 . . . F#5 . . . A5 . . . | G5 . . . . . F#5 . E5 . . . - . . .",
+    "keys": "A3:min7 . . . . . . . A3:min7 . . . . . . . | D3:7 . . . . . . . D3:7 . . . . . . . | B3:min7 . . . . . . . B3:min7 . . . . . . . | E3:min7 . . . . . . . E3:min7 . . . . . . .",
+    "bass": "A1 . . . . . . . E2 . . . . . . . | D2 . . . . . . . A1 . . . . . . . | B1 . . . . . . . F#2 . . . . . . . | E2 . . . . . . . B1 . . . . . . .",
+    "crackle": ". . . . h . . . . . . . b . . . | h . . . . . . . . . h . . . . . | . . . b . . . . h . . . . . . . | . . . . . . h . . . . . b . . ."
+   },
+   "C": {
+    "lead": "E5 . . . G5 . . . B5 . . . A5 . G5 . | F#5 . . . D5 . . . B4 . . . D5 . . . | C5 . . . E5 . . . D5 . . . C5 . A4 . | G4 . . . . . . . . . . . - . . .",
+    "keys": "C4:maj7 . . . . . . . C4:maj7 . . . . . . . | B3:min7 . . . . . . . B3:min7 . . . . . . . | A3:min7 . . . . . . . D3:7 . . . . . . . | G3:maj7 . . . . . . . G3:maj7 . . . . . . .",
+    "bass": "C2 . . . . . . . G2 . . . . . . . | B1 . . . . . . . F#2 . . . . . . . | A1 . . . . . . . D2 . . . . . . . | G1 . . . . . . . D2 . . . G2 . . .",
+    "crackle": "h . . . . . . . . b . . . . . . | . . h . . . . . . . . . h . . . | . . . . . . b . . . . . . . h . | h . . . . . . . . . . b . . . ."
+   }
+  },
+  "intro": [], "order": ["A","B","A","C"]},
+ {"id": "hearth-christmas", "title": "Tinsel and Embers", "bpm": 108, "swing": 0.12, "gain": 1.19,
+  "voices": {
+   "lead": {"wave":"pulse25","env":"pluck","vol":0.45,"vibrato":0.2,"echo":0.2},
+   "harm": {"wave":"pulse12","env":"stab","vol":0.5,"pan":-0.25,"arp":30},
+   "bass": {"wave":"triangle","env":"bass","vol":0.85},
+   "bells": {"wave":"sine","env":"bell","vol":0.22,"pan":0.4,"echo":0.4},
+   "sleigh": {"wave":"noise","vol":0.55,"pan":0.15}
+  },
+  "patterns": {
+   "A": {
+    "lead": "F#5 . A5 . . . F#5 . D5 . . . E5 . F#5 . | D5 . . . B4 . . . . . D5 . F#5 . . . | G5 . . . B5 . . . A5 . G5 . F#5 . E5 . | E5 . . . . . . . C#5 . . . - . . .",
+    "harm": ". . . . D4:maj . - . . . . . D4:maj . - . | . . . . B3:min . - . . . . . B3:min . - . | . . . . G3:maj . - . . . . . G3:maj . - . | . . . . A3:7 . - . . . . . A3:7 . - .",
+    "bass": "D2 . . . A1 . . . D2 . . . A1 . . . | B1 . . . F#2 . . . B1 . . . F#2 . . . | G1 . . . D2 . . . G1 . . . D2 . . . | A1 . . . E2 . . . A1 . . . C#2 . . .",
+    "bells": "A6 . . . . . . . . . . . . . . . | . . . . . . . . F#6 . . . . . . . | . . . . D7 . . . . . . . . . . . | . . . . . . . . . . . . E6 . . .",
+    "sleigh": "k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | k . h h o . h h k . h h O . . ."
+   },
+   "B": {
+    "lead": "B4 . D5 . G5 . . . F#5 . . . E5 . . . | F#5 . . . A5 . . . D6 . . . A5 . . . | G5 . . . F#5 . E5 . D5 . . . B4 . . . | A4 . . . C#5 . . . E5 . . . G5 . . .",
+    "harm": ". . . . G3:maj . - . . . . . G3:maj . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . E3:min7 . - . . . . . E3:min7 . - . | . . . . A3:7 . - . . . . . A3:7 . - .",
+    "bass": "G1 . . . D2 . . . G1 . . . D2 . . . | D2 . . . A1 . . . D2 . . . F#2 . . . | E2 . . . B1 . . . E2 . . . B1 . . . | A1 . . . E2 . . . A1 . . . C#2 . . .",
+    "bells": ". . . . . . . . B6 . . . . . . . | . . . . . . . . . . . . F#6 . . . | G6 . . . . . . . . . . . . . . . | . . . . . . . . C#7 . . . . . . .",
+    "sleigh": "k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | k . h h o . h h k . k h O . . ."
+   },
+   "C": {
+    "lead": "B5 . . . A5 . G5 . F#5 . . . G5 . . . | Bb5 . . . A5 . G5 . A5 . . . . . . . | F#5 . . . E5 . D5 . E5 . . . C#5 . . . | D5 . . . . . . . . . . . - . . .",
+    "harm": ". . . . G3:maj . - . . . . . G3:maj . - . | . . . . G3:min . - . . . . . G3:min . - . | . . . . D4:maj . - . . . . . A3:7 . - . | . . . . D4:maj . - . . . . . D4:maj . - .",
+    "bass": "G1 . . . D2 . . . G1 . . . B1 . . . | G1 . . . D2 . . . G1 . . . Bb1 . . . | A1 . . . . . . . A1 . . . E2 . . . | D2 . . . A1 . . . D2 . . . . . . .",
+    "bells": "D7 . . . . . . . . . . . B6 . . . | . . . . . . . . Bb6 . . . . . . . | . . . . A6 . . . . . . . . . . . | D7 . . . . . . . A6 . . . F#6 . . .",
+    "sleigh": "k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | k . h h o . h h k . h h o . h h | c . . . . . . . . . . . . . . ."
+   }
+  },
+  "intro": [], "order": ["A","B","A","C"]},
+ {"id": "fireplace", "title": "Hearthside Waltz", "bpm": 92, "swing": 0, "gain": 1,
+  "voices": {
+   "lead": {"wave":"pulse50","env":"organ","vol":0.42,"vibrato":0.22,"echo":0.18},
+   "harm": {"wave":"pulse12","env":"stab","vol":0.439,"pan":-0.25,"arp":30},
+   "bass": {"wave":"triangle","env":"bass","vol":0.85},
+   "crackle": {"wave":"noise","vol":0.8,"pan":0.3}
+  },
+  "patterns": {
+   "A": {
+    "lead": "A4 . . . C5 . . . F5 . . . | E5 . . . D5 . . . A4 . . . | D5 . . . C5 . Bb4 . A4 . G4 . | G4 . . . . . . . - . . .",
+    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . D4:min . - . D4:min . - . | . . . . Bb3:maj . - . Bb3:maj . - . | . . . . C4:maj . - . C4:7 . - .",
+    "bass": "F2 . . . . . . - C3 . . - | D2 . . . . . . - A2 . . - | Bb1 . . . . . . - F2 . . - | C2 . . . . . . - G2 . . -",
+    "crackle": "h . . . . . . b . . . . | . . h . . . . . . . h . | h . . . . b . . . . . . | . . . . h . . . . . . h"
+   },
+   "B": {
+    "lead": "C5 . . . A4 . . . F4 . . . | E4 . . . A4 . . . C5 . . . | D5 . . . F5 . . . D5 . Bb4 . | C5 . . . . . . . A4 . G4 .",
+    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . A3:min . - . A3:min . - . | . . . . Bb3:maj . - . Bb3:maj . - . | . . . . C4:sus4 . - . C4:7 . - .",
+    "bass": "F2 . . . . . . - A2 . . - | A1 . . . . . . - E2 . . - | Bb1 . . . . . . - D2 . . - | C2 . . . . . . - E2 . . -",
+    "crackle": ". . h . . . . . h . . . | b . . . . . h . . . . . | . . . . . . h . . h . . | h . . . . . . . b . . ."
+   },
+   "C": {
+    "lead": "A4 . C5 . F5 . . . E5 . . . | D5 . C5 . Bb4 . . . G4 . . . | A4 . . . F4 . . . G4 . E4 . | F4 . . . . . . . . . - .",
+    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . Bb3:maj . - . G3:min . - . | . . . . F3:maj . - . C4:7 . - . | . . . . F4:maj7 . . . . . - .",
+    "bass": "F2 . . . . . . - C3 . . - | Bb1 . . . . . . - G1 . . - | C2 . . . . . . - C2 . . - | F1 . . . . . . . C2 . . -",
+    "crackle": "h . . . b . . . . . h . | . . . h . . . . . . . . | h . . . . . . h . . . . | . . b . . . . . h . . ."
+   }
+  },
+  "intro": [], "order": ["A","B","A","C"]},
  {"id": "spring", "title": "Petals on the Breeze", "bpm": 104, "swing": 0, "gain": 1.26,
   "voices": {
    "lead": {"wave":"pulse25","env":"pluck","vol":0.46,"vibrato":0.2,"echo":0.25},
@@ -421,34 +509,6 @@
    }
   },
   "intro": [], "order": ["A","A2","B","B2"]},
- {"id": "fireplace", "title": "Hearthside Waltz", "bpm": 92, "swing": 0, "gain": 1,
-  "voices": {
-   "lead": {"wave":"pulse50","env":"organ","vol":0.42,"vibrato":0.22,"echo":0.18},
-   "harm": {"wave":"pulse12","env":"stab","vol":0.439,"pan":-0.25,"arp":30},
-   "bass": {"wave":"triangle","env":"bass","vol":0.85},
-   "crackle": {"wave":"noise","vol":0.8,"pan":0.3}
-  },
-  "patterns": {
-   "A": {
-    "lead": "A4 . . . C5 . . . F5 . . . | E5 . . . D5 . . . A4 . . . | D5 . . . C5 . Bb4 . A4 . G4 . | G4 . . . . . . . - . . .",
-    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . D4:min . - . D4:min . - . | . . . . Bb3:maj . - . Bb3:maj . - . | . . . . C4:maj . - . C4:7 . - .",
-    "bass": "F2 . . . . . . - C3 . . - | D2 . . . . . . - A2 . . - | Bb1 . . . . . . - F2 . . - | C2 . . . . . . - G2 . . -",
-    "crackle": "h . . . . . . b . . . . | . . h . . . . . . . h . | h . . . . b . . . . . . | . . . . h . . . . . . h"
-   },
-   "B": {
-    "lead": "C5 . . . A4 . . . F4 . . . | E4 . . . A4 . . . C5 . . . | D5 . . . F5 . . . D5 . Bb4 . | C5 . . . . . . . A4 . G4 .",
-    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . A3:min . - . A3:min . - . | . . . . Bb3:maj . - . Bb3:maj . - . | . . . . C4:sus4 . - . C4:7 . - .",
-    "bass": "F2 . . . . . . - A2 . . - | A1 . . . . . . - E2 . . - | Bb1 . . . . . . - D2 . . - | C2 . . . . . . - E2 . . -",
-    "crackle": ". . h . . . . . h . . . | b . . . . . h . . . . . | . . . . . . h . . h . . | h . . . . . . . b . . ."
-   },
-   "C": {
-    "lead": "A4 . C5 . F5 . . . E5 . . . | D5 . C5 . Bb4 . . . G4 . . . | A4 . . . F4 . . . G4 . E4 . | F4 . . . . . . . . . - .",
-    "harm": ". . . . F4:maj . - . F4:maj . - . | . . . . Bb3:maj . - . G3:min . - . | . . . . F3:maj . - . C4:7 . - . | . . . . F4:maj7 . . . . . - .",
-    "bass": "F2 . . . . . . - C3 . . - | Bb1 . . . . . . - G1 . . - | C2 . . . . . . - C2 . . - | F1 . . . . . . . C2 . . -",
-    "crackle": "h . . . b . . . . . h . | . . . h . . . . . . . . | h . . . . . . h . . . . | . . b . . . . . h . . ."
-   }
-  },
-  "intro": [], "order": ["A","B","A","C"]},
  {"id": "tropical-beach", "title": "Sidestep Calypso", "bpm": 120, "swing": 0.08, "gain": 1.21,
   "voices": {
    "lead": {"wave":"pulse50","env":[0.002,0.2,0.3,0.1],"vol":0.36,"vibrato":0.1,"echo":0.22},

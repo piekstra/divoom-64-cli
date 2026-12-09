@@ -1,6 +1,6 @@
 # Designs
 
-62 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+64 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -18,6 +18,7 @@ of Divoom clock-face settings fits them all (see
 [docs/divoom-app.md](../docs/divoom-app.md)). `tools/` has the Python that
 draws them and says how to change one or make your own.
 
+- [By the fire](#hearth)
 - [Seasons](#seasons)
 - [Holidays](#holidays)
 - [Coasts](#coasts)
@@ -27,6 +28,16 @@ draws them and says how to change one or make your own.
 - [Water and hills](#water)
 - [Deserts and places](#places)
 - [Night](#night)
+
+<a id="hearth"></a>
+
+## By the fire
+
+The hearth the library began with, and the room around it: all year, and dressed for Christmas.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/hearth.gif" width="120" alt="Hearth, clock face"> <img src="gallery/hearth-art.gif" width="120" alt="Hearth, art version"><br><b>Hearth</b><br><code>@hearth</code><br><code>@hearth-art</code></td><td align="center" valign="top"><img src="gallery/hearth-christmas.gif" width="120" alt="Christmas Hearth, clock face"> <img src="gallery/hearth-christmas-art.gif" width="120" alt="Christmas Hearth, art version"><br><b>Christmas Hearth</b><br><code>@hearth-christmas</code><br><code>@hearth-christmas-art</code></td><td align="center" valign="top"><img src="gallery/fireplace.gif" width="120" alt="Holiday Hearth, clock face"><br><b>Holiday Hearth</b><br><code>@fireplace</code></td></tr>
+</table>
 
 <a id="seasons"></a>
 
@@ -43,12 +54,12 @@ One for each season of the year.
 
 ## Holidays
 
-Holidays through the year, and the hearth that started it all.
+Holidays through the year.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/new-year.gif" width="120" alt="New Year's Eve, clock face"> <img src="gallery/new-year-art.gif" width="120" alt="Midnight Fireworks, art version"><br><b>New Year's Eve</b><br><code>@new-year</code><br><code>@new-year-art</code></td><td align="center" valign="top"><img src="gallery/valentines.gif" width="120" alt="Valentine's Table, clock face"> <img src="gallery/valentines-art.gif" width="120" alt="Hearts and Roses, art version"><br><b>Valentine's Table</b><br><code>@valentines</code><br><code>@valentines-art</code></td><td align="center" valign="top"><img src="gallery/st-patricks.gif" width="120" alt="Lucky Rainbow, clock face"> <img src="gallery/st-patricks-art.gif" width="120" alt="Rainbow Evening, art version"><br><b>Lucky Rainbow</b><br><code>@st-patricks</code><br><code>@st-patricks-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/easter.gif" width="120" alt="Easter Basket, clock face"> <img src="gallery/easter-art.gif" width="120" alt="Easter Morning, art version"><br><b>Easter Basket</b><br><code>@easter</code><br><code>@easter-art</code></td><td align="center" valign="top"><img src="gallery/fourth-of-july.gif" width="120" alt="Fourth of July Porch, clock face"> <img src="gallery/fourth-of-july-art.gif" width="120" alt="Fireworks over the Porch, art version"><br><b>Fourth of July Porch</b><br><code>@fourth-of-july</code><br><code>@fourth-of-july-art</code></td><td align="center" valign="top"><img src="gallery/halloween.gif" width="120" alt="Jack-o'-Lanterns, clock face"> <img src="gallery/halloween-art.gif" width="120" alt="Bats and the Full Moon, art version"><br><b>Jack-o'-Lanterns</b><br><code>@halloween</code><br><code>@halloween-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/thanksgiving.gif" width="120" alt="Thanksgiving Table, clock face"> <img src="gallery/thanksgiving-art.gif" width="120" alt="Harvest Table, art version"><br><b>Thanksgiving Table</b><br><code>@thanksgiving</code><br><code>@thanksgiving-art</code></td><td align="center" valign="top"><img src="gallery/fireplace.gif" width="120" alt="Holiday Hearth, clock face"><br><b>Holiday Hearth</b><br><code>@fireplace</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/thanksgiving.gif" width="120" alt="Thanksgiving Table, clock face"> <img src="gallery/thanksgiving-art.gif" width="120" alt="Harvest Table, art version"><br><b>Thanksgiving Table</b><br><code>@thanksgiving</code><br><code>@thanksgiving-art</code></td></tr>
 </table>
 
 <a id="coasts"></a>
