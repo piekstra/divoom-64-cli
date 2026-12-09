@@ -541,6 +541,17 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
             "--force",
         ],
         &["face", "add", "abc"],
+        &[
+            "face",
+            "share",
+            "284",
+            "--name",
+            "n",
+            "--description",
+            "d",
+            "HourColor",
+            "--force",
+        ],
         &["face", "--device-id", "0", "mine"],
         &["face", "mine", "--device-id", "-4"],
     ] {
@@ -552,6 +563,16 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
         &["face", "add", "284"],
         &["face", "remove", "284"],
         &["face", "share", "284", "--name", "n", "--description", "d"],
+        &[
+            "face",
+            "share",
+            "284",
+            "--name",
+            "n",
+            "--description",
+            "d",
+            "ClockImg=group1/x",
+        ],
     ] {
         pixoo().args(args).assert().code(6);
     }

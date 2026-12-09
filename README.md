@@ -188,6 +188,7 @@ pixoo face settings 284                   # a face's settings on your panel, ite
 pixoo face set 284 ClockImg=<FileId> HourColor=#ffe9c4 HourYpos=6
 pixoo face add 284                        # into My Faces, so the app can switch to it
 pixoo face share 284 --name "Holiday Hearth Clock" --description "A cozy fireplace with the time and date"
+pixoo face share 284 --name "Lakeside Clock" --description "…" ClockImg=<FileId> HourColor=#e8f2ff
 pixoo clock 284                           # show it
 ```
 
@@ -198,7 +199,9 @@ at the scene's `device_text` boxes, the face looks as the scene does.
 Every seasonal template and the fireplace put them in the same place.
 `docs/divoom-app.md` records the recipe. `share` sends your settings to
 Divoom's face store; Divoom reviews them and tells you the result in the
-app. `set`, `add`, `remove` and `share` ask first (`--force` skips the
+app. Changes given to `share` (`ITEM=VALUE`, as `set` takes them) go into
+the shared copy only, so one face shares as many designs without the
+panel changing: `publish` reports each upload's FileId for `ClockImg`. `set`, `add`, `remove` and `share` ask first (`--force` skips the
 question); `set` and `share` take `--dry-run`.
 
 The panel is the one Divoom lists at the configured address, or the
