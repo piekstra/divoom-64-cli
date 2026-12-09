@@ -380,8 +380,10 @@ impl Toolset for PixooTools {
     fn server(&self) -> Server {
         Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo").instructions(format!(
             "These tools drive the user's Divoom Pixoo 64 LED panel on their home network. Design with pixoo_preview \
-             (offline, returns an image path you can open) before pixoo_show. Paths are on the user's computer.\n\n{}",
-            crate::guide::SCENE_GUIDE
+             (offline, returns an image path you can open) before pixoo_show. Paths are on the user's computer.\n\n{}\n\
+             Built-in designs, each a `template` (and `<name>-art`, the same picture with no clock): {}.",
+            crate::guide::SCENE_GUIDE,
+            templates::design_names().join(", ")
         ))
     }
 

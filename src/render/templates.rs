@@ -32,61 +32,6 @@ pub const TEMPLATES: &[Template] = &[
         params: &[],
     },
     Template {
-        name: "spring",
-        about: "A cherry tree in bloom at dusk, with a stone lantern, tulips and drifting petals.",
-        params: &[],
-    },
-    Template {
-        name: "st-patricks",
-        about: "St. Patrick's Day: a rainbow over the green, shamrocks and a pot of gold.",
-        params: &[],
-    },
-    Template {
-        name: "easter",
-        about: "Easter: a basket of painted eggs among tulips, with eggs hanging from the top.",
-        params: &[],
-    },
-    Template {
-        name: "summer",
-        about: "A summer sunset over the sea, with a palm, a beach umbrella and the tide.",
-        params: &[],
-    },
-    Template {
-        name: "fourth-of-july",
-        about: "The Fourth of July: fireworks and fireflies over the trees, from a porch hung with bunting.",
-        params: &[],
-    },
-    Template {
-        name: "autumn",
-        about: "Red and gold maples, a park bench, a leaf pile and tumbling leaves.",
-        params: &[],
-    },
-    Template {
-        name: "halloween",
-        about: "Halloween: three flickering jack-o'-lanterns, an owl in a bare tree and a full moon.",
-        params: &[],
-    },
-    Template {
-        name: "thanksgiving",
-        about: "Thanksgiving: a harvest table with turkey, pie, a cornucopia and candles.",
-        params: &[],
-    },
-    Template {
-        name: "new-year",
-        about: "New Year's Eve: the ball drops over the city skyline at midnight.",
-        params: &[],
-    },
-    Template {
-        name: "winter",
-        about: "Snow falling past a frosted window, with cocoa and a candle on the sill.",
-        params: &[],
-    },
-    Template {
-        name: "valentines",
-        about: "Valentine's Day: roses, a love letter, glasses and candlelight.",
-        params: &[],
-    },
-    Template {
         name: "now-playing",
         about: "Album art with dancing equalizer bars and the scrolling song title.",
         params: &["art", "title", "artist"],
@@ -108,25 +53,105 @@ pub const TEMPLATES: &[Template] = &[
     },
 ];
 
-/// The seasonal scenes, kept as scene JSON. Each has the panel's clock and
-/// date where the fireplace has them, so one clock-face layout fits them all
-/// (docs/divoom-app.md, "A scene as a DIY Digital Clock").
-const SEASONAL: &[(&str, &str)] = &[
-    ("spring", include_str!("scenes/spring.json")),
-    ("st-patricks", include_str!("scenes/st-patricks.json")),
-    ("easter", include_str!("scenes/easter.json")),
-    ("summer", include_str!("scenes/summer.json")),
-    ("fourth-of-july", include_str!("scenes/fourth-of-july.json")),
-    ("autumn", include_str!("scenes/autumn.json")),
-    ("halloween", include_str!("scenes/halloween.json")),
-    ("thanksgiving", include_str!("scenes/thanksgiving.json")),
-    ("new-year", include_str!("scenes/new-year.json")),
-    ("winter", include_str!("scenes/winter.json")),
-    ("valentines", include_str!("scenes/valentines.json")),
-];
+// The built-in designs (SCENES), one scene file each in scenes/: the
+// seasonal scenes, the landscapes and their art versions. A face puts the
+// panel's clock and date where the fireplace does, so one clock-face layout
+// fits them all (docs/divoom-app.md, "Clock faces"); its
+// art version, `<name>-art`, has no panel text and fills that space.
+include!(concat!(env!("OUT_DIR"), "/scenes.rs"));
 
+/// Titles, descriptions and collections of the designs.
+const CATALOGUE: &str = include_str!("../../designs/catalogue.json");
+
+/// Every template's name: the drawn ones, then the designs.
 pub fn names() -> Vec<&'static str> {
-    TEMPLATES.iter().map(|t| t.name).collect()
+    TEMPLATES
+        .iter()
+        .map(|t| t.name)
+        .chain(SCENES.iter().map(|(n, _)| *n))
+        .collect()
+}
+
+/// The built-in designs' face names; each also has `<name>-art`.
+pub fn design_names() -> Vec<&'static str> {
+    SCENES
+        .iter()
+        .map(|(n, _)| *n)
+        .filter(|n| !n.ends_with("-art"))
+        .collect()
+}
+
+/// The `--set` keys a template reads; None for no such template.
+pub fn params(name: &str) -> Option<&'static [&'static str]> {
+    TEMPLATES
+        .iter()
+        .find(|t| t.name == name)
+        .map(|t| t.params)
+        .or_else(|| SCENES.iter().any(|(n, _)| *n == name).then_some(&[][..]))
+}
+
+/// One line of `pixoo scene templates`.
+pub struct Listed {
+    pub name: &'static str,
+    pub params: &'static [&'static str],
+    pub collection: Option<String>,
+    pub about: String,
+}
+
+/// Every template with what it is: the drawn ones, then the designs with
+/// their catalogue descriptions.
+pub fn listing() -> Vec<Listed> {
+    let catalogue: Value = serde_json::from_str(CATALOGUE).unwrap_or(Value::Null);
+    let designs = catalogue["designs"].as_array().cloned().unwrap_or_default();
+    let mut out: Vec<Listed> = TEMPLATES
+        .iter()
+        .map(|t| Listed {
+            name: t.name,
+            params: t.params,
+            collection: None,
+            about: t.about.to_string(),
+        })
+        .collect();
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let built_in = |t: &str| SCENES.iter().find(|(n, _)| *n == t).map(|(n, _)| *n);
+    // In the catalogue's order: each face, then its art version.
+    for d in &designs {
+        let collection = Some(text(&d["collection"])).filter(|c| !c.is_empty());
+        if let Some(name) = d["template"].as_str().and_then(built_in) {
+            out.push(Listed {
+                name,
+                params: &[],
+                collection: collection.clone(),
+                about: format!("{}: {}", text(&d["title"]), text(&d["description"])),
+            });
+        }
+        if let Some(name) = d["art"]["template"].as_str().and_then(built_in) {
+            let (title, art) = (text(&d["title"]), text(&d["art"]["title"]));
+            let what = if art == title {
+                format!("{title}, art version (no clock)")
+            } else {
+                format!("{art}, the art version of {title} (no clock)")
+            };
+            out.push(Listed {
+                name,
+                params: &[],
+                collection,
+                about: format!("{what}: {}", text(&d["art"]["description"])),
+            });
+        }
+    }
+    // A scene file the catalogue does not list yet still shows.
+    for (name, _) in SCENES {
+        if !out.iter().any(|l| l.name == *name) {
+            out.push(Listed {
+                name,
+                params: &[],
+                collection: None,
+                about: "A built-in design.".into(),
+            });
+        }
+    }
+    out
 }
 
 fn get<'a>(p: &'a HashMap<String, String>, k: &str, d: &'a str) -> &'a str {
@@ -304,20 +329,18 @@ fn pine(x: i32, y: i32) -> Value {
 }
 
 pub fn build(name: &str, p: &HashMap<String, String>) -> Result<Value, CliError> {
-    let known = TEMPLATES.iter().find(|t| t.name == name).ok_or_else(|| {
-        CliError::NotFound(format!(
-            "no template `{name}` — one of: {}",
-            names().join(", ")
-        ))
+    let known = params(name).ok_or_else(|| {
+        CliError::NotFound(format!("no template `{name}`"))
+            .with_remedy("`pixoo scene templates` lists them".to_string())
     })?;
     for k in p.keys() {
-        if !known.params.contains(&k.as_str()) {
+        if !known.contains(&k.as_str()) {
             return Err(CliError::Usage(format!(
                 "template `{name}` takes {}; not `{k}`",
-                if known.params.is_empty() {
+                if known.is_empty() {
                     "no parameters".to_string()
                 } else {
-                    known.params.join(", ")
+                    known.join(", ")
                 }
             )));
         }
@@ -411,7 +434,7 @@ pub fn build(name: &str, p: &HashMap<String, String>) -> Result<Value, CliError>
             })
         }
         n => {
-            let (_, text) = SEASONAL
+            let (_, text) = SCENES
                 .iter()
                 .find(|(s, _)| *s == n)
                 .unwrap_or_else(|| unreachable!("listed template without a builder"));
@@ -531,22 +554,33 @@ mod tests {
     }
 
     #[test]
-    fn seasonal_scenes_are_listed_named_and_free_of_findings() {
+    fn built_in_designs_are_listed_named_and_free_of_findings() {
         use crate::render::check::{self, Purpose};
-        for (n, _) in SEASONAL {
-            assert!(names().contains(n), "{n} is not in TEMPLATES");
-            let v = build(n, &HashMap::new()).unwrap();
-            assert_eq!(v["name"], *n);
-            let s = Scene::parse(v).unwrap();
-            let ctx = scene::Context::new(".");
-            let r =
-                check::traced(&s, &ctx, &scene::trace(&s, &ctx).unwrap(), Purpose::Show).unwrap();
-            assert!(r.findings.is_empty(), "{n}: {:?}", r.findings);
-        }
+        assert!(SCENES.len() > 100, "{} designs", SCENES.len());
+        let names = names();
+        // Each design renders every frame, so they are checked in parallel.
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        std::thread::scope(|sc| {
+            for chunk in SCENES.chunks(SCENES.len().div_ceil(threads)) {
+                let names = &names;
+                sc.spawn(move || {
+                    for (n, _) in chunk {
+                        assert!(names.contains(n), "{n} is not listed");
+                        let v = build(n, &HashMap::new()).unwrap();
+                        assert_eq!(v["name"], *n);
+                        let s = Scene::parse(v).unwrap();
+                        let ctx = scene::Context::new(".");
+                        let tr = scene::trace(&s, &ctx).unwrap();
+                        let r = check::traced(&s, &ctx, &tr, Purpose::Show).unwrap();
+                        assert!(r.findings.is_empty(), "{n}: {:?}", r.findings);
+                    }
+                });
+            }
+        });
     }
 
     #[test]
-    fn seasonal_scenes_put_the_clock_and_date_where_the_fireplace_does() {
+    fn faces_put_the_clock_and_date_where_the_fireplace_does_and_art_has_none() {
         let fire = build("fireplace", &HashMap::new()).unwrap();
         let at = |v: &Value, kind: &str| -> Vec<Value> {
             let t = v["device_text"]
@@ -560,13 +594,72 @@ mod tests {
                 .map(|k| t[*k].clone())
                 .collect()
         };
-        for (n, _) in SEASONAL {
+        for (n, _) in SCENES {
             let v = build(n, &HashMap::new()).unwrap();
+            if n.ends_with("-art") {
+                let none = v["device_text"].as_array().is_none_or(|t| t.is_empty());
+                assert!(none, "{n}: an art version has no panel text");
+                continue;
+            }
             assert_eq!(v["device_text"].as_array().unwrap().len(), 2, "{n}");
+            assert!(
+                params(&format!("{n}-art")).is_some(),
+                "{n} has no art version"
+            );
             for kind in ["clock", "month_day"] {
                 assert_eq!(at(&v, kind), at(&fire, kind), "{n}: {kind}");
             }
         }
+    }
+
+    #[test]
+    fn every_design_is_in_the_catalogue_with_its_pictures() {
+        let catalogue: Value = serde_json::from_str(CATALOGUE).unwrap();
+        let designs = catalogue["designs"].as_array().unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("designs");
+        let collections: Vec<&Value> = catalogue["collections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| &c["id"])
+            .collect();
+        let mut listed = Vec::new();
+        for d in designs {
+            let t = d["template"].as_str().unwrap();
+            assert!(
+                collections.contains(&&d["collection"]),
+                "{t}: collection {}",
+                d["collection"]
+            );
+            assert!(
+                root.join(d["face_gif"].as_str().unwrap()).is_file(),
+                "{t}: face GIF"
+            );
+            assert!(
+                params(t).is_some(),
+                "{t} is in the catalogue but not built in"
+            );
+            listed.push(t);
+            if let Some(art) = d.get("art") {
+                let a = art["template"].as_str().unwrap();
+                assert_eq!(a, format!("{t}-art"));
+                assert!(
+                    root.join(art["gif"].as_str().unwrap()).is_file(),
+                    "{a}: GIF"
+                );
+                listed.push(a);
+            }
+        }
+        for (n, _) in SCENES {
+            assert!(
+                listed.contains(n),
+                "{n} is built in but not in designs/catalogue.json"
+            );
+        }
+        assert!(
+            listing().iter().all(|l| !l.about.is_empty()),
+            "every template says what it is"
+        );
     }
 
     #[test]

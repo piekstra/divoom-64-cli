@@ -643,6 +643,23 @@ pub struct PreviewArgs {
     /// Show it as `publish` uploads it: without the panel-drawn text.
     #[arg(long)]
     pub as_published: bool,
+    /// Draw the panel's clock and date as at this time: `HH:MM` today, or
+    /// `YYYY-MM-DDTHH:MM`. Default: now.
+    #[arg(long, value_name = "TIME")]
+    pub at: Option<String>,
+}
+
+/// `--at`: a time today, or a date and time, in the local time zone.
+fn preview_time(s: &str) -> Result<jiff::Zoned, CliError> {
+    let bad = || CliError::Usage(format!("--at takes HH:MM or YYYY-MM-DDTHH:MM, not `{s}`"));
+    let now = jiff::Zoned::now();
+    let at = if s.contains('T') {
+        s.parse::<jiff::civil::DateTime>().map_err(|_| bad())?
+    } else {
+        now.date()
+            .to_datetime(s.parse::<jiff::civil::Time>().map_err(|_| bad())?)
+    };
+    at.to_zoned(now.time_zone().clone()).map_err(|_| bad())
 }
 
 #[derive(Subcommand, Debug)]
@@ -1166,6 +1183,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Preview(a) => {
+            let at = a.at.as_deref().map(preview_time).transpose()?;
             let app = load()?;
             let what = what_from(&a.source, &app)?;
             if a.scale == 0 || a.scale > 32 {
@@ -1191,7 +1209,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             let shown = if a.as_published {
                 p.anim.clone()
             } else {
-                p.preview_anim()
+                p.preview_anim_at(&at.unwrap_or_else(jiff::Zoned::now))
             };
             let written = preview::write(
                 &shown,
@@ -1866,9 +1884,9 @@ fn scene_cmd(cli: &Cli, cmd: &SceneCmd) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     match cmd {
         SceneCmd::Templates => {
-            let items: Vec<Value> = templates::TEMPLATES
+            let items: Vec<Value> = templates::listing()
                 .iter()
-                .map(|t| json!({"name": t.name, "params": t.params.join(","), "about": t.about}))
+                .map(|t| json!({"name": t.name, "params": t.params.join(","), "collection": t.collection, "about": t.about}))
                 .collect();
             if json_mode {
                 output::json(&json!({"schema": "pixoo-templates/v1", "items": items}));

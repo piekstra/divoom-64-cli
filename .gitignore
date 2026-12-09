@@ -7,3 +7,7 @@
 .DS_Store
 .twapp-*
 .claude/
+
+# generator output (designs/tools); the built-in scenes are src/render/scenes
+/designs/build/
+__pycache__/

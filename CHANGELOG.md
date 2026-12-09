@@ -18,6 +18,13 @@ First release.
 - Scenes (`pixoo-scene/v1`): layers, procedural effects, sprites, patterns,
   and panel-drawn live text; seven templates; `scene guide` and
   `scene schema`.
+- 61 built-in designs (`pixoo show @<name>`): the seasons and holidays,
+  coasts, mountains, countryside, forests, water, places and night, each
+  a clock face and an art version without the clock (`@<name>-art`).
+  `designs/` has their gallery and the Python that draws them; the design
+  library site is built from it.
+- `preview --at HH:MM` draws the panel's clock and date at a given time;
+  a GIF preview is stored as only what changes from frame to frame.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.
 - `export`: a 64×64 global-palette GIF89a to import in the Divoom app.
 - `api --cloud COMMAND`: send any Divoom cloud command as the signed-in

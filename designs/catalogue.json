@@ -1,0 +1,1406 @@
+{
+ "schema": "pixoo-designs/v1",
+ "collections": [
+  {
+   "id": "seasons",
+   "title": "Seasons",
+   "about": "One for each season of the year."
+  },
+  {
+   "id": "holidays",
+   "title": "Holidays",
+   "about": "Holidays through the year, and the hearth that started it all."
+  },
+  {
+   "id": "coasts",
+   "title": "Coasts",
+   "about": "Beaches, cliffs and shores, from the tropics to Antarctica."
+  },
+  {
+   "id": "mountains",
+   "title": "Mountains",
+   "about": "Peaks, lakes and canyons."
+  },
+  {
+   "id": "countryside",
+   "title": "Countryside",
+   "about": "Hills, fields and farms."
+  },
+  {
+   "id": "forests",
+   "title": "Forests and rivers",
+   "about": "Woods, streams and wetlands."
+  },
+  {
+   "id": "water",
+   "title": "Water and hills",
+   "about": "Reefs, waterfalls, lakes and bays."
+  },
+  {
+   "id": "places",
+   "title": "Deserts and places",
+   "about": "Deserts, savanna and famous places."
+  },
+  {
+   "id": "night",
+   "title": "Night",
+   "about": "Stars, moonlight, city lights and a quiet garden."
+  }
+ ],
+ "designs": [
+  {
+   "template": "spring",
+   "title": "Spring Blossoms",
+   "description": "A cherry tree in bloom at dusk, with a stone lantern and tulips.",
+   "tags": [
+    "spring",
+    "blossom",
+    "pixelart"
+   ],
+   "collection": "seasons",
+   "face_gif": "gallery/spring.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFF4F7",
+   "date": "#F2A7C3",
+   "art": {
+    "template": "spring-art",
+    "title": "Blossom Moon",
+    "description": "A cherry tree at dusk under a crescent moon, with drifting petals and a glowing stone lantern",
+    "gif": "gallery/spring-art.gif"
+   }
+  },
+  {
+   "template": "summer",
+   "title": "Summer Sunset",
+   "description": "The sun setting over the sea, with a palm and a beach umbrella.",
+   "tags": [
+    "summer",
+    "sunset",
+    "pixelart"
+   ],
+   "collection": "seasons",
+   "face_gif": "gallery/summer.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFF1DC",
+   "date": "#F7A96A",
+   "art": {
+    "template": "summer-art",
+    "title": "Summer Evening",
+    "description": "Sunset clouds and the first stars over a quiet beach, with a palm and a striped umbrella",
+    "gif": "gallery/summer-art.gif"
+   }
+  },
+  {
+   "template": "autumn",
+   "title": "Autumn Park",
+   "description": "Red and gold maples, a park bench and tumbling leaves.",
+   "tags": [
+    "autumn",
+    "fall",
+    "pixelart"
+   ],
+   "collection": "seasons",
+   "face_gif": "gallery/autumn.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFE7C4",
+   "date": "#F2A04A",
+   "art": {
+    "template": "autumn-art",
+    "title": "Harvest Moon",
+    "description": "Geese fly past a harvest moon over red and gold maples and a park bench",
+    "gif": "gallery/autumn-art.gif"
+   }
+  },
+  {
+   "template": "winter",
+   "title": "Winter Window",
+   "description": "Snow falling past a frosted window, with cocoa and a candle on the sill.",
+   "tags": [
+    "winter",
+    "snow",
+    "pixelart"
+   ],
+   "collection": "seasons",
+   "face_gif": "gallery/winter.gif",
+   "frames": 16,
+   "speed_ms": 120,
+   "clock": "#E8F2FF",
+   "date": "#9DB3CC",
+   "art": {
+    "template": "winter-art",
+    "title": "Winter Wreath",
+    "description": "A wreath and warm string lights above a frosted window, with cocoa and a candle",
+    "gif": "gallery/winter-art.gif"
+   }
+  },
+  {
+   "template": "new-year",
+   "title": "New Year's Eve",
+   "description": "The ball drops over the city skyline at midnight.",
+   "tags": [
+    "newyear",
+    "fireworks",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/new-year.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFE3A3",
+   "date": "#AEB8E6",
+   "art": {
+    "template": "new-year-art",
+    "title": "Midnight Fireworks",
+    "description": "Fireworks bloom over the city as the ball drops at midnight",
+    "gif": "gallery/new-year-art.gif"
+   }
+  },
+  {
+   "template": "valentines",
+   "title": "Valentine's Table",
+   "description": "Roses, a love letter, glasses and candlelight.",
+   "tags": [
+    "valentines",
+    "love",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/valentines.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFE2DC",
+   "date": "#D98A98",
+   "art": {
+    "template": "valentines-art",
+    "title": "Hearts and Roses",
+    "description": "A garland of hearts over roses, a love letter and candlelight, with hearts drifting up",
+    "gif": "gallery/valentines-art.gif"
+   }
+  },
+  {
+   "template": "st-patricks",
+   "title": "Lucky Rainbow",
+   "description": "A rainbow over the green, with shamrocks and a pot of gold.",
+   "tags": [
+    "stpatricksday",
+    "rainbow",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/st-patricks.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#F2FFE8",
+   "date": "#E9C35A",
+   "art": {
+    "template": "st-patricks-art",
+    "title": "Rainbow Evening",
+    "description": "Stars, a slim moon and twilight clouds over a rainbow, shamrocks and a pot of gold",
+    "gif": "gallery/st-patricks-art.gif"
+   }
+  },
+  {
+   "template": "easter",
+   "title": "Easter Basket",
+   "description": "A basket of painted eggs among the tulips.",
+   "tags": [
+    "easter",
+    "spring",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/easter.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFF8EA",
+   "date": "#FFE08A",
+   "art": {
+    "template": "easter-art",
+    "title": "Easter Morning",
+    "description": "A hot-air balloon painted like an egg drifts by soft clouds over a basket of eggs and tulips",
+    "gif": "gallery/easter-art.gif"
+   }
+  },
+  {
+   "template": "fourth-of-july",
+   "title": "Fourth of July Porch",
+   "description": "Fireworks and fireflies over the trees, from a porch hung with bunting.",
+   "tags": [
+    "fourthofjuly",
+    "fireworks",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/fourth-of-july.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFF1D6",
+   "date": "#F0646A",
+   "art": {
+    "template": "fourth-of-july-art",
+    "title": "Fireworks over the Porch",
+    "description": "Fireworks bloom high over the trees, seen from a porch hung with bunting",
+    "gif": "gallery/fourth-of-july-art.gif"
+   }
+  },
+  {
+   "template": "halloween",
+   "title": "Jack-o'-Lanterns",
+   "description": "Three flickering jack-o'-lanterns, an owl in a bare tree and a full moon.",
+   "tags": [
+    "halloween",
+    "pumpkin",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/halloween.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFE2B0",
+   "date": "#FF9A3A",
+   "art": {
+    "template": "halloween-art",
+    "title": "Bats and the Full Moon",
+    "description": "Bats flit past a cloud-wrapped full moon over three jack-o'-lanterns and an owl",
+    "gif": "gallery/halloween-art.gif"
+   }
+  },
+  {
+   "template": "thanksgiving",
+   "title": "Thanksgiving Table",
+   "description": "A harvest table with turkey, pie, a cornucopia and candles.",
+   "tags": [
+    "thanksgiving",
+    "harvest",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/thanksgiving.gif",
+   "frames": 16,
+   "speed_ms": 110,
+   "clock": "#FFE8C8",
+   "date": "#E0A040",
+   "art": {
+    "template": "thanksgiving-art",
+    "title": "Harvest Table",
+    "description": "A wreath of autumn leaves over a harvest table with turkey, pie and candles",
+    "gif": "gallery/thanksgiving-art.gif"
+   }
+  },
+  {
+   "template": "fireplace",
+   "title": "Holiday Hearth",
+   "description": "A cozy Christmas fireplace with string lights, stockings and a crackling fire.",
+   "tags": [
+    "christmas",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "holidays",
+   "face_gif": "gallery/fireplace.gif"
+  },
+  {
+   "template": "tropical-beach",
+   "title": "Tropical Beach",
+   "description": "Palms sway over a turquoise sea while a little crab side-steps on the sand.",
+   "tags": [
+    "beach",
+    "tropical",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/tropical-beach.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFFDF2",
+   "date": "#E4F4FF",
+   "art": {
+    "template": "tropical-beach-art",
+    "title": "Tropical Beach",
+    "description": "Palms sway over a turquoise sea while a little crab side-steps on the sand.",
+    "gif": "gallery/tropical-beach-art.gif"
+   }
+  },
+  {
+   "template": "oregon-coast",
+   "title": "Oregon Coast",
+   "description": "Gulls hang on the wind above Haystack Rock as the surf breaks in the misty dusk.",
+   "tags": [
+    "oregon",
+    "coast",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/oregon-coast.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#F4EEF2",
+   "date": "#E6C6C2",
+   "art": {
+    "template": "oregon-coast-art",
+    "title": "Oregon Coast",
+    "description": "Gulls hang on the wind above Haystack Rock as the surf breaks in the misty dusk.",
+    "gif": "gallery/oregon-coast-art.gif"
+   }
+  },
+  {
+   "template": "new-england-shore",
+   "title": "New England Shore",
+   "description": "A lighthouse sweeps its beam over a moonlit granite shore while a gull keeps watch from its post.",
+   "tags": [
+    "lighthouse",
+    "newengland",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/new-england-shore.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#F6EBCB",
+   "date": "#A9BCE8",
+   "art": {
+    "template": "new-england-shore-art",
+    "title": "New England Shore",
+    "description": "A lighthouse sweeps its beam over a moonlit granite shore while a gull keeps watch from its post.",
+    "gif": "gallery/new-england-shore-art.gif"
+   }
+  },
+  {
+   "template": "caribbean-lagoon",
+   "title": "Caribbean Lagoon",
+   "description": "A sloop rocks on turquoise shallows by a palm island while a pelican keeps watch from its post.",
+   "tags": [
+    "caribbean",
+    "lagoon",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/caribbean-lagoon.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFF6DC",
+   "art": {
+    "template": "caribbean-lagoon-art",
+    "title": "Caribbean Lagoon",
+    "description": "A sloop rocks on turquoise shallows by a palm island while a pelican keeps watch from its post.",
+    "gif": "gallery/caribbean-lagoon-art.gif"
+   }
+  },
+  {
+   "template": "pier-sunset",
+   "title": "Pier at Sunset",
+   "description": "The sun settles on the sea at the end of an old wooden pier while a pelican watches from its piling.",
+   "tags": [
+    "sunset",
+    "pier",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/pier-sunset.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFE8C8",
+   "date": "#FFC48E",
+   "art": {
+    "template": "pier-sunset-art",
+    "title": "Pier at Sunset",
+    "description": "The sun settles on the sea at the end of an old wooden pier while a pelican watches from its piling.",
+    "gif": "gallery/pier-sunset-art.gif"
+   }
+  },
+  {
+   "template": "antarctic-icebergs",
+   "title": "Antarctic Icebergs",
+   "description": "Three penguins waddle on an ice floe below pale blue icebergs on a still polar sea.",
+   "tags": [
+    "antarctica",
+    "penguins",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/antarctic-icebergs.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#EEF4FF",
+   "art": {
+    "template": "antarctic-icebergs-art",
+    "title": "Antarctic Icebergs",
+    "description": "Three penguins waddle on an ice floe below pale blue icebergs on a still polar sea.",
+    "gif": "gallery/antarctic-icebergs-art.gif"
+   }
+  },
+  {
+   "template": "tide-pools",
+   "title": "Tide Pools",
+   "description": "At low tide a little fish darts through a rock pool past a swaying anemone and a purple sea star.",
+   "tags": [
+    "tidepools",
+    "ocean",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/tide-pools.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFF6EA",
+   "art": {
+    "template": "tide-pools-art",
+    "title": "Tide Pools",
+    "description": "At low tide a little fish darts through a rock pool past a swaying anemone and a purple sea star.",
+    "gif": "gallery/tide-pools-art.gif"
+   }
+  },
+  {
+   "template": "big-sur-cliffs",
+   "title": "Big Sur Cliffs",
+   "description": "A condor circles high over a concrete arch bridge as fog drifts in along the Big Sur coast.",
+   "tags": [
+    "bigsur",
+    "california",
+    "pixelart"
+   ],
+   "collection": "coasts",
+   "face_gif": "gallery/big-sur-cliffs.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFFFFF",
+   "date": "#FFF2D8",
+   "art": {
+    "template": "big-sur-cliffs-art",
+    "title": "Big Sur Cliffs",
+    "description": "A condor circles high over a concrete arch bridge as fog drifts in along the Big Sur coast.",
+    "gif": "gallery/big-sur-cliffs-art.gif"
+   }
+  },
+  {
+   "template": "alpine-lake",
+   "title": "Alpine Lake",
+   "description": "Snowy peaks mirrored in a still alpine lake, where a loon floats and bobs.",
+   "tags": [
+    "mountains",
+    "lake",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/alpine-lake.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#F2FAFF",
+   "art": {
+    "template": "alpine-lake-art",
+    "title": "Alpine Lake",
+    "description": "Snowy peaks mirrored in a still alpine lake, where a loon floats and bobs.",
+    "gif": "gallery/alpine-lake-art.gif"
+   }
+  },
+  {
+   "template": "rocky-mountains",
+   "title": "Rocky Mountains",
+   "description": "Blue ranges fade into the morning haze as an elk grazes in the meadow below.",
+   "tags": [
+    "mountains",
+    "rockies",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/rocky-mountains.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFFFFF",
+   "date": "#FFE9CC",
+   "art": {
+    "template": "rocky-mountains-art",
+    "title": "Rocky Mountains",
+    "description": "Blue ranges fade into the morning haze as an elk grazes in the meadow below.",
+    "gif": "gallery/rocky-mountains-art.gif"
+   }
+  },
+  {
+   "template": "alpine-meadow",
+   "title": "Alpine Meadow",
+   "description": "A wooden chalet with geraniums on a sunny slope of wildflowers, where a brown cow swishes her tail.",
+   "tags": [
+    "alps",
+    "meadow",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/alpine-meadow.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFF6C8",
+   "art": {
+    "template": "alpine-meadow-art",
+    "title": "Alpine Meadow",
+    "description": "A wooden chalet with geraniums on a sunny slope of wildflowers, where a brown cow swishes her tail.",
+    "gif": "gallery/alpine-meadow-art.gif"
+   }
+  },
+  {
+   "template": "mount-fuji",
+   "title": "Mount Fuji",
+   "description": "Mount Fuji glows at dusk above a calm lake, with a pagoda on the shore and a little rowboat bobbing.",
+   "tags": [
+    "fuji",
+    "japan",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/mount-fuji.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF4EC",
+   "date": "#FFC6B8",
+   "art": {
+    "template": "mount-fuji-art",
+    "title": "Mount Fuji",
+    "description": "Mount Fuji glows at dusk above a calm lake, with a pagoda on the shore and a little rowboat bobbing.",
+    "gif": "gallery/mount-fuji-art.gif"
+   }
+  },
+  {
+   "template": "himalayan-flags",
+   "title": "Himalayan Prayer Flags",
+   "description": "Prayer flags flutter beneath towering Himalayan peaks while a shaggy yak grazes.",
+   "tags": [
+    "himalaya",
+    "prayerflags",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/himalayan-flags.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#DDF0FF",
+   "art": {
+    "template": "himalayan-flags-art",
+    "title": "Himalayan Prayer Flags",
+    "description": "Prayer flags flutter beneath towering Himalayan peaks while a shaggy yak grazes.",
+    "gif": "gallery/himalayan-flags-art.gif"
+   }
+  },
+  {
+   "template": "volcano-island",
+   "title": "Volcano Island",
+   "description": "A volcano glows under the moon while a sea turtle rests on the black-sand shore.",
+   "tags": [
+    "volcano",
+    "island",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/volcano-island.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFF2E4",
+   "date": "#FFB27A",
+   "art": {
+    "template": "volcano-island-art",
+    "title": "Volcano Island",
+    "description": "A volcano glows under the moon while a sea turtle rests on the black-sand shore.",
+    "gif": "gallery/volcano-island-art.gif"
+   }
+  },
+  {
+   "template": "grand-canyon",
+   "title": "Grand Canyon",
+   "description": "Golden hour lights the layered walls of the Grand Canyon while two ravens circle overhead.",
+   "tags": [
+    "grandcanyon",
+    "desert",
+    "pixelart"
+   ],
+   "collection": "mountains",
+   "face_gif": "gallery/grand-canyon.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF4E0",
+   "date": "#FFD890",
+   "art": {
+    "template": "grand-canyon-art",
+    "title": "Grand Canyon",
+    "description": "Golden hour lights the layered walls of the Grand Canyon while two ravens circle overhead.",
+    "gif": "gallery/grand-canyon-art.gif"
+   }
+  },
+  {
+   "template": "tuscan-hills",
+   "title": "Tuscan Hills",
+   "description": "Golden Tuscan hills roll past rows of dark cypress to a stone farmhouse while a cloud drifts by.",
+   "tags": [
+    "tuscany",
+    "italy",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/tuscan-hills.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFFAF0",
+   "date": "#FFEFD0",
+   "art": {
+    "template": "tuscan-hills-art",
+    "title": "Tuscan Hills",
+    "description": "Golden Tuscan hills roll past rows of dark cypress to a stone farmhouse while a cloud drifts by.",
+    "gif": "gallery/tuscan-hills-art.gif"
+   }
+  },
+  {
+   "template": "english-countryside",
+   "title": "English Countryside",
+   "description": "Sheep graze between dry-stone walls and hedgerows while smoke curls from a thatched cottage.",
+   "tags": [
+    "england",
+    "countryside",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/english-countryside.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFFFFF",
+   "date": "#F2F7FF",
+   "art": {
+    "template": "english-countryside-art",
+    "title": "English Countryside",
+    "description": "Sheep graze between dry-stone walls and hedgerows while smoke curls from a thatched cottage.",
+    "gif": "gallery/english-countryside-art.gif"
+   }
+  },
+  {
+   "template": "cliffs-of-moher",
+   "title": "Cliffs of Moher",
+   "description": "The Cliffs of Moher catch the late sun as the Atlantic churns at their feet and puffins bob on a ledge.",
+   "tags": [
+    "ireland",
+    "cliffsofmoher",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/cliffs-of-moher.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFF1D6",
+   "art": {
+    "template": "cliffs-of-moher-art",
+    "title": "Cliffs of Moher",
+    "description": "The Cliffs of Moher catch the late sun as the Atlantic churns at their feet and puffins bob on a ledge.",
+    "gif": "gallery/cliffs-of-moher-art.gif"
+   }
+  },
+  {
+   "template": "scottish-highlands",
+   "title": "Scottish Highlands",
+   "description": "Mist settles on a long loch between purple heather hills as a shaggy highland cow swishes its tail at dusk.",
+   "tags": [
+    "scotland",
+    "highlands",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/scottish-highlands.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF6EC",
+   "date": "#F6D8E8",
+   "art": {
+    "template": "scottish-highlands-art",
+    "title": "Scottish Highlands",
+    "description": "Mist settles on a long loch between purple heather hills as a shaggy highland cow swishes its tail at dusk.",
+    "gif": "gallery/scottish-highlands-art.gif"
+   }
+  },
+  {
+   "template": "lavender-fields",
+   "title": "Lavender Fields",
+   "description": "Rows of lavender glow in the sunset on their way to a Provençal farmhouse while two butterflies flutter.",
+   "tags": [
+    "provence",
+    "lavender",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/lavender-fields.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFF6EA",
+   "date": "#FFE2C8",
+   "art": {
+    "template": "lavender-fields-art",
+    "title": "Lavender Fields",
+    "description": "Rows of lavender glow in the sunset on their way to a Provençal farmhouse while two butterflies flutter.",
+    "gif": "gallery/lavender-fields-art.gif"
+   }
+  },
+  {
+   "template": "dutch-tulip-fields",
+   "title": "Dutch Tulip Fields",
+   "description": "A windmill turns slowly over a canal and bright bands of red, yellow and pink tulips.",
+   "tags": [
+    "netherlands",
+    "tulips",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/dutch-tulip-fields.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFFFFF",
+   "date": "#F0F8FF",
+   "art": {
+    "template": "dutch-tulip-fields-art",
+    "title": "Dutch Tulip Fields",
+    "description": "A windmill turns slowly over a canal and bright bands of red, yellow and pink tulips.",
+    "gif": "gallery/dutch-tulip-fields-art.gif"
+   }
+  },
+  {
+   "template": "prairie-farm",
+   "title": "Prairie Farm",
+   "description": "Golden wheat ripples past a red barn and silo while a windpump spins and a hawk circles at sundown.",
+   "tags": [
+    "prairie",
+    "farm",
+    "pixelart"
+   ],
+   "collection": "countryside",
+   "face_gif": "gallery/prairie-farm.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFF8EC",
+   "date": "#FFE8C4",
+   "art": {
+    "template": "prairie-farm-art",
+    "title": "Prairie Farm",
+    "description": "Golden wheat ripples past a red barn and silo while a windpump spins and a hawk circles at sundown.",
+    "gif": "gallery/prairie-farm-art.gif"
+   }
+  },
+  {
+   "template": "redwood-forest",
+   "title": "Redwood Forest",
+   "description": "Sunlight slants between giant redwoods while a deer stands quietly among the ferns.",
+   "tags": [
+    "redwoods",
+    "forest",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/redwood-forest.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFF1D2",
+   "date": "#E6D49E",
+   "art": {
+    "template": "redwood-forest-art",
+    "title": "Redwood Forest",
+    "description": "Sunlight slants between giant redwoods while a deer stands quietly among the ferns.",
+    "gif": "gallery/redwood-forest-art.gif"
+   }
+  },
+  {
+   "template": "covered-bridge",
+   "title": "Covered Bridge",
+   "description": "A red covered bridge spans a summer stream where a mallard paddles in the current.",
+   "tags": [
+    "coveredbridge",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/covered-bridge.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFFDF4",
+   "date": "#EAF6FF",
+   "art": {
+    "template": "covered-bridge-art",
+    "title": "Covered Bridge",
+    "description": "A red covered bridge spans a summer stream where a mallard paddles in the current.",
+    "gif": "gallery/covered-bridge-art.gif"
+   }
+  },
+  {
+   "template": "bamboo-grove",
+   "title": "Bamboo Grove",
+   "description": "A panda sits munching bamboo while tall stalks sway in the misty grove.",
+   "tags": [
+    "panda",
+    "bamboo",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/bamboo-grove.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#F2F8EA",
+   "date": "#C6E2B6",
+   "art": {
+    "template": "bamboo-grove-art",
+    "title": "Bamboo Grove",
+    "description": "A panda sits munching bamboo while tall stalks sway in the misty grove.",
+    "gif": "gallery/bamboo-grove-art.gif"
+   }
+  },
+  {
+   "template": "rainforest-waterfall",
+   "title": "Rainforest Waterfall",
+   "description": "A waterfall pours over a mossy cliff into a jungle pool while a toucan looks on.",
+   "tags": [
+    "rainforest",
+    "waterfall",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/rainforest-waterfall.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#F4FFF8",
+   "date": "#CDF2DE",
+   "art": {
+    "template": "rainforest-waterfall-art",
+    "title": "Rainforest Waterfall",
+    "description": "A waterfall pours over a mossy cliff into a jungle pool while a toucan looks on.",
+    "gif": "gallery/rainforest-waterfall-art.gif"
+   }
+  },
+  {
+   "template": "lake-cabin",
+   "title": "Lake Cabin",
+   "description": "Smoke curls from a log cabin at dusk while a moose wades in the shallows to drink.",
+   "tags": [
+    "cabin",
+    "lake",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/lake-cabin.gif",
+   "frames": 16,
+   "speed_ms": 190,
+   "clock": "#FFE6C4",
+   "date": "#F2B496",
+   "art": {
+    "template": "lake-cabin-art",
+    "title": "Lake Cabin",
+    "description": "Smoke curls from a log cabin at dusk while a moose wades in the shallows to drink.",
+    "gif": "gallery/lake-cabin-art.gif"
+   }
+  },
+  {
+   "template": "bayou-evening",
+   "title": "Bayou Evening",
+   "description": "Fireflies drift between mossy cypress trees while a heron waits in the still bayou water.",
+   "tags": [
+    "bayou",
+    "fireflies",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/bayou-evening.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#E8F2DC",
+   "date": "#B8CCA4",
+   "art": {
+    "template": "bayou-evening-art",
+    "title": "Bayou Evening",
+    "description": "Fireflies drift between mossy cypress trees while a heron waits in the still bayou water.",
+    "gif": "gallery/bayou-evening-art.gif"
+   }
+  },
+  {
+   "template": "marsh-sunrise",
+   "title": "Marsh at Sunrise",
+   "description": "The sun rises pink and gold over a quiet marsh where two ducks float among the cattails.",
+   "tags": [
+    "marsh",
+    "sunrise",
+    "pixelart"
+   ],
+   "collection": "forests",
+   "face_gif": "gallery/marsh-sunrise.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFF6EA",
+   "date": "#FFDCC4",
+   "art": {
+    "template": "marsh-sunrise-art",
+    "title": "Marsh at Sunrise",
+    "description": "The sun rises pink and gold over a quiet marsh where two ducks float among the cattails.",
+    "gif": "gallery/marsh-sunrise-art.gif"
+   }
+  },
+  {
+   "template": "coral-reef",
+   "title": "Coral Reef",
+   "description": "A sea turtle glides above a colourful reef while a little school of yellow fish holds station in the blue.",
+   "tags": [
+    "ocean",
+    "coralreef",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/coral-reef.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#F4FBFF",
+   "date": "#A8E4FF",
+   "art": {
+    "template": "coral-reef-art",
+    "title": "Coral Reef",
+    "description": "A sea turtle glides above a colourful reef while a little school of yellow fish holds station in the blue.",
+    "gif": "gallery/coral-reef-art.gif"
+   }
+  },
+  {
+   "template": "kelp-otter",
+   "title": "Kelp Forest Otter",
+   "description": "A sea otter naps on its back among the kelp, rocking gently on a morning swell.",
+   "tags": [
+    "seaotter",
+    "ocean",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/kelp-otter.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFF2CC",
+   "art": {
+    "template": "kelp-otter-art",
+    "title": "Kelp Forest Otter",
+    "description": "A sea otter naps on its back among the kelp, rocking gently on a morning swell.",
+    "gif": "gallery/kelp-otter-art.gif"
+   }
+  },
+  {
+   "template": "icelandic-waterfall",
+   "title": "Icelandic Waterfall",
+   "description": "A waterfall pours between dark basalt columns into its misty pool, with a faint rainbow in the spray and a puffin keeping watch.",
+   "tags": [
+    "iceland",
+    "waterfall",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/icelandic-waterfall.gif",
+   "frames": 16,
+   "speed_ms": 140,
+   "clock": "#FFFFFF",
+   "date": "#D6ECF8",
+   "art": {
+    "template": "icelandic-waterfall-art",
+    "title": "Icelandic Waterfall",
+    "description": "A waterfall pours between dark basalt columns into its misty pool, with a faint rainbow in the spray and a puffin keeping watch.",
+    "gif": "gallery/icelandic-waterfall-art.gif"
+   }
+  },
+  {
+   "template": "rice-terraces",
+   "title": "Rice Terraces",
+   "description": "Golden evening light on curving rice terraces, where an egret fishes in the flooded paddies.",
+   "tags": [
+    "riceterraces",
+    "landscape",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/rice-terraces.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFFFFF",
+   "date": "#FFF0D8",
+   "art": {
+    "template": "rice-terraces-art",
+    "title": "Rice Terraces",
+    "description": "Golden evening light on curving rice terraces, where an egret fishes in the flooded paddies.",
+    "gif": "gallery/rice-terraces-art.gif"
+   }
+  },
+  {
+   "template": "rainy-lake",
+   "title": "Rainy Lake",
+   "description": "Soft rain falls on a quiet lake ringed with pines, while a mallard shelters by the reeds.",
+   "tags": [
+    "rain",
+    "lake",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/rainy-lake.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFFFFF",
+   "date": "#D8E2EA",
+   "art": {
+    "template": "rainy-lake-art",
+    "title": "Rainy Lake",
+    "description": "Soft rain falls on a quiet lake ringed with pines, while a mallard shelters by the reeds.",
+    "gif": "gallery/rainy-lake-art.gif"
+   }
+  },
+  {
+   "template": "rolling-hills",
+   "title": "Rolling Hills",
+   "description": "Sunrise over soft green hills, where a horse grazes by the fence beneath a lone oak.",
+   "tags": [
+    "sunrise",
+    "countryside",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/rolling-hills.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#FFE2C4",
+   "art": {
+    "template": "rolling-hills-art",
+    "title": "Rolling Hills",
+    "description": "Sunrise over soft green hills, where a horse grazes by the fence beneath a lone oak.",
+    "gif": "gallery/rolling-hills-art.gif"
+   }
+  },
+  {
+   "template": "glacier-bay",
+   "title": "Glacier Bay",
+   "description": "Twilight over a blue glacier and its icy bay, where a kayaker paddles and an orca's fin breaks the calm water.",
+   "tags": [
+    "glacier",
+    "alaska",
+    "pixelart"
+   ],
+   "collection": "water",
+   "face_gif": "gallery/glacier-bay.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFFFFF",
+   "date": "#F4CEDA",
+   "art": {
+    "template": "glacier-bay-art",
+    "title": "Glacier Bay",
+    "description": "Twilight over a blue glacier and its icy bay, where a kayaker paddles and an orca's fin breaks the calm water.",
+    "gif": "gallery/glacier-bay-art.gif"
+   }
+  },
+  {
+   "template": "sonoran-desert",
+   "title": "Sonoran Desert",
+   "description": "Saguaros stand tall against a Sonoran sunset while a jackrabbit twitches an ear.",
+   "tags": [
+    "desert",
+    "sunset",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/sonoran-desert.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFF0D8",
+   "date": "#FFCFA0",
+   "art": {
+    "template": "sonoran-desert-art",
+    "title": "Sonoran Desert",
+    "description": "Saguaros stand tall against a Sonoran sunset while a jackrabbit twitches an ear.",
+    "gif": "gallery/sonoran-desert-art.gif"
+   }
+  },
+  {
+   "template": "monument-valley",
+   "title": "Monument Valley",
+   "description": "Red sandstone buttes glow at golden hour while a hawk circles overhead.",
+   "tags": [
+    "monumentvalley",
+    "desert",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/monument-valley.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFF9EE",
+   "date": "#FFE6B8",
+   "art": {
+    "template": "monument-valley-art",
+    "title": "Monument Valley",
+    "description": "Red sandstone buttes glow at golden hour while a hawk circles overhead.",
+    "gif": "gallery/monument-valley-art.gif"
+   }
+  },
+  {
+   "template": "savanna-sunset",
+   "title": "Savanna Sunset",
+   "description": "A giraffe browses a flat-topped acacia as a huge sun sets over the golden savanna.",
+   "tags": [
+    "savanna",
+    "africa",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/savanna-sunset.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFF0C8",
+   "date": "#FFC870",
+   "art": {
+    "template": "savanna-sunset-art",
+    "title": "Savanna Sunset",
+    "description": "A giraffe browses a flat-topped acacia as a huge sun sets over the golden savanna.",
+    "gif": "gallery/savanna-sunset-art.gif"
+   }
+  },
+  {
+   "template": "desert-dunes",
+   "title": "Desert Dunes",
+   "description": "A camel rests and chews among golden dunes while sand wisps blow off the crests.",
+   "tags": [
+    "desert",
+    "dunes",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/desert-dunes.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFFDF4",
+   "date": "#FFEEC4",
+   "art": {
+    "template": "desert-dunes-art",
+    "title": "Desert Dunes",
+    "description": "A camel rests and chews among golden dunes while sand wisps blow off the crests.",
+    "gif": "gallery/desert-dunes-art.gif"
+   }
+  },
+  {
+   "template": "santorini",
+   "title": "Santorini",
+   "description": "A ginger cat watches the deep blue Aegean from a whitewashed wall in Santorini.",
+   "tags": [
+    "santorini",
+    "greece",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/santorini.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFFFFF",
+   "date": "#FFF2D4",
+   "art": {
+    "template": "santorini-art",
+    "title": "Santorini",
+    "description": "A ginger cat watches the deep blue Aegean from a whitewashed wall in Santorini.",
+    "gif": "gallery/santorini-art.gif"
+   }
+  },
+  {
+   "template": "venice-canal",
+   "title": "Venice Canal",
+   "description": "Blue hour on a quiet Venetian canal, with a gondola moored by the bridge and a pigeon on the ledge.",
+   "tags": [
+    "venice",
+    "italy",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/venice-canal.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFF0D8",
+   "date": "#FFC890",
+   "art": {
+    "template": "venice-canal-art",
+    "title": "Venice Canal",
+    "description": "Blue hour on a quiet Venetian canal, with a gondola moored by the bridge and a pigeon on the ledge.",
+    "gif": "gallery/venice-canal-art.gif"
+   }
+  },
+  {
+   "template": "hot-air-balloons",
+   "title": "Hot Air Balloons",
+   "description": "Colourful hot-air balloons float over the fairy chimneys of Cappadocia at dawn.",
+   "tags": [
+    "cappadocia",
+    "balloons",
+    "pixelart"
+   ],
+   "collection": "places",
+   "face_gif": "gallery/hot-air-balloons.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF6E8",
+   "date": "#FFE0C4",
+   "art": {
+    "template": "hot-air-balloons-art",
+    "title": "Hot Air Balloons",
+    "description": "Colourful hot-air balloons float over the fairy chimneys of Cappadocia at dawn.",
+    "gif": "gallery/hot-air-balloons-art.gif"
+   }
+  },
+  {
+   "template": "northern-lights",
+   "title": "Northern Lights",
+   "description": "Green and violet lights ripple over a snowy spruce forest while a red fox flicks its tail.",
+   "tags": [
+    "aurora",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/northern-lights.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#EEF6FF",
+   "date": "#9EF0C8",
+   "art": {
+    "template": "northern-lights-art",
+    "title": "Northern Lights",
+    "description": "Green and violet lights ripple over a snowy spruce forest while a red fox flicks its tail.",
+    "gif": "gallery/northern-lights-art.gif"
+   }
+  },
+  {
+   "template": "desert-night",
+   "title": "Desert Night",
+   "description": "The Milky Way rises over saguaro and mesa while a coyote on a rock lifts its head to the stars.",
+   "tags": [
+    "desert",
+    "stars",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/desert-night.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#F6F0DE",
+   "date": "#E8C68E",
+   "art": {
+    "template": "desert-night-art",
+    "title": "Desert Night",
+    "description": "The Milky Way rises over saguaro and mesa while a coyote on a rock lifts its head to the stars.",
+    "gif": "gallery/desert-night-art.gif"
+   }
+  },
+  {
+   "template": "moonlit-sea",
+   "title": "Moonlit Sea",
+   "description": "A full moon lays a shimmering path across dark water past a rocky headland, where a little sailboat rocks.",
+   "tags": [
+    "moon",
+    "sea",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/moonlit-sea.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#F6F2E0",
+   "date": "#A9C6EC",
+   "art": {
+    "template": "moonlit-sea-art",
+    "title": "Moonlit Sea",
+    "description": "A full moon lays a shimmering path across dark water past a rocky headland, where a little sailboat rocks.",
+    "gif": "gallery/moonlit-sea-art.gif"
+   }
+  },
+  {
+   "template": "firefly-meadow",
+   "title": "Firefly Meadow",
+   "description": "Fireflies glow on and off over a summer meadow at dusk while a rabbit nibbles in the tall grass.",
+   "tags": [
+    "fireflies",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/firefly-meadow.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF3D8",
+   "date": "#DCEE8E",
+   "art": {
+    "template": "firefly-meadow-art",
+    "title": "Firefly Meadow",
+    "description": "Fireflies glow on and off over a summer meadow at dusk while a rabbit nibbles in the tall grass.",
+    "gif": "gallery/firefly-meadow-art.gif"
+   }
+  },
+  {
+   "template": "city-lights",
+   "title": "City Lights",
+   "description": "A city skyline glows over the river at night, windows winking and a red light pulsing on the tallest tower.",
+   "tags": [
+    "city",
+    "night",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/city-lights.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#F2F0FF",
+   "date": "#F4C766",
+   "art": {
+    "template": "city-lights-art",
+    "title": "City Lights",
+    "description": "A city skyline glows over the river at night, windows winking and a red light pulsing on the tallest tower.",
+    "gif": "gallery/city-lights-art.gif"
+   }
+  },
+  {
+   "template": "koi-pond",
+   "title": "Koi Pond",
+   "description": "Two koi circle slowly beneath lily pads and a red maple beside a stone lantern.",
+   "tags": [
+    "koi",
+    "garden",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/koi-pond.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#FFFBF0",
+   "date": "#D8F4EC",
+   "art": {
+    "template": "koi-pond-art",
+    "title": "Koi Pond",
+    "description": "Two koi circle slowly beneath lily pads and a red maple beside a stone lantern.",
+    "gif": "gallery/koi-pond-art.gif"
+   }
+  },
+  {
+   "template": "mountain-village",
+   "title": "Mountain Village",
+   "description": "Snow drifts down on an alpine village at blue hour, its windows glowing and chimneys smoking.",
+   "tags": [
+    "mountains",
+    "snow",
+    "pixelart"
+   ],
+   "collection": "night",
+   "face_gif": "gallery/mountain-village.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF6E6",
+   "date": "#FFC870",
+   "art": {
+    "template": "mountain-village-art",
+    "title": "Mountain Village",
+    "description": "Snow drifts down on an alpine village at blue hour, its windows glowing and chimneys smoking.",
+    "gif": "gallery/mountain-village-art.gif"
+   }
+  }
+ ]
+}

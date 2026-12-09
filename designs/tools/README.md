@@ -1,0 +1,196 @@
+# Design generators
+
+The Python that draws the built-in designs. Each design has a script that
+writes its clock face and art version as `pixoo-scene/v1` JSON. `export.py`
+copies finished designs into `src/render/scenes/`, where `pixoo show @<name>`
+finds them, and renders the GIFs in `designs/gallery/`.
+
+## Requirements
+
+- Python 3 with numpy and Pillow:
+
+  ```sh
+  python3 -m venv .venv && .venv/bin/pip install -r designs/tools/requirements.txt
+  ```
+
+- `pixoo` on PATH, built from this checkout (`make build`, then
+  `export PATH=$PWD/target/debug:$PATH`, or `make install`). The generators
+  check and preview with it. A few also take colours from what it renders:
+  the lamplight in lake-cabin and redwood-forest, and the sky behind every
+  seasonal art version's additions. A different build can draw those
+  differently.
+
+Commands below are run from the repository root with that Python.
+
+## What is here
+
+| Path | What it is |
+|------|------------|
+| `regenerate.py` | Runs the generators, all or some, and compares the result with the built-in scenes |
+| `export.py` | Copies finished designs into `src/render/scenes/`, `designs/gallery/` and `designs/catalogue.json` |
+| `paths.py` | Where output and scratch files go |
+| `landscape/` | The landscape designs: one script per design (`alpine_lake.py` draws `@alpine-lake`), `landkit.py` and `lib.py` underneath them all, and a kit for each collection (`coasts_kit.py`, `mountains_kit.py`, `countryside_kit.py`, `forests_kit.py`, `water_kit.py`, `places_kit.py`, `night_kit.py`) |
+| `landscape/review.py`, `landscape/sheet.py` | Review sheets of built designs |
+| `seasonal/spring/` | `spring.py`, `summer.py`, `easter.py`, `st_patricks.py`, their `lib.py`, and `analyze.py` |
+| `seasonal/autumn/` | `autumn.py`, `halloween.py`, `independence_day.py` (`@fourth-of-july`), `thanksgiving.py`, their `lib.py`, `burst.py` (firework bursts) and `sheet.py` |
+| `seasonal/winter/` | `winter.py`, `new_year.py`, `valentines.py`, their `lib.py`, and `analyze.py` |
+| `seasonal/art/seasonal_art.py` | The art versions of the eleven seasonal faces, drawn over the finished faces |
+
+The Holiday Hearth (`@fireplace`) is drawn by the CLI itself and has no
+generator.
+
+## Where output goes
+
+Everything goes to `designs/build/` (ignored by git), or to `$PIXOO_DESIGNS`
+when that is set. Each design gets a folder named after it:
+
+```
+designs/build/alpine-lake/
+  scene.json        the clock face
+  meta.json         title, category, description, clock and date colours
+  preview.png  preview.gif  preview-grid.png
+  art/scene.json    the art version
+  art/meta.json
+  art/preview.png  art/preview.gif  art/preview-grid.png
+```
+
+Some kits add review images beside these (`zoom.png`, `strip.png`). A
+seasonal face folder has `scene.json` and `layout.json` (the layer groups
+`analyze.py` reads) but no `meta.json`: its title is in `export.py`. The
+Fourth of July folder is `independence-day/`.
+
+Zooms, review sheets and other throwaway files go to `pixoo-designs/` in the
+system temporary directory.
+
+## Regenerate the designs
+
+```sh
+python3 designs/tools/regenerate.py                      # every design
+python3 designs/tools/regenerate.py alpine-lake spring   # some of them
+python3 designs/tools/regenerate.py --check              # every design, then compare
+python3 designs/tools/regenerate.py --check-only         # compare what is already built
+```
+
+`--check` compares each face and art version, named as `export.py` names it,
+with the scene in `src/render/scenes/`, and lists any that differ and how.
+Names are those of `pixoo show @<name>`. Generators run in parallel (`-j N`
+sets how many); `-v` prints each one's report.
+
+To run one generator by hand and read its report (layer roles, `pixoo check`,
+clock and date contrast):
+
+```sh
+python3 designs/tools/landscape/alpine_lake.py
+python3 designs/tools/seasonal/spring/spring.py
+python3 designs/tools/seasonal/art/seasonal_art.py spring   # after its face
+```
+
+## Review a design
+
+```sh
+python3 designs/tools/landscape/review.py alpine-lake            # face and art, frames 0 and 8, at 4x
+python3 designs/tools/landscape/sheet.py out.png alpine-lake spring --frame 8
+python3 designs/tools/seasonal/autumn/sheet.py designs/build/autumn/scene.json out.png   # every frame
+python3 designs/tools/seasonal/spring/analyze.py spring          # spacing checks for a spring-group face
+python3 designs/tools/seasonal/winter/analyze.py designs/build/winter/scene.json designs/build/winter/layout.json
+python3 designs/tools/landscape/mountains_kit.py alpine-lake 0,8 # 8x zoom of frames 0 and 8
+pixoo preview designs/build/alpine-lake/scene.json -o x.png --grid
+```
+
+review.py and sheet.py print where they wrote. The kits have more zoom
+helpers (`zoom`, `crop_zoom`) to call from Python.
+
+## Make a new design
+
+A landscape design is a script that adds layers to a `landkit.Builder` and
+calls `finish()`. The panel draws the clock at y 6 and the date at y 18,
+centred, so the face keeps x 12 to 52, y 4 to 24, for sky only; scenery starts
+at y 26 there, and the corners may carry a sun, moon or bird above that. The
+art version is the same picture with no clock: layers added with `b.art()`
+fill that space, and layers added with `only='face'` are left out of it.
+
+Each layer has a role for the spacing checks: `bg` (backdrop), `deco` (a
+still object), `anim` (moves; it must keep a pixel clear of every `deco` and
+`anim` layer in every frame) or `light`.
+
+Save this as `designs/tools/landscape/quiet_pond.py`:
+
+```python
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from landkit import Builder, Grid, sprite, anim_sprite, frames_of  # noqa: E402
+
+b = Builder('quiet-pond')
+
+# The pond fills the lower third, darker toward the bottom.
+water = Grid()
+for y in range(44, 64):
+    water.hline(0, 63, y, 'a' if y < 52 else 'b')
+b.add(sprite(water, {"a": "#2E6E9E", "b": "#1E4E78"}), 'bg')
+
+# A duck paddles left and right once a loop (16 frames).
+def duck(g, k, u):
+    x = 24 + round(10 * math.cos(2 * math.pi * u))
+    g.blit([".hh.", "bbbb"], x, 41)
+
+b.add(anim_sprite(frames_of(duck), {"h": "#2E7D32", "b": "#8D6E63"}), 'anim')
+
+# The art version only: a moon where the clock sits on the face.
+b.art({"type": "circle", "x": 32, "y": 13, "r": 4, "color": "#FFF4C8", "fill": True}, 'deco')
+
+b.finish({"gradient": ["#1B2A55", "#7A98C8"]}, ("#FFFFFF", "#DDE8F8"),
+         {"title": "Quiet Pond", "category": "nature",
+          "description": "A duck paddles across a still pond at dusk. #pond #pixelart"})
+```
+
+```sh
+python3 designs/tools/landscape/quiet_pond.py
+python3 designs/tools/landscape/review.py quiet-pond
+```
+
+It writes `designs/build/quiet-pond/` and prints the spacing checks and
+`pixoo check`'s findings for the face and the art version. `pixoo show
+designs/build/quiet-pond/scene.json` puts it on a panel.
+
+The kits add what their collection needed: colour canvases with automatic
+legends (`mountains_kit.Canvas`, `coasts_kit.Canvas`), skies and clouds
+(`countryside_kit`, `places_kit`), per-pixel painted backdrops
+(`water_kit.paint`), canopies and lamplight (`forests_kit`), and builders
+with extra checks (`CoastBuilder`, `CBuilder`, `NightBuilder`). The
+generators in each collection show them in use.
+
+To build a new design in, add its name to a collection in `MEMBERS` in
+`export.py`, then export it as below.
+
+## Rebuild the built-in scenes and GIFs
+
+`export.py` exports a design once it is marked finished: a `FINAL` file in
+its folder, or `art/FINAL` for a seasonal design. `--final` marks every
+design it regenerates.
+
+```sh
+python3 designs/tools/regenerate.py --final --check
+python3 designs/tools/export.py        # all finished designs; or name some
+make build                             # pixoo embeds src/render/scenes when built
+```
+
+export.py writes, for each design, `src/render/scenes/<name>.json` and
+`<name>-art.json` (minified), `designs/gallery/<name>.gif` and
+`<name>-art.gif`, and its entry in `designs/catalogue.json`. It reads the
+same output folder as the generators; `--from DIR` reads another, and
+`--at HH:MM` sets the time the face GIFs show. A design whose art version is
+not finished in that folder keeps the art entry it was last exported with.
+
+Palette keys are single characters, and the scene files are scanned as text
+before they are published: keep `@` out of a generator's keys, or a pixel
+row can read as an e-mail address (`tests/tracked_content.rs` checks).
+
+The eleven seasonal faces were built in before export.py. It leaves their
+scene files as they are and renders their GIFs from the `pixoo` on PATH;
+their art versions it exports like any other. After changing a seasonal face
+generator, copy `designs/build/<folder>/scene.json` to
+`src/render/scenes/<name>.json`, set `"name"` to the template name, and run
+`make build` before export.py.

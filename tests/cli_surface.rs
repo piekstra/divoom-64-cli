@@ -691,9 +691,22 @@ fn templates_and_scene_tools_work_offline() {
         "spring",
         "fourth-of-july",
         "winter",
+        "tropical-beach",
+        "tropical-beach-art",
     ] {
         assert!(names.contains(&t), "missing template {t}");
     }
+    let beach = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "tropical-beach")
+        .unwrap();
+    assert_eq!(beach["collection"], "coasts");
+    assert!(beach["about"]
+        .as_str()
+        .unwrap()
+        .starts_with("Tropical Beach: "));
     let v = json_of(
         &pixoo()
             .args(["scene", "template", "clock", "--json"])

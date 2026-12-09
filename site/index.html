@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixoo Design Library · free pixel-art clock faces and scenes for the Pixoo 64</title>
+<meta name="description" content="Free animated pixel-art clock faces and scenes for the Pixoo 64 LED panel. Every design is one command away with the open-source pixoo CLI.">
+<meta name="theme-color" content="#0d0221">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pixoo Design Library">
+<meta property="og:description" content="Free animated pixel-art clock faces and scenes for the Pixoo 64. One command puts any of them on your panel.">
+<meta property="og:image" content="https://piekstra.github.io/divoom-64-cli/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="catalogue.json" as="fetch" type="application/json" crossorigin="anonymous">
+<script src="music.js" defer></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#library">Skip to the library</a>
+
+<div class="backdrop" aria-hidden="true">
+  <div class="stars stars-a"></div>
+  <div class="stars stars-b"></div>
+  <div class="stars stars-c"></div>
+</div>
+
+<header class="hero" id="top">
+  <nav class="topbar wrap" aria-label="Site">
+    <a class="brand" href="#top">
+      <svg class="brand-mark" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">
+        <rect x="2" y="0" width="4" height="1" fill="#ffe66d"/><rect x="1" y="1" width="6" height="1" fill="#ffc04d"/>
+        <rect x="0" y="2" width="8" height="1" fill="#ff9e3d"/><rect x="0" y="4" width="8" height="1" fill="#ff5f6d"/>
+        <rect x="1" y="6" width="6" height="1" fill="#e0309b"/><rect x="0" y="7" width="8" height="1" fill="#2de2e6"/>
+      </svg>
+      <span>pixoo<span class="brand-dim">/designs</span></span>
+    </a>
+    <ul class="topnav">
+      <li><a href="#library">Library</a></li>
+      <li><a href="#start">Install</a></li>
+      <li><a class="gh" href="https://github.com/piekstra/divoom-64-cli">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        <span>GitHub</span></a></li>
+    </ul>
+  </nav>
+
+  <div class="sky">
+    <div class="sun" aria-hidden="true">
+      <div class="sun-bands"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="sun-haze" aria-hidden="true"></div>
+    <div class="title-block wrap">
+      <p class="kicker"><span data-count>60+</span> designs <span aria-hidden="true">·</span> free <span aria-hidden="true">·</span> open source</p>
+      <h1 class="logo">
+        <span class="sr-only">Pixoo Design Library</span>
+        <svg class="logo-pixels" viewBox="-6 -6 286 90" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="70.4" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#f4fbff"/>
+              <stop offset=".2" stop-color="#a8ecff"/>
+              <stop offset=".43" stop-color="#3f72dc"/>
+              <stop offset=".5" stop-color="#1a0b40"/>
+              <stop offset=".54" stop-color="#6a1a7c"/>
+              <stop offset=".74" stop-color="#ff62bb"/>
+              <stop offset="1" stop-color="#ffe9f6"/>
+            </linearGradient>
+            <pattern id="ledgrid" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M0 0h10v.8H0zM0 0h.8v10H0z" fill="#14022c" fill-opacity=".5"/>
+            </pattern>
+            <filter id="neon" x="-10%" y="-30%" width="120%" height="160%">
+              <feGaussianBlur stdDeviation="3.4"/>
+            </filter>
+            <path id="lp" d="M0 0h40v10.4h-40zM60 0h30v10.4h-30zM100 0h10v10.4h-10zM140 0h10v10.4h-10zM170 0h30v10.4h-30zM230 0h30v10.4h-30zM0 10h10v10.4h-10zM40 10h10v10.4h-10zM70 10h10v10.4h-10zM100 10h10v10.4h-10zM140 10h10v10.4h-10zM160 10h10v10.4h-10zM200 10h10v10.4h-10zM220 10h10v10.4h-10zM260 10h10v10.4h-10zM0 20h10v10.4h-10zM40 20h10v10.4h-10zM70 20h10v10.4h-10zM110 20h10v10.4h-10zM130 20h10v10.4h-10zM160 20h10v10.4h-10zM200 20h10v10.4h-10zM220 20h10v10.4h-10zM260 20h10v10.4h-10zM0 30h40v10.4h-40zM70 30h10v10.4h-10zM120 30h10v10.4h-10zM160 30h10v10.4h-10zM200 30h10v10.4h-10zM220 30h10v10.4h-10zM260 30h10v10.4h-10zM0 40h10v10.4h-10zM70 40h10v10.4h-10zM110 40h10v10.4h-10zM130 40h10v10.4h-10zM160 40h10v10.4h-10zM200 40h10v10.4h-10zM220 40h10v10.4h-10zM260 40h10v10.4h-10zM0 50h10v10.4h-10zM70 50h10v10.4h-10zM100 50h10v10.4h-10zM140 50h10v10.4h-10zM160 50h10v10.4h-10zM200 50h10v10.4h-10zM220 50h10v10.4h-10zM260 50h10v10.4h-10zM0 60h10v10.4h-10zM60 60h30v10.4h-30zM100 60h10v10.4h-10zM140 60h10v10.4h-10zM170 60h30v10.4h-30zM230 60h30v10.4h-30z"/>
+          </defs>
+          <use href="#lp" class="lp-glow" filter="url(#neon)"/>
+          <use href="#lp" class="lp-depth" fill="#250536" x="3.6" y="3.6"/>
+          <use href="#lp" class="lp-depth" fill="#4a0d66" x="2.4" y="2.4"/>
+          <use href="#lp" class="lp-depth" fill="#86209a" x="1.2" y="1.2"/>
+          <use href="#lp" class="lp-face" fill="url(#chrome)"/>
+          <use href="#lp" class="lp-face" fill="url(#ledgrid)"/>
+        </svg>
+        <span class="logo-script" aria-hidden="true">Design Library</span>
+      </h1>
+    </div>
+  </div>
+
+  <div class="ground">
+    <div class="floor" aria-hidden="true"><div class="plane"></div></div>
+    <div class="deck wrap">
+      <div class="deck-main">
+      <p class="pitch">Free animated pixel-art clock faces and scenes for the Pixoo&nbsp;64.</p>
+      <section class="terminal" id="start" aria-labelledby="start-title">
+        <div class="terminal-bar">
+          <h2 id="start-title">Install &amp; play</h2>
+          <button class="copy-btn" type="button" data-copy-from="#install-cmds" data-copy-label="the install commands">
+            <span class="copy-text">Copy</span>
+          </button>
+        </div>
+        <pre class="terminal-body"><code id="install-cmds"><span class="prompt" aria-hidden="true">$ </span><span class="t-cmd">git clone https://github.com/piekstra/divoom-64-cli &amp;&amp; cd divoom-64-cli &amp;&amp; make install</span>
+<span class="comment" aria-hidden="true"># once, to find your panel</span>
+<span class="prompt" aria-hidden="true">$ </span><span class="t-cmd">pixoo discover --save</span>
+<span class="prompt" aria-hidden="true">$ </span><span class="t-cmd">pixoo show <span class="nb">@<span data-example>tropical-beach</span></span></span><span class="caret" aria-hidden="true"></span></code></pre>
+        <p class="terminal-foot">Every design below is built in. Add <code>-art</code> for the version without a clock. <a href="https://github.com/piekstra/divoom-64-cli#readme">Read the docs</a></p>
+      </section>
+      </div>
+
+      <figure class="showcase">
+        <a class="showcase-link" href="#" data-showcase-link>
+          <div class="bezel bezel-hero">
+            <div class="screen led">
+              <img class="showcase-img is-on" alt="" width="256" height="256" decoding="async">
+              <img class="showcase-img" alt="" width="256" height="256" decoding="async">
+            </div>
+          </div>
+        </a>
+        <figcaption>
+          <span class="now-label">Now showing</span>
+          <span class="now-title" data-showcase-title>&nbsp;</span>
+        </figcaption>
+      </figure>
+    </div>
+    <p class="disclaimer wrap">Unofficial; not affiliated with or endorsed by Divoom.</p>
+  </div>
+</header>
+
+<main id="library" tabindex="-1">
+  <div class="toolbar" role="region" aria-label="Filter designs">
+    <div class="toolbar-inner wrap">
+      <div class="toolbar-row">
+        <label class="search">
+          <span class="sr-only">Search designs</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m13 13 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="Search designs, tags, places…" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="view-switch" role="group" aria-label="Show on every card">
+          <button type="button" data-view="face" aria-pressed="true">Faces</button>
+          <button type="button" data-view="art" aria-pressed="false">Art</button>
+        </div>
+        <button type="button" class="motion-btn" aria-pressed="true" title="Play or pause the designs' animation">
+          <span class="motion-icon" aria-hidden="true"></span><span class="motion-text">Animate</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="chipbar">
+    <div class="chips wrap" role="group" aria-label="Collections"></div>
+  </div>
+
+  <div class="library wrap">
+    <p class="result-count" aria-live="polite"></p>
+    <div class="collections"></div>
+    <div class="empty" hidden>
+      <p>No designs match <strong data-empty-q></strong>.</p>
+      <button type="button" class="btn" data-clear>Show all designs</button>
+    </div>
+    <noscript><p class="nojs">The library needs JavaScript. The designs are also in the repository's <a href="https://github.com/piekstra/divoom-64-cli/tree/main/designs">designs folder</a>.</p></noscript>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="footer-floor" aria-hidden="true"><div class="plane"></div></div>
+  <div class="footer-inner wrap">
+    <p class="footer-brand">pixoo<span class="brand-dim">/designs</span></p>
+    <p>Made with <a href="https://github.com/piekstra/divoom-64-cli">pixoo</a>, a free command line and MCP server for the 64×64 panel. Licensed <a href="https://github.com/piekstra/divoom-64-cli/blob/main/LICENSE">AGPL-3.0-only</a>.</p>
+    <p class="disclaimer-foot">Unofficial; not affiliated with or endorsed by Divoom. Pixoo is a trademark of its owner. No cookies, no tracking.</p>
+  </div>
+</footer>
+
+<dialog class="detail" aria-labelledby="d-title">
+  <div class="d-inner">
+    <div class="d-head">
+      <p class="d-kicker"><span data-d="collection"></span><span class="d-pos" data-d="pos"></span></p>
+      <div class="d-ctrl">
+        <button type="button" class="d-icon" data-step="-1" aria-label="Previous design" title="Previous (←)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="d-icon" data-step="1" aria-label="Next design" title="Next (→)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="d-icon d-close" data-close aria-label="Close" title="Close (Esc)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="d-tabs" role="group" aria-label="Version">
+      <button type="button" data-tab="face" aria-pressed="true">Face</button>
+      <button type="button" data-tab="art" aria-pressed="false">Art</button>
+    </div>
+    <div class="d-screens" data-show="face">
+      <figure class="d-fig d-fig-face">
+        <div class="bezel bezel-big"><div class="screen led"><img data-d="face-img" alt="" width="256" height="256"></div></div>
+        <figcaption><strong>Face</strong> <span>The panel draws the clock and date itself, so they stay current. Shown at 10:08.</span></figcaption>
+      </figure>
+      <figure class="d-fig d-fig-art">
+        <div class="bezel bezel-big"><div class="screen led"><img data-d="art-img" alt="" width="256" height="256"></div></div>
+        <figcaption><strong>Art<span data-d="art-name"></span></strong> <span data-d="art-desc"></span></figcaption>
+      </figure>
+    </div>
+    <div class="d-body">
+      <div class="d-text">
+        <h2 id="d-title" data-d="title"></h2>
+        <p class="d-desc" data-d="desc"></p>
+        <ul class="tags" data-d="tags" aria-label="Tags"></ul>
+        <dl class="specs" data-d="specs"></dl>
+      </div>
+      <div class="d-actions">
+        <p class="d-label">Put it on your panel</p>
+        <div class="cmd">
+          <code data-d="cmd-face"></code>
+          <button type="button" class="copy-btn" data-copy-from="[data-d=cmd-face]" data-copy-label="the command"><span class="copy-text">Copy</span></button>
+        </div>
+        <div class="cmd" data-d="cmd-art-row">
+          <code data-d="cmd-art"></code>
+          <button type="button" class="copy-btn" data-copy-from="[data-d=cmd-art]" data-copy-label="the command"><span class="copy-text">Copy</span></button>
+        </div>
+        <p class="d-links">
+          <a data-d="src-face" href="#">Scene JSON on GitHub</a>
+          <a data-d="src-art" href="#">Art scene JSON</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="radio" hidden>
+  <div class="radio-cue" hidden>
+    <button type="button" class="radio-cue-play">Click to resume music</button>
+    <button type="button" class="radio-cue-x" aria-label="Keep the music off">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="radio-deck">
+    <button type="button" class="radio-btn" aria-pressed="false">
+      <span class="tape" aria-hidden="true"><i></i><i></i></span>
+      <span class="radio-glyph" aria-hidden="true">▶</span>
+      <span class="radio-label"><span class="sr-only" data-radio-verb>Play </span>synthwave radio</span>
+    </button>
+    <label class="radio-vol">
+      <span class="sr-only">Music volume</span>
+      <input type="range" min="0" max="1" step="0.01" value="0.35">
+    </label>
+  </div>
+</div>
+
+<div class="sr-only" aria-live="polite" data-announce></div>
+</body>
+</html>

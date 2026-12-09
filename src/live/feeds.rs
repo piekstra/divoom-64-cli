@@ -189,15 +189,12 @@ pub fn interpret(feed: &Feed, data: Value) -> Result<Option<Update>, CliError> {
         Some(s) => s.clone(),
         None => {
             let name = feed.template.as_deref().unwrap_or("status");
-            let t = templates::TEMPLATES
-                .iter()
-                .find(|t| t.name == name)
-                .ok_or_else(|| {
-                    CliError::Usage(format!("feed `{}`: no template `{name}`", feed.name))
-                })?;
+            let takes = templates::params(name).ok_or_else(|| {
+                CliError::Usage(format!("feed `{}`: no template `{name}`", feed.name))
+            })?;
             let params: HashMap<String, String> = vars
                 .iter()
-                .filter(|(k, _)| t.params.contains(&k.as_str()))
+                .filter(|(k, _)| takes.contains(&k.as_str()))
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             templates::build(name, &params)?
