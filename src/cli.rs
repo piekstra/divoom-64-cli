@@ -2966,6 +2966,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 "dry_run": dry_run,
                 "reply_id": null,
                 "liked": false,
+                "like_error": null,
             });
             let mut like_error = None;
             if !*dry_run {

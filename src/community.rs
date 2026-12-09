@@ -335,7 +335,7 @@ pub fn unanswered_report(
     for p in posts.iter().filter(|p| p.comments > 0) {
         let (comments, thread_cut) = match thread(p.gallery_id) {
             Ok(t) => t,
-            Err(e) if e.exit_code() == 3 => return Err(e),
+            Err(e) if e.is_auth() => return Err(e),
             Err(e) => {
                 failed.push(json!({"gallery_id": p.gallery_id, "error": e.message()}));
                 continue;
