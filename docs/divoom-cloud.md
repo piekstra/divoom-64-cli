@@ -116,7 +116,50 @@ The answer's `ReturnCode` decides the outcome (`HTTP_CODE`):
 An upload cut off after it was sent (a timeout, a dropped connection, an
 HTTP error) has an unknown outcome: the server may have stored it. `publish`
 says so rather than reporting a failure, since a second attempt with the
-same pixels is refused with 16.
+same pixels is refused with 16. Its `error.reason` is `outcome_unknown`;
+an upload that never left (no connection) is `not_sent`.
+
+### Publishing limits
+
+The gallery refuses an account that posts too often with `ReturnCode` 19.
+It does not say what the limit is or when the refusal lifts, and the app
+has no retry of its own (it shows the message). What has been seen,
+posting 64×64 animations:
+
+| Posts | Spacing | Answer |
+| --- | --- | --- |
+| 12 | a few seconds apart | all taken |
+| 28, about two hours later | about 15 seconds apart | all taken |
+| the next, a minute later | | 19 |
+| again, 20 minutes on | | 19 |
+
+So 40 posts in a little over two hours, 28 of them in seven minutes, met
+the limit, and it still held 20 minutes later. Face shares
+(`Channel/UploadClockConfig`) went between those posts and were not
+refused. The refused upload is not stored: the same pixels can go again
+once the refusal lifts.
+
+How the CLI deals with it:
+
+- A refused upload's `error.reason` is `rate_limited` (exit 5).
+- The CLI keeps a record in `state/publish-queue.json` beside the config:
+  which account it is for, when the last post went up, and when the
+  gallery last refused one. After a refusal it holds posts for 20
+  minutes, then 40, 80 and at most 120 after each further refusal in a
+  row. A post that goes up starts that over. Another account starts with
+  no record.
+- While a hold lasts, `publish` refuses before sending (`rate_limited`
+  again), so it does not add another refused attempt. `publish --wait`
+  waits the hold out and tries again, and keeps doing so until the post
+  goes up.
+- `publish --queue` adds the post to a queue instead, encoded and checked
+  then. `publish-queue run` posts the queue one at a time, 5 minutes apart
+  by default (`--gap`), and waits out each refusal on the same schedule.
+  It stops at a post that fails for any other reason. A job whose outcome
+  is unknown waits for `publish-queue retry` or `remove`, after a look in
+  the app; so does one a run was sending when it was stopped. Queued
+  posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
+  `{file_id}` in a `--share-set` value standing for the post's FileId.
 
 ## Removing a drawing
 

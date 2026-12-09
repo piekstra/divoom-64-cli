@@ -70,8 +70,11 @@ pub enum Command {
     Check(CheckArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
-    /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force.
+    /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
     Publish(PublishArgs),
+    /// Posts waiting their turn in the gallery (`publish --queue` adds them): list them, post them paced for the gallery's limit, retry or remove one.
+    #[command(subcommand, name = "publish-queue")]
+    PublishQueue(PublishQueueCmd),
     /// Remove a drawing you published from the Divoom gallery. Asks first unless --force.
     Unpublish {
         /// The gallery id `publish` reported.
@@ -403,6 +406,58 @@ pub struct PublishArgs {
     /// Publish it even when the scene check finds a problem a viewer would see (`pixoo check --publish` lists them).
     #[arg(long)]
     pub override_check: bool,
+    /// When the gallery says this account posts too often, wait and try again: 20 minutes, doubling up to 2 hours each time it says so again. It can take hours and stops only when the post goes up (or on Ctrl-C); for several posts use --queue.
+    #[arg(long, conflicts_with_all = ["queue", "dry_run"])]
+    pub wait: bool,
+    /// Add it to the publish queue instead of posting now; `pixoo publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
+    #[arg(long, conflicts_with = "dry_run")]
+    pub queue: bool,
+    /// Then share this face with Divoom's face store, as `face share` does: for a clock face whose picture is this drawing.
+    #[arg(long, value_name = "FACE_ID")]
+    pub share_face: Option<u32>,
+    /// The shared face's name.
+    #[arg(long, requires = "share_face", value_name = "NAME")]
+    pub share_name: Option<String>,
+    /// The shared face's text.
+    #[arg(long, requires = "share_face", value_name = "TEXT")]
+    pub share_description: Option<String>,
+    /// ITEM=VALUE changes to the shared face, as `face share` takes them; `{file_id}` in a value is this drawing's FileId, as in ClockImg={file_id}. Repeat it for each.
+    #[arg(long = "share-set", requires = "share_face", value_name = "ITEM=VALUE")]
+    pub share_set: Vec<String>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PublishQueueCmd {
+    /// The queue: each post, its state, and when the next can go.
+    List {
+        /// Also list the posts that are done.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Post the queue one at a time as the signed-in account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces queued posts ask for. Stops at a post that fails for another reason. Asks first unless --force.
+    Run {
+        /// Time between posts: 90s, 5m, 1h30m (a bare number is seconds); at most a week.
+        #[arg(long, default_value = "5m")]
+        gap: String,
+        /// With nothing left, wait this long for more (`publish --queue` from elsewhere) before finishing: 90s, 5m, 1h30m (a bare number is seconds); 0 does not wait.
+        #[arg(long, default_value = "0")]
+        linger: String,
+        /// Post without asking.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Put a failed or unknown post back in line, after looking in the Divoom app.
+    Retry {
+        /// The job's id (`publish-queue list`).
+        id: u32,
+    },
+    /// Take a post out of the queue. One already posted stays in the gallery (`unpublish` removes it).
+    Remove {
+        /// The job's id (`publish-queue list`).
+        id: u32,
+    },
+    /// Clear out the posts that are done.
+    Prune,
 }
 
 #[derive(Args, Debug)]
@@ -1082,6 +1137,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Publish(a) => publish(cli, a, load),
+        Command::PublishQueue(cmd) => publish_queue_cmd(cli, cmd, load),
         Command::Face(a) => face_cmd(cli, &a.cmd, a.device_id, load),
         Command::Avatar(cmd) => avatar_cmd(cli, cmd, load),
         Command::Community(cmd) => community_cmd(cli, cmd),
@@ -1559,6 +1615,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "notify",
                     "overlay",
                     "publish",
+                    "publish-queue",
                     "unpublish",
                     "face",
                     "avatar",
@@ -2394,12 +2451,158 @@ fn need_session() -> Result<crate::gallery::Session, CliError> {
     })
 }
 
+/// The face share `publish --share-face` asks for, checked before anything
+/// is read or sent.
+fn share_plan(a: &PublishArgs) -> Result<Option<crate::publishing::Share>, CliError> {
+    let Some(face) = a.share_face else {
+        return Ok(None);
+    };
+    if face == 0 {
+        return Err(CliError::Usage("a face id is a positive number".into()));
+    }
+    let name = a.share_name.as_deref().unwrap_or("").trim();
+    let description = a.share_description.as_deref().unwrap_or("").trim();
+    if name.is_empty() || description.is_empty() {
+        return Err(CliError::Usage(
+            "--share-face needs a --share-name and a --share-description, as the app does".into(),
+        ));
+    }
+    for c in &a.share_set {
+        crate::faces::parse_change(c)?;
+    }
+    Ok(Some(crate::publishing::Share {
+        face,
+        name: name.to_string(),
+        description: description.to_string(),
+        changes: a.share_set.clone(),
+    }))
+}
+
+/// What a queued post was made from, for the listing.
+fn source_label(src: &str) -> String {
+    let t = src.trim();
+    if t.starts_with('{') {
+        "an inline scene".into()
+    } else if t.starts_with("data:") {
+        "a data URI".into()
+    } else {
+        t.chars().take(120).collect()
+    }
+}
+
+fn now_s() -> i64 {
+    jiff::Timestamp::now().as_second()
+}
+
+/// The refusal to post while the gallery's last refusal is expected to hold.
+fn held_error(pace: &crate::publishing::Pace, until: i64) -> CliError {
+    use crate::publishing::clock;
+    CliError::Upstream(format!(
+        "the gallery refused a post from this account at {} for posting too often, and says \
+         neither its limit nor when that lifts; the CLI holds posts until {}",
+        pace.refused_at.map(clock).unwrap_or_default(),
+        clock(until)
+    ))
+    .because(crate::gallery::RATE_LIMITED)
+    .with_remedy(
+        "try again after then; `pixoo publish --wait` waits it out, and `pixoo publish --queue` \
+         adds the post to the queue `pixoo publish-queue run` posts",
+    )
+}
+
+/// Uploads one post as `account` and keeps the publishing record
+/// (`state/publish-queue.json`) that pacing reads. While the gallery's last
+/// refusal of this account for posting too often is expected to hold, it
+/// does not try: it refuses, or with `wait` waits it out. With `wait`, each
+/// further refusal waits twice as long as the one before, 20 minutes up to
+/// 2 hours.
+fn upload_paced(
+    cli: &Cli,
+    app: &App,
+    account: i64,
+    file: Vec<u8>,
+    request: &Value,
+    wait: bool,
+) -> Result<crate::gallery::Published, CliError> {
+    use crate::{gallery, publishing};
+    let dir = app.state_dir()?;
+    let note = |msg: String| {
+        if !cli.common.quiet {
+            eprintln!("{msg}");
+        }
+    };
+    // The record as this command kept it. A refusal that could not be
+    // written down is still waited out.
+    let mut own = publishing::Pace::default();
+    loop {
+        let on_disk = publishing::read(&dir)?.pace.of(account);
+        let pace = if own.held_until() > on_disk.held_until() {
+            own.clone()
+        } else {
+            on_disk
+        };
+        if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
+            if !wait {
+                return Err(held_error(&pace, until));
+            }
+            note(format!(
+                "the gallery refused this account at {} for posting too often; waiting until {}",
+                pace.refused_at.map(publishing::clock).unwrap_or_default(),
+                publishing::clock(until)
+            ));
+            std::thread::sleep(std::time::Duration::from_secs(
+                (until - now_s()).max(0) as u64
+            ));
+            continue;
+        }
+        match gallery::upload(file.clone(), request) {
+            Ok(p) => {
+                let t = now_s();
+                // The post is up whatever happens to the record.
+                if let Err(e) = publishing::update(&dir, |q| {
+                    q.pace.posted(account, t);
+                    Ok(())
+                }) {
+                    note(format!(
+                        "note: the publishing record was not updated: {}",
+                        e.message()
+                    ));
+                }
+                return Ok(p);
+            }
+            Err(e) if e.reason() == Some(gallery::RATE_LIMITED) => {
+                let t = now_s();
+                own = pace;
+                let secs = own.refused(account, t);
+                if let Err(w) = publishing::update(&dir, |q| {
+                    q.pace.refused(account, t);
+                    Ok(())
+                }) {
+                    note(format!(
+                        "note: the refusal was not recorded ({}); this command still waits it out",
+                        w.message()
+                    ));
+                }
+                if !wait {
+                    return Err(e);
+                }
+                note(format!(
+                    "the gallery says this account posts too often; trying again in {} min, at {}",
+                    secs / 60,
+                    publishing::clock(t.saturating_add(secs as i64))
+                ));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 fn publish(
     cli: &Cli,
     a: &PublishArgs,
     load: impl Fn() -> Result<App, CliError>,
 ) -> Result<(), CliError> {
-    use crate::gallery;
+    use crate::{gallery, publishing};
     if a.title.trim().is_empty() {
         return Err(CliError::Usage("--title is empty".into()));
     }
@@ -2409,6 +2612,7 @@ fn publish(
             a.category
         )));
     }
+    let share = share_plan(a)?;
     let app = load()?;
     let Upload {
         mut v,
@@ -2417,11 +2621,21 @@ fn publish(
         frames,
         md5,
     } = prepare_upload(cli, a, &app)?;
+    v["share"] = match &share {
+        Some(s) => json!({"face": s.face, "name": s.name, "changes": s.changes, "shared": false}),
+        None => Value::Null,
+    };
+    v["job"] = Value::Null;
+    let visibility = if a.private { "privately" } else { "publicly" };
+    let and_share = share
+        .as_ref()
+        .map(|s| format!(", then share face {} as \"{}\"", s.face, s.name))
+        .unwrap_or_default();
     if a.dry_run {
         v["request"] = gallery::upload_request(None, &publication, frames, &md5);
         emit(cli.common.json, &v, |v| {
             println!(
-                "would publish \"{}\": {} frame(s), {} bytes, {}",
+                "would publish \"{}\": {} frame(s), {} bytes, {}{and_share}",
                 v["title"].as_str().unwrap_or(""),
                 v["frames"],
                 v["bytes"],
@@ -2430,24 +2644,64 @@ fn publish(
         });
         return Ok(());
     }
+    if a.queue {
+        pk_cli_core::confirm::gate(
+            &cli.common,
+            a.force,
+            &format!(
+                "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
+                 Divoom gallery{and_share} when `pixoo publish-queue run` reaches it?",
+                publication.title
+            ),
+        )?;
+        let id = publishing::add(
+            &app.state_dir()?,
+            publishing::NewJob {
+                source: source_label(&a.source.src),
+                publication,
+                frames,
+                md5,
+                file,
+                share,
+            },
+            &publishing::stamp(now_s()),
+        )?;
+        v["job"] = json!(id);
+        v["state"] = json!("queued");
+        emit(cli.common.json, &v, |v| {
+            println!(
+                "queued as job {}; `pixoo publish-queue run` posts it",
+                v["job"]
+            );
+        });
+        return Ok(());
+    }
     let session = need_session()?;
+    // A refusal of this account still holding stops it here, before asking.
+    if !a.wait {
+        let pace = publishing::read(&app.state_dir()?)?
+            .pace
+            .of(session.user_id);
+        if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
+            return Err(held_error(&pace, until));
+        }
+    }
     pk_cli_core::confirm::gate(
         &cli.common,
         a.force,
         &format!(
-            "Publish \"{}\" ({} frame(s)) {} to the Divoom gallery as {}?",
-            publication.title,
-            frames,
-            if a.private { "privately" } else { "publicly" },
-            session.email
+            "Publish \"{}\" ({} frame(s)) {visibility} to the Divoom gallery as {}{and_share}?",
+            publication.title, frames, session.email
         ),
     )?;
     let request = gallery::upload_request(Some(&session), &publication, frames, &md5);
-    let out = gallery::upload(file, &request)?;
+    let out = upload_paced(cli, &app, session.user_id, file, &request, a.wait)?;
     v["state"] = json!(out.state);
     v["gallery_id"] = json!(out.gallery_id);
     // The drawing's FileId, which a face's picture item and `avatar use`
-    // take. The post is made either way, so a failure here is only noted.
+    // take. The post is made either way, so a failure here is only noted,
+    // unless a share needs it.
+    let mut file_id_error = None;
     if let Some(g) = out.gallery_id {
         match gallery_file_id(&session, g) {
             Ok(f) => v["file_id"] = json!(f),
@@ -2455,8 +2709,60 @@ fn publish(
                 if !cli.common.quiet {
                     eprintln!("posted, but its FileId could not be read: {}", e.message());
                 }
+                file_id_error = Some(e.message().to_string());
             }
         }
+    }
+    if let Some(s) = &share {
+        let posted = format!(
+            "posted \"{}\" (gallery id {})",
+            v["title"].as_str().unwrap_or(""),
+            out.gallery_id.map_or("unknown".into(), |g| g.to_string())
+        );
+        let file_id = v["file_id"].as_str().map(str::to_string);
+        let file_id = match (file_id, s.needs_file_id()) {
+            (Some(f), _) => f,
+            (None, false) => String::new(),
+            (None, true) => {
+                return Err(CliError::Upstream(format!(
+                    "{posted}, but its FileId could not be read{}; read it later with \
+                     `pixoo api --cloud Cloud/GalleryInfo` and share face {} with `pixoo face share`",
+                    file_id_error.map(|e| format!(" ({e})")).unwrap_or_default(),
+                    s.face
+                )))
+            }
+        };
+        let changes = s
+            .changes_for(&file_id)
+            .iter()
+            .map(|c| crate::faces::parse_change(c))
+            .collect::<Result<Vec<_>, _>>()?;
+        let shared = face_device(cli, &app, &session, None).and_then(|device| {
+            share_face(
+                &session,
+                device,
+                s.face,
+                &s.name,
+                &s.description,
+                &changes,
+                true,
+            )
+        });
+        if let Err(e) = shared {
+            return Err(CliError::Upstream(format!(
+                "{posted}, but sharing face {} failed: {}. Share it with `pixoo face share {} \
+                 --name … --description …`{}",
+                s.face,
+                e.message(),
+                s.face,
+                if file_id.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (its FileId is {file_id})")
+                }
+            )));
+        }
+        v["share"]["shared"] = json!(true);
     }
     emit(cli.common.json, &v, |v| {
         let id = match (v["gallery_id"].as_i64(), v["file_id"].as_str()) {
@@ -2468,7 +2774,343 @@ fn publish(
             Some("in_review") => println!("uploaded; the gallery holds it for review{id}"),
             _ => println!("published{id}"),
         }
+        if v["share"]["shared"] == true {
+            println!(
+                "shared face {} as \"{}\"; Divoom reviews it and reports the result in the app",
+                v["share"]["face"],
+                v["share"]["name"].as_str().unwrap_or("")
+            );
+        }
     });
+    Ok(())
+}
+
+/// A running queue's side effects: the gallery, the panel's face store,
+/// the clock, and progress lines on stderr.
+struct LiveQueue<'a> {
+    cli: &'a Cli,
+    app: &'a App,
+    session: crate::gallery::Session,
+    device: Option<i64>,
+}
+
+impl crate::publishing::Effects for LiveQueue<'_> {
+    fn now(&self) -> i64 {
+        now_s()
+    }
+
+    fn sleep(&mut self, secs: u64) {
+        std::thread::sleep(std::time::Duration::from_secs(secs));
+    }
+
+    fn post(
+        &mut self,
+        job: &crate::publishing::Job,
+        file: Vec<u8>,
+    ) -> Result<crate::publishing::Posted, CliError> {
+        use crate::gallery;
+        let request = gallery::upload_request(
+            Some(&self.session),
+            &job.publication(),
+            job.frames,
+            &job.md5,
+        );
+        let out = gallery::upload(file, &request)?;
+        let file_id = out
+            .gallery_id
+            .and_then(|g| gallery_file_id(&self.session, g).ok());
+        Ok(crate::publishing::Posted {
+            gallery_id: out.gallery_id,
+            file_id,
+            in_review: out.state == "in_review",
+        })
+    }
+
+    fn share(&mut self, job: &crate::publishing::Job) -> Result<(), CliError> {
+        let Some(s) = &job.share else {
+            return Ok(());
+        };
+        let file_id = match (&job.file_id, job.gallery_id) {
+            (Some(f), _) => f.clone(),
+            (None, Some(g)) => gallery_file_id(&self.session, g)?,
+            (None, None) if !s.needs_file_id() => String::new(),
+            (None, None) => {
+                return Err(CliError::Upstream(
+                    "the gallery gave the post no id, so its FileId is unknown".into(),
+                ))
+            }
+        };
+        let changes = s
+            .changes_for(&file_id)
+            .iter()
+            .map(|c| crate::faces::parse_change(c))
+            .collect::<Result<Vec<_>, _>>()?;
+        let device = match self.device {
+            Some(d) => d,
+            None => {
+                let d = face_device(self.cli, self.app, &self.session, None)?;
+                self.device = Some(d);
+                d
+            }
+        };
+        share_face(
+            &self.session,
+            device,
+            s.face,
+            &s.name,
+            &s.description,
+            &changes,
+            true,
+        )
+        .map(|_| ())
+    }
+
+    fn event(&mut self, e: crate::publishing::Event) {
+        use crate::publishing::{clock, Event};
+        if self.cli.common.quiet {
+            return;
+        }
+        let at = clock(now_s());
+        let line = match e {
+            Event::Waiting {
+                secs,
+                until,
+                refused: true,
+            } => format!(
+                "waiting {} min, until {}, for the gallery's refusal to lift",
+                secs.div_ceil(60),
+                clock(until)
+            ),
+            Event::Waiting { secs, until, .. } => {
+                format!("next post at {} (in {} s)", clock(until), secs)
+            }
+            Event::Posted { id, title, posted } => format!(
+                "job {id}: posted \"{title}\"{}{}",
+                posted
+                    .gallery_id
+                    .map(|g| format!(", gallery id {g}"))
+                    .unwrap_or_default(),
+                if posted.in_review {
+                    ", held for review"
+                } else {
+                    ""
+                }
+            ),
+            Event::Shared { id, face, name } => {
+                format!("job {id}: shared face {face} as \"{name}\"")
+            }
+            Event::RateLimited { id, secs } => format!(
+                "job {id}: the gallery says this account posts too often; trying again in {} min",
+                secs / 60
+            ),
+            Event::NotSent { id, secs, error } => {
+                format!("job {id}: not sent ({error}); trying again in {secs} s")
+            }
+            Event::Empty => "the queue is empty".into(),
+        };
+        eprintln!("{at} {line}");
+    }
+}
+
+fn publish_queue_cmd(
+    cli: &Cli,
+    cmd: &PublishQueueCmd,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::publishing::{self, JobState};
+    let json_mode = cli.common.json;
+    let job_json = |j: &publishing::Job| {
+        json!({
+            "id": j.id,
+            "state": j.state.as_str(),
+            "title": j.title,
+            "visibility": if j.private { "private" } else { "public" },
+            "source": j.source,
+            "frames": j.frames,
+            "added_at": j.added_at,
+            "tries": j.tries,
+            "gallery_id": j.gallery_id,
+            "file_id": j.file_id,
+            "in_review": j.in_review,
+            "share": j.share.as_ref().map(|s| json!({"face": s.face, "name": s.name, "changes": s.changes})),
+            "error": j.error,
+            "done_at": j.done_at,
+        })
+    };
+    match cmd {
+        PublishQueueCmd::List { all } => {
+            let app = load()?;
+            let q = publishing::read(&app.state_dir()?)?;
+            let now = now_s();
+            let held = q.pace.held_until().filter(|u| *u > now);
+            let next = q
+                .next_job()
+                .filter(|j| j.state == JobState::Queued)
+                .map(|_| q.pace.next_post(publishing::GAP_S).max(now));
+            let jobs: Vec<Value> = q
+                .jobs
+                .iter()
+                .filter(|j| *all || j.state != JobState::Done)
+                .map(job_json)
+                .collect();
+            let v = json!({
+                "schema": publishing::SCHEMA,
+                "jobs": jobs,
+                "last_post": q.pace.last_post.map(publishing::stamp),
+                "refused_at": q.pace.refused_at.map(publishing::stamp),
+                "held_until": held.map(publishing::stamp),
+                "next_post": next.map(publishing::stamp),
+                "done": q.count(JobState::Done),
+            });
+            emit(json_mode, &v, |v| {
+                let rows: Vec<Value> = v["jobs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|j| {
+                        let mut what = j["title"].as_str().unwrap_or("").to_string();
+                        if let Some(f) = j["share"]["face"].as_u64() {
+                            what.push_str(&format!(" (then share face {f})"));
+                        }
+                        let note = match (j["gallery_id"].as_i64(), j["error"].as_str()) {
+                            (_, Some(e)) => e.to_string(),
+                            (Some(g), None) => format!("gallery id {g}"),
+                            _ => String::new(),
+                        };
+                        json!({"id": j["id"], "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
+                    })
+                    .collect();
+                if rows.is_empty() {
+                    println!("the publish queue is empty");
+                } else {
+                    pk_cli_core::output::table(&rows);
+                }
+                if let Some(h) = held {
+                    println!(
+                        "the gallery refused a post at {}; the queue holds posts until {}",
+                        q.pace.refused_at.map(publishing::clock).unwrap_or_default(),
+                        publishing::clock(h)
+                    );
+                } else if let Some(n) = next.filter(|n| *n > now) {
+                    println!("next post at {}", publishing::clock(n));
+                }
+                let done = v["done"].as_u64().unwrap_or(0);
+                if done > 0 && !*all {
+                    println!("{done} done (--all lists them; `prune` clears them)");
+                }
+            });
+        }
+        PublishQueueCmd::Run { gap, linger, force } => {
+            let gap = publishing::parse_duration(gap)?;
+            let linger = publishing::parse_duration(linger)?;
+            let app = load()?;
+            let dir = app.state_dir()?;
+            let q = publishing::read(&dir)?;
+            let waiting = q.count(JobState::Queued) + q.count(JobState::Posted);
+            if waiting == 0 && linger == 0 {
+                let v = json!({"schema": publishing::SCHEMA, "posted": 0, "shared": 0, "rate_limited": 0, "queued": 0, "needs_a_look": q.count(JobState::Failed) + q.count(JobState::Unknown)});
+                emit(json_mode, &v, |_| println!("nothing to post"));
+                return Ok(());
+            }
+            // One run at a time: two would each pace themselves and post
+            // twice as often between them.
+            let lock_path = dir.join("publish-queue.run.lock");
+            let run_lock = std::fs::OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&lock_path)
+                .map_err(|e| CliError::Other(format!("opening {}: {e}", lock_path.display())))?;
+            match run_lock.try_lock() {
+                Ok(()) => {}
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    return Err(CliError::Usage(
+                        "another `pixoo publish-queue run` is posting this queue".into(),
+                    ))
+                }
+                Err(std::fs::TryLockError::Error(e)) => {
+                    return Err(CliError::Other(format!(
+                        "locking {}: {e}",
+                        lock_path.display()
+                    )))
+                }
+            }
+            let session = need_session()?;
+            pk_cli_core::confirm::gate(
+                &cli.common,
+                *force,
+                &format!(
+                    "Post the {waiting} waiting job(s) in the publish queue to the Divoom gallery as {}{}?",
+                    session.email,
+                    if linger > 0 {
+                        ", and any added in the next while"
+                    } else {
+                        ""
+                    }
+                ),
+            )?;
+            let account = session.user_id;
+            let mut fx = LiveQueue {
+                cli,
+                app: &app,
+                session,
+                device: None,
+            };
+            let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
+            let v = json!({
+                "schema": publishing::SCHEMA,
+                "posted": s.posted,
+                "shared": s.shared,
+                "rate_limited": s.rate_limited,
+                "queued": s.queued,
+                "needs_a_look": s.needs_a_look,
+            });
+            emit(json_mode, &v, |v| {
+                println!(
+                    "posted {}, shared {}; {} still queued, {} need a look",
+                    v["posted"], v["shared"], v["queued"], v["needs_a_look"]
+                );
+            });
+        }
+        PublishQueueCmd::Retry { id } => {
+            let app = load()?;
+            let state = publishing::retry(&app.state_dir()?, *id)?;
+            let v = json!({"schema": publishing::SCHEMA, "id": id, "state": state.as_str()});
+            emit(json_mode, &v, |v| {
+                let what = if v["state"] == "posted" {
+                    "its face share goes again"
+                } else {
+                    "it posts again"
+                };
+                println!("job {} is back in line; {what} on the next run", v["id"]);
+            });
+        }
+        PublishQueueCmd::Remove { id } => {
+            let app = load()?;
+            let j = publishing::remove(&app.state_dir()?, *id)?;
+            let v = json!({"schema": publishing::SCHEMA, "removed": job_json(&j)});
+            emit(json_mode, &v, |v| {
+                let r = &v["removed"];
+                println!(
+                    "removed job {} (\"{}\"){}",
+                    r["id"],
+                    r["title"].as_str().unwrap_or(""),
+                    match r["gallery_id"].as_i64() {
+                        Some(g) => format!("; its post stays in the gallery (gallery id {g})"),
+                        None => String::new(),
+                    }
+                );
+            });
+        }
+        PublishQueueCmd::Prune => {
+            let app = load()?;
+            let n = publishing::prune(&app.state_dir()?)?;
+            let v = json!({"schema": publishing::SCHEMA, "pruned": n});
+            emit(json_mode, &v, |v| {
+                println!("cleared {} done job(s)", v["pruned"])
+            });
+        }
+    }
     Ok(())
 }
 
@@ -2589,6 +3231,12 @@ fn avatar_cmd(
                 dry_run: a.dry_run,
                 force: a.force,
                 override_check: a.override_check,
+                wait: false,
+                queue: false,
+                share_face: None,
+                share_name: None,
+                share_description: None,
+                share_set: Vec::new(),
             };
             let app = load()?;
             let up = prepare_upload(cli, &pa, &app)?;
@@ -2621,7 +3269,7 @@ fn avatar_cmd(
             let previous = current_avatar(&session)?;
             let request =
                 gallery::upload_request(Some(&session), &up.publication, up.frames, &up.md5);
-            let out = gallery::upload(up.file, &request)?;
+            let out = upload_paced(cli, &app, session.user_id, up.file, &request, false)?;
             let gallery_id = out.gallery_id.ok_or_else(|| {
                 CliError::Upstream("the gallery answered no id for the upload".into())
                     .with_remedy("look for the post in your gallery in the app, then `pixoo avatar use --gallery-id <id>`")
@@ -3026,6 +3674,93 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
     Ok(())
 }
 
+/// The panel a face command is about: --device-id, the configured one if
+/// the account lists it, or the account's only panel.
+fn face_device(
+    cli: &Cli,
+    app: &App,
+    session: &crate::gallery::Session,
+    device_id: Option<i64>,
+) -> Result<i64, CliError> {
+    use crate::faces;
+    if let Some(d) = device_id {
+        return Ok(d);
+    }
+    let host = app.host().ok();
+    let picked = faces::device_id(session, host.as_deref())?;
+    if let (faces::Pick::Only, Some(host)) = (picked.how, &host) {
+        if !cli.common.quiet {
+            eprintln!(
+                "note: Divoom lists no panel at {host}; using the account's only panel ({})",
+                picked.id
+            );
+        }
+    }
+    Ok(picked.id)
+}
+
+/// Changes made to face `id`'s settings `form`, with each changed font's
+/// name looked up, as the app sends it.
+fn apply_face_changes(
+    session: &crate::gallery::Session,
+    id: u32,
+    form: &mut Value,
+    changes: &[crate::faces::Change],
+) -> Result<Vec<crate::faces::Changed>, CliError> {
+    use crate::{faces, gallery};
+    let changed = faces::apply(form, changes)?;
+    for c in changed
+        .iter()
+        .filter(|c| faces::kind(c.item_type) == Some("font"))
+    {
+        let search = gallery::call(
+            session,
+            "Channel/ItemSearch",
+            &faces::font_search(id, &c.item),
+        )?;
+        let name = faces::font_name(&search, &c.after).ok_or_else(|| {
+            CliError::Usage(format!(
+                "{} offers no font {} on face {id}",
+                c.item, c.after
+            ))
+        })?;
+        for part in ["ItemList", "ItemList2"] {
+            for item in form[part].as_array_mut().into_iter().flatten() {
+                if item["ItemId"] == c.item.as_str() {
+                    item["ItemValueName"] = json!(name);
+                }
+            }
+        }
+    }
+    Ok(changed)
+}
+
+/// Shares face `id` with Divoom's face store as the app's "Share config"
+/// does: the panel's settings of it, with `changes` made to the shared copy
+/// only. Sends it when `send`; returns the body and what changed.
+fn share_face(
+    session: &crate::gallery::Session,
+    device: i64,
+    id: u32,
+    name: &str,
+    description: &str,
+    changes: &[crate::faces::Change],
+    send: bool,
+) -> Result<(Value, Vec<crate::faces::Changed>), CliError> {
+    use crate::{faces, gallery};
+    let mut form = gallery::call(
+        session,
+        "Channel/GetClockConfig",
+        &json!({"ClockId": id, "Language": "en", "DeviceId": device}),
+    )?;
+    let changed = apply_face_changes(session, id, &mut form, changes)?;
+    let body = faces::share_body(device, id, name, description, &form)?;
+    if send {
+        gallery::call(session, "Channel/UploadClockConfig", &body)?;
+    }
+    Ok((body, changed))
+}
+
 fn face_cmd(
     cli: &Cli,
     cmd: &FaceCmd,
@@ -3105,24 +3840,7 @@ fn face_cmd(
     // A broken config stops here, before a write could go to another panel.
     let app = load()?;
     let session = need_session()?;
-    // The panel this command is about: --device-id, the configured one if
-    // the account lists it, or the account's only panel.
-    let device = match device_id {
-        Some(d) => d,
-        None => {
-            let host = app.host().ok();
-            let picked = faces::device_id(&session, host.as_deref())?;
-            if let (faces::Pick::Only, Some(host)) = (picked.how, &host) {
-                if !cli.common.quiet {
-                    eprintln!(
-                        "note: Divoom lists no panel at {host}; using the account's only panel ({})",
-                        picked.id
-                    );
-                }
-            }
-            picked.id
-        }
-    };
+    let device = face_device(cli, &app, &session, device_id)?;
     let call = |command: &str, fields: Value| -> Result<Value, CliError> {
         let mut f = fields;
         f["DeviceId"] = json!(device);
@@ -3165,35 +3883,7 @@ fn face_cmd(
             eprintln!("note: only the first 1000 are listed");
         }
     };
-    // Changes made to `form`, with each changed font's name looked up, as
-    // the app sends it.
-    let apply_face_changes = |form: &mut Value| -> Result<Vec<faces::Changed>, CliError> {
-        let changed = faces::apply(form, &changes)?;
-        for c in changed
-            .iter()
-            .filter(|c| faces::kind(c.item_type) == Some("font"))
-        {
-            let search = gallery::call(
-                &session,
-                "Channel/ItemSearch",
-                &faces::font_search(id, &c.item),
-            )?;
-            let name = faces::font_name(&search, &c.after).ok_or_else(|| {
-                CliError::Usage(format!(
-                    "{} offers no font {} on face {id}",
-                    c.item, c.after
-                ))
-            })?;
-            for part in ["ItemList", "ItemList2"] {
-                for item in form[part].as_array_mut().into_iter().flatten() {
-                    if item["ItemId"] == c.item.as_str() {
-                        item["ItemValueName"] = json!(name);
-                    }
-                }
-            }
-        }
-        Ok(changed)
-    };
+    let apply_face_changes = |form: &mut Value| apply_face_changes(&session, id, form, &changes);
     let print_faces = |v: &Value| {
         for f in v["faces"].as_array().into_iter().flatten() {
             println!("{:>6}  {}", f["id"], f["name"].as_str().unwrap_or(""));
@@ -3325,15 +4015,8 @@ fn face_cmd(
             dry_run,
             ..
         } => {
-            let mut form = call(
-                "Channel/GetClockConfig",
-                json!({"ClockId": id, "Language": "en"}),
-            )?;
-            let changed = apply_face_changes(&mut form)?;
-            let body = faces::share_body(device, id, name, description, &form)?;
-            if !*dry_run {
-                gallery::call(&session, "Channel/UploadClockConfig", &body)?;
-            }
+            let (body, changed) =
+                share_face(&session, device, id, name, description, &changes, !*dry_run)?;
             emit(
                 json_mode,
                 &json!({

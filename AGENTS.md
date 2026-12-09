@@ -91,13 +91,20 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   the gallery refuses the same pixels twice, so a post cannot be redone.
   Publish only when the owner asks for that drawing; check it with
   `publish --dry-run` and `preview` first. The MCP tools do not publish.
+  Several posts go through the queue (`publish --queue`, then
+  `publish-queue run`), never a loop of `publish`: the gallery refuses an
+  account that posts too often (`error.reason` `rate_limited`) and keeps
+  refusing for a while after.
 - `face set`, `face add`, `face remove`, `face share`, `avatar set` and
   `avatar use` change the owner's account: the face on their panel, My
   Faces, a submission to Divoom's face store, their profile picture. Run
   them only when the owner asks, and pass `--force` only then. `face set`,
   `face share` and `avatar set` take `--dry-run`; `avatar set --dry-run`
   needs no sign-in. `avatar set` posts the picture to the gallery privately
-  first.
+  first. `publish --share-face` and `publish-queue run` (for a queued post
+  that asks for one) also submit a face to the store; `publish-queue run
+  --force` posts every queued post and its share without asking, so pass
+  it only when the owner asked for that queue to go up.
 - `community reply` posts as the owner, in public. Reply only when the
   owner has asked for replies, keep them short and friendly, and never
   promise anything on their behalf. Check `community unanswered` first so
