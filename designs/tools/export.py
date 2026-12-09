@@ -24,6 +24,7 @@ line limit the export to those designs; the catalogue always lists everything
 exported so far, and a design whose art version is not finished in DIR keeps
 the art it was last exported with.
 """
+import argparse
 import json
 import re
 import subprocess
@@ -88,10 +89,6 @@ BUILT_IN = {
     "thanksgiving": ("Thanksgiving Table", "A harvest table with turkey, pie, a cornucopia and candles. #thanksgiving #harvest #pixelart"),
     "fireplace": ("Holiday Hearth", "A cozy Christmas fireplace with string lights, stockings and a crackling fire. #christmas #cozy #pixelart"),
 }
-
-
-def arg(name, default):
-    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
 def collection_of(template):
@@ -170,13 +167,21 @@ def readme(catalogue, at):
 
 
 def main():
-    if "-h" in sys.argv or "--help" in sys.argv:
-        print(__doc__.strip())
-        return
-    src = Path(arg("--from", DESIGNS)).expanduser()
-    at = arg("--at", "10:08")
-    only = [a for i, a in enumerate(sys.argv[1:], 1)
-            if not a.startswith("--") and sys.argv[i - 1] not in ("--from", "--at")]
+    parser = argparse.ArgumentParser(
+        description="\n\n".join(__doc__.strip().split("\n\n")[:1] + __doc__.strip().split("\n\n")[2:]),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        usage="python3 designs/tools/export.py [--from DIR] [--at HH:MM] [slug ...]")
+    parser.add_argument("--from", dest="src", default=DESIGNS, metavar="DIR",
+                        help="the generators' output folder to read (default: %(default)s)")
+    parser.add_argument("--at", default="10:08", metavar="HH:MM",
+                        help="the time the face GIFs show (default: %(default)s)")
+    parser.add_argument("only", nargs="*", metavar="slug", help="designs to export (default: all)")
+    args = parser.parse_args()
+    every = [t for members in MEMBERS.values() for t in members]
+    bad = [n for n in args.only if n not in every]
+    if bad:
+        parser.error(f"unknown design {', '.join(bad)}; the designs are {', '.join(every)}")
+    src, at, only = Path(args.src).expanduser(), args.at, args.only
     catalogue = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {"designs": []}
     known = {d["template"]: d for d in catalogue["designs"]}
     GALLERY.mkdir(parents=True, exist_ok=True)
@@ -198,8 +203,8 @@ def main():
                 meta = json.loads((d / "meta.json").read_text())
                 title, description = meta["title"], meta["description"]
                 face = write_scene(d / "scene.json", template)
-            gif(f"@{template}", GALLERY / f"{template}.gif", at) if built_in else gif(
-                str(SCENES / f"{template}.json"), GALLERY / f"{template}.gif", at)
+            source = f"@{template}" if built_in else str(SCENES / f"{template}.json")
+            gif(source, GALLERY / f"{template}.gif", at)
             entry = {
                 "template": template,
                 "title": title,

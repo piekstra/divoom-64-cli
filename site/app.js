@@ -469,9 +469,18 @@ function step(delta) {
 
 const baseTitle = document.title;
 
+/** The design the URL's hash names, or '' when it names none or is malformed. */
+function hashTemplate() {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return '';
+  }
+}
+
 function onDialogClose() {
   document.title = baseTitle;
-  const template = decodeURIComponent(location.hash.slice(1));
+  const template = hashTemplate();
   if (state.byTemplate.has(template)) {
     if (state.openedFromPage) history.back();
     else history.replaceState(history.state, '', location.pathname + location.search);
@@ -485,7 +494,7 @@ function onDialogClose() {
 }
 
 function route({ initial = false } = {}) {
-  const template = decodeURIComponent(location.hash.slice(1));
+  const template = hashTemplate();
   if (state.byTemplate.has(template)) {
     openDetail(template, { fromPage: !initial && !dialog.open ? true : state.openedFromPage });
   } else if (dialog.open) {

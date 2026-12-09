@@ -7,6 +7,8 @@ reads NAME/scene.json and NAME/layout.json from the output folder
 (designs/build, or $PIXOO_DESIGNS); the spring generators write both.
 layout.json: {"labels": [...per layer...], "allow": [["a","b"],...], "glow": ["label",...]}
 """
+import io
+import pathlib
 import json
 import os
 import subprocess
@@ -20,8 +22,8 @@ from paths import DESIGNS, scratch_dir  # noqa: E402
 
 name = sys.argv[1]
 src = os.path.join(DESIGNS, name, "scene.json")
-scene = json.load(open(src))
-meta = json.load(open(os.path.join(DESIGNS, name, "layout.json")))
+scene = json.loads(pathlib.Path(src).read_text())
+meta = json.loads(pathlib.Path(os.path.join(DESIGNS, name, "layout.json")).read_text())
 work = scratch_dir("spring-analyze", name)
 layers = scene["layers"]
 labels = meta.get("labels") or [f"L{i}" for i in range(len(layers))]
@@ -39,7 +41,7 @@ def render(sc, tag, published=True):
     if published:
         args.append("--as-published")
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    im = Image.open(g)
+    im = Image.open(io.BytesIO(pathlib.Path(g).read_bytes()))
     fr = [np.array(f.convert("RGB"), dtype=np.int16) for f in ImageSequence.Iterator(im)]
     while len(fr) < n:
         fr.append(fr[-1])

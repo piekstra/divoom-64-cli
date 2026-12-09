@@ -6,6 +6,8 @@
   calm zone or near the text), the clock/date contrast, and 8x zooms for review.
 - colour maths, multi-stop gradients, and the recurring coastal animals.
 """
+import io
+import pathlib
 import json
 import math
 import os
@@ -304,7 +306,7 @@ def zoom(slug, picks=(0, 4, 8, 12), z=8, art=False):
     gif = os.path.join(ZOOMS, f'{slug}.gif')
     subprocess.run(['pixoo', '-q', 'preview', src, '-o', gif,
                     '--scale', '1'], check=True, stdout=subprocess.DEVNULL)
-    im = Image.open(gif)
+    im = Image.open(io.BytesIO(pathlib.Path(gif).read_bytes()))
     fr = []
     try:
         while True:
@@ -323,7 +325,7 @@ def zoom(slug, picks=(0, 4, 8, 12), z=8, art=False):
 def crop_zoom(slug, box, picks=(0, 4, 8, 12), z=12):
     """A tighter zoom of a box (x0, y0, x1, y1) over several frames, to judge an animal."""
     gif = os.path.join(ZOOMS, f'{slug}.gif')
-    im = Image.open(gif)
+    im = Image.open(io.BytesIO(pathlib.Path(gif).read_bytes()))
     fr = []
     try:
         while True:

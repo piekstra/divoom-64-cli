@@ -729,6 +729,40 @@ fn templates_and_scene_tools_work_offline() {
 }
 
 #[test]
+fn preview_at_draws_the_clock_at_that_time() {
+    let dir = config_dir();
+    let shot = |at: &str, file: &str| {
+        let out = dir.join(file);
+        pixoo_in(&dir)
+            .args(["preview", "@fireplace", "--at", at, "-o"])
+            .arg(&out)
+            .assert()
+            .success();
+        std::fs::read(&out).unwrap()
+    };
+    let first = shot("10:08", "a.png");
+    assert_eq!(first, shot("10:08", "b.png"));
+    assert_ne!(first, shot("11:08", "c.png"));
+    pixoo_in(&dir)
+        .args(["preview", "@fireplace", "--at", "99:99", "-o"])
+        .arg(dir.join("d.png"))
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args([
+            "preview",
+            "@fireplace",
+            "--at",
+            "10:08",
+            "--as-published",
+            "-o",
+        ])
+        .arg(dir.join("e.png"))
+        .assert()
+        .code(2);
+}
+
+#[test]
 fn preview_writes_png_and_gif_without_a_panel() {
     let dir = config_dir();
     for (src, file) in [("@snowfall", "a.png"), ("@clock", "b.gif")] {

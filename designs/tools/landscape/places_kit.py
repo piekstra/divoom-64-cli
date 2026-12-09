@@ -2,6 +2,8 @@
 zoomed frame sheets for review, and a few shared drawing bits.
 
 Built on landkit/lib (which this file does not change)."""
+import io
+import pathlib
 import math
 import os
 import subprocess
@@ -65,7 +67,7 @@ def render(slug, as_published=False):
     if as_published:
         args.append('--as-published')
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
-    im = Image.open(out)
+    im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes()))
     frames = []
     try:
         while True:
@@ -191,7 +193,7 @@ def band_check(slug, sky_layers=(0,), x0=12, x1=52, y0=4, y1=25):
     verify() skips bg layers; this catches scenery drawn as bg that strays up into the text area."""
     import json
     from lib import layer_masks
-    sc = json.load(open(os.path.join(DESIGNS, slug, 'scene.json')))
+    sc = json.loads(pathlib.Path(os.path.join(DESIGNS, slug, 'scene.json')).read_text())
     bad = []
     for i, layer in enumerate(sc['layers']):
         if i in sky_layers:

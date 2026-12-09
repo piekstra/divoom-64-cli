@@ -8,6 +8,8 @@
 - report: the clock and date contrast on what is under them, and any
   effect layer's pixels in the calm zone or near the text.
 """
+import io
+import pathlib
 import json
 import math
 import os
@@ -169,7 +171,7 @@ def _frames(path):
         out = os.path.join(d, 'z.gif')
         subprocess.run(['pixoo', '-q', 'preview', path, '-o', out, '--scale', '1'], check=True,
                        stdout=subprocess.DEVNULL)
-        im = Image.open(out)
+        im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes()))
         frames = []
         try:
             while True:
@@ -216,7 +218,7 @@ def contrast(a, b):
 def report(slug, effects=(), calm=(12, 4, 52, 24)):
     """Median and worst-decile contrast of clock and date; effect layers kept out of the calm zone."""
     path = os.path.join(DESIGNS, slug, 'scene.json')
-    sc = json.load(open(path))
+    sc = json.loads(pathlib.Path(path).read_text())
     bare = dict(sc, device_text=[])
     fr = render_frames(bare)
     for d in sc['device_text']:

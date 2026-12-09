@@ -14,6 +14,7 @@ generators in ../autumn, ../winter and ../spring, so run those first.
     seasonal_art.py            # all eleven
     seasonal_art.py spring     # some of them
 """
+import pathlib
 import copy
 import json
 import math
@@ -91,7 +92,7 @@ _sky_cache = {}
 def sky(slug, x, y):
     """The face's colour at (x, y) in frame 0 with the panel text left out."""
     if slug not in _sky_cache:
-        sc = json.load(open(os.path.join(DESIGNS, slug, 'scene.json')))
+        sc = json.loads(pathlib.Path(os.path.join(DESIGNS, slug, 'scene.json')).read_text())
         sc['device_text'] = []
         _sky_cache[slug] = render_frames(sc)[0]
     return hexc(_sky_cache[slug][int(y)][int(x)])
@@ -565,7 +566,7 @@ def face_roles(slug, face):
 
 def build(slug):
     src = os.path.join(DESIGNS, slug)
-    face = json.load(open(os.path.join(src, 'scene.json')))
+    face = json.loads(pathlib.Path(os.path.join(src, 'scene.json')).read_text())
     adds = BUILDERS[slug](copy.deepcopy(face))
     roles0 = face_roles(slug, face)
 
@@ -591,7 +592,7 @@ def build(slug):
 
     meta_src = os.path.join(src, 'meta.json')
     if os.path.exists(meta_src):
-        m = json.load(open(meta_src))
+        m = json.loads(pathlib.Path(meta_src).read_text())
         meta = {'title': m['title'], 'category': m.get('category', 'nature' if slug in NATURE else 'holiday'),
                 'description': m.get('description', META[slug][1])}
     else:

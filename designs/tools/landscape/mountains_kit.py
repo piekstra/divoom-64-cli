@@ -3,6 +3,8 @@
 Drawing happens on a Canvas of hex colours; `layer()` turns one canvas (or a
 list of per-frame canvases) into a sprite layer with an automatic legend.
 """
+import io
+import pathlib
 import json
 import math
 import os
@@ -353,7 +355,7 @@ def _frames(scene_path, want):
         g = os.path.join(d, 'o.gif')
         subprocess.run(['pixoo', '-q', 'preview', scene_path, '-o', g, '--scale', '1'], check=True,
                        stdout=subprocess.DEVNULL)
-        im = Image.open(g)
+        im = Image.open(io.BytesIO(pathlib.Path(g).read_bytes()))
         fr = {}
         i = 0
         try:

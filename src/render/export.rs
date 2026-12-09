@@ -94,19 +94,7 @@ pub fn write_gif(anim: &Animation, path: &Path) -> Result<Exported, CliError> {
     }
     let (palette, frames) = palettize(anim, 256);
     let flat: Vec<u8> = palette.iter().flatten().copied().collect();
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
-    }
-    // Encode beside the target and rename over it only when complete, so a
-    // failure never leaves a truncated GIF where a good one was.
-    let tmp = path.with_extension("gif.part");
-    let result = encode(&tmp, &flat, &frames, anim.delay_ms, 1, false)
-        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| io_err(path, e)));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    result?;
+    encode_in_place(path, &flat, &frames, anim.delay_ms, 1, false)?;
     let bytes = std::fs::metadata(path).map_err(|e| io_err(path, e))?.len();
     Ok(Exported {
         path: path.display().to_string(),
@@ -130,8 +118,31 @@ pub fn write_scaled_gif(anim: &Animation, path: &Path, scale: u32) -> Result<u32
     }
     let (palette, frames) = palettize(anim, 256);
     let flat: Vec<u8> = palette.iter().flatten().copied().collect();
-    encode(path, &flat, &frames, anim.delay_ms, scale as usize, true)?;
+    encode_in_place(path, &flat, &frames, anim.delay_ms, scale as usize, true)?;
     Ok(side)
+}
+
+/// `encode` beside `path` and rename over it only when complete, so a
+/// failure never leaves a truncated GIF where a good one was.
+fn encode_in_place(
+    path: &Path,
+    flat: &[u8],
+    frames: &[Vec<u8>],
+    delay_ms: u32,
+    scale: usize,
+    crop: bool,
+) -> Result<(), CliError> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
+    }
+    let tmp = path.with_extension("gif.part");
+    let result = encode(&tmp, flat, frames, delay_ms, scale, crop)
+        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| io_err(path, e)));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 /// The smallest box (x0, y0, x1, y1), ends exclusive, holding every pixel
@@ -220,6 +231,22 @@ fn encode(
 mod tests {
     use super::*;
     use image::{Rgb as Px, RgbImage};
+
+    #[test]
+    fn a_scaled_gif_that_cannot_be_put_in_place_leaves_no_part_file() {
+        let anim = Animation {
+            frames: vec![RgbImage::from_pixel(64, 64, Px([1, 2, 3]))],
+            delay_ms: 100,
+        };
+        // A directory where the GIF should go: the encode succeeds, the
+        // rename over it fails, and nothing is left beside it.
+        let dir = std::env::temp_dir().join(format!("pixoo-scaled-dir-{}.gif", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(write_scaled_gif(&anim, &dir, 2).is_err());
+        assert!(dir.is_dir());
+        assert!(!dir.with_extension("gif.part").exists());
+        std::fs::remove_dir(&dir).unwrap();
+    }
 
     #[test]
     fn a_scaled_gif_stores_only_what_changed_and_plays_back_whole() {

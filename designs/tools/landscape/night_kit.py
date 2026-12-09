@@ -7,6 +7,7 @@ NightBuilder adds checks Builder.finish leaves out:
 - the loop seam (frame 15 -> 0) is no bigger a change than any other step;
 - a zoom sheet (two frames at 8x) and a 16-frame strip to look at.
 """
+import pathlib
 import json
 import math
 import os
@@ -79,7 +80,7 @@ class NightBuilder(Builder):
                                               art_background=art_background)
         art = os.path.join(DESIGNS, self.name, 'art', 'scene.json')
         if os.path.exists(art):
-            asc = json.load(open(art))
+            asc = json.loads(pathlib.Path(art).read_text())
             na = self.colour_count(asc)
             print(f'art colours over the loop: {na}')
             if na > 250:
@@ -90,7 +91,7 @@ class NightBuilder(Builder):
             for i, im in enumerate(ims):
                 sheet.paste(im, (i * 520, 0))
             sheet.save(os.path.join(DESIGNS, self.name, 'zoom-art.png'))
-        sc = json.load(open(path))
+        sc = json.loads(pathlib.Path(path).read_text())
         extra = self.extra_checks(sc)
         nc = self.colour_count(sc)
         print(f'colours over the loop: {nc} (publish keeps 255)')
@@ -333,7 +334,7 @@ def fit_palette(dicts, n, iters=12, seed=1, keep=()):
 
 def crop_sheet(slug, box, frames, scale=12, name='crop.png'):
     """Frames of the face cropped to box (x0, y0, x1, y1 inclusive), side by side."""
-    sc = json.load(open(os.path.join(DESIGNS, slug, 'scene.json')))
+    sc = json.loads(pathlib.Path(os.path.join(DESIGNS, slug, 'scene.json')).read_text())
     fr = render_frames(dict(sc, device_text=[]))
     x0, y0, x1, y1 = box
     w, h = (x1 - x0 + 1) * scale, (y1 - y0 + 1) * scale

@@ -8,6 +8,7 @@
 - CBuilder: landkit.Builder that also keeps backdrop layers out of the calm
   zone and writes an 8x zoom of chosen frames for review.
 """
+import pathlib
 import json
 import math
 import os
@@ -179,7 +180,7 @@ class CBuilder(Builder):
         if sky is not None:
             print('text contrast (clock, date):', text_contrast(sky, *text_colors))
         path, problems, code = super().finish(background, text_colors, meta, speed_ms, frames)
-        sc = json.load(open(path))
+        sc = json.loads(pathlib.Path(path).read_text())
         extra = []
         x0, y0, x1, y1 = CALM
         for i, layer in enumerate(sc['layers']):
@@ -196,7 +197,7 @@ class CBuilder(Builder):
         zoom(sc, self.name, zoom_frames)
         art = os.path.join(DESIGNS, self.name, 'art', 'scene.json')
         if os.path.exists(art):
-            zoom(json.load(open(art)), self.name + '-art', zoom_frames)
+            zoom(json.loads(pathlib.Path(art).read_text()), self.name + '-art', zoom_frames)
         return path, problems + extra, code
 
 
@@ -216,7 +217,7 @@ def zoom(sc, name, frames=(0, 8), scale=8):
 
 def crop_zoom(name, box, frames=(0, 4, 8, 12), scale=10):
     """Zoom of one region over several frames (for checking motion)."""
-    sc = json.load(open(os.path.join(DESIGNS, name, 'scene.json')))
+    sc = json.loads(pathlib.Path(os.path.join(DESIGNS, name, 'scene.json')).read_text())
     fr = render_frames(sc)
     x0, y0, x1, y1 = box
     w, h = x1 - x0 + 1, y1 - y0 + 1

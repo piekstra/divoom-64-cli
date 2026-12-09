@@ -2,6 +2,7 @@
 
     python sheet.py scene.json out.png [scale]
 """
+import pathlib
 import json
 import os
 import sys
@@ -13,7 +14,7 @@ from lib import render_frames  # noqa: E402
 
 
 def sheet(scene_path, out, scale=5, cols=4, frames=None):
-    s = json.load(open(scene_path))
+    s = json.loads(pathlib.Path(scene_path).read_text())
     fr = render_frames(s)
     idx = frames or list(range(len(fr)))
     rows = (len(idx) + cols - 1) // cols

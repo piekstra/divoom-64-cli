@@ -2,6 +2,8 @@
 bridge, bamboo grove, rainforest waterfall, lake cabin, bayou evening, marsh
 sunrise). Builds on landkit/lib; never edits them.
 """
+import io
+import pathlib
 import math
 import os
 import sys
@@ -34,7 +36,7 @@ def bg_at(top, bottom, y):
 def zoom(slug, frames=(0, 8), scale=8, crop=None, out=None, art=False):
     """Write an enlarged side-by-side of chosen frames of a face's (or its art version's) preview.gif."""
     src = os.path.join(DESIGNS, slug, 'art' if art else '', 'preview.gif')
-    im = Image.open(src)
+    im = Image.open(io.BytesIO(pathlib.Path(src).read_bytes()))
     picked = []
     for k in frames:
         im.seek(k)
@@ -160,7 +162,7 @@ def calm_audit(scene, x0=12, x1=52, y_end=25):
             json.dump(s, f)
         subprocess.run(['pixoo', '-q', 'preview', src, '-o', out, '--scale', '1'], check=True,
                        stdout=subprocess.DEVNULL)
-        im = Image.open(out)
+        im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes()))
         bad = []
         k = 0
         try:
@@ -217,7 +219,7 @@ def render_now(b, background, frame=0, art=False):
             json.dump(s, f)
         subprocess.run(['pixoo', '-q', 'preview', src, '-o', out, '--scale', '1'], check=True,
                        stdout=subprocess.DEVNULL)
-        im = Image.open(out).convert('RGB')
+        im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes())).convert('RGB')
         return np.array(im)[y:y + 64, x:x + 64].astype(int)
 
 

@@ -1,4 +1,6 @@
 """Helpers for drawing pixoo-scene/v1 sprites from Python and verifying them."""
+import io
+import pathlib
 import json
 import math
 import os
@@ -143,7 +145,7 @@ def render_frames(scene):
             json.dump(scene, f)
         subprocess.run(['pixoo', '-q', 'preview', src, '-o', out, '--scale', '1'], check=True,
                        stdout=subprocess.DEVNULL)
-        im = Image.open(out)
+        im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes()))
         frames = []
         try:
             while True:

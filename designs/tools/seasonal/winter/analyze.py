@@ -14,6 +14,8 @@ Checks:
   1. the keep-out zone (rows 4-24, columns 12-51) shows only the backdrop in every frame
   2. no animated object touches (4-neighbour) another object in any frame
 """
+import io
+import pathlib
 import copy
 import json
 import os
@@ -45,7 +47,7 @@ def render(scene, layers_idx, tag, bg='#000000'):
     if r.returncode != 0:
         print(r.stderr)
         sys.exit(1)
-    im = Image.open(out)
+    im = Image.open(io.BytesIO(pathlib.Path(out).read_bytes()))
     frames = []
     n = scene.get('frames', 16)
     for i in range(getattr(im, 'n_frames', 1)):
@@ -69,8 +71,8 @@ def grow(m):
 
 
 def main():
-    scene = json.load(open(sys.argv[1]))
-    meta = json.load(open(sys.argv[2]))
+    scene = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    meta = json.loads(pathlib.Path(sys.argv[2]).read_text())
     n = scene.get('frames', 16)
     all_idx = list(range(len(scene['layers'])))
     backdrop = meta.get('backdrop', [])
