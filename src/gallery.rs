@@ -565,6 +565,15 @@ pub fn masked_request(session: &Session, command: &str, fields: &Value) -> Resul
 /// Any cloud command, as the app sends it: `POST {API}/<command>` with
 /// `Command`, the session's `Token` and `UserId`, then `fields` on top.
 /// Answers the reply when `ReturnCode` is 0.
+/// The drawing's FileId in a `Cloud/GalleryInfo` answer.
+pub fn file_id(info: &Value) -> Result<String, CliError> {
+    info["FileId"]
+        .as_str()
+        .filter(|f| !f.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| CliError::Upstream("Cloud/GalleryInfo answered no FileId".into()))
+}
+
 pub fn call(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
     check_command(command)?;
     let body = envelope(session, command, fields)?;
@@ -1025,6 +1034,19 @@ mod tests {
         );
         for bad in [json!({"Token": 1}), json!({"Command": "Z/Z"}), json!([1])] {
             assert!(matches!(envelope(&s, "X/Y", &bad), Err(CliError::Usage(_))));
+        }
+    }
+
+    #[test]
+    fn a_post_s_file_id_is_read_from_its_info() {
+        let f = "group1/M00/00/00/dummy-fileid";
+        assert_eq!(file_id(&json!({"ReturnCode": 0, "FileId": f})).unwrap(), f);
+        for bad in [
+            json!({"FileId": ""}),
+            json!({"FileId": 7}),
+            json!({"ReturnCode": 0}),
+        ] {
+            assert_eq!(file_id(&bad).unwrap_err().exit_code(), 5, "{bad}");
         }
     }
 

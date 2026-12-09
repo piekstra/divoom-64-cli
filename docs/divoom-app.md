@@ -189,7 +189,7 @@ preview picture each (`FontList[{FontId, FontPixelImageId}]`) for the
 font items of type 38.
 
 A gallery upload's `FileId` comes from `Cloud/GalleryInfo` with its
-`GalleryId`. `Cloud/UploadLocal` (multipart, part `upFile`) stores a
+`GalleryId`; `pixoo publish` reports it as `file_id`. `Cloud/UploadLocal` (multipart, part `upFile`) stores a
 drawing without publishing it and answers a `FileId`.
 
 **Tried on 2026-12-08:** a 16-frame scene published from this CLI, with its

@@ -461,6 +461,9 @@ pub enum FaceCmd {
     Share {
         /// The face's id.
         id: u32,
+        /// ITEM=VALUE changes made to the shared copy only, as `face set` takes them; the face on your panel keeps its settings.
+        #[arg(value_name = "ITEM=VALUE")]
+        changes: Vec<String>,
         /// The name it is listed under.
         #[arg(long)]
         name: String,
@@ -2329,10 +2332,11 @@ fn prepare_upload(cli: &Cli, a: &PublishArgs, app: &App) -> Result<Upload, CliEr
         "dry_run": a.dry_run,
         "check": report,
         // `request` only on a dry run (it would carry the session otherwise);
-        // `state` and `gallery_id` only after a post.
+        // `state`, `gallery_id` and `file_id` only after a post.
         "request": null,
         "state": null,
         "gallery_id": null,
+        "file_id": null,
     });
     Ok(Upload {
         v,
@@ -2401,11 +2405,24 @@ fn publish(
     let out = gallery::upload(file, &request)?;
     v["state"] = json!(out.state);
     v["gallery_id"] = json!(out.gallery_id);
+    // The drawing's FileId, which a face's picture item and `avatar use`
+    // take. The post is made either way, so a failure here is only noted.
+    if let Some(g) = out.gallery_id {
+        match gallery_file_id(&session, g) {
+            Ok(f) => v["file_id"] = json!(f),
+            Err(e) => {
+                if !cli.common.quiet {
+                    eprintln!("posted, but its FileId could not be read: {}", e.message());
+                }
+            }
+        }
+    }
     emit(cli.common.json, &v, |v| {
-        let id = v["gallery_id"]
-            .as_i64()
-            .map(|i| format!(" (gallery id {i})"))
-            .unwrap_or_default();
+        let id = match (v["gallery_id"].as_i64(), v["file_id"].as_str()) {
+            (Some(i), Some(f)) => format!(" (gallery id {i}, FileId {f})"),
+            (Some(i), None) => format!(" (gallery id {i})"),
+            _ => String::new(),
+        };
         match v["state"].as_str() {
             Some("in_review") => println!("uploaded; the gallery holds it for review{id}"),
             _ => println!("published{id}"),
@@ -2434,11 +2451,7 @@ fn gallery_file_id(session: &crate::gallery::Session, gallery_id: i64) -> Result
         "Cloud/GalleryInfo",
         &json!({"GalleryId": gallery_id}),
     )?;
-    info["FileId"]
-        .as_str()
-        .filter(|f| !f.is_empty())
-        .map(str::to_string)
-        .ok_or_else(|| CliError::Upstream("Cloud/GalleryInfo answered no FileId".into()))
+    crate::gallery::file_id(&info)
 }
 
 fn print_avatar(v: &Value) {
@@ -2623,7 +2636,7 @@ fn face_cmd(
     }
     let id = id.unwrap_or(0);
     let changes = match cmd {
-        FaceCmd::Set { changes, .. } => changes
+        FaceCmd::Set { changes, .. } | FaceCmd::Share { changes, .. } => changes
             .iter()
             .map(|c| faces::parse_change(c))
             .collect::<Result<Vec<_>, _>>()?,
@@ -2656,21 +2669,13 @@ fn face_cmd(
             ),
         )),
         FaceCmd::Add { force, .. } => Some((*force, format!("Add face {id} to My Faces?"))),
-        FaceCmd::Remove { force, .. } => {
-            Some((*force, format!("Remove face {id} from My Faces?")))
-        }
+        FaceCmd::Remove { force, .. } => Some((*force, format!("Remove face {id} from My Faces?"))),
         FaceCmd::Share {
             name,
             force,
             dry_run: false,
             ..
-        } => Some((
-            *force,
-            format!(
-                "Share your settings of face {id} as \"{}\" with Divoom's face store? Divoom reviews them before listing them.",
-                name.trim()
-            ),
-        )),
+        } => Some((*force, faces::share_question(id, name, &changes))),
         _ => None,
     };
     if let Some((force, question)) = ask {
@@ -2738,6 +2743,35 @@ fn face_cmd(
         if truncated && !quiet {
             eprintln!("note: only the first 1000 are listed");
         }
+    };
+    // Changes made to `form`, with each changed font's name looked up, as
+    // the app sends it.
+    let apply_face_changes = |form: &mut Value| -> Result<Vec<faces::Changed>, CliError> {
+        let changed = faces::apply(form, &changes)?;
+        for c in changed
+            .iter()
+            .filter(|c| faces::kind(c.item_type) == Some("font"))
+        {
+            let search = gallery::call(
+                &session,
+                "Channel/ItemSearch",
+                &faces::font_search(id, &c.item),
+            )?;
+            let name = faces::font_name(&search, &c.after).ok_or_else(|| {
+                CliError::Usage(format!(
+                    "{} offers no font {} on face {id}",
+                    c.item, c.after
+                ))
+            })?;
+            for part in ["ItemList", "ItemList2"] {
+                for item in form[part].as_array_mut().into_iter().flatten() {
+                    if item["ItemId"] == c.item.as_str() {
+                        item["ItemValueName"] = json!(name);
+                    }
+                }
+            }
+        }
+        Ok(changed)
     };
     let print_faces = |v: &Value| {
         for f in v["faces"].as_array().into_iter().flatten() {
@@ -2824,30 +2858,7 @@ fn face_cmd(
                 "Channel/GetClockConfig",
                 json!({"ClockId": id, "Language": "en"}),
             )?;
-            let changed = faces::apply(&mut form, &changes)?;
-            for c in changed
-                .iter()
-                .filter(|c| faces::kind(c.item_type) == Some("font"))
-            {
-                let search = gallery::call(
-                    &session,
-                    "Channel/ItemSearch",
-                    &faces::font_search(id, &c.item),
-                )?;
-                let name = faces::font_name(&search, &c.after).ok_or_else(|| {
-                    CliError::Usage(format!(
-                        "{} offers no font {} on face {id}",
-                        c.item, c.after
-                    ))
-                })?;
-                for part in ["ItemList", "ItemList2"] {
-                    for item in form[part].as_array_mut().into_iter().flatten() {
-                        if item["ItemId"] == c.item.as_str() {
-                            item["ItemValueName"] = json!(name);
-                        }
-                    }
-                }
-            }
+            let changed = apply_face_changes(&mut form)?;
             if !*dry_run {
                 gallery::call(
                     &session,
@@ -2893,10 +2904,11 @@ fn face_cmd(
             dry_run,
             ..
         } => {
-            let form = call(
+            let mut form = call(
                 "Channel/GetClockConfig",
                 json!({"ClockId": id, "Language": "en"}),
             )?;
+            let changed = apply_face_changes(&mut form)?;
             let body = faces::share_body(device, id, name, description, &form)?;
             if !*dry_run {
                 gallery::call(&session, "Channel/UploadClockConfig", &body)?;
@@ -2909,6 +2921,7 @@ fn face_cmd(
                     "name": body["Name"],
                     "description": body["Explain"],
                     "items": body["ItemList"].as_array().map(Vec::len),
+                    "changed": changed,
                     "dry_run": dry_run,
                 }),
                 |v| {
@@ -2924,6 +2937,14 @@ fn face_cmd(
                             "shared face {} as \"{}\"; Divoom reviews it and reports the result in the app",
                             v["clock_id"],
                             v["name"].as_str().unwrap_or("")
+                        );
+                    }
+                    for c in v["changed"].as_array().into_iter().flatten() {
+                        println!(
+                            "  {} in the shared copy: {} -> {}",
+                            c["item"].as_str().unwrap_or(""),
+                            c["before"].as_str().unwrap_or(""),
+                            c["after"].as_str().unwrap_or("")
                         );
                     }
                 },
