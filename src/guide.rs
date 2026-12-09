@@ -36,7 +36,8 @@ device_text items (drawn by the panel itself; they stay current with no computer
 Upload cost: each 64×64 frame takes ~1.4 s to reach the panel. Frames built from 2×2 or 4×4 blocks go up at 32/16 px (~2-30× faster).
  Keep animations to 8-20 frames; a still picture is one frame.
 Colours: #rgb, #rrggbb, or names (white black red green blue yellow orange purple pink cyan gold warm cream gray navy night brown pine crimson).
-Workflow: start from a template (fireplace, clock, snowfall, now-playing, now-playing-gif, notification, status), preview it
+Workflow: start from a template (fireplace, clock, snowfall, now-playing, now-playing-gif, notification, status, and the seasonal
+ new-year valentines st-patricks spring easter summer fourth-of-july autumn halloween thanksgiving winter), preview it
 (a PNG contact sheet with a coordinate grid shows placement), adjust coordinates, then show it. Showing runs a check that
 refuses a thing floating 1-4 px above the ground under it, text cut off, painted over or under 2:1 contrast, and the
 panel's clock touching a drawing; preview lists the same findings. Keep text inside 64 px:

@@ -534,6 +534,9 @@ fn templates_and_scene_tools_work_offline() {
         "now-playing",
         "notification",
         "status",
+        "spring",
+        "fourth-of-july",
+        "winter",
     ] {
         assert!(names.contains(&t), "missing template {t}");
     }
