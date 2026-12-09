@@ -1485,12 +1485,16 @@ mod tests {
     fn what_the_command_line_draws_with_no_daemon_replaces_a_saved_hold() {
         let dir = std::env::temp_dir().join(format!("pixoo-hold-nodaemon-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        // A port nothing listens on: no daemon runs.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        // A port nothing listens on: no daemon runs. It comes from below the
+        // ephemeral range (49152 up on macOS, 32768 up on Linux): a port
+        // released by binding 0 could be handed to another test's stub
+        // daemon, which would then answer for the daemon that is not there.
+        let port = (20000..32000u16)
+            .find(|p| {
+                std::net::TcpStream::connect(("127.0.0.1", *p))
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused)
+            })
+            .expect("a free port below the ephemeral range");
         let cfg = dir.join("config.json");
         std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
         let app = App::load(Some(&cfg), None, false).unwrap();
