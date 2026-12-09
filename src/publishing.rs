@@ -2,7 +2,7 @@
 //!
 //! The gallery refuses an account that posts too often (`ReturnCode` 19,
 //! error reason `rate_limited`) and says neither the limit nor when the
-//! refusal lifts; docs/divoom-app.md ("Publishing limits") has what has been
+//! refusal lifts; docs/divoom-cloud.md ("Publishing limits") has what has been
 //! seen. So the CLI keeps its own record in `state/publish-queue.json`: when
 //! the last post went up, when the gallery last refused one and how long to
 //! stay off after it, and the posts waiting their turn. `publish` and
