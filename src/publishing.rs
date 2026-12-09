@@ -457,6 +457,13 @@ pub enum Event {
         secs: u64,
         error: String,
     },
+    /// Sharing a posted job's face failed; it is tried again after `secs`.
+    ShareRetry {
+        id: u32,
+        face: u32,
+        secs: u64,
+        error: String,
+    },
     /// Nothing left to post.
     Empty,
 }
@@ -488,6 +495,11 @@ pub trait Effects {
 /// How long to wait at most in one sleep, so a job added or removed
 /// meanwhile is seen.
 const NAP_S: u64 = 60;
+
+/// The waits before each new try at a face share that failed. The gallery
+/// can answer `Cloud/GalleryInfo` with "Failed" for a post made seconds
+/// before, so one failure does not stop a queue that runs for hours.
+const SHARE_RETRY_S: [u64; 3] = [30, 120, 300];
 
 /// Posts the queue one job at a time as `account`, `gap` seconds apart,
 /// waiting out the gallery's refusals. Stops at a job that fails for any
@@ -635,7 +647,24 @@ pub fn run(
             })?;
             continue;
         };
-        match fx.share(&job) {
+        let mut tries = 0;
+        let shared = loop {
+            match fx.share(&job) {
+                Err(e) if !e.is_auth() && tries < SHARE_RETRY_S.len() => {
+                    let secs = SHARE_RETRY_S[tries];
+                    tries += 1;
+                    fx.event(Event::ShareRetry {
+                        id: job.id,
+                        face: share.face,
+                        secs,
+                        error: e.message().to_string(),
+                    });
+                    fx.sleep(secs);
+                }
+                other => break other,
+            }
+        };
+        match shared {
             Ok(()) => {
                 let now = fx.now();
                 update(dir, |q| {
@@ -656,9 +685,10 @@ pub fn run(
             Err(e) if e.is_auth() => return Err(e),
             Err(e) => {
                 let why = format!(
-                    "posted (gallery id {}), but sharing face {} failed: {}",
+                    "posted (gallery id {}), but sharing face {} failed {} times: {}",
                     job.gallery_id.map_or("unknown".into(), |g| g.to_string()),
                     share.face,
+                    tries + 1,
                     e.message()
                 );
                 return Err(stop(dir, job.id, JobState::Failed, why));
@@ -802,7 +832,9 @@ mod tests {
     struct Fake {
         now: i64,
         answers: Vec<Result<Posted, CliError>>,
-        share_fails: bool,
+        /// How many shares fail before one works (`u32::MAX`: all of them).
+        share_fails: u32,
+        share_tries: Vec<(u32, i64)>,
         posts: Vec<(u32, i64)>,
         shares: Vec<u32>,
         events: Vec<Event>,
@@ -813,7 +845,8 @@ mod tests {
             Fake {
                 now: 1_000_000,
                 answers,
-                share_fails: false,
+                share_fails: 0,
+                share_tries: Vec::new(),
                 posts: Vec::new(),
                 shares: Vec::new(),
                 events: Vec::new(),
@@ -846,7 +879,9 @@ mod tests {
             self.answers.remove(0)
         }
         fn share(&mut self, job: &Job) -> Result<(), CliError> {
-            if self.share_fails {
+            self.share_tries.push((job.id, self.now));
+            if self.share_fails > 0 {
+                self.share_fails -= 1;
                 return Err(CliError::Upstream("share refused".into()));
             }
             self.shares.push(job.id);
@@ -982,13 +1017,49 @@ mod tests {
         };
         add(&d, new_job("A", Some(share)), "t").unwrap();
         let mut fx = Fake::new(vec![ok(5)]);
-        fx.share_fails = true;
+        fx.share_fails = u32::MAX;
         let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("gallery id 5"), "{}", e.message());
+        assert!(e.message().contains("failed 4 times"), "{}", e.message());
+        assert_eq!(fx.share_tries.len(), 1 + SHARE_RETRY_S.len());
         assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared), (0, 1));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_face_share_that_fails_is_tried_again_before_the_queue_stops() {
+        let d = dir();
+        let share = Share {
+            face: 284,
+            name: "A Clock".into(),
+            description: "A".into(),
+            changes: vec!["ClockImg={file_id}".into()],
+        };
+        add(&d, new_job("A", Some(share)), "t").unwrap();
+        let mut fx = Fake::new(vec![ok(5)]);
+        fx.share_fails = 2;
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, s.shared, s.needs_a_look), (1, 1, 0));
+        let t: Vec<i64> = fx.share_tries.iter().map(|(_, t)| *t).collect();
+        assert_eq!(t.len(), 3);
+        assert_eq!((t[1] - t[0], t[2] - t[1]), (30, 120));
+        let retries: Vec<u64> = fx
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                Event::ShareRetry {
+                    id: 1,
+                    face: 284,
+                    secs,
+                    ..
+                } => Some(*secs),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(retries, vec![30, 120]);
         std::fs::remove_dir_all(d).unwrap();
     }
 

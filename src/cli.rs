@@ -2934,6 +2934,14 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             Event::NotSent { id, secs, error } => {
                 format!("job {id}: not sent ({error}); trying again in {secs} s")
             }
+            Event::ShareRetry {
+                id,
+                face,
+                secs,
+                error,
+            } => {
+                format!("job {id}: sharing face {face} failed ({error}); trying again in {secs} s")
+            }
             Event::Empty => "the queue is empty".into(),
         };
         eprintln!("{at} {line}");

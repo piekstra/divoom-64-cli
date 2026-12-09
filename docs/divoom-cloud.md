@@ -160,6 +160,10 @@ How the CLI deals with it:
   the app; so does one a run was sending when it was stopped. Queued
   posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
+  A share that fails is tried again after 30 seconds, 2 minutes and 5
+  minutes before the run stops: `Cloud/GalleryInfo` can answer "Failed"
+  for a post made seconds before. A job stopped there keeps its gallery
+  id, so `publish-queue retry` shares it without posting it again.
 
 ## Removing a drawing
 
