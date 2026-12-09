@@ -2854,22 +2854,16 @@ impl crate::publishing::Effects for LiveQueue<'_> {
         })
     }
 
-    fn share(&mut self, job: &crate::publishing::Job) -> Result<(), CliError> {
+    fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError> {
+        gallery_file_id(&self.session, gallery_id)
+    }
+
+    fn share(&mut self, job: &crate::publishing::Job, file_id: &str) -> Result<(), CliError> {
         let Some(s) = &job.share else {
             return Ok(());
         };
-        let file_id = match (&job.file_id, job.gallery_id) {
-            (Some(f), _) => f.clone(),
-            (None, Some(g)) => gallery_file_id(&self.session, g)?,
-            (None, None) if !s.needs_file_id() => String::new(),
-            (None, None) => {
-                return Err(CliError::Upstream(
-                    "the gallery gave the post no id, so its FileId is unknown".into(),
-                ))
-            }
-        };
         let changes = s
-            .changes_for(&file_id)
+            .changes_for(file_id)
             .iter()
             .map(|c| crate::faces::parse_change(c))
             .collect::<Result<Vec<_>, _>>()?;
@@ -2934,13 +2928,8 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             Event::NotSent { id, secs, error } => {
                 format!("job {id}: not sent ({error}); trying again in {secs} s")
             }
-            Event::ShareRetry {
-                id,
-                face,
-                secs,
-                error,
-            } => {
-                format!("job {id}: sharing face {face} failed ({error}); trying again in {secs} s")
+            Event::LookupRetry { id, secs, error } => {
+                format!("job {id}: looking up the post's FileId failed ({error}); asking again in {secs} s")
             }
             Event::Empty => "the queue is empty".into(),
         };

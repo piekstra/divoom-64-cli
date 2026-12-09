@@ -457,10 +457,10 @@ pub enum Event {
         secs: u64,
         error: String,
     },
-    /// Sharing a posted job's face failed; it is tried again after `secs`.
-    ShareRetry {
+    /// Looking up a posted job's FileId for its face share failed; it is
+    /// asked again after `secs`.
+    LookupRetry {
         id: u32,
-        face: u32,
         secs: u64,
         error: String,
     },
@@ -487,8 +487,11 @@ pub trait Effects {
     fn sleep(&mut self, secs: u64);
     /// Upload a job's encoded drawing.
     fn post(&mut self, job: &Job, file: Vec<u8>) -> Result<Posted, CliError>;
-    /// Share its face.
-    fn share(&mut self, job: &Job) -> Result<(), CliError>;
+    /// A posted drawing's FileId, from its gallery id. Only reads.
+    fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError>;
+    /// Share its face, with `file_id` for `{file_id}`. This publishes, so
+    /// the run sends it once.
+    fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError>;
     fn event(&mut self, e: Event);
 }
 
@@ -496,10 +499,39 @@ pub trait Effects {
 /// meanwhile is seen.
 const NAP_S: u64 = 60;
 
-/// The waits before each new try at a face share that failed. The gallery
-/// can answer `Cloud/GalleryInfo` with "Failed" for a post made seconds
-/// before, so one failure does not stop a queue that runs for hours.
-const SHARE_RETRY_S: [u64; 3] = [30, 120, 300];
+/// The waits before each new FileId lookup after one fails. The gallery can
+/// answer `Cloud/GalleryInfo` with "Failed" for a post made seconds before,
+/// so one failure does not stop a queue that runs for hours.
+const LOOKUP_RETRY_S: [u64; 3] = [30, 120, 300];
+
+/// A posted drawing's FileId, asked again after each wait in
+/// `LOOKUP_RETRY_S` while the gallery fails to answer. Any other error
+/// (signed out, for one) is returned at once.
+fn look_up_file_id(fx: &mut dyn Effects, id: u32, gallery_id: i64) -> Result<String, CliError> {
+    let mut waits = LOOKUP_RETRY_S.iter();
+    loop {
+        match fx.file_id(gallery_id) {
+            Err(e) if matches!(e.base(), CliError::Upstream(_)) => match waits.next() {
+                Some(&secs) => {
+                    fx.event(Event::LookupRetry {
+                        id,
+                        secs,
+                        error: e.message().to_string(),
+                    });
+                    fx.sleep(secs);
+                }
+                None => {
+                    return Err(CliError::Upstream(format!(
+                        "looking up its FileId failed {} times: {}",
+                        LOOKUP_RETRY_S.len() + 1,
+                        e.message()
+                    )))
+                }
+            },
+            other => return other,
+        }
+    }
+}
 
 /// Posts the queue one job at a time as `account`, `gap` seconds apart,
 /// waiting out the gallery's refusals. Stops at a job that fails for any
@@ -647,24 +679,23 @@ pub fn run(
             })?;
             continue;
         };
-        let mut tries = 0;
-        let shared = loop {
-            match fx.share(&job) {
-                Err(e) if !e.is_auth() && tries < SHARE_RETRY_S.len() => {
-                    let secs = SHARE_RETRY_S[tries];
-                    tries += 1;
-                    fx.event(Event::ShareRetry {
-                        id: job.id,
-                        face: share.face,
-                        secs,
-                        error: e.message().to_string(),
-                    });
-                    fx.sleep(secs);
-                }
-                other => break other,
-            }
+        let file_id = match (&job.file_id, job.gallery_id) {
+            (Some(f), _) => Ok(f.clone()),
+            (None, _) if !share.needs_file_id() => Ok(String::new()),
+            (None, Some(g)) => look_up_file_id(fx, job.id, g).inspect(|f| {
+                // Kept, so a retry of this job does not look it up again.
+                let _ = update(dir, |q| {
+                    if let Some(j) = q.job_mut(job.id) {
+                        j.file_id = Some(f.clone());
+                    }
+                    Ok(())
+                });
+            }),
+            (None, None) => Err(CliError::Upstream(
+                "the gallery gave the post no id, so its FileId is unknown".into(),
+            )),
         };
-        match shared {
+        match file_id.and_then(|f| fx.share(&job, &f)) {
             Ok(()) => {
                 let now = fx.now();
                 update(dir, |q| {
@@ -685,10 +716,9 @@ pub fn run(
             Err(e) if e.is_auth() => return Err(e),
             Err(e) => {
                 let why = format!(
-                    "posted (gallery id {}), but sharing face {} failed {} times: {}",
+                    "posted (gallery id {}), but sharing face {} failed: {}",
                     job.gallery_id.map_or("unknown".into(), |g| g.to_string()),
                     share.face,
-                    tries + 1,
                     e.message()
                 );
                 return Err(stop(dir, job.id, JobState::Failed, why));
@@ -832,9 +862,12 @@ mod tests {
     struct Fake {
         now: i64,
         answers: Vec<Result<Posted, CliError>>,
-        /// How many shares fail before one works (`u32::MAX`: all of them).
-        share_fails: u32,
-        share_tries: Vec<(u32, i64)>,
+        share_fails: bool,
+        /// How many FileId lookups fail, with `lookup_error`, before one works.
+        lookup_fails: u32,
+        lookup_error: CliError,
+        lookups: Vec<(i64, i64)>,
+        share_calls: usize,
         posts: Vec<(u32, i64)>,
         shares: Vec<u32>,
         events: Vec<Event>,
@@ -845,8 +878,11 @@ mod tests {
             Fake {
                 now: 1_000_000,
                 answers,
-                share_fails: 0,
-                share_tries: Vec::new(),
+                share_fails: false,
+                lookup_fails: 0,
+                lookup_error: CliError::Upstream("Cloud/GalleryInfo answered Failed".into()),
+                lookups: Vec::new(),
+                share_calls: 0,
                 posts: Vec::new(),
                 shares: Vec::new(),
                 events: Vec::new(),
@@ -878,10 +914,20 @@ mod tests {
             self.posts.push((job.id, self.now));
             self.answers.remove(0)
         }
-        fn share(&mut self, job: &Job) -> Result<(), CliError> {
-            self.share_tries.push((job.id, self.now));
-            if self.share_fails > 0 {
-                self.share_fails -= 1;
+        fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError> {
+            self.lookups.push((gallery_id, self.now));
+            if self.lookup_fails > 0 {
+                self.lookup_fails -= 1;
+                return Err(self.lookup_error.clone());
+            }
+            Ok(format!("group1/M00/{gallery_id}"))
+        }
+        fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError> {
+            self.share_calls += 1;
+            if job.share.as_ref().is_some_and(|s| s.needs_file_id()) {
+                assert!(!file_id.is_empty(), "a share that needs a FileId gets one");
+            }
+            if self.share_fails {
                 return Err(CliError::Upstream("share refused".into()));
             }
             self.shares.push(job.id);
@@ -1017,11 +1063,10 @@ mod tests {
         };
         add(&d, new_job("A", Some(share)), "t").unwrap();
         let mut fx = Fake::new(vec![ok(5)]);
-        fx.share_fails = u32::MAX;
+        fx.share_fails = true;
         let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("gallery id 5"), "{}", e.message());
-        assert!(e.message().contains("failed 4 times"), "{}", e.message());
-        assert_eq!(fx.share_tries.len(), 1 + SHARE_RETRY_S.len());
+        assert_eq!(fx.share_calls, 1, "a share publishes, so it is sent once");
         assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
@@ -1029,38 +1074,81 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
     }
 
-    #[test]
-    fn a_face_share_that_fails_is_tried_again_before_the_queue_stops() {
-        let d = dir();
-        let share = Share {
+    fn posted_without_file_id(g: i64) -> Result<Posted, CliError> {
+        Ok(Posted {
+            gallery_id: Some(g),
+            file_id: None,
+            in_review: false,
+        })
+    }
+
+    fn clock_share() -> Share {
+        Share {
             face: 284,
             name: "A Clock".into(),
             description: "A".into(),
             changes: vec!["ClockImg={file_id}".into()],
-        };
-        add(&d, new_job("A", Some(share)), "t").unwrap();
-        let mut fx = Fake::new(vec![ok(5)]);
-        fx.share_fails = 2;
+        }
+    }
+
+    #[test]
+    fn a_file_id_lookup_that_fails_is_asked_again_and_the_face_shared_once() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![posted_without_file_id(5)]);
+        fx.lookup_fails = 2;
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared, s.needs_a_look), (1, 1, 0));
-        let t: Vec<i64> = fx.share_tries.iter().map(|(_, t)| *t).collect();
+        let t: Vec<i64> = fx.lookups.iter().map(|(_, t)| *t).collect();
         assert_eq!(t.len(), 3);
         assert_eq!((t[1] - t[0], t[2] - t[1]), (30, 120));
-        let retries: Vec<u64> = fx
+        let waits: Vec<u64> = fx
             .events
             .iter()
             .filter_map(|e| match e {
-                Event::ShareRetry {
-                    id: 1,
-                    face: 284,
-                    secs,
-                    ..
-                } => Some(*secs),
+                Event::LookupRetry { id: 1, secs, .. } => Some(*secs),
                 _ => None,
             })
             .collect();
-        assert_eq!(retries, vec![30, 120]);
+        assert_eq!(waits, vec![30, 120]);
+        assert_eq!(fx.share_calls, 1);
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_lookup_that_keeps_failing_stops_the_run_and_a_retry_shares_without_posting() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![posted_without_file_id(5)]);
+        fx.lookup_fails = u32::MAX;
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("gallery id 5"), "{}", e.message());
+        assert!(e.message().contains("failed 4 times"), "{}", e.message());
+        assert_eq!((fx.lookups.len(), fx.share_calls), (4, 0));
+        assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
+        let mut fx = Fake::new(vec![]);
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, s.shared), (0, 1));
+        assert!(fx.posts.is_empty());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_lookup_that_is_not_an_upstream_failure_is_not_asked_again() {
+        for error in [
+            CliError::Auth("signed out".into()),
+            CliError::Usage("bad".into()),
+        ] {
+            let d = dir();
+            add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+            let mut fx = Fake::new(vec![posted_without_file_id(5)]);
+            fx.lookup_fails = u32::MAX;
+            fx.lookup_error = error.clone();
+            let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+            assert_eq!(e.is_auth(), error.is_auth());
+            assert_eq!((fx.lookups.len(), fx.share_calls), (1, 0));
+            std::fs::remove_dir_all(d).unwrap();
+        }
     }
 
     #[test]
@@ -1224,8 +1312,11 @@ mod tests {
             fn post(&mut self, job: &Job, file: Vec<u8>) -> Result<Posted, CliError> {
                 self.fake.post(job, file)
             }
-            fn share(&mut self, job: &Job) -> Result<(), CliError> {
-                self.fake.share(job)
+            fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError> {
+                self.fake.file_id(gallery_id)
+            }
+            fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError> {
+                self.fake.share(job, file_id)
             }
             fn event(&mut self, e: Event) {
                 self.fake.event(e);
