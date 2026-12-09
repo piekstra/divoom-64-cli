@@ -31,6 +31,11 @@ First release.
   --account` takes what the app's account field does (an e-mail address,
   phone number or account name). `auth status`
   reports `divoom_account`, and `auth logout` signs out of Divoom.
+- Publishing paced for the gallery's limit on how often an account posts:
+  a refusal is `error.reason` `rate_limited`, and later posts are held
+  20 minutes, doubling up to 2 hours. `publish --wait` waits it out;
+  `publish --queue` and `publish-queue run` post many one at a time, a gap
+  apart. `--share-face` shares a clock face once its picture is posted.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and

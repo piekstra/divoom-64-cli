@@ -171,7 +171,24 @@ saving or sharing it. The gallery refuses a drawing whose pixels it already
 has, so a post cannot be repeated; `--dry-run` shows what would be sent
 without signing in. The panel-drawn clock and date are left out, as below.
 If an upload is cut off, its outcome is unknown and `publish` says so:
-look in your gallery in the app before trying again. `pixoo unpublish ID`
+look in your gallery in the app before trying again.
+
+The gallery refuses an account that posts too often, without saying the
+limit or when it lifts (`docs/divoom-cloud.md`, "Publishing limits", has
+what has been seen). After a refusal `publish` holds further posts for
+20 minutes, doubling up to 2 hours; `--wait` waits that out and tries
+again. For many posts, queue them and let the queue pace them:
+
+```sh
+pixoo publish lake.json --title "Alpine Lake" --queue --force
+pixoo publish lake-face.json --title "Alpine Lake Clock Face" --private --queue --force \
+  --share-face 284 --share-name "Alpine Lake Clock" --share-description "A lake" \
+  --share-set 'ClockImg={file_id}' --share-set HourColor=#ffe9c4
+pixoo publish-queue list
+pixoo publish-queue run --gap 5m --force   # one at a time, waiting out each refusal
+```
+
+`pixoo unpublish ID`
 removes a drawing (`publish` reports its id), and `auth logout` forgets
 the session here. Divoom has no published API for this:
 `docs/divoom-cloud.md` records what the app sends.
@@ -404,7 +421,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
-| `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
+| `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
+| `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |

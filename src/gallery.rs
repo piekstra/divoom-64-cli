@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use image::RgbImage;
 use md5::{Digest, Md5};
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use pk_cli_secrets::Secret;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -37,6 +37,16 @@ fn host(var: &str, default: &str) -> Result<String, CliError> {
 }
 /// The keychain item holding the signed-in session (`Session` as JSON).
 pub const SESSION_ACCOUNT: &str = "divoom-session";
+
+/// `error.reason` of an upload the gallery refused because the account
+/// posts too often (`ReturnCode` 19). Nothing was stored; the same upload
+/// can go again once the refusal lifts.
+pub const RATE_LIMITED: Reason = Reason::Provider("rate_limited");
+/// `error.reason` of an upload that may or may not have landed: the
+/// request may have reached the gallery, and no answer came back.
+pub const OUTCOME_UNKNOWN: Reason = Reason::Provider("outcome_unknown");
+/// `error.reason` of an upload that never left (no connection).
+pub const NOT_SENT: Reason = Reason::Provider("not_sent");
 
 /// The app refuses more frames than this for a 64×64 animation.
 pub const MAX_FRAMES: usize = 92;
@@ -385,6 +395,11 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
         )),
         Some(19) => Err(CliError::Upstream(
             "the gallery says this account is publishing too often; try later".into(),
+        )
+        .because(RATE_LIMITED)
+        .with_remedy(
+            "`pixoo publish --wait` waits it out; `pixoo publish --queue` adds the post to a \
+             queue that `pixoo publish-queue run` posts paced for the limit",
         )),
         Some(24) => Err(CliError::Upstream(
             "the gallery does not let this account publish".into(),
@@ -463,6 +478,7 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
             "{what}: {why}. The outcome is unknown: the drawing may already be posted. \
              Look in your gallery in the Divoom app before publishing it again"
         ))
+        .because(OUTCOME_UNKNOWN)
     };
     let r = client()?
         .post(format!("{upload}/Cloud/GalleryUploadV3"))
@@ -474,7 +490,7 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
         .send()
         .map_err(|e| {
             if e.is_connect() || e.is_builder() {
-                sending(what, e)
+                sending(what, e).because(NOT_SENT)
             } else {
                 unknown(CliError::from(e).message().to_string())
             }
@@ -950,16 +966,25 @@ mod tests {
 
     #[test]
     fn an_upload_that_may_have_landed_says_its_outcome_is_unknown() {
-        let unknown = |r: Result<Published, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
+        let unknown = |r: Result<Published, CliError>| match r {
+            Err(e) => {
+                let said = e.message().contains("outcome is unknown");
+                assert_eq!(said, e.reason() == Some(OUTCOME_UNKNOWN), "{}", e.message());
+                said
+            }
+            Ok(_) => false,
+        };
         let req = json!({});
         // Nothing listens: the request never left, so it is safe to retry.
         // Port 1 needs root to listen on, so no parallel test can take it,
         // as one can take a port freed by a dropped listener.
         let r = upload_to("http://127.0.0.1:1", vec![1], &req);
-        assert!(
-            r.is_err() && !unknown(r),
-            "a refused connection is a plain failure"
+        assert_eq!(
+            r.as_ref().err().and_then(CliError::reason),
+            Some(NOT_SENT),
+            "a refused connection never left"
         );
+        assert!(!unknown(r), "a refused connection is a plain failure");
         // The server took it and then failed, or answered nonsense.
         assert!(unknown(upload_to(&answer_once(500, "{}"), vec![1], &req)));
         assert!(unknown(upload_to(
@@ -1077,10 +1102,9 @@ mod tests {
             Err(CliError::Auth(_))
         ));
         for code in [16, 19, 24, 99] {
-            assert!(matches!(
-                upload_outcome(&json!({"ReturnCode": code})),
-                Err(CliError::Upstream(_))
-            ));
+            let e = upload_outcome(&json!({"ReturnCode": code})).unwrap_err();
+            assert_eq!(e.exit_code(), 5, "{code}");
+            assert_eq!(e.reason() == Some(RATE_LIMITED), code == 19, "{code}");
         }
         assert!(upload_outcome(&json!({})).is_err());
     }

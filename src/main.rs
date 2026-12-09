@@ -10,6 +10,7 @@ mod gallery;
 mod guide;
 mod live;
 mod mcp;
+mod publishing;
 mod render;
 mod secrets;
 mod state;

@@ -1084,3 +1084,183 @@ fn preview_as_published_leaves_the_panel_text_out_and_says_so() {
         "{v}"
     );
 }
+
+#[test]
+fn publish_queue_adds_lists_and_removes_without_signing_in() {
+    let dir = config_dir();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args([
+                "publish",
+                "@snowfall",
+                "--title",
+                "Snow",
+                "--queue",
+                "--force",
+                "--share-face",
+                "284",
+                "--share-name",
+                "Snow Clock",
+                "--share-description",
+                "Snow falling",
+                "--share-set",
+                "ClockImg={file_id}",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert_eq!(
+        (v["job"].as_u64(), v["state"].as_str()),
+        (Some(1), Some("queued")),
+        "{v}"
+    );
+    pixoo_in(&dir)
+        .args([
+            "publish",
+            "@fireplace",
+            "--title",
+            "Hearth",
+            "--private",
+            "--queue",
+            "--force",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("queued as job 2"));
+    let l = json_of(
+        &pixoo_in(&dir)
+            .args(["publish-queue", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(l["schema"], "pixoo-publish-queue/v1");
+    let jobs = l["jobs"].as_array().unwrap();
+    assert_eq!(jobs.len(), 2, "{l}");
+    assert_eq!(jobs[0]["state"], "queued");
+    assert_eq!(jobs[0]["share"]["face"], 284);
+    assert_eq!(jobs[0]["share"]["changes"], json!(["ClockImg={file_id}"]));
+    assert_eq!(jobs[1]["visibility"], "private");
+    // Posting needs a sign-in; the jobs stay in line.
+    pixoo_in(&dir)
+        .args(["publish-queue", "run", "--force", "--gap", "0"])
+        .assert()
+        .code(3);
+    // Only a failed or unknown job is retried.
+    pixoo_in(&dir)
+        .args(["publish-queue", "retry", "1"])
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["publish-queue", "remove", "2"])
+        .assert()
+        .success();
+    pixoo_in(&dir)
+        .args(["publish-queue", "remove", "2"])
+        .assert()
+        .code(4);
+    let l = json_of(
+        &pixoo_in(&dir)
+            .args(["publish-queue", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(l["jobs"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_recent_refusal_holds_a_publish_before_any_sign_in() {
+    let dir = config_dir();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
+    std::fs::write(
+        dir.join("pixoo/state/publish-queue.json"),
+        json!({"pace": {"refused_at": now, "backoff_s": 1200}}).to_string(),
+    )
+    .unwrap();
+    let out = pixoo_in(&dir)
+        .args([
+            "publish",
+            "@snowfall",
+            "--title",
+            "Snow",
+            "--force",
+            "--json",
+        ])
+        .assert()
+        .code(5);
+    let v = json_of(&out);
+    assert_eq!(v["error"]["reason"], "rate_limited", "{v}");
+    // Queueing it is still fine; the queue waits the refusal out.
+    pixoo_in(&dir)
+        .args([
+            "publish",
+            "@snowfall",
+            "--title",
+            "Snow",
+            "--queue",
+            "--force",
+        ])
+        .assert()
+        .success();
+    let l = json_of(
+        &pixoo_in(&dir)
+            .args(["publish-queue", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert!(l["held_until"].is_string(), "{l}");
+}
+
+#[test]
+fn publish_queue_and_share_flags_are_checked_before_anything_else() {
+    for args in [
+        // A share needs a face, and a face needs a name and a text.
+        &["publish", "@snowfall", "--title", "x", "--share-name", "n"][..],
+        &[
+            "publish",
+            "@snowfall",
+            "--title",
+            "x",
+            "--share-face",
+            "284",
+            "--queue",
+        ][..],
+        &[
+            "publish",
+            "@snowfall",
+            "--title",
+            "x",
+            "--share-face",
+            "284",
+            "--share-name",
+            "n",
+            "--share-description",
+            "d",
+            "--share-set",
+            "no-equals",
+            "--queue",
+        ][..],
+        &["publish", "@snowfall", "--title", "x", "--wait", "--queue"][..],
+        &[
+            "publish",
+            "@snowfall",
+            "--title",
+            "x",
+            "--queue",
+            "--dry-run",
+        ][..],
+        &["publish-queue", "run", "--gap", "soon"][..],
+        &["publish-queue", "run", "--linger", "5x"][..],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    pixoo()
+        .args(["publish-queue", "run", "--force"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("nothing to post"));
+}
