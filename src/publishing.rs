@@ -77,6 +77,20 @@ impl Pace {
         };
     }
 
+    /// A post found in the gallery, made at `at`, rather than one just
+    /// sent: it is the last post only when it is later than the one on
+    /// record, and lifts a refusal only when it was made after it.
+    pub fn found(&mut self, account: i64, at: i64) {
+        let mut p = self.of(account);
+        p.account = Some(account);
+        p.last_post = Some(p.last_post.map_or(at, |l| l.max(at)));
+        if p.refused_at.is_some_and(|r| r <= at) {
+            p.refused_at = None;
+            p.backoff_s = None;
+        }
+        *self = p;
+    }
+
     /// The gallery refused a post as too frequent: stay off for twice as
     /// long as after the refusal before (the first time, 20 minutes).
     /// Returns the wait.
@@ -453,10 +467,11 @@ pub struct Posted {
 pub struct GalleryPost {
     pub gallery_id: i64,
     pub title: String,
-    pub description: String,
+    /// None when the gallery left it out.
+    pub description: Option<String>,
     pub private: bool,
     pub file_id: String,
-    /// Unix seconds.
+    /// Unix seconds; None when the gallery left it out.
     pub posted: Option<i64>,
 }
 
@@ -632,15 +647,21 @@ fn look_for_post(
                         .iter()
                         .any(|j| j.id != job.id && j.gallery_id == Some(g))
                 };
-                let found = posts.into_iter().find(|p| {
-                    p.title == job.title
-                        && p.description == job.description
-                        && p.private == job.private
-                        && p.posted.is_some_and(|t| t >= sent - CLOCK_SLACK_S)
-                        && !held(p.gallery_id)
-                });
-                if found.is_some() {
-                    return Ok(found);
+                for p in posts {
+                    if p.title != job.title || p.private != job.private || held(p.gallery_id) {
+                        continue;
+                    }
+                    // A post that may be the job's has to be readable to
+                    // be ruled in or out; other posts do not matter.
+                    let (Some(description), Some(t)) = (&p.description, p.posted) else {
+                        return Err(CliError::Upstream(format!(
+                            "the gallery lists post {} with this job's title but without its description or date, so whether it is this job's cannot be told",
+                            p.gallery_id
+                        )));
+                    };
+                    if *description == job.description && t >= sent - CLOCK_SLACK_S {
+                        return Ok(Some(p));
+                    }
                 }
             }
             Err(e) if e.is_auth() => return Err(e),
@@ -653,11 +674,23 @@ fn look_for_post(
     }
 }
 
-/// Records a job's post: posted, or done when it shares no face.
-fn record_post(dir: &Path, account: i64, job: &Job, p: &Posted, at: i64) -> Result<(), CliError> {
+/// Records a job's post, made at `at`: posted, or done when it shares no
+/// face. `found` when it was found in the gallery rather than sent now.
+fn record_post(
+    dir: &Path,
+    account: i64,
+    job: &Job,
+    p: &Posted,
+    at: i64,
+    found: bool,
+) -> Result<(), CliError> {
     let shares = job.share.is_some();
     update(dir, |q| {
-        q.pace.posted(account, at);
+        if found {
+            q.pace.found(account, at);
+        } else {
+            q.pace.posted(account, at);
+        }
         if let Some(j) = q.job_mut(job.id) {
             j.tries += 1;
             j.state = if shares {
@@ -753,7 +786,7 @@ pub fn run(
             match result {
                 Ok(p) => {
                     not_sent = 0;
-                    record_post(dir, account, &job, &p, now)?;
+                    record_post(dir, account, &job, &p, now, false)?;
                     summary.posted += 1;
                     fx.event(Event::Posted {
                         id: job.id,
@@ -804,10 +837,14 @@ pub fn run(
                     // has came from an earlier try, so it is listed now
                     // and is as old as the job.
                     let (why, since, waits): (String, i64, &[u64]) = if exists {
-                        let added = job
-                            .added_at
-                            .parse::<jiff::Timestamp>()
-                            .map_or(i64::MIN + CLOCK_SLACK_S, |t| t.as_second());
+                        let Ok(added) = job.added_at.parse::<jiff::Timestamp>() else {
+                            let why = format!(
+                                "{lost}; the job's added time ({}) cannot be read, so its post cannot be told from an older one",
+                                job.added_at
+                            );
+                            return Err(stop(dir, job.id, JobState::Unknown, why));
+                        };
+                        let added = added.as_second();
                         (
                             "the gallery already has these pixels, so an earlier try was posted"
                                 .into(),
@@ -829,7 +866,7 @@ pub fn run(
                                 in_review: false,
                             };
                             let at = found.posted.unwrap_or(now);
-                            record_post(dir, account, &job, &p, at)?;
+                            record_post(dir, account, &job, &p, at, true)?;
                             summary.posted += 1;
                             fx.event(Event::Found {
                                 id: job.id,
@@ -1273,7 +1310,7 @@ mod tests {
         GalleryPost {
             gallery_id: g,
             title: title.into(),
-            description: p.description,
+            description: Some(p.description),
             private: p.private,
             file_id: format!("group1/M00/{g}"),
             posted: Some(posted),
@@ -1345,7 +1382,7 @@ mod tests {
         add(&d, new_job("A", None), "t").unwrap();
         let mut fx = Fake::new(vec![lost(), ok(9)]);
         let mut other_words = in_gallery(4, "A", 1_000_030);
-        other_words.description = "Something else".into();
+        other_words.description = Some("Something else".into());
         let mut private = in_gallery(5, "A", 1_000_030);
         private.private = true;
         fx.recent = vec![Ok(vec![other_words, private]); 3];
@@ -1400,7 +1437,7 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
         // Not found: unknown, and not sent again.
         let d = dir();
-        add(&d, new_job("A", None), "t").unwrap();
+        add(&d, new_job("A", None), &stamp(1_000_000)).unwrap();
         let mut fx = Fake::new(vec![already()]);
         assert!(run(&d, ME, 300, 0, &mut fx).is_err());
         assert_eq!((fx.posts.len(), fx.looks.len()), (1, 1));
@@ -1424,6 +1461,101 @@ mod tests {
             "left as it was"
         );
         assert_eq!(retry(&d, 1, Some(5)).unwrap(), JobState::Posted);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_found_post_older_than_the_record_keeps_the_last_post_and_the_refusal() {
+        let mut p = Pace {
+            account: Some(ME),
+            last_post: Some(1_000),
+            refused_at: Some(900),
+            backoff_s: Some(2400),
+        };
+        let kept = p.clone();
+        p.found(ME, 500);
+        assert_eq!(p, kept, "older than both: nothing changes");
+        p.found(ME, 950);
+        assert_eq!(
+            (p.last_post, p.refused_at),
+            (Some(1_000), None),
+            "made after the refusal"
+        );
+        p.found(ME, 2_000);
+        assert_eq!(p.last_post, Some(2_000));
+
+        // In a run: a 16 finds a post from long before.
+        let d = dir();
+        add(&d, new_job("A", None), &stamp(990_000)).unwrap();
+        update(&d, |q| {
+            q.pace = Pace {
+                account: Some(ME),
+                last_post: Some(999_990),
+                refused_at: Some(999_000),
+                backoff_s: Some(600),
+            };
+            Ok(())
+        })
+        .unwrap();
+        let mut fx = Fake::new(vec![Err(
+            CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED)
+        )]);
+        fx.recent = vec![Ok(vec![in_gallery(8, "A", 990_100)])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        let q = read(&d).unwrap();
+        assert_eq!(q.jobs[0].gallery_id, Some(8));
+        assert_eq!(
+            (q.pace.last_post, q.pace.refused_at, q.pace.backoff_s),
+            (Some(999_990), Some(999_000), Some(600))
+        );
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn only_a_post_that_may_be_the_jobs_has_to_be_readable() {
+        let unreadable = |g: i64, title: &str, private: bool| GalleryPost {
+            gallery_id: g,
+            title: title.into(),
+            description: None,
+            private,
+            file_id: String::new(),
+            posted: None,
+        };
+        // Unreadable posts with another title or visibility are skipped.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        fx.recent = vec![Ok(vec![
+            unreadable(3, "Other", false),
+            unreadable(4, "A", true),
+            in_gallery(7, "A", 1_000_030),
+        ])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(7));
+        std::fs::remove_dir_all(d).unwrap();
+        // One that may be the job's stops the run, the job unknown.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        fx.recent = vec![Ok(vec![unreadable(5, "A", false)])];
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("post 5"), "{}", e.message());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 1));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_16_for_a_job_whose_added_time_cannot_be_read_stops_without_looking() {
+        let d = dir();
+        add(&d, new_job("A", None), "not a time").unwrap();
+        let mut fx = Fake::new(vec![Err(
+            CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED)
+        )]);
+        fx.recent = vec![Ok(vec![in_gallery(8, "A", 0)])];
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert!(fx.looks.is_empty());
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
         std::fs::remove_dir_all(d).unwrap();
     }
 

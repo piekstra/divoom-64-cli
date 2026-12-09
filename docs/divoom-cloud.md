@@ -176,9 +176,13 @@ How the CLI deals with it:
   upload, that no other job holds. The list has no pixel hash, so this
   relies on those three telling the account's posts apart: two alike
   posted in the same minutes, from the app or another machine, could be
-  taken for each other. After a 16 the post is an earlier try's, already
-  listed: the run looks once, at once, for one made since the job was
-  added. Found, the job is recorded as posted, with the
+  taken for each other. A listed post with the job's title and
+  visibility but no description or date stops the look, since it can be
+  neither ruled in nor out; other posts are not read that closely. After
+  a 16 the post is an earlier try's, already listed: the run looks once,
+  at once, for one made since the job was added. A post found by looking
+  moves the record of the last post only forward, and lifts a refusal
+  only when it was made after it. Found, the job is recorded as posted, with the
   FileId from the list, and the log names the gallery id and the time it
   went up. A lost answer still missing after 8 minutes goes again in its
   turn; a second one for the same job that run, a 16 with no post found,
