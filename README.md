@@ -176,6 +176,35 @@ removes a drawing (`publish` reports its id), and `auth logout` forgets
 the session here. Divoom has no published API for this:
 `docs/divoom-cloud.md` records what the app sends.
 
+**Clock faces.** A face is drawn by the panel, so its clock stays current
+with no computer running. `pixoo face` works with the faces on your
+account, as the Divoom app's face screens do:
+
+```sh
+pixoo face categories                     # the face store's categories
+pixoo face list <id>                      # the faces in one
+pixoo face mine                           # My Faces
+pixoo face settings 284                   # a face's settings on your panel, item by item
+pixoo face set 284 ClockImg=<FileId> HourColor=#ffe9c4 HourYpos=6
+pixoo face add 284                        # into My Faces, so the app can switch to it
+pixoo face share 284 --name "Holiday Hearth Clock" --description "A cozy fireplace with the time and date"
+pixoo clock 284                           # show it
+```
+
+DIY Digital Clock (284) takes a background picture (`ClockImg`, a gallery
+upload's FileId) and places, colours and fonts each part of the time and
+date. With the background a scene's gallery upload, and the clock and date
+at the scene's `device_text` boxes, the face looks as the scene does.
+Every seasonal template and the fireplace put them in the same place.
+`docs/divoom-app.md` records the recipe. `share` sends your settings to
+Divoom's face store; Divoom reviews them and tells you the result in the
+app. `set`, `add`, `remove` and `share` ask first (`--force` skips the
+question); `set` and `share` take `--dry-run`.
+
+**Profile picture.** `pixoo avatar SRC` posts a picture, GIF or scene to
+the gallery privately, then makes it your profile picture. It reports the
+old picture's FileId and how to put it back.
+
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
 otherwise copy it) to your phone's photos, import it in the app, and share
@@ -328,6 +357,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
+| `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
+| `avatar SRC` | Make a picture, GIF or scene your Divoom profile picture |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |
@@ -339,7 +370,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
-| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, and the GIPHY key |
+| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face` and `avatar`, and the GIPHY key |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on

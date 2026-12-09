@@ -514,6 +514,76 @@ fn unpublish_needs_an_id_and_a_sign_in() {
 }
 
 #[test]
+fn face_commands_check_their_arguments_and_ask_before_signing_in() {
+    for args in [
+        &["face", "settings", "0"][..],
+        &["face", "set", "284"],
+        &["face", "set", "284", "HourColor", "--force"],
+        &["face", "set", "284", "=1", "--force"],
+        &[
+            "face",
+            "share",
+            "284",
+            "--name",
+            " ",
+            "--description",
+            "x",
+            "--force",
+        ],
+        &[
+            "face",
+            "share",
+            "284",
+            "--name",
+            "x",
+            "--description",
+            "",
+            "--force",
+        ],
+        &["face", "add", "abc"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // A write asks first; with no terminal to answer, that is exit 6.
+    for args in [
+        &["face", "set", "284", "HourColor=#fff"][..],
+        &["face", "add", "284"],
+        &["face", "remove", "284"],
+        &["face", "share", "284", "--name", "n", "--description", "d"],
+    ] {
+        pixoo().args(args).assert().code(6);
+    }
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["face", "mine", "--json"][..],
+        &["face", "add", "284", "--force"],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
+fn avatar_dry_run_encodes_without_signing_in() {
+    let v = json_of(
+        &pixoo()
+            .args(["avatar", "@snowfall", "--dry-run", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-avatar/v1");
+    assert_eq!(v["dry_run"], true);
+    assert!(v["frames"].as_u64().unwrap() >= 1, "{v}");
+    assert!(v["file_id"].is_null());
+    pixoo()
+        .args(["avatar", "@snowfall", "--title", " ", "--dry-run"])
+        .assert()
+        .code(2);
+    pixoo().args(["avatar", "@snowfall"]).assert().code(6);
+}
+
+#[test]
 fn templates_and_scene_tools_work_offline() {
     let v = json_of(
         &pixoo()
