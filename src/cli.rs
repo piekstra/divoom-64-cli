@@ -643,6 +643,30 @@ pub struct PreviewArgs {
     /// Show it as `publish` uploads it: without the panel-drawn text.
     #[arg(long)]
     pub as_published: bool,
+    /// Draw the panel's clock and date as at this time: `HH:MM` today, or
+    /// `YYYY-MM-DDTHH:MM`. Default: now. Not with --as-published, which
+    /// leaves the panel's text out.
+    #[arg(long, value_name = "TIME", conflicts_with = "as_published")]
+    pub at: Option<String>,
+}
+
+/// `--at`: a time today, or a date and time, in the local time zone.
+fn preview_time(s: &str) -> Result<jiff::Zoned, CliError> {
+    preview_time_from(s, &jiff::Zoned::now())
+}
+
+/// `--at` read against `now`. A wall time the clocks skip (a daylight-saving
+/// gap) moves forward by the gap, as the panel's clock shows it.
+fn preview_time_from(s: &str, now: &jiff::Zoned) -> Result<jiff::Zoned, CliError> {
+    let bad = || CliError::Usage(format!("--at takes HH:MM or YYYY-MM-DDTHH:MM, not `{s}`"));
+    let at = if s.contains('T') {
+        s.parse::<jiff::civil::DateTime>().map_err(|_| bad())?
+    } else {
+        now.date()
+            .to_datetime(s.parse::<jiff::civil::Time>().map_err(|_| bad())?)
+    };
+    at.to_zoned(now.time_zone().clone())
+        .map_err(|e| CliError::Usage(format!("--at {s} is out of range here: {e}")))
 }
 
 #[derive(Subcommand, Debug)]
@@ -1166,6 +1190,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Preview(a) => {
+            let at = a.at.as_deref().map(preview_time).transpose()?;
             let app = load()?;
             let what = what_from(&a.source, &app)?;
             if a.scale == 0 || a.scale > 32 {
@@ -1191,7 +1216,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             let shown = if a.as_published {
                 p.anim.clone()
             } else {
-                p.preview_anim()
+                p.preview_anim_at(&at.unwrap_or_else(jiff::Zoned::now))
             };
             let written = preview::write(
                 &shown,
@@ -1866,14 +1891,17 @@ fn scene_cmd(cli: &Cli, cmd: &SceneCmd) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     match cmd {
         SceneCmd::Templates => {
-            let items: Vec<Value> = templates::TEMPLATES
+            let items: Vec<Value> = templates::listing()
                 .iter()
-                .map(|t| json!({"name": t.name, "params": t.params.join(","), "about": t.about}))
+                .map(|t| json!({"name": t.name, "params": t.params.join(","), "collection": t.collection, "about": t.about}))
                 .collect();
             if json_mode {
                 output::json(&json!({"schema": "pixoo-templates/v1", "items": items}));
             } else {
-                output::table(&output::table_view(&items, &["name", "params", "about"]));
+                output::table(&output::table_view(
+                    &items,
+                    &["name", "collection", "params", "about"],
+                ));
             }
             Ok(())
         }
@@ -4247,6 +4275,26 @@ fn logout_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_at_reads_a_time_today_or_a_date_and_time() {
+        let tz = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let now = jiff::civil::date(2026, 12, 9)
+            .at(15, 0, 0, 0)
+            .to_zoned(tz.clone())
+            .unwrap();
+        let at = |s: &str| preview_time_from(s, &now).map(|z| z.datetime().to_string());
+        assert_eq!(at("10:08").unwrap(), "2026-12-09T10:08:00");
+        assert_eq!(at("2026-07-04T21:30").unwrap(), "2026-07-04T21:30:00");
+        // 02:30 on the day the clocks go forward does not exist: it is 03:30.
+        assert_eq!(at("2026-03-08T02:30").unwrap(), "2026-03-08T03:30:00");
+        for bad in ["99:99", "10h08", "", "2026-13-01T10:00", "tomorrow"] {
+            match preview_time_from(bad, &now) {
+                Err(CliError::Usage(m)) => assert!(m.contains("HH:MM"), "{bad}: {m}"),
+                other => panic!("{bad}: {other:?}"),
+            }
+        }
+    }
 
     #[test]
     fn logout_reports_every_failure_and_owes_the_note_when_the_token_answered() {

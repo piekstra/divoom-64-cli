@@ -9,6 +9,9 @@ notifications, live data feeds and what your music player is playing.
 Everything a person can do from the terminal, an AI assistant can do through
 the MCP server, and the output of every command is available as JSON.
 
+Its built-in clock faces and scenes are on the
+[Pixoo Design Library](https://piekstra.github.io/divoom-64-cli/).
+
 Unofficial; not affiliated with or endorsed by Divoom.
 
 ## Install
@@ -42,7 +45,9 @@ pixoo notify "Build passed" --title CI --color green --duration 10
 `pixoo preview <anything> -o out.png --grid` renders what the panel would
 show into a PNG contact sheet (or `.gif`) with a coordinate grid, without
 touching the panel. Use it to design. `--as-published` shows it as
-`publish` uploads it, without the panel-drawn clock and date.
+`publish` uploads it, without the panel-drawn clock and date. `--at HH:MM`
+(or `YYYY-MM-DDTHH:MM`) draws that clock and date as at that time instead
+of now.
 
 ### The check
 
@@ -147,11 +152,21 @@ Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 their parameters; `pixoo scene template fireplace` prints one as JSON to
 start your own from.
 
-Seasonal scenes, one for each season and holiday through the year:
-`new-year`, `valentines`, `st-patricks`, `spring`, `easter`, `summer`,
-`fourth-of-july`, `autumn`, `halloween`, `thanksgiving`, `winter`. Each
+**Built-in designs:** animated scenes in nine collections: the seasons
+and holidays, coasts, mountains, countryside, forests, water, deserts and
+famous places, and night. See them in [designs/](designs/README.md) or on
+the [design library](https://piekstra.github.io/divoom-64-cli/). Each
 puts the panel's clock and date where the fireplace does, so the same
-clock-face settings fit every one of them.
+clock-face settings fit every one of them. Each also has an art version,
+`<name>-art`, with no clock and the space filled in:
+
+```sh
+pixoo show @tropical-beach          # the clock face
+pixoo show @tropical-beach-art      # the picture alone
+```
+
+`designs/tools/` has the Python that draws them; its README says how to
+change one or make your own.
 
 ## Sharing to the Divoom app
 

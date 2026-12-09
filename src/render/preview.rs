@@ -149,6 +149,16 @@ pub fn write(anim: &Animation, path: &Path, o: &PreviewOpts) -> Result<Written, 
     }
     let io = |e: std::io::Error| CliError::Other(format!("writing {}: {e}", path.display()));
     match ext.as_str() {
+        "gif" if !o.grid && !o.led => {
+            let side = super::export::write_scaled_gif(anim, path, o.scale)?;
+            Ok(Written {
+                path: path.display().to_string(),
+                format: "gif",
+                width: side,
+                height: side,
+                frames_shown: anim.frames.len(),
+            })
+        }
         "gif" => {
             let file = File::create(path).map_err(io)?;
             let mut enc = GifEncoder::new_with_speed(BufWriter::new(file), 10);

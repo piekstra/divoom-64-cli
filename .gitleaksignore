@@ -1,0 +1,6 @@
+# Pixel rows in two generated scenes: each row is a string of palette
+# letters, and two rows in Glacier Bay's ice ("EAAAAAAEAAAA…") match the
+# Square access token pattern. A scene file is one line, so these name the
+# whole file for that one rule.
+src/render/scenes/glacier-bay.json:square-access-token:1
+src/render/scenes/glacier-bay-art.json:square-access-token:1

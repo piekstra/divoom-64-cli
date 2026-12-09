@@ -691,9 +691,22 @@ fn templates_and_scene_tools_work_offline() {
         "spring",
         "fourth-of-july",
         "winter",
+        "tropical-beach",
+        "tropical-beach-art",
     ] {
         assert!(names.contains(&t), "missing template {t}");
     }
+    let beach = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "tropical-beach")
+        .unwrap();
+    assert_eq!(beach["collection"], "coasts");
+    assert!(beach["about"]
+        .as_str()
+        .unwrap()
+        .starts_with("Tropical Beach: "));
     let v = json_of(
         &pixoo()
             .args(["scene", "template", "clock", "--json"])
@@ -713,6 +726,40 @@ fn templates_and_scene_tools_work_offline() {
         .assert()
         .success()
         .stdout(predicate::str::contains("device_text"));
+}
+
+#[test]
+fn preview_at_draws_the_clock_at_that_time() {
+    let dir = config_dir();
+    let shot = |at: &str, file: &str| {
+        let out = dir.join(file);
+        pixoo_in(&dir)
+            .args(["preview", "@fireplace", "--at", at, "-o"])
+            .arg(&out)
+            .assert()
+            .success();
+        std::fs::read(&out).unwrap()
+    };
+    let first = shot("10:08", "a.png");
+    assert_eq!(first, shot("10:08", "b.png"));
+    assert_ne!(first, shot("11:08", "c.png"));
+    pixoo_in(&dir)
+        .args(["preview", "@fireplace", "--at", "99:99", "-o"])
+        .arg(dir.join("d.png"))
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args([
+            "preview",
+            "@fireplace",
+            "--at",
+            "10:08",
+            "--as-published",
+            "-o",
+        ])
+        .arg(dir.join("e.png"))
+        .assert()
+        .code(2);
 }
 
 #[test]

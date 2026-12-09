@@ -90,12 +90,13 @@ fn scene_prepared(r: scene::Rendered) -> Prepared {
 impl Prepared {
     /// The frames with the panel-drawn text approximated on top, for previews.
     pub fn preview_anim(&self) -> Animation {
+        self.preview_anim_at(&jiff::Zoned::now())
+    }
+
+    /// The same, with the panel's clock and date as at `now`.
+    pub fn preview_anim_at(&self, now: &jiff::Zoned) -> Animation {
         let mut a = self.anim.clone();
-        crate::render::scene::overlay_device_text(
-            &mut a.frames,
-            &self.device_text,
-            &jiff::Zoned::now(),
-        );
+        crate::render::scene::overlay_device_text(&mut a.frames, &self.device_text, now);
         a
     }
 }

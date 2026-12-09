@@ -1,0 +1,136 @@
+# Designs
+
+62 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+face, where the panel draws the time and date. All but the Holiday Hearth also
+come as an art version, with no clock and that space filled in. They are also
+on the
+[design library](https://piekstra.github.io/divoom-64-cli/).
+
+```sh
+pixoo show @tropical-beach        # the clock face
+pixoo show @tropical-beach-art    # the art version
+pixoo scene templates             # every name
+```
+
+The pictures below are the panel's 64x64 pixels at 4x, the faces drawn as at
+10:08. A face puts the clock and date where the Holiday Hearth does, so one set
+of Divoom clock-face settings fits them all (see
+[docs/divoom-app.md](../docs/divoom-app.md)). `tools/` has the Python that
+draws them and says how to change one or make your own.
+
+- [Seasons](#seasons)
+- [Holidays](#holidays)
+- [Coasts](#coasts)
+- [Mountains](#mountains)
+- [Countryside](#countryside)
+- [Forests and rivers](#forests)
+- [Water and hills](#water)
+- [Deserts and places](#places)
+- [Night](#night)
+
+<a id="seasons"></a>
+
+## Seasons
+
+One for each season of the year.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/spring.gif" width="120" alt="Spring Blossoms, clock face"> <img src="gallery/spring-art.gif" width="120" alt="Blossom Moon, art version"><br><b>Spring Blossoms</b><br><code>@spring</code><br><code>@spring-art</code></td><td align="center" valign="top"><img src="gallery/summer.gif" width="120" alt="Summer Sunset, clock face"> <img src="gallery/summer-art.gif" width="120" alt="Summer Evening, art version"><br><b>Summer Sunset</b><br><code>@summer</code><br><code>@summer-art</code></td><td align="center" valign="top"><img src="gallery/autumn.gif" width="120" alt="Autumn Park, clock face"> <img src="gallery/autumn-art.gif" width="120" alt="Harvest Moon, art version"><br><b>Autumn Park</b><br><code>@autumn</code><br><code>@autumn-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/winter.gif" width="120" alt="Winter Window, clock face"> <img src="gallery/winter-art.gif" width="120" alt="Winter Wreath, art version"><br><b>Winter Window</b><br><code>@winter</code><br><code>@winter-art</code></td></tr>
+</table>
+
+<a id="holidays"></a>
+
+## Holidays
+
+Holidays through the year, and the hearth that started it all.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/new-year.gif" width="120" alt="New Year's Eve, clock face"> <img src="gallery/new-year-art.gif" width="120" alt="Midnight Fireworks, art version"><br><b>New Year's Eve</b><br><code>@new-year</code><br><code>@new-year-art</code></td><td align="center" valign="top"><img src="gallery/valentines.gif" width="120" alt="Valentine's Table, clock face"> <img src="gallery/valentines-art.gif" width="120" alt="Hearts and Roses, art version"><br><b>Valentine's Table</b><br><code>@valentines</code><br><code>@valentines-art</code></td><td align="center" valign="top"><img src="gallery/st-patricks.gif" width="120" alt="Lucky Rainbow, clock face"> <img src="gallery/st-patricks-art.gif" width="120" alt="Rainbow Evening, art version"><br><b>Lucky Rainbow</b><br><code>@st-patricks</code><br><code>@st-patricks-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/easter.gif" width="120" alt="Easter Basket, clock face"> <img src="gallery/easter-art.gif" width="120" alt="Easter Morning, art version"><br><b>Easter Basket</b><br><code>@easter</code><br><code>@easter-art</code></td><td align="center" valign="top"><img src="gallery/fourth-of-july.gif" width="120" alt="Fourth of July Porch, clock face"> <img src="gallery/fourth-of-july-art.gif" width="120" alt="Fireworks over the Porch, art version"><br><b>Fourth of July Porch</b><br><code>@fourth-of-july</code><br><code>@fourth-of-july-art</code></td><td align="center" valign="top"><img src="gallery/halloween.gif" width="120" alt="Jack-o'-Lanterns, clock face"> <img src="gallery/halloween-art.gif" width="120" alt="Bats and the Full Moon, art version"><br><b>Jack-o'-Lanterns</b><br><code>@halloween</code><br><code>@halloween-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/thanksgiving.gif" width="120" alt="Thanksgiving Table, clock face"> <img src="gallery/thanksgiving-art.gif" width="120" alt="Harvest Table, art version"><br><b>Thanksgiving Table</b><br><code>@thanksgiving</code><br><code>@thanksgiving-art</code></td><td align="center" valign="top"><img src="gallery/fireplace.gif" width="120" alt="Holiday Hearth, clock face"><br><b>Holiday Hearth</b><br><code>@fireplace</code></td></tr>
+</table>
+
+<a id="coasts"></a>
+
+## Coasts
+
+Beaches, cliffs and shores, from the tropics to Antarctica.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/tropical-beach.gif" width="120" alt="Tropical Beach, clock face"> <img src="gallery/tropical-beach-art.gif" width="120" alt="Tropical Beach, art version"><br><b>Tropical Beach</b><br><code>@tropical-beach</code><br><code>@tropical-beach-art</code></td><td align="center" valign="top"><img src="gallery/oregon-coast.gif" width="120" alt="Oregon Coast, clock face"> <img src="gallery/oregon-coast-art.gif" width="120" alt="Oregon Coast, art version"><br><b>Oregon Coast</b><br><code>@oregon-coast</code><br><code>@oregon-coast-art</code></td><td align="center" valign="top"><img src="gallery/new-england-shore.gif" width="120" alt="New England Shore, clock face"> <img src="gallery/new-england-shore-art.gif" width="120" alt="New England Shore, art version"><br><b>New England Shore</b><br><code>@new-england-shore</code><br><code>@new-england-shore-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/caribbean-lagoon.gif" width="120" alt="Caribbean Lagoon, clock face"> <img src="gallery/caribbean-lagoon-art.gif" width="120" alt="Caribbean Lagoon, art version"><br><b>Caribbean Lagoon</b><br><code>@caribbean-lagoon</code><br><code>@caribbean-lagoon-art</code></td><td align="center" valign="top"><img src="gallery/pier-sunset.gif" width="120" alt="Pier at Sunset, clock face"> <img src="gallery/pier-sunset-art.gif" width="120" alt="Pier at Sunset, art version"><br><b>Pier at Sunset</b><br><code>@pier-sunset</code><br><code>@pier-sunset-art</code></td><td align="center" valign="top"><img src="gallery/antarctic-icebergs.gif" width="120" alt="Antarctic Icebergs, clock face"> <img src="gallery/antarctic-icebergs-art.gif" width="120" alt="Antarctic Icebergs, art version"><br><b>Antarctic Icebergs</b><br><code>@antarctic-icebergs</code><br><code>@antarctic-icebergs-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/tide-pools.gif" width="120" alt="Tide Pools, clock face"> <img src="gallery/tide-pools-art.gif" width="120" alt="Tide Pools, art version"><br><b>Tide Pools</b><br><code>@tide-pools</code><br><code>@tide-pools-art</code></td><td align="center" valign="top"><img src="gallery/big-sur-cliffs.gif" width="120" alt="Big Sur Cliffs, clock face"> <img src="gallery/big-sur-cliffs-art.gif" width="120" alt="Big Sur Cliffs, art version"><br><b>Big Sur Cliffs</b><br><code>@big-sur-cliffs</code><br><code>@big-sur-cliffs-art</code></td></tr>
+</table>
+
+<a id="mountains"></a>
+
+## Mountains
+
+Peaks, lakes and canyons.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/alpine-lake.gif" width="120" alt="Alpine Lake, clock face"> <img src="gallery/alpine-lake-art.gif" width="120" alt="Alpine Lake, art version"><br><b>Alpine Lake</b><br><code>@alpine-lake</code><br><code>@alpine-lake-art</code></td><td align="center" valign="top"><img src="gallery/rocky-mountains.gif" width="120" alt="Rocky Mountains, clock face"> <img src="gallery/rocky-mountains-art.gif" width="120" alt="Rocky Mountains, art version"><br><b>Rocky Mountains</b><br><code>@rocky-mountains</code><br><code>@rocky-mountains-art</code></td><td align="center" valign="top"><img src="gallery/alpine-meadow.gif" width="120" alt="Alpine Meadow, clock face"> <img src="gallery/alpine-meadow-art.gif" width="120" alt="Alpine Meadow, art version"><br><b>Alpine Meadow</b><br><code>@alpine-meadow</code><br><code>@alpine-meadow-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/mount-fuji.gif" width="120" alt="Mount Fuji, clock face"> <img src="gallery/mount-fuji-art.gif" width="120" alt="Mount Fuji, art version"><br><b>Mount Fuji</b><br><code>@mount-fuji</code><br><code>@mount-fuji-art</code></td><td align="center" valign="top"><img src="gallery/himalayan-flags.gif" width="120" alt="Himalayan Prayer Flags, clock face"> <img src="gallery/himalayan-flags-art.gif" width="120" alt="Himalayan Prayer Flags, art version"><br><b>Himalayan Prayer Flags</b><br><code>@himalayan-flags</code><br><code>@himalayan-flags-art</code></td><td align="center" valign="top"><img src="gallery/volcano-island.gif" width="120" alt="Volcano Island, clock face"> <img src="gallery/volcano-island-art.gif" width="120" alt="Volcano Island, art version"><br><b>Volcano Island</b><br><code>@volcano-island</code><br><code>@volcano-island-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/grand-canyon.gif" width="120" alt="Grand Canyon, clock face"> <img src="gallery/grand-canyon-art.gif" width="120" alt="Grand Canyon, art version"><br><b>Grand Canyon</b><br><code>@grand-canyon</code><br><code>@grand-canyon-art</code></td></tr>
+</table>
+
+<a id="countryside"></a>
+
+## Countryside
+
+Hills, fields and farms.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/tuscan-hills.gif" width="120" alt="Tuscan Hills, clock face"> <img src="gallery/tuscan-hills-art.gif" width="120" alt="Tuscan Hills, art version"><br><b>Tuscan Hills</b><br><code>@tuscan-hills</code><br><code>@tuscan-hills-art</code></td><td align="center" valign="top"><img src="gallery/english-countryside.gif" width="120" alt="English Countryside, clock face"> <img src="gallery/english-countryside-art.gif" width="120" alt="English Countryside, art version"><br><b>English Countryside</b><br><code>@english-countryside</code><br><code>@english-countryside-art</code></td><td align="center" valign="top"><img src="gallery/cliffs-of-moher.gif" width="120" alt="Cliffs of Moher, clock face"> <img src="gallery/cliffs-of-moher-art.gif" width="120" alt="Cliffs of Moher, art version"><br><b>Cliffs of Moher</b><br><code>@cliffs-of-moher</code><br><code>@cliffs-of-moher-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/scottish-highlands.gif" width="120" alt="Scottish Highlands, clock face"> <img src="gallery/scottish-highlands-art.gif" width="120" alt="Scottish Highlands, art version"><br><b>Scottish Highlands</b><br><code>@scottish-highlands</code><br><code>@scottish-highlands-art</code></td><td align="center" valign="top"><img src="gallery/lavender-fields.gif" width="120" alt="Lavender Fields, clock face"> <img src="gallery/lavender-fields-art.gif" width="120" alt="Lavender Fields, art version"><br><b>Lavender Fields</b><br><code>@lavender-fields</code><br><code>@lavender-fields-art</code></td><td align="center" valign="top"><img src="gallery/dutch-tulip-fields.gif" width="120" alt="Dutch Tulip Fields, clock face"> <img src="gallery/dutch-tulip-fields-art.gif" width="120" alt="Dutch Tulip Fields, art version"><br><b>Dutch Tulip Fields</b><br><code>@dutch-tulip-fields</code><br><code>@dutch-tulip-fields-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/prairie-farm.gif" width="120" alt="Prairie Farm, clock face"> <img src="gallery/prairie-farm-art.gif" width="120" alt="Prairie Farm, art version"><br><b>Prairie Farm</b><br><code>@prairie-farm</code><br><code>@prairie-farm-art</code></td></tr>
+</table>
+
+<a id="forests"></a>
+
+## Forests and rivers
+
+Woods, streams and wetlands.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/redwood-forest.gif" width="120" alt="Redwood Forest, clock face"> <img src="gallery/redwood-forest-art.gif" width="120" alt="Redwood Forest, art version"><br><b>Redwood Forest</b><br><code>@redwood-forest</code><br><code>@redwood-forest-art</code></td><td align="center" valign="top"><img src="gallery/covered-bridge.gif" width="120" alt="Covered Bridge, clock face"> <img src="gallery/covered-bridge-art.gif" width="120" alt="Covered Bridge, art version"><br><b>Covered Bridge</b><br><code>@covered-bridge</code><br><code>@covered-bridge-art</code></td><td align="center" valign="top"><img src="gallery/bamboo-grove.gif" width="120" alt="Bamboo Grove, clock face"> <img src="gallery/bamboo-grove-art.gif" width="120" alt="Bamboo Grove, art version"><br><b>Bamboo Grove</b><br><code>@bamboo-grove</code><br><code>@bamboo-grove-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/rainforest-waterfall.gif" width="120" alt="Rainforest Waterfall, clock face"> <img src="gallery/rainforest-waterfall-art.gif" width="120" alt="Rainforest Waterfall, art version"><br><b>Rainforest Waterfall</b><br><code>@rainforest-waterfall</code><br><code>@rainforest-waterfall-art</code></td><td align="center" valign="top"><img src="gallery/lake-cabin.gif" width="120" alt="Lake Cabin, clock face"> <img src="gallery/lake-cabin-art.gif" width="120" alt="Lake Cabin, art version"><br><b>Lake Cabin</b><br><code>@lake-cabin</code><br><code>@lake-cabin-art</code></td><td align="center" valign="top"><img src="gallery/bayou-evening.gif" width="120" alt="Bayou Evening, clock face"> <img src="gallery/bayou-evening-art.gif" width="120" alt="Bayou Evening, art version"><br><b>Bayou Evening</b><br><code>@bayou-evening</code><br><code>@bayou-evening-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/marsh-sunrise.gif" width="120" alt="Marsh at Sunrise, clock face"> <img src="gallery/marsh-sunrise-art.gif" width="120" alt="Marsh at Sunrise, art version"><br><b>Marsh at Sunrise</b><br><code>@marsh-sunrise</code><br><code>@marsh-sunrise-art</code></td></tr>
+</table>
+
+<a id="water"></a>
+
+## Water and hills
+
+Reefs, waterfalls, lakes and bays.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/coral-reef.gif" width="120" alt="Coral Reef, clock face"> <img src="gallery/coral-reef-art.gif" width="120" alt="Coral Reef, art version"><br><b>Coral Reef</b><br><code>@coral-reef</code><br><code>@coral-reef-art</code></td><td align="center" valign="top"><img src="gallery/kelp-otter.gif" width="120" alt="Kelp Forest Otter, clock face"> <img src="gallery/kelp-otter-art.gif" width="120" alt="Kelp Forest Otter, art version"><br><b>Kelp Forest Otter</b><br><code>@kelp-otter</code><br><code>@kelp-otter-art</code></td><td align="center" valign="top"><img src="gallery/icelandic-waterfall.gif" width="120" alt="Icelandic Waterfall, clock face"> <img src="gallery/icelandic-waterfall-art.gif" width="120" alt="Icelandic Waterfall, art version"><br><b>Icelandic Waterfall</b><br><code>@icelandic-waterfall</code><br><code>@icelandic-waterfall-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/rice-terraces.gif" width="120" alt="Rice Terraces, clock face"> <img src="gallery/rice-terraces-art.gif" width="120" alt="Rice Terraces, art version"><br><b>Rice Terraces</b><br><code>@rice-terraces</code><br><code>@rice-terraces-art</code></td><td align="center" valign="top"><img src="gallery/rainy-lake.gif" width="120" alt="Rainy Lake, clock face"> <img src="gallery/rainy-lake-art.gif" width="120" alt="Rainy Lake, art version"><br><b>Rainy Lake</b><br><code>@rainy-lake</code><br><code>@rainy-lake-art</code></td><td align="center" valign="top"><img src="gallery/rolling-hills.gif" width="120" alt="Rolling Hills, clock face"> <img src="gallery/rolling-hills-art.gif" width="120" alt="Rolling Hills, art version"><br><b>Rolling Hills</b><br><code>@rolling-hills</code><br><code>@rolling-hills-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/glacier-bay.gif" width="120" alt="Glacier Bay, clock face"> <img src="gallery/glacier-bay-art.gif" width="120" alt="Glacier Bay, art version"><br><b>Glacier Bay</b><br><code>@glacier-bay</code><br><code>@glacier-bay-art</code></td></tr>
+</table>
+
+<a id="places"></a>
+
+## Deserts and places
+
+Deserts, savanna and famous places.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/sonoran-desert.gif" width="120" alt="Sonoran Desert, clock face"> <img src="gallery/sonoran-desert-art.gif" width="120" alt="Sonoran Desert, art version"><br><b>Sonoran Desert</b><br><code>@sonoran-desert</code><br><code>@sonoran-desert-art</code></td><td align="center" valign="top"><img src="gallery/monument-valley.gif" width="120" alt="Monument Valley, clock face"> <img src="gallery/monument-valley-art.gif" width="120" alt="Monument Valley, art version"><br><b>Monument Valley</b><br><code>@monument-valley</code><br><code>@monument-valley-art</code></td><td align="center" valign="top"><img src="gallery/savanna-sunset.gif" width="120" alt="Savanna Sunset, clock face"> <img src="gallery/savanna-sunset-art.gif" width="120" alt="Savanna Sunset, art version"><br><b>Savanna Sunset</b><br><code>@savanna-sunset</code><br><code>@savanna-sunset-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/desert-dunes.gif" width="120" alt="Desert Dunes, clock face"> <img src="gallery/desert-dunes-art.gif" width="120" alt="Desert Dunes, art version"><br><b>Desert Dunes</b><br><code>@desert-dunes</code><br><code>@desert-dunes-art</code></td><td align="center" valign="top"><img src="gallery/santorini.gif" width="120" alt="Santorini, clock face"> <img src="gallery/santorini-art.gif" width="120" alt="Santorini, art version"><br><b>Santorini</b><br><code>@santorini</code><br><code>@santorini-art</code></td><td align="center" valign="top"><img src="gallery/venice-canal.gif" width="120" alt="Venice Canal, clock face"> <img src="gallery/venice-canal-art.gif" width="120" alt="Venice Canal, art version"><br><b>Venice Canal</b><br><code>@venice-canal</code><br><code>@venice-canal-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/hot-air-balloons.gif" width="120" alt="Hot Air Balloons, clock face"> <img src="gallery/hot-air-balloons-art.gif" width="120" alt="Hot Air Balloons, art version"><br><b>Hot Air Balloons</b><br><code>@hot-air-balloons</code><br><code>@hot-air-balloons-art</code></td></tr>
+</table>
+
+<a id="night"></a>
+
+## Night
+
+Stars, moonlight, city lights and a quiet garden.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/northern-lights.gif" width="120" alt="Northern Lights, clock face"> <img src="gallery/northern-lights-art.gif" width="120" alt="Northern Lights, art version"><br><b>Northern Lights</b><br><code>@northern-lights</code><br><code>@northern-lights-art</code></td><td align="center" valign="top"><img src="gallery/desert-night.gif" width="120" alt="Desert Night, clock face"> <img src="gallery/desert-night-art.gif" width="120" alt="Desert Night, art version"><br><b>Desert Night</b><br><code>@desert-night</code><br><code>@desert-night-art</code></td><td align="center" valign="top"><img src="gallery/moonlit-sea.gif" width="120" alt="Moonlit Sea, clock face"> <img src="gallery/moonlit-sea-art.gif" width="120" alt="Moonlit Sea, art version"><br><b>Moonlit Sea</b><br><code>@moonlit-sea</code><br><code>@moonlit-sea-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/firefly-meadow.gif" width="120" alt="Firefly Meadow, clock face"> <img src="gallery/firefly-meadow-art.gif" width="120" alt="Firefly Meadow, art version"><br><b>Firefly Meadow</b><br><code>@firefly-meadow</code><br><code>@firefly-meadow-art</code></td><td align="center" valign="top"><img src="gallery/city-lights.gif" width="120" alt="City Lights, clock face"> <img src="gallery/city-lights-art.gif" width="120" alt="City Lights, art version"><br><b>City Lights</b><br><code>@city-lights</code><br><code>@city-lights-art</code></td><td align="center" valign="top"><img src="gallery/koi-pond.gif" width="120" alt="Koi Pond, clock face"> <img src="gallery/koi-pond-art.gif" width="120" alt="Koi Pond, art version"><br><b>Koi Pond</b><br><code>@koi-pond</code><br><code>@koi-pond-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/mountain-village.gif" width="120" alt="Mountain Village, clock face"> <img src="gallery/mountain-village-art.gif" width="120" alt="Mountain Village, art version"><br><b>Mountain Village</b><br><code>@mountain-village</code><br><code>@mountain-village-art</code></td></tr>
+</table>

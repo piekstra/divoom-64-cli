@@ -1,0 +1,247 @@
+"""Copy finished designs into the repository.
+
+    python3 designs/tools/export.py [--from DIR] [--at HH:MM] [slug ...]
+
+DIR holds one folder per design, as the generators write them (default:
+the generators' output folder, $PIXOO_DESIGNS or designs/build; see
+paths.py): <slug>/scene.json and meta.json for the face, and
+<slug>/art/scene.json and meta.json for the art version. A design is
+exported once it is marked finished: <slug>/FINAL, or <slug>/art/FINAL for a
+seasonal scene whose face is already built in.
+
+For each design this writes, relative to the repository root:
+
+- src/render/scenes/<template>.json and <template>-art.json, minified, so
+  `pixoo show @<template>` and `@<template>-art` work from the binary;
+- designs/gallery/<template>.gif and <template>-art.gif, 4x previews, the
+  face with the panel's clock drawn as at --at (default 10:08);
+- designs/catalogue.json, every design with its title, description,
+  collection and files, which the site reads;
+- designs/README.md, the gallery page, made from the catalogue.
+
+Needs `pixoo` on PATH, built from this checkout. Names given on the command
+line limit the export to those designs; the catalogue always lists everything
+exported so far, and a design whose art version is not finished in DIR keeps
+the art it was last exported with.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paths import DESIGNS  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+SCENES = ROOT / "src/render/scenes"
+GALLERY = ROOT / "designs/gallery"
+CATALOGUE = ROOT / "designs/catalogue.json"
+
+COLLECTIONS = [
+    ("seasons", "Seasons", "One for each season of the year."),
+    ("holidays", "Holidays", "Holidays through the year, and the hearth that started it all."),
+    ("coasts", "Coasts", "Beaches, cliffs and shores, from the tropics to Antarctica."),
+    ("mountains", "Mountains", "Peaks, lakes and canyons."),
+    ("countryside", "Countryside", "Hills, fields and farms."),
+    ("forests", "Forests and rivers", "Woods, streams and wetlands."),
+    ("water", "Water and hills", "Reefs, waterfalls, lakes and bays."),
+    ("places", "Deserts and places", "Deserts, savanna and famous places."),
+    ("night", "Night", "Stars, moonlight, city lights and a quiet garden."),
+]
+
+MEMBERS = {
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "holidays": ["new-year", "valentines", "st-patricks", "easter", "fourth-of-july", "halloween",
+                 "thanksgiving", "fireplace"],
+    "coasts": ["tropical-beach", "oregon-coast", "new-england-shore", "caribbean-lagoon", "pier-sunset",
+               "antarctic-icebergs", "tide-pools", "big-sur-cliffs"],
+    "mountains": ["alpine-lake", "rocky-mountains", "alpine-meadow", "mount-fuji", "himalayan-flags",
+                  "volcano-island", "grand-canyon"],
+    "countryside": ["tuscan-hills", "english-countryside", "cliffs-of-moher", "scottish-highlands",
+                    "lavender-fields", "dutch-tulip-fields", "prairie-farm"],
+    "forests": ["redwood-forest", "covered-bridge", "bamboo-grove", "rainforest-waterfall", "lake-cabin",
+                "bayou-evening", "marsh-sunrise"],
+    "water": ["coral-reef", "kelp-otter", "icelandic-waterfall", "rice-terraces", "rainy-lake",
+              "rolling-hills", "glacier-bay"],
+    "places": ["sonoran-desert", "monument-valley", "savanna-sunset", "desert-dunes", "santorini",
+               "venice-canal", "hot-air-balloons"],
+    "night": ["northern-lights", "desert-night", "moonlit-sea", "firefly-meadow", "city-lights", "koi-pond",
+              "mountain-village"],
+}
+
+# The seasonal scenes were built in before the generators named their folders.
+FOLDER = {"fourth-of-july": "independence-day"}
+
+# The faces built in before this export: their titles and descriptions.
+BUILT_IN = {
+    "spring": ("Spring Blossoms", "A cherry tree in bloom at dusk, with a stone lantern and tulips. #spring #blossom #pixelart"),
+    "summer": ("Summer Sunset", "The sun setting over the sea, with a palm and a beach umbrella. #summer #sunset #pixelart"),
+    "autumn": ("Autumn Park", "Red and gold maples, a park bench and tumbling leaves. #autumn #fall #pixelart"),
+    "winter": ("Winter Window", "Snow falling past a frosted window, with cocoa and a candle on the sill. #winter #snow #pixelart"),
+    "new-year": ("New Year's Eve", "The ball drops over the city skyline at midnight. #newyear #fireworks #pixelart"),
+    "valentines": ("Valentine's Table", "Roses, a love letter, glasses and candlelight. #valentines #love #pixelart"),
+    "st-patricks": ("Lucky Rainbow", "A rainbow over the green, with shamrocks and a pot of gold. #stpatricksday #rainbow #pixelart"),
+    "easter": ("Easter Basket", "A basket of painted eggs among the tulips. #easter #spring #pixelart"),
+    "fourth-of-july": ("Fourth of July Porch", "Fireworks and fireflies over the trees, from a porch hung with bunting. #fourthofjuly #fireworks #pixelart"),
+    "halloween": ("Jack-o'-Lanterns", "Three flickering jack-o'-lanterns, an owl in a bare tree and a full moon. #halloween #pumpkin #pixelart"),
+    "thanksgiving": ("Thanksgiving Table", "A harvest table with turkey, pie, a cornucopia and candles. #thanksgiving #harvest #pixelart"),
+    "fireplace": ("Holiday Hearth", "A cozy Christmas fireplace with string lights, stockings and a crackling fire. #christmas #cozy #pixelart"),
+}
+
+
+def collection_of(template):
+    return next(c for c, members in MEMBERS.items() if template in members)
+
+
+def tags(description):
+    return re.findall(r"#(\w+)", description)
+
+
+def plain(description):
+    return re.sub(r"\s*#\w+", "", description).strip()
+
+
+def write_scene(src, template):
+    scene = json.loads(src.read_text())
+    scene["name"] = template
+    (SCENES / f"{template}.json").write_text(json.dumps(scene, separators=(",", ":")) + "\n")
+    return scene
+
+
+def gif(source, out, at):
+    subprocess.run(["pixoo", "-q", "preview", source, "-o", str(out), "--scale", "4", "--at", at],
+                   check=True, stdout=subprocess.DEVNULL)
+
+
+README_HEAD = """# Designs
+
+{count} animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+face, where the panel draws the time and date. All but the Holiday Hearth also
+come as an art version, with no clock and that space filled in. They are also
+on the
+[design library](https://piekstra.github.io/divoom-64-cli/).
+
+```sh
+pixoo show @tropical-beach        # the clock face
+pixoo show @tropical-beach-art    # the art version
+pixoo scene templates             # every name
+```
+
+The pictures below are the panel's 64x64 pixels at 4x, the faces drawn as at
+{at}. A face puts the clock and date where the Holiday Hearth does, so one set
+of Divoom clock-face settings fits them all (see
+[docs/divoom-app.md](../docs/divoom-app.md)). `tools/` has the Python that
+draws them and says how to change one or make your own.
+"""
+
+PER_ROW = 3
+
+
+def readme(catalogue, at):
+    """The gallery page: per collection, a table of face and art GIFs."""
+    designs = catalogue["designs"]
+    out = [README_HEAD.format(count=len(designs), at=at)]
+    out.append("\n".join(f"- [{c['title']}](#{c['id']})" for c in catalogue["collections"]
+                         if any(d["collection"] == c["id"] for d in designs)) + "\n")
+    for c in catalogue["collections"]:
+        members = [d for d in designs if d["collection"] == c["id"]]
+        if not members:
+            continue
+        out.append(f'<a id="{c["id"]}"></a>\n\n## {c["title"]}\n\n{c["about"]}\n')
+        rows = []
+        for i in range(0, len(members), PER_ROW):
+            cells = []
+            for d in members[i:i + PER_ROW]:
+                pics = f'<img src="{d["face_gif"]}" width="120" alt="{d["title"]}, clock face">'
+                names = f'<code>@{d["template"]}</code>'
+                if "art" in d:
+                    a = d["art"]
+                    pics += f' <img src="{a["gif"]}" width="120" alt="{a["title"]}, art version">'
+                    names += f'<br><code>@{a["template"]}</code>'
+                cells.append(f'<td align="center" valign="top">{pics}<br><b>{d["title"]}</b><br>{names}</td>')
+            rows.append("<tr>" + "".join(cells) + "</tr>")
+        out.append("<table>\n" + "\n".join(rows) + "\n</table>\n")
+    return "\n".join(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="\n\n".join(__doc__.strip().split("\n\n")[:1] + __doc__.strip().split("\n\n")[2:]),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        usage="python3 designs/tools/export.py [--from DIR] [--at HH:MM] [slug ...]")
+    parser.add_argument("--from", dest="src", default=DESIGNS, metavar="DIR",
+                        help="the generators' output folder to read (default: %(default)s)")
+    parser.add_argument("--at", default="10:08", metavar="HH:MM",
+                        help="the time the face GIFs show (default: %(default)s)")
+    parser.add_argument("only", nargs="*", metavar="slug", help="designs to export (default: all)")
+    args = parser.parse_args()
+    every = [t for members in MEMBERS.values() for t in members]
+    bad = [n for n in args.only if n not in every]
+    if bad:
+        parser.error(f"unknown design {', '.join(bad)}; the designs are {', '.join(every)}")
+    src, at, only = Path(args.src).expanduser(), args.at, args.only
+    catalogue = json.loads(CATALOGUE.read_text()) if CATALOGUE.exists() else {"designs": []}
+    known = {d["template"]: d for d in catalogue["designs"]}
+    GALLERY.mkdir(parents=True, exist_ok=True)
+
+    for members in MEMBERS.values():
+        for template in members:
+            if only and template not in only:
+                continue
+            d = src / FOLDER.get(template, template)
+            built_in = template in BUILT_IN
+            face_done = built_in or (d / "FINAL").exists()
+            art_done = (d / "art" / "FINAL").exists() or (not built_in and (d / "FINAL").exists())
+            if not face_done:
+                continue
+            if built_in:
+                title, description = BUILT_IN[template]
+                face = json.loads((SCENES / f"{template}.json").read_text()) if template != "fireplace" else None
+            else:
+                meta = json.loads((d / "meta.json").read_text())
+                title, description = meta["title"], meta["description"]
+                face = write_scene(d / "scene.json", template)
+            source = f"@{template}" if built_in else str(SCENES / f"{template}.json")
+            gif(source, GALLERY / f"{template}.gif", at)
+            entry = {
+                "template": template,
+                "title": title,
+                "description": plain(description),
+                "tags": tags(description),
+                "collection": collection_of(template),
+                "face_gif": f"gallery/{template}.gif",
+            }
+            if face is not None:
+                entry.update(frames=face.get("frames", 1), speed_ms=face.get("speed_ms", 100))
+                text = {t["kind"]: t["color"] for t in face.get("device_text", [])}
+                entry.update(clock=text.get("clock"), date=text.get("month_day"))
+            if art_done and (d / "art" / "scene.json").exists():
+                art_meta = json.loads((d / "art" / "meta.json").read_text())
+                write_scene(d / "art" / "scene.json", f"{template}-art")
+                gif(str(SCENES / f"{template}-art.json"), GALLERY / f"{template}-art.gif", at)
+                entry["art"] = {
+                    "template": f"{template}-art",
+                    "title": art_meta["title"],
+                    "description": plain(art_meta["description"]),
+                    "gif": f"gallery/{template}-art.gif",
+                }
+            elif "art" in known.get(template, {}):
+                entry["art"] = known[template]["art"]
+            known[template] = entry
+            print(f"exported {template}{' and its art' if 'art' in entry else ''}")
+
+    order = [t for members in MEMBERS.values() for t in members]
+    catalogue = {
+        "schema": "pixoo-designs/v1",
+        "collections": [{"id": c, "title": t, "about": a} for c, t, a in COLLECTIONS],
+        "designs": sorted(known.values(), key=lambda e: order.index(e["template"])),
+    }
+    CATALOGUE.write_text(json.dumps(catalogue, indent=1, ensure_ascii=False) + "\n")
+    (ROOT / "designs/README.md").write_text(readme(catalogue, at))
+    print(f"{len(catalogue['designs'])} designs in {CATALOGUE.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

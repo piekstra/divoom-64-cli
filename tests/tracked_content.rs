@@ -116,14 +116,108 @@ fn scan(path: &str, text: &str) -> Vec<String> {
     found
 }
 
+/// A scene file with its sprites' pixel rows emptied. A row is one palette
+/// character per pixel, so a long run of one digit, or hex-looking letters, is
+/// a picture, not a number; every other field is still scanned.
+fn without_pixel_rows(path: &str, text: &str) -> String {
+    fn blank(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, x) in m.iter_mut() {
+                    if k == "rows" || k == "poses" {
+                        blank_strings(x);
+                    } else {
+                        blank(x);
+                    }
+                }
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(blank),
+            _ => {}
+        }
+    }
+    fn blank_strings(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::String(s) => s.clear(),
+            serde_json::Value::Array(a) => a.iter_mut().for_each(blank_strings),
+            _ => {}
+        }
+    }
+    let mut v: serde_json::Value =
+        serde_json::from_str(text).unwrap_or_else(|e| panic!("{path} is not JSON: {e}"));
+    blank(&mut v);
+    v.to_string()
+}
+
+#[test]
+fn pixel_rows_are_skipped_and_the_rest_of_a_scene_is_not() {
+    let phone = format!("{}{}", "55512", "34567");
+    let scene = format!(
+        r#"{{"name":"x","layers":[{{"rows":["{phone}"],"poses":[["{phone}"]],"text":"{phone}"}}]}}"#
+    );
+    let kept = without_pixel_rows("src/render/scenes/x.json", &scene);
+    assert_eq!(kept.matches(&phone).count(), 1, "{kept}");
+    assert_eq!(scan("src/render/scenes/x.json", &kept).len(), 1);
+}
+
+/// Whether `text` holds what ppr's e-mail rule matches,
+/// `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`. ppr reads a scene file
+/// whole, pixel rows included, so a palette that uses `@` and `.` as keys can
+/// draw one.
+fn has_email_shape(text: &str) -> bool {
+    let b = text.as_bytes();
+    let local = |c: u8| c.is_ascii_alphanumeric() || b"._%+-".contains(&c);
+    let domain = |c: u8| c.is_ascii_alphanumeric() || c == b'.' || c == b'-';
+    b.iter().enumerate().any(|(at, &c)| {
+        if c != b'@' || at == 0 || !local(b[at - 1]) {
+            return false;
+        }
+        let rest = &b[at + 1..];
+        let run = &rest[..rest.iter().position(|&c| !domain(c)).unwrap_or(rest.len())];
+        (1..run.len()).any(|i| {
+            run[i] == b'.'
+                && run.len() >= i + 3
+                && run[i + 1].is_ascii_alphabetic()
+                && run[i + 2].is_ascii_alphabetic()
+        })
+    })
+}
+
+#[test]
+fn no_scene_draws_an_email_address() {
+    // Built at run time, so this file carries none of the shapes it tests.
+    let at = '@';
+    assert!(has_email_shape(&format!("\"..M..{at}J..pa..\"")));
+    assert!(has_email_shape(&format!("\"..{at}..ab\"")));
+    assert!(!has_email_shape(&format!("\"..M..{at}J..p.\"")));
+    assert!(!has_email_shape(&format!("\"..{at}.ab\"")));
+    assert!(!has_email_shape(&format!("\"{at}J.ab\"")));
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/render/scenes");
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("src/render/scenes") {
+        let path = entry.expect("a scene").path();
+        let text = std::fs::read_to_string(&path).expect("a readable scene");
+        if has_email_shape(&text) {
+            found.push(path.file_name().unwrap().to_string_lossy().into_owned());
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "pixel rows shaped like an e-mail address, which ppr refuses: {found:?}; \
+         take `@` out of the generator's palette keys"
+    );
+}
+
 #[test]
 fn tracked_files_carry_no_personal_data() {
     let mut problems = Vec::new();
     for path in tracked_files() {
         let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(&path);
-        let Ok(text) = std::fs::read_to_string(&full) else {
+        let Ok(mut text) = std::fs::read_to_string(&full) else {
             continue;
         };
+        if path.starts_with("src/render/scenes/") {
+            text = without_pixel_rows(&path, &text);
+        }
         for p in scan(&path, &text) {
             problems.push(format!("{path}: {p}"));
         }
