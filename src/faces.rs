@@ -15,18 +15,39 @@ const PARTS: [&str; 2] = ["ItemList", "ItemList2"];
 /// sharing (`WifiChannelClockSettingEnum.WEEK`).
 const WEEKDAY: i64 = 28;
 
-/// The panel's `DeviceId` from `Device/GetListV2`: the panel at `ip`, or the
-/// account's only panel.
-pub fn pick_device(list: &Value, ip: Option<&str>) -> Result<i64, CliError> {
+/// How [`pick_device`] chose the panel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Pick {
+    /// Divoom lists it at the configured address.
+    Address,
+    /// The account has no other.
+    Only,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Picked {
+    pub id: i64,
+    pub how: Pick,
+}
+
+/// The panel's `DeviceId` from `Device/GetListV2`: the panel Divoom lists at
+/// `ip`, or the account's only panel.
+pub fn pick_device(list: &Value, ip: Option<&str>) -> Result<Picked, CliError> {
     let panels: Vec<&Value> = list["DeviceList"]
         .as_array()
         .map(|a| a.iter().collect())
         .unwrap_or_default();
-    let id = |d: &Value| d["DeviceId"].as_i64().filter(|id| *id > 0);
+    let id = |d: &Value| {
+        d["DeviceId"]
+            .as_i64()
+            .filter(|id| *id > 0)
+            .ok_or_else(|| CliError::Upstream("Divoom listed a panel without a DeviceId".into()))
+    };
     if let Some(ip) = ip {
         if let Some(d) = panels.iter().find(|d| d["DevicePrivateIP"] == ip) {
-            return id(d).ok_or_else(|| {
-                CliError::Upstream("Divoom listed the panel without a DeviceId".into())
+            return Ok(Picked {
+                id: id(d)?,
+                how: Pick::Address,
             });
         }
     }
@@ -34,18 +55,34 @@ pub fn pick_device(list: &Value, ip: Option<&str>) -> Result<i64, CliError> {
         [] => Err(CliError::NotFound(
             "the Divoom account has no panel; add it in the Divoom app first".into(),
         )),
-        [only] => id(only)
-            .ok_or_else(|| CliError::Upstream("Divoom listed the panel without a DeviceId".into())),
-        many => Err(CliError::Usage(format!(
-            "the Divoom account has {} panels and none is at {}; pass --device with the one to use",
-            many.len(),
-            ip.unwrap_or("the configured address")
-        ))),
+        [only] => Ok(Picked {
+            id: id(only)?,
+            how: Pick::Only,
+        }),
+        many => {
+            let listed: Vec<String> = many
+                .iter()
+                .map(|d| {
+                    format!(
+                        "{} ({}, {})",
+                        d["DeviceId"],
+                        d["DeviceName"].as_str().unwrap_or("?"),
+                        d["DevicePrivateIP"].as_str().unwrap_or("no address")
+                    )
+                })
+                .collect();
+            Err(CliError::Usage(format!(
+                "the Divoom account has {} panels and lists none at {}; pass --device-id with one of: {}",
+                many.len(),
+                ip.unwrap_or("the configured address"),
+                listed.join(", ")
+            )))
+        }
     }
 }
 
 /// The account's panel: [`pick_device`] over `Device/GetListV2`.
-pub fn device_id(session: &Session, ip: Option<&str>) -> Result<i64, CliError> {
+pub fn device_id(session: &Session, ip: Option<&str>) -> Result<Picked, CliError> {
     pick_device(&gallery::call(session, "Device/GetListV2", &json!({}))?, ip)
 }
 
@@ -282,12 +319,19 @@ mod tests {
     #[test]
     fn the_panel_is_picked_by_address_or_as_the_only_one() {
         let list = fixture("cloud-device-list.json");
-        assert_eq!(pick_device(&list, Some("192.0.2.20")).unwrap(), 100000002);
+        let at = pick_device(&list, Some("192.0.2.20")).unwrap();
+        assert_eq!((at.id, at.how), (100000002, Pick::Address));
         let one = json!({"DeviceList": [list["DeviceList"][0].clone()]});
-        assert_eq!(pick_device(&one, Some("192.0.2.99")).unwrap(), 100000001);
-        assert_eq!(pick_device(&one, None).unwrap(), 100000001);
+        let only = pick_device(&one, Some("192.0.2.99")).unwrap();
+        assert_eq!((only.id, only.how), (100000001, Pick::Only));
+        assert_eq!(pick_device(&one, None).unwrap().id, 100000001);
         let e = pick_device(&list, Some("192.0.2.99")).unwrap_err();
         assert_eq!(e.exit_code(), 2, "{}", e.message());
+        assert!(
+            e.message().contains("--device-id") && e.message().contains("100000002"),
+            "{}",
+            e.message()
+        );
         assert_eq!(
             pick_device(&json!({"DeviceList": []}), None)
                 .unwrap_err()
@@ -323,10 +367,11 @@ mod tests {
                 change("ClockImg=group1/M00/00/00/dummy-file-id"),
                 change("CustomDialFontList5=22"),
                 change("UserMessage=:"),
+                change("LeftPic=group1/M00/00/00/dummy-animation"),
             ],
         )
         .unwrap();
-        assert_eq!(done.len(), 6);
+        assert_eq!(done.len(), 7);
         assert_eq!(done[0].before, "#ebe500");
         assert_eq!(done[0].after, "#ffe9c4");
         let get = |id: &str| items(&form).find(|i| i["ItemId"] == id).unwrap().clone();
@@ -336,6 +381,18 @@ mod tests {
             "group1/M00/00/00/dummy-file-id"
         );
         assert_eq!(get("UserMessage")["ItemValue"], ":");
+        // A font's id is set; its name is left for the caller to fill.
+        assert_eq!(get("CustomDialFontList5")["ItemValue"], "22");
+        assert_eq!(get("CustomDialFontList5")["ItemValueName"], "small font");
+        assert_eq!(done[4].before, "34");
+        assert_eq!(
+            get("LeftPic")["ItemValue"],
+            "group1/M00/00/00/dummy-animation"
+        );
+        assert_eq!(
+            get("LeftPic")["ItemValueName"],
+            "group1/M00/00/00/dummy-animation"
+        );
         // An item in the second part is found and changed there.
         apply(&mut form, &[change("NoiseColor=#F00")]).unwrap();
         assert_eq!(form["ItemList2"][0]["ItemValue"], "#ff0000");
@@ -344,7 +401,9 @@ mod tests {
             "HourXpos=left",
             "HourSwitch=maybe",
             "HourColor=nope",
+            "CustomDialFontList5=big",
             "ClockImg= ",
+            "LeftPic=two words",
             "RestoreId=1",
             "NoSuchItem=1",
         ] {

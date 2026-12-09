@@ -541,6 +541,8 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
             "--force",
         ],
         &["face", "add", "abc"],
+        &["face", "--device-id", "0", "mine"],
+        &["face", "mine", "--device-id", "-4"],
     ] {
         pixoo().args(args).assert().code(2);
     }
@@ -565,22 +567,40 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
 }
 
 #[test]
-fn avatar_dry_run_encodes_without_signing_in() {
+fn avatar_checks_its_arguments_and_asks_before_signing_in() {
     let v = json_of(
         &pixoo()
-            .args(["avatar", "@snowfall", "--dry-run", "--json"])
+            .args(["avatar", "set", "@snowfall", "--dry-run", "--json"])
             .assert()
             .success(),
     );
     assert_eq!(v["schema"], "pixoo-avatar/v1");
+    assert_eq!(v["action"], "set");
     assert_eq!(v["dry_run"], true);
     assert!(v["frames"].as_u64().unwrap() >= 1, "{v}");
     assert!(v["file_id"].is_null());
-    pixoo()
-        .args(["avatar", "@snowfall", "--title", " ", "--dry-run"])
+    for args in [
+        &["avatar", "set", "@snowfall", "--title", " ", "--dry-run"][..],
+        &["avatar", "use"],
+        &["avatar", "use", "group1/x", "--gallery-id", "3"],
+        &["avatar", "use", "--gallery-id", "0", "--force"],
+        &["avatar", "use", "two words", "--force"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    for args in [
+        &["avatar", "set", "@snowfall"][..],
+        &["avatar", "use", "group1/x"],
+        &["avatar", "use", "--gallery-id", "3"],
+    ] {
+        pixoo().args(args).assert().code(6);
+    }
+    let out = pixoo()
+        .args(["avatar", "show", "--json"])
         .assert()
-        .code(2);
-    pixoo().args(["avatar", "@snowfall"]).assert().code(6);
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
 }
 
 #[test]

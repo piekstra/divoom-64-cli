@@ -91,11 +91,13 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   the gallery refuses the same pixels twice, so a post cannot be redone.
   Publish only when the owner asks for that drawing; check it with
   `publish --dry-run` and `preview` first. The MCP tools do not publish.
-- `face set`, `face add`, `face remove`, `face share` and `avatar` change
-  the owner's account: the face on their panel, My Faces, a submission to
-  Divoom's face store, their profile picture. Run them only when the owner
-  asks, and pass `--force` only then; `set` and `share` take `--dry-run`.
-  `avatar` posts the picture to the gallery privately first.
+- `face set`, `face add`, `face remove`, `face share`, `avatar set` and
+  `avatar use` change the owner's account: the face on their panel, My
+  Faces, a submission to Divoom's face store, their profile picture. Run
+  them only when the owner asks, and pass `--force` only then. `face set`,
+  `face share` and `avatar set` take `--dry-run`; `avatar set --dry-run`
+  needs no sign-in. `avatar set` posts the picture to the gallery privately
+  first.
 - `auth login` takes the owner's Divoom password. Never ask for it in a
   conversation or pass it on argv. The owner types it, or it is piped on
   stdin straight from a password manager (`op read … | pixoo auth login

@@ -201,9 +201,15 @@ Divoom's face store; Divoom reviews them and tells you the result in the
 app. `set`, `add`, `remove` and `share` ask first (`--force` skips the
 question); `set` and `share` take `--dry-run`.
 
-**Profile picture.** `pixoo avatar SRC` posts a picture, GIF or scene to
-the gallery privately, then makes it your profile picture. It reports the
-old picture's FileId and how to put it back.
+The panel is the one Divoom lists at the configured address, or the
+account's only panel; `--device-id` names another.
+
+**Profile picture.** `pixoo avatar set SRC` posts a picture, GIF or scene
+to the gallery privately, then makes it your profile picture; `--dry-run`
+renders and encodes it without signing in. It reports the old picture's
+FileId: `pixoo avatar use <FileId>` puts it back, and `--gallery-id N`
+uses a gallery post's drawing instead, which also finishes a `set` that
+stopped after posting. `pixoo avatar show` prints the current one.
 
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
@@ -358,7 +364,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
-| `avatar SRC` | Make a picture, GIF or scene your Divoom profile picture |
+| `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |

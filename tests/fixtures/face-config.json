@@ -33,6 +33,17 @@
   },
   {
    "Invisible": 0,
+   "ItemType": 21,
+   "ItemId": "LeftPic",
+   "ItemName": "SelectGif",
+   "ItemValueName": "group1/M00/00/00/dummy-left",
+   "ItemValue": "group1/M00/00/00/dummy-left",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "LeftSwitchPic"
+  },
+  {
+   "Invisible": 0,
    "ItemType": 2,
    "ItemId": "HourSwitch",
    "ItemName": "Hour",
