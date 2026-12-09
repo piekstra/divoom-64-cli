@@ -452,6 +452,17 @@ function fillDetail(d, version) {
   renderTune();
 }
 
+// Tune titles, fetched the first time a design's page opens.
+let titlesAsked = false;
+function loadTuneTitles() {
+  if (titlesAsked || !window.Chip) return;
+  titlesAsked = true;
+  window.Chip.tunes().then((tunes) => {
+    tunes.forEach((t) => tuneTitles.set(t.id, t.title));
+    if (dialog.open) renderTune();
+  }).catch(() => { titlesAsked = false; });
+}
+
 // The detail view's tune button: plays this design's tune on the radio.
 function renderTune() {
   const row = D('tune-row');
@@ -460,9 +471,9 @@ function renderTune() {
   const s = radio.state();
   const playing = Boolean(s.playing && s.mode !== 'track' && s.design === state.current);
   const btn = D('tune-btn');
-  btn.setAttribute('aria-pressed', String(playing));
   btn.classList.toggle('is-playing', playing);
   D('tune-verb').textContent = playing ? 'Stop its tune' : 'Play its tune';
+  if (!tuneTitles.size) loadTuneTitles();
   const title = tuneTitles.get(state.current);
   D('tune-name').textContent = title ? `“${title}”` : '';
 }
@@ -628,10 +639,6 @@ function showError(err) {
 async function main() {
   bindCopy();
   radio = setupRadio();
-  window.Chip?.tunes().then((tunes) => {
-    tunes.forEach((t) => tuneTitles.set(t.id, t.title));
-    if (dialog.open) renderTune();
-  }).catch(() => { /* the tune button names no title */ });
   try {
     await loadCatalogue();
   } catch (err) {

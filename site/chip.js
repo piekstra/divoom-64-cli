@@ -460,7 +460,7 @@
 
   var state = {
     ctx: null, engine: null, master: null, post: null, volume: DEFAULT_VOLUME,
-    playing: null, timer: null, tunes: null, songs: {}, listeners: []
+    playing: null, timer: null, tunes: null, songs: {}, raw: {}, listeners: []
   };
 
   function emit(info) {
@@ -477,13 +477,10 @@
           return r.json();
         })
         .then(function (doc) {
-          var list = (doc && doc.tunes) || [];
-          list.forEach(function (t) {
-            var p = parse(t);
-            if (p.errors.length) console.warn('Skipping a tune:', p.errors.join('; '));
-            else state.songs[t.id] = p.song;
-          });
-          return list.filter(function (t) { return state.songs[t.id]; });
+          // Kept as written; each tune is parsed when it first plays.
+          var list = ((doc && doc.tunes) || []).filter(function (t) { return t && t.id; });
+          list.forEach(function (t) { state.raw[t.id] = t; });
+          return list;
         })
         .catch(function (e) {
           state.tunes = null;
@@ -550,6 +547,16 @@
     }, (FADE_OUT + 0.2) * 1000);
   }
 
+  function songFor(id) {
+    if (state.songs[id]) return state.songs[id];
+    var t = state.raw[id];
+    if (!t) throw new Error('no tune named ' + id);
+    var p = parse(t);
+    if (p.errors.length) throw new Error('tune ' + id + ': ' + p.errors.join('; '));
+    state.songs[id] = p.song;
+    return p.song;
+  }
+
   function play(id, opts) {
     opts = opts || {};
     var ctx;
@@ -557,8 +564,7 @@
     // Resume inside the click, before any await, as browsers require.
     var resumed = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
     return Promise.all([tunes(), resumed]).then(function () {
-      var song = state.songs[id];
-      if (!song) throw new Error('no tune named ' + id);
+      var song = songFor(id);
       if (state.playing) finish(state.playing);
       var bus = ctx.createGain();
       var t = ctx.currentTime + 0.06;
@@ -587,14 +593,14 @@
 
   function sfx(name) {
     var def = SFX[name];
-    if (!def) return;
+    if (!def || state.volume <= 0) return;
     var ctx;
     try { ctx = ensureContext(); } catch (e) { return; }
     if (ctx.state === 'suspended') ctx.resume();
     var p = parse({ id: 'sfx-' + name, title: name, bpm: def.bpm, voices: def.v, patterns: { A: def.p }, order: ['A'] });
     if (p.errors.length) { console.warn(p.errors); return; }
     var bus = ctx.createGain();
-    bus.gain.value = MASTER_TRIM * 1.4 * volumeToGain(Math.max(state.volume, 0.2));
+    bus.gain.value = MASTER_TRIM * 1.4 * volumeToGain(state.volume);
     bus.connect(state.post);
     var pb = state.engine.playback(p.song, ctx.currentTime + 0.02, 1, bus);
     pb.scheduleTo(Infinity);

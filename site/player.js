@@ -81,6 +81,7 @@ export function setupRadio() {
   let on = false;
   let busy = false;
   let seq = 0; // bumps on every start or stop, so a late answer is ignored
+  let target = null; // the engine the latest start or stop wants playing: 'synth', 'chip' or null
   const listeners = new Set();
 
   const setVolume = () => {
@@ -89,12 +90,18 @@ export function setupRadio() {
   };
   setVolume();
 
-  if (hasChip) {
+  // Track titles from tunes.json, fetched once the page is idle.
+  let titlesAsked = false;
+  const loadTitles = () => {
+    if (titlesAsked || !hasChip) return;
+    titlesAsked = true;
     chip.tunes().then((tunes) => {
       tuneTitles = new Map(tunes.map((t) => [t.id, t.title]));
       render();
-    }).catch(() => { /* loaded again on first play */ });
-  }
+    }).catch(() => { titlesAsked = false; });
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(loadTitles, { timeout: 8000 });
+  else setTimeout(loadTitles, 3000);
 
   const titleOf = (t) => (t.id === 'synthwave' || t.id === 'designs' ? t.title : tuneTitles.get(t.id) || t.title);
   const designTitle = (template) => designs.find((d) => d.template === template)?.title || template;
@@ -106,7 +113,6 @@ export function setupRadio() {
   function render() {
     root.classList.toggle('is-playing', on);
     root.classList.toggle('is-busy', busy);
-    btn.setAttribute('aria-pressed', String(on));
     btn.setAttribute('aria-busy', String(busy));
     glyph.textContent = on ? '❚❚' : '▶';
     verb.textContent = on ? 'Pause ' : 'Play ';
@@ -119,7 +125,7 @@ export function setupRadio() {
       const t = TRACKS.find((x) => x.id === item.dataset.track);
       item.hidden = !available(t);
       const current = mode === 'track' ? t.id === track.id : t.id === 'designs';
-      item.setAttribute('aria-selected', String(current));
+      item.setAttribute('aria-checked', String(current));
       item.querySelector('.rt-title').textContent = titleOf(t);
     }
     listeners.forEach((cb) => { try { cb(snapshot()); } catch (err) { console.warn(err); } });
@@ -139,8 +145,10 @@ export function setupRadio() {
     mode = next.mode || 'track';
     design = next.design || null;
     render();
+    const engine = mode === 'track' && track.id === 'synthwave' ? 'synth' : 'chip';
+    target = engine;
     try {
-      if (mode === 'track' && track.id === 'synthwave') {
+      if (engine === 'synth') {
         quiet('synth');
         await synth.start();
       } else {
@@ -149,7 +157,12 @@ export function setupRadio() {
         if (!id) throw new Error('no design to play yet');
         await chip.play(id, mode === 'designs' ? { loops: 1 } : {});
       }
-      if (my !== seq) return;
+      if (my !== seq) {
+        // Overtaken while starting. A newer start on the same engine replaces
+        // this sound itself; otherwise this sound must not outlive its click.
+        if (target !== engine) quiet(target || undefined);
+        return;
+      }
       setVolume();
       on = true;
       writeJSON(PREF_KEY, { on: true, volume, track: mode === 'track' ? track.id : 'designs' });
@@ -167,6 +180,7 @@ export function setupRadio() {
 
   function stop() {
     seq++;
+    target = null;
     quiet();
     on = false;
     busy = false;
@@ -202,7 +216,8 @@ export function setupRadio() {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'rt';
-    item.setAttribute('role', 'option');
+    item.setAttribute('role', 'menuitemradio');
+    item.tabIndex = -1;
     item.dataset.track = t.id;
     const title = document.createElement('span');
     title.className = 'rt-title';
@@ -219,22 +234,38 @@ export function setupRadio() {
     return item;
   }));
 
-  function openList() {
+  const items = () => [...list.querySelectorAll('.rt:not([hidden])')];
+  function openList(focus = 'current') {
+    loadTitles();
     list.hidden = false;
     trackBtn.setAttribute('aria-expanded', 'true');
-    (list.querySelector('.rt[aria-selected="true"]:not([hidden])') || list.querySelector('.rt:not([hidden])'))?.focus();
+    const all = items();
+    const pick = focus === 'last' ? all[all.length - 1] : (list.querySelector('.rt[aria-checked="true"]:not([hidden])') || all[0]);
+    pick?.focus();
   }
   function closeList() {
     list.hidden = true;
     trackBtn.setAttribute('aria-expanded', 'false');
   }
   trackBtn.addEventListener('click', () => (list.hidden ? openList() : closeList()));
+  trackBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openList(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); openList('last'); }
+  });
   list.addEventListener('keydown', (e) => {
-    const items = [...list.querySelectorAll('.rt:not([hidden])')];
-    const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
-    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
-    if (e.key === 'Escape') { e.preventDefault(); closeList(); trackBtn.focus(); }
+    const all = items();
+    const i = all.indexOf(document.activeElement);
+    const go = (j) => { e.preventDefault(); all[(j + all.length) % all.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(all.length - 1);
+    else if (e.key === 'Escape') { e.preventDefault(); closeList(); trackBtn.focus(); }
+    else if (e.key === 'Tab') closeList();
+  });
+  // Focus leaving the menu closes it.
+  list.addEventListener('focusout', (e) => {
+    if (!list.hidden && !list.contains(e.relatedTarget) && e.relatedTarget !== trackBtn) closeList();
   });
   document.addEventListener('click', (e) => {
     if (!list.hidden && !root.contains(e.target)) closeList();

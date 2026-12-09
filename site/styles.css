@@ -754,9 +754,10 @@ main { position: relative; display: block; outline: none; }
   font: 650 13px/1.2 var(--sans);
 }
 .rt[hidden] { display: none; }
-.rt:hover, .rt:focus-visible { background: rgba(45, 226, 230, .12); outline: none; }
-.rt[aria-selected="true"] .rt-title { color: var(--cyan); }
-.rt[aria-selected="true"] .rt-title::before { content: "▶ "; font-size: .8em; }
+.rt:hover, .rt:focus-visible { background: rgba(45, 226, 230, .12); }
+.rt:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.rt[aria-checked="true"] .rt-title { color: var(--cyan); }
+.rt[aria-checked="true"] .rt-title::before { content: "▶ "; font-size: .8em; }
 .rt-note { font: 600 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
 .rt[data-track="bonus-stage"] .rt-title { color: var(--gold); }
 

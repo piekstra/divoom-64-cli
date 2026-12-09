@@ -220,7 +220,7 @@
           <button type="button" class="copy-btn" data-copy-from="[data-d=cmd-art]" data-copy-label="the command"><span class="copy-text">Copy</span></button>
         </div>
         <div class="d-tune" data-d="tune-row" hidden>
-          <button type="button" class="tune-btn" data-d="tune-btn" aria-pressed="false">
+          <button type="button" class="tune-btn" data-d="tune-btn">
             <span class="tune-glyph" aria-hidden="true">♪</span>
             <span data-d="tune-verb">Play its tune</span>
           </button>
@@ -242,14 +242,14 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </div>
-  <div class="radio-list" id="radio-list" role="listbox" aria-label="Radio tracks" hidden></div>
+  <div class="radio-list" id="radio-list" role="menu" aria-label="Radio tracks" hidden></div>
   <div class="radio-deck">
-    <button type="button" class="radio-btn" aria-pressed="false">
+    <button type="button" class="radio-btn">
       <span class="tape" aria-hidden="true"><i></i><i></i></span>
       <span class="radio-glyph" aria-hidden="true">▶</span>
       <span class="sr-only"><span data-radio-verb>Play </span>the radio</span>
     </button>
-    <button type="button" class="radio-track" aria-haspopup="listbox" aria-expanded="false" aria-controls="radio-list">
+    <button type="button" class="radio-track" aria-haspopup="menu" aria-expanded="false" aria-controls="radio-list">
       <span class="radio-now" data-radio-now>Neon Horizon</span>
       <svg class="radio-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
@@ -264,6 +264,6 @@
 </div>
 
 <div class="sr-only" aria-live="polite" data-announce></div>
-<div class="toast" role="status" hidden></div>
+<div class="toast" aria-hidden="true" hidden></div>
 </body>
 </html>
