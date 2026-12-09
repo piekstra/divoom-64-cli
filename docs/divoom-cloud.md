@@ -160,6 +160,12 @@ How the CLI deals with it:
   the app; so does one a run was sending when it was stopped. Queued
   posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
+  The FileId comes from `Cloud/GalleryInfo`, which can answer "Failed"
+  for a post made seconds before; the lookup is asked again after 30
+  seconds, 2 minutes and 5 minutes before the run stops. The share
+  itself (`Channel/UploadClockConfig`) publishes, so it is sent once. A
+  job stopped at either keeps its gallery id, so `publish-queue retry`
+  shares it without posting it again.
 
 ## Removing a drawing
 

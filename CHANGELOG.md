@@ -52,7 +52,9 @@ First release.
   a refusal is `error.reason` `rate_limited`, and later posts are held
   20 minutes, doubling up to 2 hours. `publish --wait` waits it out;
   `publish --queue` and `publish-queue run` post many one at a time, a gap
-  apart. `--share-face` shares a clock face once its picture is posted.
+  apart. `--share-face` shares a clock face once its picture is posted;
+  when the gallery fails to answer for the new post's FileId, the run
+  asks three more times, over about 7 minutes, before it stops.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and
