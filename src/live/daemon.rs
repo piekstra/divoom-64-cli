@@ -110,6 +110,10 @@ pub struct Status {
     pub feeds: Vec<FeedStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+    /// Why the hold could not be saved: a restart may then draw over the
+    /// panel's screen, or leave it held when it should draw.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -189,13 +193,44 @@ fn with_token(req: reqwest::blocking::RequestBuilder) -> reqwest::blocking::Requ
     }
 }
 
+/// What asking for the daemon's status found.
+enum Probe {
+    Running(Value),
+    /// Nothing listens on the port: the connection was refused.
+    Absent,
+    /// Something listens but gave no status: too slow, a token it refused,
+    /// another reply. A daemon may well be running.
+    Unanswered(String),
+}
+
+fn probe(app: &App) -> Probe {
+    let c = match local_client() {
+        Ok(c) => c,
+        Err(e) => return Probe::Unanswered(e.message().to_string()),
+    };
+    match with_token(c.get(url(app.cfg.webhook_port(), "/status"))).send() {
+        Err(e) if e.is_connect() && !e.is_timeout() => Probe::Absent,
+        Err(e) => Probe::Unanswered(e.to_string()),
+        Ok(r) if r.status().is_success() => match r.json() {
+            Ok(v) => Probe::Running(v),
+            Err(e) => Probe::Unanswered(e.to_string()),
+        },
+        Ok(r) => Probe::Unanswered(format!("it answered {}", r.status())),
+    }
+}
+
 /// The running daemon's status, or None when none answers.
 pub fn status(app: &App) -> Option<Value> {
-    let c = local_client().ok()?;
-    let r = with_token(c.get(url(app.cfg.webhook_port(), "/status")))
-        .send()
-        .ok()?;
-    r.status().is_success().then(|| r.json().ok()).flatten()
+    match probe(app) {
+        Probe::Running(v) => Some(v),
+        _ => None,
+    }
+}
+
+/// Whether no daemon runs: nothing listens on its port. A daemon that
+/// answers badly is not absent, so the command line leaves its hold alone.
+pub fn absent(app: &App) -> bool {
+    matches!(probe(app), Probe::Absent)
 }
 
 /// Post an event to a running daemon.
@@ -240,7 +275,17 @@ pub enum Hold {
 /// wait until it has: an upload it was making stops at its next frame.
 /// Returns `None` when no daemon runs.
 pub fn hold(app: &App, screen: &str) -> Option<Hold> {
-    status(app)?;
+    match probe(app) {
+        Probe::Running(_) => {}
+        Probe::Absent => return None,
+        Probe::Unanswered(why) => {
+            eprintln!(
+                "a daemon may be running but gave no status ({why}); it may draw over the {screen}. \
+                 PIXOO_WEBHOOK_TOKEN must match the daemon's"
+            );
+            return Some(Hold::Refused);
+        }
+    }
     if let Err(e) = post(app, "/hold", &json!({"screen": screen})) {
         let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
         eprintln!(
@@ -273,7 +318,14 @@ pub fn with_hold<T>(
 ) -> Result<(T, Option<bool>), CliError> {
     let hold = screen.and_then(|s| hold(app, s).map(|h| (s, h)));
     match send() {
-        Ok(v) => Ok((v, hold.map(|(_, h)| h == Hold::Taken))),
+        Ok(v) => {
+            if let (Some(s), None) = (screen, hold) {
+                // No daemon runs: the panel's screen is saved as the hold a
+                // daemon started later finds; a picture ends any saved hold.
+                drawn_without_daemon(app, (s != crate::app::SHOWN_HOLD).then_some(s));
+            }
+            Ok((v, hold.map(|(_, h)| h == Hold::Taken)))
+        }
         Err(e) => {
             if let Some((s, Hold::Taken | Hold::Unconfirmed)) = hold {
                 // Named, so only this command's hold ends.
@@ -286,6 +338,19 @@ pub fn with_hold<T>(
             }
             Err(e)
         }
+    }
+}
+
+/// With no daemon running, the command line put `screen` (one of the
+/// panel's own) or a picture (`None`) on the panel. Saved as the hold a
+/// daemon started later finds, so it neither draws over that screen nor
+/// stays held off a picture that replaced it.
+pub fn drawn_without_daemon(app: &App, screen: Option<&str>) {
+    if let Err(e) = crate::state::update(app, |st| st.held = screen.map(str::to_string)) {
+        eprintln!(
+            "could not save what is on the panel ({}); a daemon started later may draw over it",
+            e.message()
+        );
     }
 }
 
@@ -412,7 +477,39 @@ impl Daemon {
             giphy: None,
             urgent,
             music_drawn: false,
-            held: None,
+            held: st.held,
+        }
+    }
+
+    /// Hold the daemon off one of the panel's screens, or end the hold, and
+    /// save it so a restart keeps it. Saved every time, so a save that
+    /// failed before is retried.
+    fn set_held(&mut self, held: Option<String>) {
+        self.held = held.clone();
+        let saved = crate::state::update(&self.app, |st| st.held = held);
+        let mut st = self.state.lock().expect("status lock");
+        match saved {
+            Ok(()) => st.hold_error = None,
+            Err(e) => {
+                log(&format!("could not save the hold: {}", e.message()));
+                st.hold_error = Some(e.message().to_string());
+            }
+        }
+    }
+
+    /// What the daemon does first: leave the panel on the screen a hold kept
+    /// it on before a restart, or draw.
+    fn start(&mut self) {
+        match self.held.clone() {
+            Some(screen) => {
+                log(&format!(
+                    "the panel was left on its {screen}; drawing nothing over it"
+                ));
+                let mut st = self.state.lock().expect("status lock");
+                st.showing = format!("panel:{screen}");
+                st.showing_detail = None;
+            }
+            None => self.show_current(),
         }
     }
 
@@ -526,7 +623,7 @@ impl Daemon {
             Ok(what) => {
                 // The notification covers the held screen; when it ends the
                 // daemon's own scene comes back.
-                self.held = None;
+                self.set_held(None);
                 if n.sound.unwrap_or(false) {
                     if let Ok(d) = self.device() {
                         let _ = d.buzz(120, 80, 400);
@@ -545,7 +642,7 @@ impl Daemon {
             Event::Notify(n) => self.notify(n),
             Event::Show { what, drawn: false } => {
                 self.base = Some((what, "webhook".into()));
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -554,7 +651,7 @@ impl Daemon {
                 // The command line drew it. Recording it stops the minute
                 // redraw from covering it, and a notification puts it back.
                 log("showing what the command line sent");
-                self.held = None;
+                self.set_held(None);
                 self.on_screen_live = false;
                 self.on_screen_text = match &what {
                     What::Media { .. } => Vec::new(),
@@ -600,7 +697,7 @@ impl Daemon {
                     ));
                 }
                 self.base = None;
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -621,7 +718,7 @@ impl Daemon {
             }
             Event::Clear => {
                 self.base = None;
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -635,7 +732,7 @@ impl Daemon {
                     (None, Some(_)) => false,
                 };
                 if ends {
-                    self.held = None;
+                    self.set_held(None);
                     if self.notification_until.is_none() {
                         self.show_current();
                     }
@@ -647,7 +744,7 @@ impl Daemon {
                 ));
                 // An upload this interrupted has stopped; later ones may run.
                 self.urgent.store(false, Ordering::SeqCst);
-                self.held = Some(screen.clone());
+                self.set_held(Some(screen.clone()));
                 self.on_screen_live = false;
                 self.on_screen_text.clear();
                 let mut st = self.state.lock().expect("status lock");
@@ -768,7 +865,7 @@ impl Daemon {
     }
 
     fn run(mut self, rx: Receiver<Event>) -> Result<(), CliError> {
-        self.show_current();
+        self.start();
         loop {
             while let Ok(ev) = rx.try_recv() {
                 self.handle(ev);
@@ -1345,6 +1442,142 @@ mod tests {
         state.lock().unwrap().showing = "ambient".into();
         d.handle(Event::Resume { screen: None });
         assert_eq!(showing(), "ambient");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hold_outlasts_a_restart_until_it_ends() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-restart-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let daemon = || {
+            let app = App::load(Some(&cfg), None, false).unwrap();
+            let state = Arc::new(Mutex::new(Status::default()));
+            (
+                Daemon::new(app, state.clone(), Arc::new(AtomicBool::new(false))),
+                state,
+            )
+        };
+        let (mut d, _) = daemon();
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        drop(d);
+
+        // Restarted, it leaves the panel on its clock and draws nothing.
+        let (mut d, state) = daemon();
+        assert!(!d.may_draw());
+        d.start();
+        let st = state.lock().unwrap().clone();
+        assert_eq!(st.showing, "panel:clock");
+        assert_eq!(st.last_error, None, "nothing was sent");
+
+        // Ending the hold is saved too.
+        d.handle(Event::Resume { screen: None });
+        drop(d);
+        let (d, _) = daemon();
+        assert!(d.may_draw());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_command_line_draws_with_no_daemon_replaces_a_saved_hold() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-nodaemon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A port nothing listens on: no daemon runs.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        assert!(absent(&app));
+        let held = || crate::state::load(&app).held;
+        crate::state::update(&app, |st| st.held = Some("visualizer".into())).unwrap();
+
+        // A panel screen becomes the saved hold.
+        let (_, taken) = with_hold(&app, Some("clock"), || Ok(())).unwrap();
+        assert_eq!(taken, None, "no daemon was asked");
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A send that failed changes nothing.
+        let fail = || -> Result<(), CliError> { Err(CliError::Upstream("refused".into())) };
+        assert!(with_hold(&app, Some("visualizer"), fail).is_err());
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A tool that does not come on screen changes nothing.
+        with_hold(&app, None, || Ok(())).unwrap();
+        assert_eq!(held().as_deref(), Some("clock"));
+
+        // A picture ends it, so a daemon started later draws again.
+        with_hold(&app, Some(crate::app::SHOWN_HOLD), || Ok(())).unwrap();
+        assert_eq!(held(), None);
+        let d = Daemon::new(
+            App::load(Some(&cfg), None, false).unwrap(),
+            Arc::new(Mutex::new(Status::default())),
+            Arc::new(AtomicBool::new(false)),
+        );
+        assert!(d.may_draw());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hold_that_cannot_be_saved_is_reported() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-unsaved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        // A file where the state directory should be: nothing can be saved.
+        let state_dir = app.state_dir().unwrap();
+        assert_eq!(
+            state_dir,
+            dir.join("state"),
+            "only the test's own directory"
+        );
+        std::fs::write(&state_dir, "").unwrap();
+        let state = Arc::new(Mutex::new(Status::default()));
+        let mut d = Daemon::new(app, state.clone(), Arc::new(AtomicBool::new(false)));
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        assert!(!d.may_draw(), "held in memory all the same");
+        assert!(state.lock().unwrap().hold_error.is_some());
+
+        // The same hold again, once the state can be written, is saved.
+        std::fs::remove_file(&state_dir).unwrap();
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        assert_eq!(state.lock().unwrap().hold_error, None);
+        assert_eq!(crate::state::load(&d.app).held.as_deref(), Some("clock"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_daemon_that_gives_no_status_keeps_its_hold_to_itself() {
+        // Something on the port refuses the command line, as a daemon with
+        // another PIXOO_WEBHOOK_TOKEN does.
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = server.server_addr().to_ip().unwrap().port();
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                let _ = req.respond(tiny_http::Response::from_string("{}").with_status_code(401));
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("pixoo-hold-unanswered-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        assert!(!absent(&app));
+        let (_, held) = with_hold(&app, Some("clock"), || Ok(())).unwrap();
+        assert_eq!(held, Some(false), "reported as not held");
+        assert_eq!(crate::state::load(&app).held, None, "nothing written");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
