@@ -351,7 +351,7 @@ impl App {
         if crate::live::daemon::hand_ambient(self, what).is_ok() {
             res.live = Some("daemon");
         } else {
-            if crate::live::daemon::status(self).is_none() {
+            if crate::live::daemon::absent(self) {
                 crate::live::daemon::drawn_without_daemon(self, None);
             }
             res.live = Some("none");

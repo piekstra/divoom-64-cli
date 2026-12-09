@@ -193,13 +193,44 @@ fn with_token(req: reqwest::blocking::RequestBuilder) -> reqwest::blocking::Requ
     }
 }
 
+/// What asking for the daemon's status found.
+enum Probe {
+    Running(Value),
+    /// Nothing listens on the port: the connection was refused.
+    Absent,
+    /// Something listens but gave no status: too slow, a token it refused,
+    /// another reply. A daemon may well be running.
+    Unanswered(String),
+}
+
+fn probe(app: &App) -> Probe {
+    let c = match local_client() {
+        Ok(c) => c,
+        Err(e) => return Probe::Unanswered(e.message().to_string()),
+    };
+    match with_token(c.get(url(app.cfg.webhook_port(), "/status"))).send() {
+        Err(e) if e.is_connect() && !e.is_timeout() => Probe::Absent,
+        Err(e) => Probe::Unanswered(e.to_string()),
+        Ok(r) if r.status().is_success() => match r.json() {
+            Ok(v) => Probe::Running(v),
+            Err(e) => Probe::Unanswered(e.to_string()),
+        },
+        Ok(r) => Probe::Unanswered(format!("it answered {}", r.status())),
+    }
+}
+
 /// The running daemon's status, or None when none answers.
 pub fn status(app: &App) -> Option<Value> {
-    let c = local_client().ok()?;
-    let r = with_token(c.get(url(app.cfg.webhook_port(), "/status")))
-        .send()
-        .ok()?;
-    r.status().is_success().then(|| r.json().ok()).flatten()
+    match probe(app) {
+        Probe::Running(v) => Some(v),
+        _ => None,
+    }
+}
+
+/// Whether no daemon runs: nothing listens on its port. A daemon that
+/// answers badly is not absent, so the command line leaves its hold alone.
+pub fn absent(app: &App) -> bool {
+    matches!(probe(app), Probe::Absent)
 }
 
 /// Post an event to a running daemon.
@@ -244,7 +275,17 @@ pub enum Hold {
 /// wait until it has: an upload it was making stops at its next frame.
 /// Returns `None` when no daemon runs.
 pub fn hold(app: &App, screen: &str) -> Option<Hold> {
-    status(app)?;
+    match probe(app) {
+        Probe::Running(_) => {}
+        Probe::Absent => return None,
+        Probe::Unanswered(why) => {
+            eprintln!(
+                "a daemon may be running but gave no status ({why}); it may draw over the {screen}. \
+                 PIXOO_WEBHOOK_TOKEN must match the daemon's"
+            );
+            return Some(Hold::Refused);
+        }
+    }
     if let Err(e) = post(app, "/hold", &json!({"screen": screen})) {
         let remedy = e.remedy().map(|r| format!("; {r}")).unwrap_or_default();
         eprintln!(
@@ -441,11 +482,9 @@ impl Daemon {
     }
 
     /// Hold the daemon off one of the panel's screens, or end the hold, and
-    /// save it so a restart keeps it.
+    /// save it so a restart keeps it. Saved every time, so a save that
+    /// failed before is retried.
     fn set_held(&mut self, held: Option<String>) {
-        if self.held == held {
-            return;
-        }
         self.held = held.clone();
         let saved = crate::state::update(&self.app, |st| st.held = held);
         let mut st = self.state.lock().expect("status lock");
@@ -1455,6 +1494,7 @@ mod tests {
         let cfg = dir.join("config.json");
         std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
         let app = App::load(Some(&cfg), None, false).unwrap();
+        assert!(absent(&app));
         let held = || crate::state::load(&app).held;
         crate::state::update(&app, |st| st.held = Some("visualizer".into())).unwrap();
 
@@ -1506,6 +1546,38 @@ mod tests {
         });
         assert!(!d.may_draw(), "held in memory all the same");
         assert!(state.lock().unwrap().hold_error.is_some());
+
+        // The same hold again, once the state can be written, is saved.
+        std::fs::remove_file(&state_dir).unwrap();
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        assert_eq!(state.lock().unwrap().hold_error, None);
+        assert_eq!(crate::state::load(&d.app).held.as_deref(), Some("clock"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_daemon_that_gives_no_status_keeps_its_hold_to_itself() {
+        // Something on the port refuses the command line, as a daemon with
+        // another PIXOO_WEBHOOK_TOKEN does.
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = server.server_addr().to_ip().unwrap().port();
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                let _ = req.respond(tiny_http::Response::from_string("{}").with_status_code(401));
+            }
+        });
+        let dir =
+            std::env::temp_dir().join(format!("pixoo-hold-unanswered-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, json!({"webhook_port": port}).to_string()).unwrap();
+        let app = App::load(Some(&cfg), None, false).unwrap();
+        assert!(!absent(&app));
+        let (_, held) = with_hold(&app, Some("clock"), || Ok(())).unwrap();
+        assert_eq!(held, Some(false), "reported as not held");
+        assert_eq!(crate::state::load(&app).held, None, "nothing written");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

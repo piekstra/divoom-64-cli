@@ -276,9 +276,9 @@ that hold and draws what the daemon was showing. A notification still
 interrupts, and puts back the ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
 shown, hands the panel back to the daemon. A hold is saved with the
 daemon's state, so a restarted daemon (a new build, a login) leaves the
-panel on that screen instead of drawing over it. With no daemon running,
-`pixoo clock`, `channel` and the tools save their screen the same way, for
-the daemon that starts next; a picture, scene or notification sent then ends
+panel on that screen instead of drawing over it. With no daemon running
+(nothing listening on its port), `pixoo clock`, `channel` and the tools save
+their screen the same way, for the daemon that starts next; a picture, scene or notification sent then ends
 the saved hold. `pixoo daemon status` shows `hold_error` when a hold could
 not be saved. A daemon older than the command
 line refuses `/hold`, and the warning says to restart it on the new build
