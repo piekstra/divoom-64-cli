@@ -1141,11 +1141,14 @@ fn publish_queue_adds_lists_and_removes_without_signing_in() {
     assert_eq!(jobs[0]["share"]["face"], 284);
     assert_eq!(jobs[0]["share"]["changes"], json!(["ClockImg={file_id}"]));
     assert_eq!(jobs[1]["visibility"], "private");
-    // Posting needs a sign-in; the jobs stay in line.
-    pixoo_in(&dir)
+    // Posting needs a sign-in; the jobs stay in line. Linux CI has no
+    // keychain service, which is exit 1.
+    let out = pixoo_in(&dir)
         .args(["publish-queue", "run", "--force", "--gap", "0"])
         .assert()
-        .code(3);
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
     // Only a failed or unknown job is retried.
     pixoo_in(&dir)
         .args(["publish-queue", "retry", "1"])
