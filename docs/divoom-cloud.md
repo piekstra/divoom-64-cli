@@ -119,6 +119,11 @@ says so rather than reporting a failure, since a second attempt with the
 same pixels is refused with 16. Its `error.reason` is `outcome_unknown`;
 an upload that never left (no connection) is `not_sent`.
 
+A gateway timeout (HTTP 504) is the usual case. Two seen in one queue run,
+16 minutes apart, went both ways: one post was in the gallery a minute
+after the request, and the other never appeared (posting it again made
+exactly one).
+
 ### Publishing limits
 
 The gallery refuses an account that posts too often with `ReturnCode` 19.
@@ -155,9 +160,17 @@ How the CLI deals with it:
 - `publish --queue` adds the post to a queue instead, encoded and checked
   then. `publish-queue run` posts the queue one at a time, 5 minutes apart
   by default (`--gap`), and waits out each refusal on the same schedule.
-  It stops at a post that fails for any other reason. A job whose outcome
-  is unknown waits for `publish-queue retry` or `remove`, after a look in
-  the app; so does one a run was sending when it was stopped. Queued
+  It stops at a post that fails for any other reason. When the answer to
+  an upload is lost, the run looks for the post in the account's newest
+  posts (`GetMyUploadListV3`) after 1, 3 and 8 minutes: a post with the
+  job's title, made no earlier than the upload, that no other job holds.
+  Found, it is recorded as posted and its face shared; still missing
+  after 8 minutes, it goes again in its turn. A second lost answer for
+  the same job that run, or looks that cannot reach the gallery, stop the
+  run with the job unknown, as does a run stopped while sending. An
+  unknown job waits for `publish-queue retry` or `remove`, after a look in
+  the app; `retry --gallery-id ID` records one found there, so only its
+  face share is left. Queued
   posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
   The FileId comes from `Cloud/GalleryInfo`, which can answer "Failed"
