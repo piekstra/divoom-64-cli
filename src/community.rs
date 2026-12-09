@@ -285,6 +285,130 @@ pub fn reply_target(comments: &[Comment], comment_id: i64) -> Option<(i64, i64)>
     })
 }
 
+/// Where a reply to `comment_id` goes, once it is safe to send: the comment
+/// is there, the same reply is not already under it, and Divoom sent the
+/// whole thread, so no reply of the account's can be hiding from the check.
+pub fn reply_plan(
+    comments: &[Comment],
+    gallery_id: i64,
+    comment_id: i64,
+    reply: &str,
+) -> Result<(i64, i64), CliError> {
+    let (root, to) = reply_target(comments, comment_id).ok_or_else(|| {
+        CliError::NotFound(format!(
+            "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
+        ))
+        .with_remedy(format!(
+            "`pixoo community comments {gallery_id}` lists them"
+        ))
+    })?;
+    if comments
+        .iter()
+        .any(|c| c.comment_id == root && c.replies_cut)
+    {
+        return Err(CliError::Upstream(format!(
+            "Divoom sent only some of the replies under comment {root}, so whether yours is already there cannot be checked"
+        ))
+        .with_remedy("reply in the Divoom app, which shows the whole thread".to_string()));
+    }
+    if let Some(existing) = same_reply(comments, comment_id, reply) {
+        return Err(CliError::Usage(format!(
+            "comment {comment_id} already has your reply \"{}\" (comment {existing})",
+            one_line(reply, 80)
+        )));
+    }
+    Ok((root, to))
+}
+
+/// What waits for an answer across the posts, as the
+/// `pixoo-community-unanswered/v1` document. A post whose comments cannot
+/// be read is listed in `failed_posts` and the others are still checked;
+/// the error beside the document says so. An expired session ends it at
+/// once, since every post would fail the same way.
+pub fn unanswered_report(
+    posts: &[Post],
+    posts_cut: bool,
+    thread: impl Fn(i64) -> Result<(Vec<Comment>, bool), CliError>,
+) -> Result<(Value, Option<CliError>), CliError> {
+    let (mut rows, mut cut_posts, mut failed, mut checked) =
+        (Vec::new(), Vec::new(), Vec::new(), 0);
+    for p in posts.iter().filter(|p| p.comments > 0) {
+        let (comments, thread_cut) = match thread(p.gallery_id) {
+            Ok(t) => t,
+            Err(e) if e.exit_code() == 3 => return Err(e),
+            Err(e) => {
+                failed.push(json!({"gallery_id": p.gallery_id, "error": e.message()}));
+                continue;
+            }
+        };
+        checked += 1;
+        if thread_cut {
+            cut_posts.push(p.gallery_id);
+        }
+        for w in unanswered(p.gallery_id, &comments) {
+            let mut r = json!(w);
+            r["post"] = json!(p.title);
+            rows.push(r);
+        }
+    }
+    let error = (!failed.is_empty()).then(|| {
+        let ids: Vec<String> = failed.iter().map(|f| f["gallery_id"].to_string()).collect();
+        CliError::Upstream(format!(
+            "the comments of post {} could not be read; the other posts are listed",
+            ids.join(", ")
+        ))
+    });
+    let doc = json!({
+        "schema": "pixoo-community-unanswered/v1",
+        "posts_checked": checked,
+        "unanswered": rows,
+        "truncated": posts_cut || !cut_posts.is_empty(),
+        "cut_posts": cut_posts,
+        "failed_posts": failed,
+    });
+    Ok((doc, error))
+}
+
+/// The inbox's lists: the document key and the command that reads it.
+pub const INBOX_LISTS: [(&str, &str); 3] = [
+    ("comments", "Message/GetCommentList"),
+    ("likes", "Message/GetLikeList"),
+    ("new_followers", "Message/GetFansList"),
+];
+
+/// The `pixoo-community-inbox/v1` document: the unread counts, then each
+/// list (reading one marks its entries read). A list already read stays in
+/// the document when a later one fails, since its entries would not come
+/// back; the failed lists are named in `failed`, and the first failure is
+/// returned beside the document.
+pub fn inbox(
+    call: impl Fn(&str, Value) -> Result<Value, CliError>,
+) -> Result<(Value, Option<CliError>), CliError> {
+    let unread = unread(&call("Message/GetUnReadCnt", json!({}))?);
+    let page = json!({"StartNum": 1, "EndNum": INBOX_PAGE, "Language": "en"});
+    let mut doc = json!({"schema": "pixoo-community-inbox/v1", "unread": unread});
+    let (mut cut, mut failed, mut first_error) = (Vec::new(), Vec::new(), None);
+    for (key, command) in INBOX_LISTS {
+        match call(command, page.clone()).and_then(|r| activity(&r, command)) {
+            Ok(list) => {
+                if list.len() as i64 >= INBOX_PAGE {
+                    cut.push(key);
+                }
+                doc[key] = json!(list);
+            }
+            Err(e) => {
+                failed.push(json!({"list": key, "error": e.message()}));
+                doc[key] = json!([]);
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    doc["truncated"] = json!(!cut.is_empty());
+    doc["cut_lists"] = json!(cut);
+    doc["failed"] = json!(failed);
+    Ok((doc, first_error))
+}
+
 /// One entry of the message inbox: a comment, a like or a new follower.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Activity {
@@ -525,6 +649,111 @@ mod tests {
         assert_eq!(same_reply(&t, 214, "Pixel by pixel"), None);
         assert_eq!(same_reply(&t, 203, "Pixel by pixel"), Some(213));
         assert_eq!(same_reply(&t, 999, "Thank you"), None);
+    }
+
+    #[test]
+    fn a_reply_is_planned_only_when_it_is_safe_to_send() {
+        let mut t = thread(&fixture("community-comments.json"), ME).unwrap();
+        // 214 is a reply under 203, addressed to its author.
+        assert_eq!(
+            reply_plan(&t, 900001, 214, "Thanks!").unwrap(),
+            (203, 100000013)
+        );
+        assert_eq!(reply_plan(&t, 900001, 202, "Thanks!").unwrap(), (202, 0));
+        assert_eq!(
+            reply_plan(&t, 900001, 999, "Thanks!")
+                .unwrap_err()
+                .exit_code(),
+            4
+        );
+        // Already answered with the same words.
+        assert_eq!(
+            reply_plan(&t, 900001, 201, "Thank you")
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
+        // A thread Divoom sent only part of: a reply of yours may be in the
+        // part not sent, so the guard cannot see it.
+        let i = t.iter().position(|c| c.comment_id == 203).unwrap();
+        t[i].replies_cut = true;
+        let e = reply_plan(&t, 900001, 214, "Something new").unwrap_err();
+        assert_eq!(e.exit_code(), 5);
+        assert!(e.message().contains("cannot be checked"), "{}", e.message());
+    }
+
+    fn some_posts() -> Vec<Post> {
+        let mut p = posts(&fixture("community-uploads.json")).unwrap();
+        p[1].comments = 2;
+        p
+    }
+
+    #[test]
+    fn a_post_that_cannot_be_read_does_not_hide_the_others() {
+        let comments = thread(&fixture("community-comments.json"), ME).unwrap();
+        let (doc, error) = unanswered_report(&some_posts(), false, |g| match g {
+            900001 => Ok((comments.clone(), false)),
+            _ => Err(CliError::Upstream(
+                "Divoom's Comment/GetCommentListV3: HTTP 502".into(),
+            )),
+        })
+        .unwrap();
+        assert_eq!(doc["posts_checked"], 1);
+        assert_eq!(doc["unanswered"].as_array().unwrap().len(), 2);
+        assert_eq!(doc["unanswered"][0]["post"], "Dummy Scene");
+        assert_eq!(doc["failed_posts"][0]["gallery_id"], 900002);
+        // A failure is not a cut list.
+        assert_eq!(doc["truncated"], false);
+        let e = error.unwrap();
+        assert_eq!(e.exit_code(), 5);
+        assert!(e.message().contains("900002"), "{}", e.message());
+        // A thread cut at the first page is.
+        let (doc, error) =
+            unanswered_report(&some_posts(), false, |_| Ok((comments.clone(), true))).unwrap();
+        assert!(error.is_none());
+        assert_eq!(doc["truncated"], true);
+        assert_eq!(doc["cut_posts"], json!([900001, 900002]));
+        // An expired session ends it: every post would fail the same way.
+        let r = unanswered_report(&some_posts(), false, |_| {
+            Err(CliError::Auth("expired".into()))
+        });
+        assert_eq!(r.unwrap_err().exit_code(), 3);
+    }
+
+    #[test]
+    fn the_inbox_keeps_the_lists_it_read() {
+        let answers = |c: &str| match c {
+            "Message/GetUnReadCnt" => Ok(
+                json!({"ReturnCode": 0, "CommentUnReadCnt": 1, "LikeUnReadCnt": "2", "FansUnReadCnt": 0}),
+            ),
+            "Message/GetCommentList" => Ok(fixture("community-inbox-comments.json")),
+            "Message/GetLikeList" => Err(CliError::Upstream(
+                "Divoom's Message/GetLikeList: HTTP 502".into(),
+            )),
+            _ => Ok(fixture("community-inbox-followers.json")),
+        };
+        let (doc, error) = inbox(|c, _| answers(c)).unwrap();
+        assert_eq!(doc["unread"]["likes"], 2);
+        assert!(!doc["comments"].as_array().unwrap().is_empty());
+        assert!(!doc["new_followers"].as_array().unwrap().is_empty());
+        assert_eq!(doc["likes"], json!([]));
+        assert_eq!(doc["failed"][0]["list"], "likes");
+        assert_eq!(doc["truncated"], false);
+        assert_eq!(error.unwrap().exit_code(), 5);
+        // Nothing is read, so nothing is marked, when the counts fail.
+        assert!(inbox(|_, _| Err(CliError::Upstream("down".into()))).is_err());
+        // A full page may hide more.
+        let mut full = fixture("community-inbox-likes.json");
+        let one = full["LikeList"][0].clone();
+        full["LikeList"] = json!(vec![one; INBOX_PAGE as usize]);
+        let (doc, error) = inbox(|c, _| match c {
+            "Message/GetLikeList" => Ok(full.clone()),
+            c => answers(c),
+        })
+        .unwrap();
+        assert!(error.is_none());
+        assert_eq!(doc["truncated"], true);
+        assert_eq!(doc["cut_lists"], json!(["likes"]));
     }
 
     #[test]

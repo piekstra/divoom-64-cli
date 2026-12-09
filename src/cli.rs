@@ -496,6 +496,7 @@ pub enum CommunityCmd {
         gallery_id: i64,
     },
     /// Comments on your posts waiting for an answer: by someone else, with no reply of yours after them.
+    /// Each line gives the post and comment ids `community reply` takes, then who wrote it and what.
     Unanswered,
     /// Reply to a comment on a post, as your account. Asks first unless --force.
     Reply {
@@ -2645,6 +2646,13 @@ fn avatar_cmd(
     Ok(())
 }
 
+/// Ends a command whose document is already printed: the error goes to
+/// stderr only, so stdout holds exactly one document.
+fn exit_after_document(e: &CliError) -> ! {
+    eprintln!("error: {e}");
+    std::process::exit(e.exit_code())
+}
+
 /// The community commands: reads of the account's posts and messages, and
 /// replies to comments.
 fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
@@ -2754,53 +2762,29 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             });
         }
         CommunityCmd::Inbox => {
-            // Counted first: reading a list marks its entries read.
-            let unread = cm::unread(&call("Message/GetUnReadCnt", json!({}))?);
-            let page = json!({"StartNum": 1, "EndNum": cm::INBOX_PAGE, "Language": "en"});
-            let mut v = json!({
-                "schema": "pixoo-community-inbox/v1",
-                "unread": unread,
-                "comments": [],
-                "likes": [],
-                "new_followers": [],
-                "truncated": {},
-                "failed": [],
-            });
-            // A list already read stays in the document when a later one
-            // fails: its entries are marked read and would not come back.
-            let mut first_error = None;
-            for (key, command) in [
-                ("comments", "Message/GetCommentList"),
-                ("likes", "Message/GetLikeList"),
-                ("new_followers", "Message/GetFansList"),
-            ] {
-                match call(command, page.clone()).and_then(|r| cm::activity(&r, command)) {
-                    Ok(list) => {
-                        let full = list.len() as i64 >= cm::INBOX_PAGE;
-                        let unread_n = v["unread"][key].as_i64().unwrap_or(0);
-                        if full {
-                            note(&format!(
-                                "only the latest {} {} are listed",
-                                cm::INBOX_PAGE,
-                                key.replace('_', " ")
-                            ));
-                        } else if unread_n > list.len() as i64 {
-                            note(&format!(
-                                "{unread_n} {} were unread but {} came back",
-                                key.replace('_', " "),
-                                list.len()
-                            ));
-                        }
-                        v["truncated"][key] = json!(full);
-                        v[key] = json!(list);
-                    }
-                    Err(e) => {
-                        v["failed"]
-                            .as_array_mut()
-                            .expect("failed")
-                            .push(json!({"list": key, "error": e.message()}));
-                        first_error.get_or_insert(e);
-                    }
+            let (v, error) = cm::inbox(call)?;
+            let listed = |key: &str| v[key].as_array().map_or(0, Vec::len) as i64;
+            for (key, _) in cm::INBOX_LISTS {
+                let what = key.replace('_', " ");
+                if v["failed"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|f| f["list"] == key)
+                {
+                    continue;
+                }
+                let unread_n = v["unread"][key].as_i64().unwrap_or(0);
+                if listed(key) >= cm::INBOX_PAGE {
+                    note(&format!(
+                        "only the latest {} {what} are listed",
+                        cm::INBOX_PAGE
+                    ));
+                } else if unread_n > listed(key) {
+                    note(&format!(
+                        "{unread_n} {what} were unread but {} came back",
+                        listed(key)
+                    ));
                 }
             }
             emit(json_mode, &v, |v| {
@@ -2834,11 +2818,15 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     }
                 }
             });
-            if let Some(e) = first_error {
-                if !json_mode {
-                    eprintln!("{}", e.message());
+            if let Some(e) = error {
+                for f in v["failed"].as_array().into_iter().flatten() {
+                    eprintln!(
+                        "the {} list could not be read: {}",
+                        f["list"].as_str().unwrap_or(""),
+                        f["error"].as_str().unwrap_or("")
+                    );
                 }
-                std::process::exit(e.exit_code());
+                exit_after_document(&e);
             }
         }
         CommunityCmd::Followers => {
@@ -2913,67 +2901,47 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         CommunityCmd::Unanswered => {
             let (posts, posts_cut) = all_posts()?;
-            let mut rows = Vec::new();
-            let mut cut_posts = Vec::new();
-            let mut failed = Vec::new();
-            let mut checked = 0;
-            for p in posts.iter().filter(|p| p.comments > 0) {
-                // One post that cannot be read does not hide the others.
-                let (comments, thread_cut) = match thread(p.gallery_id) {
-                    Ok(t) => t,
-                    Err(e) => {
-                        failed.push(json!({"gallery_id": p.gallery_id, "error": e.message()}));
-                        continue;
-                    }
-                };
-                checked += 1;
-                if thread_cut {
-                    cut_posts.push(p.gallery_id);
-                }
-                for w in cm::unanswered(p.gallery_id, &comments) {
-                    let mut r = json!(w);
-                    r["post"] = json!(p.title);
-                    rows.push(r);
-                }
+            let (v, error) = cm::unanswered_report(&posts, posts_cut, thread)?;
+            if posts_cut {
+                note("only the first 1000 posts are checked");
             }
-            let truncated = posts_cut || !cut_posts.is_empty() || !failed.is_empty();
-            if truncated {
-                note("not every comment was checked: see `truncated`, `cut_posts` and `failed_posts`");
+            for g in v["cut_posts"].as_array().into_iter().flatten() {
+                note(&format!(
+                    "post {g} has more than {} comments; only the first {} are checked",
+                    cm::THREAD_PAGE,
+                    cm::THREAD_PAGE
+                ));
             }
-            emit(
-                json_mode,
-                &json!({
-                    "schema": "pixoo-community-unanswered/v1",
-                    "posts_checked": checked,
-                    "unanswered": rows,
-                    "truncated": truncated,
-                    "cut_posts": cut_posts,
-                    "failed_posts": failed,
-                }),
-                |v| {
-                    let rows = v["unanswered"].as_array().cloned().unwrap_or_default();
-                    if rows.is_empty() {
-                        println!(
-                            "nothing waits for an answer ({} posts with comments checked)",
-                            v["posts_checked"]
-                        );
-                    }
-                    // Names and comments are other people's words: one line
-                    // each, after the command, never part of it.
-                    for r in rows {
-                        println!(
-                            "post {} comment {}  {} on {}: {}",
-                            r["gallery_id"],
-                            r["comment_id"],
-                            cm::one_line(r["name"].as_str().unwrap_or(""), 30),
-                            cm::one_line(r["post"].as_str().unwrap_or(""), 40),
-                            cm::one_line(r["text"].as_str().unwrap_or(""), 80)
-                        );
-                    }
-                },
-            );
-            if !failed.is_empty() {
-                std::process::exit(CliError::Upstream(String::new()).exit_code());
+            emit(json_mode, &v, |v| {
+                let rows = v["unanswered"].as_array().cloned().unwrap_or_default();
+                if rows.is_empty() {
+                    println!(
+                        "nothing waits for an answer ({} posts with comments checked)",
+                        v["posts_checked"]
+                    );
+                }
+                // Names and comments are other people's words: one line
+                // each, after the command, never part of it.
+                for r in rows {
+                    println!(
+                        "post {} comment {}  {} on {}: {}",
+                        r["gallery_id"],
+                        r["comment_id"],
+                        cm::one_line(r["name"].as_str().unwrap_or(""), 30),
+                        cm::one_line(r["post"].as_str().unwrap_or(""), 40),
+                        cm::one_line(r["text"].as_str().unwrap_or(""), 80)
+                    );
+                }
+            });
+            if let Some(e) = error {
+                for f in v["failed_posts"].as_array().into_iter().flatten() {
+                    eprintln!(
+                        "post {} could not be read: {}",
+                        f["gallery_id"],
+                        f["error"].as_str().unwrap_or("")
+                    );
+                }
+                exit_after_document(&e);
             }
         }
         CommunityCmd::Reply {
@@ -2986,22 +2954,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         } => {
             let reply = cm::check_reply(text)?;
             let (comments, _) = thread(*gallery_id)?;
-            let (root, to) = cm::reply_target(&comments, *comment_id).ok_or_else(|| {
-                CliError::NotFound(format!(
-                    "post {gallery_id} has no comment {comment_id} among its first {}",
-                    cm::THREAD_PAGE
-                ))
-                .with_remedy(format!(
-                    "`pixoo community comments {gallery_id}` lists them"
-                ))
-            })?;
-            // A reply that is already there is not sent twice.
-            if let Some(existing) = cm::same_reply(&comments, *comment_id, reply) {
-                return Err(CliError::Usage(format!(
-                    "comment {comment_id} already has your reply \"{}\" (comment {existing})",
-                    cm::one_line(reply, 80)
-                )));
-            }
+            let (root, to) = cm::reply_plan(&comments, *gallery_id, *comment_id, reply)?;
             let body = cm::reply_body(*gallery_id, root, to, reply);
             let mut v = json!({
                 "schema": "pixoo-community-reply/v1",
@@ -3061,13 +3014,11 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             // The reply is posted; only the like failed. Retrying the
             // command would be refused as the same reply.
             if let Some(e) = like_error {
-                if !json_mode {
-                    eprintln!(
-                        "the reply is posted, but liking the comment failed: {}",
-                        e.message()
-                    );
-                }
-                std::process::exit(e.exit_code());
+                eprintln!(
+                    "the reply is posted (comment {}); only liking the comment failed",
+                    v["reply_id"]
+                );
+                exit_after_document(&e);
             }
         }
     }

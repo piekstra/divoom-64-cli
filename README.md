@@ -230,14 +230,22 @@ pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
 ```
 
 `unanswered` checks every post with comments and lists each comment
-waiting, with the post and comment ids `reply` takes; `truncated` says when
-not every comment could be checked. A reply to a reply in a thread goes under the
-thread's first comment, addressed to its author, as the app does it. `reply`
-asks first (`--force` skips the question) and takes `--dry-run`; `--like`
-likes the comment too. A reply already there with the same text is not sent
-again, and when the answer to a reply is lost on the way back, the error
-says it may be posted rather than inviting a retry. Reading `inbox` marks
-its entries read, as opening the app's messages does.
+waiting, with the post and comment ids `reply` takes. `truncated` says a
+list was cut at its limit (1000 posts or followers, 100 comments a post,
+the latest 30 of each inbox list). A post whose comments cannot be read is
+named in `failed_posts`, and the command prints the rest and exits 5;
+`inbox` likewise keeps the lists it read and names the others in `failed`.
+
+A reply to a reply in a thread goes under the thread's first comment,
+addressed to its author, as the app does it. `reply` asks first (`--force`
+skips the question) and takes `--dry-run`; `--like` likes the comment too.
+A reply already there with the same text is not sent again, and a thread
+Divoom sent only part of is refused, since the check cannot see a reply in
+the missing part. When the answer to a reply is lost on the way back, the
+error says it may be posted rather than inviting a retry. If `--like`
+fails, the reply is still posted, and its id is printed before the
+non-zero exit. Reading `inbox` marks its entries read, as opening the
+app's messages does.
 
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
