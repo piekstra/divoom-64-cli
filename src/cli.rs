@@ -2675,7 +2675,8 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     &cli.common,
                     *force,
                     &format!(
-                        "Reply to comment {comment_id} on gallery post {gallery_id}, as your Divoom account: \"{reply}\"?"
+                        "Reply to comment {comment_id} on gallery post {gallery_id}, as your Divoom account: \"{}\"?",
+                        cm::one_line(reply, 120)
                     ),
                 )?;
             }
@@ -2707,29 +2708,34 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         Ok((cm::thread(&v, me)?, cut))
     };
     let quiet = cli.common.quiet;
-    let note_cut = |cut: bool, what: &str| {
-        if cut && !quiet {
+    let note = |what: &str| {
+        if !quiet {
             eprintln!("note: {what}");
         }
     };
     match cmd {
         CommunityCmd::Posts => {
             let (posts, cut) = all_posts()?;
-            note_cut(cut, "only the first 1000 posts are listed");
+            if cut {
+                note("only the first 1000 posts are listed");
+            }
             let me_info = call(
                 "GetSomeoneInfoV2",
                 json!({"SomeOneUserId": me, "Language": "en"}),
             )?;
             let v = json!({
                 "schema": "pixoo-community-posts/v1",
-                "followers": num(&me_info["FansCnt"]),
-                "following": num(&me_info["FollowCnt"]),
-                "likes": num(&me_info["LikeCnt"]),
+                "follower_count": num(&me_info["FansCnt"]),
+                "following_count": num(&me_info["FollowCnt"]),
+                "like_count": num(&me_info["LikeCnt"]),
                 "posts": posts,
                 "truncated": cut,
             });
             emit(json_mode, &v, |v| {
-                println!("{} followers, {} likes in all", v["followers"], v["likes"]);
+                println!(
+                    "{} followers, {} likes in all",
+                    v["follower_count"], v["like_count"]
+                );
                 for p in v["posts"].as_array().into_iter().flatten() {
                     println!(
                         "{:>9}  {:>4} likes  {:>3} comments  {:>5} views  {}{}",
@@ -2737,7 +2743,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         p["likes"],
                         p["comments"],
                         p["views"],
-                        p["title"].as_str().unwrap_or(""),
+                        cm::one_line(p["title"].as_str().unwrap_or(""), 60),
                         if p["private"] == true {
                             " (private)"
                         } else {
@@ -2748,55 +2754,92 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             });
         }
         CommunityCmd::Inbox => {
-            // Counted before the lists are read, which marks them read.
+            // Counted first: reading a list marks its entries read.
             let unread = cm::unread(&call("Message/GetUnReadCnt", json!({}))?);
-            let page = json!({"StartNum": 1, "EndNum": 30, "Language": "en"});
-            let mut lists = Vec::new();
-            for command in [
-                "Message/GetCommentList",
-                "Message/GetLikeList",
-                "Message/GetFansList",
-            ] {
-                lists.push(cm::activity(&call(command, page.clone())?, command)?);
-            }
-            let v = json!({
+            let page = json!({"StartNum": 1, "EndNum": cm::INBOX_PAGE, "Language": "en"});
+            let mut v = json!({
                 "schema": "pixoo-community-inbox/v1",
                 "unread": unread,
-                "comments": lists[0],
-                "likes": lists[1],
-                "followers": lists[2],
+                "comments": [],
+                "likes": [],
+                "new_followers": [],
+                "truncated": {},
+                "failed": [],
             });
+            // A list already read stays in the document when a later one
+            // fails: its entries are marked read and would not come back.
+            let mut first_error = None;
+            for (key, command) in [
+                ("comments", "Message/GetCommentList"),
+                ("likes", "Message/GetLikeList"),
+                ("new_followers", "Message/GetFansList"),
+            ] {
+                match call(command, page.clone()).and_then(|r| cm::activity(&r, command)) {
+                    Ok(list) => {
+                        let full = list.len() as i64 >= cm::INBOX_PAGE;
+                        let unread_n = v["unread"][key].as_i64().unwrap_or(0);
+                        if full {
+                            note(&format!(
+                                "only the latest {} {} are listed",
+                                cm::INBOX_PAGE,
+                                key.replace('_', " ")
+                            ));
+                        } else if unread_n > list.len() as i64 {
+                            note(&format!(
+                                "{unread_n} {} were unread but {} came back",
+                                key.replace('_', " "),
+                                list.len()
+                            ));
+                        }
+                        v["truncated"][key] = json!(full);
+                        v[key] = json!(list);
+                    }
+                    Err(e) => {
+                        v["failed"]
+                            .as_array_mut()
+                            .expect("failed")
+                            .push(json!({"list": key, "error": e.message()}));
+                        first_error.get_or_insert(e);
+                    }
+                }
+            }
             emit(json_mode, &v, |v| {
                 let u = &v["unread"];
                 println!(
-                    "unread: {} comments, {} likes, {} followers",
-                    u["comments"], u["likes"], u["followers"]
+                    "unread: {} comments, {} likes, {} new followers",
+                    u["comments"], u["likes"], u["new_followers"]
                 );
                 for (key, verb) in [
                     ("comments", "commented on"),
                     ("likes", "liked"),
-                    ("followers", "followed you"),
+                    ("new_followers", "followed you"),
                 ] {
                     for a in v[key].as_array().into_iter().flatten().take(10) {
                         let when = a["date"].as_str().unwrap_or("").get(..10).unwrap_or("");
-                        let name = a["name"].as_str().unwrap_or("");
+                        let name = cm::one_line(a["name"].as_str().unwrap_or(""), 30);
                         match key {
-                            "followers" => println!("{when}  {name} {verb}"),
+                            "new_followers" => println!("{when}  {name} {verb}"),
                             _ => println!(
                                 "{when}  {name} {verb} {}{}",
                                 a["gallery"]
                                     .as_str()
-                                    .map(str::to_string)
+                                    .map(|g| cm::one_line(g, 40))
                                     .unwrap_or_else(|| format!("post {}", a["gallery_id"])),
                                 a["text"]
                                     .as_str()
-                                    .map(|t| format!(": {t}"))
+                                    .map(|t| format!(": {}", cm::one_line(t, 80)))
                                     .unwrap_or_default()
                             ),
                         }
                     }
                 }
             });
+            if let Some(e) = first_error {
+                if !json_mode {
+                    eprintln!("{}", e.message());
+                }
+                std::process::exit(e.exit_code());
+            }
         }
         CommunityCmd::Followers => {
             let mut out = Vec::new();
@@ -2813,7 +2856,9 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     break;
                 }
             }
-            note_cut(cut, "only the first 1000 followers are listed");
+            if cut {
+                note("only the first 1000 followers are listed");
+            }
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-community-followers/v1", "followers": out, "truncated": cut}),
@@ -2822,7 +2867,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         println!(
                             "{:>10}  {}{}",
                             f["user_id"],
-                            f["name"].as_str().unwrap_or(""),
+                            cm::one_line(f["name"].as_str().unwrap_or(""), 30),
                             if f["followed_back"] == true {
                                 " (you follow them)"
                             } else {
@@ -2835,7 +2880,9 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         CommunityCmd::Comments { gallery_id } => {
             let (comments, cut) = thread(*gallery_id)?;
-            note_cut(cut, "only the first 100 comments are listed");
+            if cut {
+                note("only the first 100 comments are listed");
+            }
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-community-comments/v1", "gallery_id": gallery_id, "comments": comments, "truncated": cut}),
@@ -2844,8 +2891,8 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         println!(
                             "{:>9}  {}: {}{}",
                             c["comment_id"],
-                            c["name"].as_str().unwrap_or(""),
-                            c["text"].as_str().unwrap_or(""),
+                            cm::one_line(c["name"].as_str().unwrap_or(""), 30),
+                            cm::one_line(c["text"].as_str().unwrap_or(""), 120),
                             if c["author_liked"] == true {
                                 "  (liked)"
                             } else {
@@ -2856,8 +2903,8 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                             println!(
                                 "{:>9}    {}: {}",
                                 r["comment_id"],
-                                r["name"].as_str().unwrap_or(""),
-                                r["text"].as_str().unwrap_or("")
+                                cm::one_line(r["name"].as_str().unwrap_or(""), 30),
+                                cm::one_line(r["text"].as_str().unwrap_or(""), 120)
                             );
                         }
                     }
@@ -2865,36 +2912,44 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             );
         }
         CommunityCmd::Unanswered => {
-            let (posts, cut) = all_posts()?;
-            note_cut(cut, "only the first 1000 posts are checked");
-            let mut pending = Vec::new();
+            let (posts, posts_cut) = all_posts()?;
+            let mut rows = Vec::new();
+            let mut cut_posts = Vec::new();
+            let mut failed = Vec::new();
             let mut checked = 0;
             for p in posts.iter().filter(|p| p.comments > 0) {
-                let (comments, thread_cut) = thread(p.gallery_id)?;
-                note_cut(
-                    thread_cut,
-                    &format!(
-                        "only the first 100 comments on post {} are checked",
-                        p.gallery_id
-                    ),
-                );
+                // One post that cannot be read does not hide the others.
+                let (comments, thread_cut) = match thread(p.gallery_id) {
+                    Ok(t) => t,
+                    Err(e) => {
+                        failed.push(json!({"gallery_id": p.gallery_id, "error": e.message()}));
+                        continue;
+                    }
+                };
                 checked += 1;
-                for mut w in cm::unanswered(p.gallery_id, &comments) {
-                    w.replies_cut |= thread_cut;
-                    pending.push((p.title.clone(), w));
+                if thread_cut {
+                    cut_posts.push(p.gallery_id);
+                }
+                for w in cm::unanswered(p.gallery_id, &comments) {
+                    let mut r = json!(w);
+                    r["post"] = json!(p.title);
+                    rows.push(r);
                 }
             }
-            let rows: Vec<Value> = pending
-                .iter()
-                .map(|(title, w)| {
-                    let mut r = serde_json::to_value(w).expect("pending");
-                    r["post"] = json!(title);
-                    r
-                })
-                .collect();
+            let truncated = posts_cut || !cut_posts.is_empty() || !failed.is_empty();
+            if truncated {
+                note("not every comment was checked: see `truncated`, `cut_posts` and `failed_posts`");
+            }
             emit(
                 json_mode,
-                &json!({"schema": "pixoo-community-unanswered/v1", "posts_checked": checked, "unanswered": rows}),
+                &json!({
+                    "schema": "pixoo-community-unanswered/v1",
+                    "posts_checked": checked,
+                    "unanswered": rows,
+                    "truncated": truncated,
+                    "cut_posts": cut_posts,
+                    "failed_posts": failed,
+                }),
                 |v| {
                     let rows = v["unanswered"].as_array().cloned().unwrap_or_default();
                     if rows.is_empty() {
@@ -2903,18 +2958,23 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                             v["posts_checked"]
                         );
                     }
+                    // Names and comments are other people's words: one line
+                    // each, after the command, never part of it.
                     for r in rows {
                         println!(
-                            "pixoo community reply {} {} \"…\"   # {} on {}: {}",
+                            "post {} comment {}  {} on {}: {}",
                             r["gallery_id"],
                             r["comment_id"],
-                            r["name"].as_str().unwrap_or(""),
-                            r["post"].as_str().unwrap_or(""),
-                            r["text"].as_str().unwrap_or("")
+                            cm::one_line(r["name"].as_str().unwrap_or(""), 30),
+                            cm::one_line(r["post"].as_str().unwrap_or(""), 40),
+                            cm::one_line(r["text"].as_str().unwrap_or(""), 80)
                         );
                     }
                 },
             );
+            if !failed.is_empty() {
+                std::process::exit(CliError::Upstream(String::new()).exit_code());
+            }
         }
         CommunityCmd::Reply {
             gallery_id,
@@ -2935,6 +2995,13 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     "`pixoo community comments {gallery_id}` lists them"
                 ))
             })?;
+            // A reply that is already there is not sent twice.
+            if let Some(existing) = cm::same_reply(&comments, *comment_id, reply) {
+                return Err(CliError::Usage(format!(
+                    "comment {comment_id} already has your reply \"{}\" (comment {existing})",
+                    cm::one_line(reply, 80)
+                )));
+            }
             let body = cm::reply_body(*gallery_id, root, to, reply);
             let mut v = json!({
                 "schema": "pixoo-community-reply/v1",
@@ -2947,16 +3014,26 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 "reply_id": null,
                 "liked": false,
             });
+            let mut like_error = None;
             if !*dry_run {
-                let out = call("ReportCommentV2", body)?;
+                let out = gallery::call_once(
+                    &session,
+                    "ReportCommentV2",
+                    &body,
+                    &format!("Look with `pixoo community comments {gallery_id}`"),
+                )?;
                 v["reply_id"] = json!(num(&out["CommentId"]));
                 if *like {
-                    call(
+                    match call(
                         "CommentLikeV2",
                         json!({"CommentId": comment_id, "IsLike": 1}),
-                    )
-                    .map_err(|e| e.with_remedy("the reply was posted; only the like failed"))?;
-                    v["liked"] = json!(true);
+                    ) {
+                        Ok(_) => v["liked"] = json!(true),
+                        Err(e) => {
+                            v["like_error"] = json!(e.message());
+                            like_error = Some(e);
+                        }
+                    }
                 }
             }
             emit(json_mode, &v, |v| {
@@ -2965,13 +3042,14 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         "would reply to comment {} on post {}: {}",
                         v["comment_id"],
                         v["gallery_id"],
-                        v["text"].as_str().unwrap_or("")
+                        cm::one_line(v["text"].as_str().unwrap_or(""), 120)
                     );
                 } else {
                     println!(
-                        "replied to comment {} on post {}{}",
+                        "replied to comment {} on post {} (comment {}){}",
                         v["comment_id"],
                         v["gallery_id"],
+                        v["reply_id"],
                         if v["liked"] == true {
                             ", and liked it"
                         } else {
@@ -2980,6 +3058,17 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     );
                 }
             });
+            // The reply is posted; only the like failed. Retrying the
+            // command would be refused as the same reply.
+            if let Some(e) = like_error {
+                if !json_mode {
+                    eprintln!(
+                        "the reply is posted, but liking the comment failed: {}",
+                        e.message()
+                    );
+                }
+                std::process::exit(e.exit_code());
+            }
         }
     }
     Ok(())

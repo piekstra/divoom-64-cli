@@ -587,6 +587,56 @@ pub fn call(session: &Session, command: &str, fields: &Value) -> Result<Value, C
     call_outcome(&what, reply(&what, r)?)
 }
 
+/// `call` for a write that must not be made twice, such as a public reply.
+/// Once the request may have reached Divoom, a failure to read its answer
+/// says nothing about whether it was made: the error says the outcome is
+/// unknown and how to `check`, instead of inviting a retry. A refusal
+/// (a `ReturnCode`) is still a plain failure.
+pub fn call_once(
+    session: &Session,
+    command: &str,
+    fields: &Value,
+    check: &str,
+) -> Result<Value, CliError> {
+    call_once_at(
+        &host("PIXOO_DIVOOM_API", API)?,
+        session,
+        command,
+        fields,
+        check,
+    )
+}
+
+fn call_once_at(
+    api: &str,
+    session: &Session,
+    command: &str,
+    fields: &Value,
+    check: &str,
+) -> Result<Value, CliError> {
+    check_command(command)?;
+    let body = envelope(session, command, fields)?;
+    let what = format!("Divoom's {command}");
+    let unknown = |why: String| {
+        CliError::Upstream(format!(
+            "{what}: {why}. The outcome is unknown: it may already be made. {check} before trying again"
+        ))
+    };
+    let r = client()?
+        .post(format!("{api}/{command}"))
+        .json(&body)
+        .send()
+        .map_err(|e| {
+            if e.is_connect() || e.is_builder() {
+                sending(&what, e)
+            } else {
+                unknown(CliError::from(e).message().to_string())
+            }
+        })?;
+    let v = reply(&what, r).map_err(|e| unknown(e.message().to_string()))?;
+    call_outcome(&what, v)
+}
+
 fn envelope(session: &Session, command: &str, fields: &Value) -> Result<Value, CliError> {
     let mut body = json!({
         "Command": command,
@@ -927,6 +977,39 @@ mod tests {
     }
 
     #[test]
+    fn a_write_that_may_have_landed_says_its_outcome_is_unknown() {
+        let unknown = |r: Result<Value, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
+        let s = Session {
+            email: "owner@example.com".into(),
+            user_id: 100000003,
+            token: 100000002,
+        };
+        let send = |api: &str| {
+            call_once_at(
+                api,
+                &s,
+                "ReportCommentV2",
+                &json!({"Comment": "Thank you"}),
+                "Look first",
+            )
+        };
+        // Nothing listens: the reply never left.
+        let r = send("http://127.0.0.1:1");
+        assert!(
+            r.is_err() && !unknown(r),
+            "a refused connection is a plain failure"
+        );
+        // The server took it and then failed, or answered nonsense.
+        assert!(unknown(send(&answer_once(500, "{}"))));
+        assert!(unknown(send(&answer_once(200, "<html>"))));
+        // A refusal is known, and so is a success.
+        let refused = send(&answer_once(200, r#"{"ReturnCode":1}"#));
+        assert!(refused.is_err() && !unknown(refused));
+        let ok = send(&answer_once(200, r#"{"ReturnCode":0,"CommentId":7}"#)).unwrap();
+        assert_eq!(ok["CommentId"], 7);
+    }
+
+    #[test]
     fn hosts_can_be_replaced_only_with_secure_urls() {
         assert_eq!(host("PIXOO_TEST_UNSET_HOST", API).unwrap(), API);
         std::env::set_var("PIXOO_TEST_PLAIN_HOST", "http://example.com");
@@ -1092,6 +1175,7 @@ mod tests {
             "SearchGalleryV3",
             "Cloud/GalleryInfo",
             "GetSomeoneInfoV2",
+            "Message/GetUnReadCnt",
         ] {
             assert!(reads_only(read), "{read}");
         }
@@ -1111,6 +1195,10 @@ mod tests {
             "Playlist/NewList",
             "GalleryLikeV2",
             "Channel/MyClockAdd",
+            // Reading these marks the owner's messages read.
+            "Message/GetCommentList",
+            "Message/GetLikeList",
+            "Message/GetFansList",
         ] {
             assert!(!reads_only(write), "{write}");
         }

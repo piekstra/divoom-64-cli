@@ -229,12 +229,15 @@ pixoo community unanswered                # comments by others with no reply of 
 pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
 ```
 
-`unanswered` checks every post with comments and prints the `reply` command
-for each comment waiting. A reply to a reply in a thread goes under the
+`unanswered` checks every post with comments and lists each comment
+waiting, with the post and comment ids `reply` takes; `truncated` says when
+not every comment could be checked. A reply to a reply in a thread goes under the
 thread's first comment, addressed to its author, as the app does it. `reply`
 asks first (`--force` skips the question) and takes `--dry-run`; `--like`
-likes the comment too. Reading `inbox` marks its entries read, as opening
-the app's messages does.
+likes the comment too. A reply already there with the same text is not sent
+again, and when the answer to a reply is lost on the way back, the error
+says it may be posted rather than inviting a retry. Reading `inbox` marks
+its entries read, as opening the app's messages does.
 
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
@@ -408,7 +411,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
-| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face` and `avatar`, and the GIPHY key |
+| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face`, `avatar` and `community`, and the GIPHY key |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on

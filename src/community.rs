@@ -13,6 +13,9 @@ pub const MAX_REPLY: usize = 500;
 /// Comments read per post: the first page `Comment/GetCommentListV3` gives.
 pub const THREAD_PAGE: i64 = 100;
 
+/// Entries read from each of the inbox's lists, the latest first.
+pub const INBOX_PAGE: i64 = 30;
+
 /// A number Divoom sends as a number in one answer and a string in another
 /// (`AckUserId`, `Date`, `GalleryId`).
 pub fn num(v: &Value) -> Option<i64> {
@@ -30,6 +33,32 @@ fn date(v: &Value) -> Option<String> {
         .filter(|s| *s > 0)
         .and_then(|s| jiff::Timestamp::from_second(s).ok())
         .map(|t| t.to_string())
+}
+
+/// Other people's words (names, comments, titles) for a line of text
+/// output: control characters and line breaks become spaces, and it is cut
+/// to `max` characters. They are data, never a command to run.
+pub fn one_line(s: &str, max: usize) -> String {
+    let flat: String = s
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let flat = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() > max {
+        let cut: String = flat.chars().take(max.saturating_sub(1)).collect();
+        format!("{cut}…")
+    } else {
+        flat
+    }
+}
+
+/// A required id; an entry without one is an answer this build cannot
+/// read, never one to skip: a skipped reply of the account's would make a
+/// comment look unanswered.
+fn id(e: &Value, key: &str, command: &str) -> Result<i64, CliError> {
+    num(&e[key]).ok_or_else(|| {
+        CliError::Upstream(format!("Divoom's {command} sent an entry without a {key}"))
+    })
 }
 
 fn list<'a>(v: &'a Value, key: &str, command: &str) -> Result<&'a Vec<Value>, CliError> {
@@ -91,11 +120,12 @@ pub struct Post {
 
 /// The account's posts from `GetMyUploadListV3`.
 pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
-    Ok(list(v, "FileList", "GetMyUploadListV3")?
+    const C: &str = "GetMyUploadListV3";
+    list(v, "FileList", C)?
         .iter()
-        .filter_map(|p| {
-            Some(Post {
-                gallery_id: num(&p["GalleryId"])?,
+        .map(|p| {
+            Ok(Post {
+                gallery_id: id(p, "GalleryId", C)?,
                 title: text(&p["FileName"]),
                 likes: num(&p["LikeCnt"]).unwrap_or(0),
                 comments: num(&p["CommentCnt"]).unwrap_or(0),
@@ -105,7 +135,7 @@ pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
                 posted: date(&p["Date"]),
             })
         })
-        .collect())
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -140,19 +170,20 @@ pub struct Comment {
 /// A post's comments from `Comment/GetCommentListV3`, each with its
 /// replies in the order they were made. `me` is the signed-in account.
 pub fn thread(v: &Value, me: i64) -> Result<Vec<Comment>, CliError> {
-    Ok(list(v, "CommentList", "Comment/GetCommentListV3")?
+    const C: &str = "Comment/GetCommentListV3";
+    list(v, "CommentList", C)?
         .iter()
-        .filter_map(|c| {
-            let user_id = num(&c["UserId"])?;
-            let mut replies: Vec<Reply> = c["CommentChildList"]
+        .map(|c| {
+            let user_id = id(c, "UserId", C)?;
+            let mut replies = c["CommentChildList"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|r| {
-                    let user_id = num(&r["UserId"])?;
+                .map(|r| {
+                    let user_id = id(r, "UserId", C)?;
                     let to = Some(text(&r["AckUserNickName"])).filter(|n| !n.is_empty());
-                    Some(Reply {
-                        comment_id: num(&r["CommentId"])?,
+                    Ok(Reply {
+                        comment_id: id(r, "CommentId", C)?,
                         user_id,
                         name: text(&r["NickName"]),
                         to,
@@ -161,11 +192,11 @@ pub fn thread(v: &Value, me: i64) -> Result<Vec<Comment>, CliError> {
                         yours: user_id == me,
                     })
                 })
-                .collect();
+                .collect::<Result<Vec<_>, CliError>>()?;
             replies.sort_by(|a, b| a.date.cmp(&b.date).then(a.comment_id.cmp(&b.comment_id)));
             let replies_cut = num(&c["SubNum"]).is_some_and(|n| n > replies.len() as i64);
-            Some(Comment {
-                comment_id: num(&c["CommentId"])?,
+            Ok(Comment {
+                comment_id: id(c, "CommentId", C)?,
                 user_id,
                 name: text(&c["NickName"]),
                 text: text(&c["Comment"]),
@@ -177,7 +208,7 @@ pub fn thread(v: &Value, me: i64) -> Result<Vec<Comment>, CliError> {
                 replies_cut,
             })
         })
-        .collect())
+        .collect()
 }
 
 /// A comment someone else left that the account has not answered.
@@ -223,6 +254,23 @@ pub fn unanswered(gallery_id: i64, comments: &[Comment]) -> Vec<Pending> {
         .collect()
 }
 
+/// A reply of the account's with this text, after `comment_id` in its
+/// thread: sending it again would post it twice.
+pub fn same_reply(comments: &[Comment], comment_id: i64, reply: &str) -> Option<i64> {
+    let reply = reply.trim();
+    comments.iter().find_map(|c| {
+        let after = if c.comment_id == comment_id {
+            0
+        } else {
+            c.replies.iter().position(|r| r.comment_id == comment_id)? + 1
+        };
+        c.replies[after..]
+            .iter()
+            .find(|r| r.yours && r.text.trim() == reply)
+            .map(|r| r.comment_id)
+    })
+}
+
 /// Where a reply to `comment_id` goes: the thread's root comment, and the
 /// person answered when it is a reply under it (0 for the root itself).
 pub fn reply_target(comments: &[Comment], comment_id: i64) -> Option<(i64, i64)> {
@@ -257,11 +305,11 @@ pub struct Activity {
 /// `Message/GetFansList`, which all answer `LikeList`.
 pub fn activity(v: &Value, command: &str) -> Result<Vec<Activity>, CliError> {
     let some_text = |x: &Value| x.as_str().map(str::to_string);
-    Ok(list(v, "LikeList", command)?
+    list(v, "LikeList", command)?
         .iter()
-        .filter_map(|e| {
-            Some(Activity {
-                user_id: num(&e["UserId"])?,
+        .map(|e| {
+            Ok(Activity {
+                user_id: id(e, "UserId", command)?,
                 name: text(&e["NickName"]),
                 date: date(&e["Date"]),
                 gallery_id: num(&e["GalleryId"]).filter(|g| *g > 0),
@@ -270,7 +318,7 @@ pub fn activity(v: &Value, command: &str) -> Result<Vec<Activity>, CliError> {
                 text: some_text(&e["Comment"]),
             })
         })
-        .collect())
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -282,16 +330,16 @@ pub struct Follower {
 }
 
 pub fn followers(v: &Value) -> Result<Vec<Follower>, CliError> {
-    Ok(list(v, "FollowList", "GetFansListV2")?
+    list(v, "FollowList", "GetFansListV2")?
         .iter()
-        .filter_map(|f| {
-            Some(Follower {
-                user_id: num(&f["UserId"])?,
+        .map(|f| {
+            Ok(Follower {
+                user_id: id(f, "UserId", "GetFansListV2")?,
                 name: text(&f["NickName"]),
                 followed_back: num(&f["IsFollow"]) == Some(1),
             })
         })
-        .collect())
+        .collect()
 }
 
 /// The unread counts `Message/GetUnReadCnt` answers, by kind.
@@ -299,7 +347,7 @@ pub fn unread(v: &Value) -> Value {
     json!({
         "comments": num(&v["CommentUnReadCnt"]).unwrap_or(0),
         "likes": num(&v["LikeUnReadCnt"]).unwrap_or(0),
-        "followers": num(&v["FansUnReadCnt"]).unwrap_or(0),
+        "new_followers": num(&v["FansUnReadCnt"]).unwrap_or(0),
     })
 }
 
@@ -441,6 +489,52 @@ mod tests {
     #[test]
     fn unread_counts_are_numbers() {
         let u = unread(&json!({"LikeUnReadCnt": "2", "CommentUnReadCnt": "0", "FansUnReadCnt": 1}));
-        assert_eq!(u, json!({"comments": 0, "likes": 2, "followers": 1}));
+        assert_eq!(u, json!({"comments": 0, "likes": 2, "new_followers": 1}));
+    }
+
+    #[test]
+    fn an_entry_without_its_id_is_refused_not_skipped() {
+        // A reply of yours dropped would make its comment look unanswered.
+        let mut t = fixture("community-comments.json");
+        t["CommentList"][0]["CommentChildList"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("CommentId");
+        assert_eq!(thread(&t, ME).unwrap_err().exit_code(), 5);
+        let mut t = fixture("community-comments.json");
+        t["CommentList"][1]["UserId"] = json!("");
+        assert!(thread(&t, ME).is_err());
+        let mut p = fixture("community-uploads.json");
+        p["FileList"][0]["GalleryId"] = Value::Null;
+        assert!(posts(&p).is_err());
+        let mut f = fixture("community-followers.json");
+        f["FollowList"][0].as_object_mut().unwrap().remove("UserId");
+        assert!(followers(&f).is_err());
+        let mut a = fixture("community-inbox-likes.json");
+        a["LikeList"][1]["UserId"] = json!("x");
+        assert!(activity(&a, "Message/GetLikeList").is_err());
+    }
+
+    #[test]
+    fn the_same_reply_is_not_sent_twice() {
+        let t = thread(&fixture("community-comments.json"), ME).unwrap();
+        // 201 has your "Thank you" under it.
+        assert_eq!(same_reply(&t, 201, " Thank you "), Some(211));
+        assert_eq!(same_reply(&t, 201, "Thanks again"), None);
+        // 214 came after your "Pixel by pixel": that reply is not after it.
+        assert_eq!(same_reply(&t, 214, "Pixel by pixel"), None);
+        assert_eq!(same_reply(&t, 203, "Pixel by pixel"), Some(213));
+        assert_eq!(same_reply(&t, 999, "Thank you"), None);
+    }
+
+    #[test]
+    fn other_people_s_words_print_on_one_line() {
+        assert_eq!(
+            one_line("hi\npixoo community reply 1 2 \"x\"", 200),
+            "hi pixoo community reply 1 2 \"x\""
+        );
+        assert_eq!(one_line("a\t\tb\r\n", 10), "a b");
+        assert_eq!(one_line("abcdef", 4), "abc…");
+        assert_eq!(one_line("héllo", 5), "héllo");
     }
 }
