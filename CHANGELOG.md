@@ -23,6 +23,12 @@ First release.
   a clock face and an art version without the clock (`@<name>-art`).
   `designs/` has their gallery and the Python that draws them; the design
   library site is built from it.
+- The design library site has a radio: its synthwave piece, three
+  chiptune tracks, and an 8-bit tune for every design, played from the
+  design's page or one after another while the header shows each design.
+  The tunes are notes in `site/tunes.json` (`site/TUNES.md`), played by a
+  small Web Audio chip in the browser; a test checks that every design has
+  one. A few secrets are hidden on the site.
 - `preview --at HH:MM` draws the panel's clock and date at a given time;
   a GIF preview is stored as only what changes from frame to frame.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.

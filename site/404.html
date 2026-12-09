@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game over · Pixoo Design Library</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0221">
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; text-align: center;
+    background: radial-gradient(120% 90% at 50% 40%, #1b0640 0%, #0d0221 55%, #05010c 100%);
+    color: #f6efff; font: 16px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .25) 0 1px, transparent 1px 3px);
+  }
+  h1 {
+    margin: 0 0 .4em; font-size: clamp(44px, 12vw, 120px); line-height: 1; letter-spacing: .08em;
+    color: #ff2bd6; text-shadow: 0 0 18px rgba(255, 43, 214, .7), 4px 4px 0 #2de2e6;
+  }
+  .lost { margin: 0 0 2em; color: #a592c9; }
+  .continue { margin: 0 0 1.4em; font-size: clamp(20px, 4vw, 30px); letter-spacing: .12em; color: #ffd166; }
+  .start {
+    display: inline-block; padding: 12px 22px; border-radius: 10px;
+    border: 1px solid rgba(45, 226, 230, .6); color: #2de2e6; text-decoration: none;
+    letter-spacing: .2em; font-weight: 700;
+    animation: blink 1.1s steps(2) infinite;
+  }
+  .start:hover, .start:focus-visible { background: rgba(45, 226, 230, .12); animation: none; }
+  .start:focus-visible { outline: 2px solid #2de2e6; outline-offset: 3px; }
+  @keyframes blink { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .start { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>GAME OVER</h1>
+  <p class="lost">This page is not in the cartridge.</p>
+  <p class="continue">CONTINUE? <span data-count aria-hidden="true">9</span></p>
+  <a class="start" href="/divoom-64-cli/" data-home>PRESS START</a>
+</main>
+<script>
+  (function () {
+    // Home is the first folder of this address: the site lives at /<repo>/.
+    // A first part that is a file (404.html served at the root) means home is /.
+    var first = location.pathname.split('/')[1] || '';
+    var home = first && first.indexOf('.') < 0 ? '/' + first + '/' : '/';
+    var link = document.querySelector('[data-home]');
+    link.href = home;
+    var count = document.querySelector('[data-count]');
+    var n = 9;
+    var timer = setInterval(function () {
+      n -= 1;
+      if (n < 0) {
+        clearInterval(timer);
+        document.querySelector('.continue').textContent = 'INSERT COIN';
+        return;
+      }
+      count.textContent = String(n);
+    }, 1000);
+  })();
+</script>
+</body>
+</html>
