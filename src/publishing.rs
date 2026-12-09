@@ -600,9 +600,9 @@ const LOOK_S: [u64; 3] = [60, 120, 300];
 /// clocks that disagree.
 const CLOCK_SLACK_S: i64 = 120;
 
-/// Looks in the gallery for a job's post, uploaded at `sent`, whose answer
-/// was lost: a post with its title, description and visibility, made no
-/// earlier than the upload, that no other job holds. The gallery lists no
+/// Looks in the gallery for a job's post, after each of `waits`: a post
+/// with its title, description and visibility, made no earlier than
+/// `sent`, that no other job holds. The gallery lists no
 /// pixel hash, so two posts alike in all of these cannot be told apart.
 /// `None` when the last look worked and no look found it; an error when
 /// the last look failed (the post may have come up since a look that
@@ -612,10 +612,11 @@ fn look_for_post(
     dir: &Path,
     job: &Job,
     sent: i64,
+    waits: &[u64],
     why: &str,
 ) -> Result<Option<GalleryPost>, CliError> {
     let mut last_failed = None;
-    for (n, secs) in LOOK_S.into_iter().enumerate() {
+    for (n, &secs) in waits.iter().enumerate() {
         fx.event(Event::Looking {
             id: job.id,
             secs,
@@ -798,13 +799,29 @@ pub fn run(
                     not_sent = 0;
                     let exists = e.reason() == Some(gallery::ALREADY_POSTED);
                     let lost = e.message().to_string();
-                    let why = if exists {
-                        "the gallery already has these pixels, so an earlier try was posted"
-                            .to_string()
+                    // A lost answer's post is made at this upload, and may
+                    // take a while to be listed. One the gallery already
+                    // has came from an earlier try, so it is listed now
+                    // and is as old as the job.
+                    let (why, since, waits): (String, i64, &[u64]) = if exists {
+                        let added = job
+                            .added_at
+                            .parse::<jiff::Timestamp>()
+                            .map_or(i64::MIN + CLOCK_SLACK_S, |t| t.as_second());
+                        (
+                            "the gallery already has these pixels, so an earlier try was posted"
+                                .into(),
+                            added,
+                            &[0],
+                        )
                     } else {
-                        format!("the gallery's answer was lost ({lost})")
+                        (
+                            format!("the gallery's answer was lost ({lost})"),
+                            sent,
+                            &LOOK_S,
+                        )
                     };
-                    match look_for_post(fx, dir, &job, sent, &why) {
+                    match look_for_post(fx, dir, &job, since, waits, &why) {
                         Ok(Some(found)) => {
                             let p = Posted {
                                 gallery_id: Some(found.gallery_id),
@@ -1356,21 +1373,37 @@ mod tests {
     fn pixels_the_gallery_already_has_are_looked_for_and_never_sent_again() {
         let already =
             || Err(CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED));
-        // Found: recorded as posted.
+        // An earlier try's answer was lost and its post not listed then;
+        // the try after gets 16. The post is as old as the first try, well
+        // before the second, and is found with one look at once.
         let d = dir();
-        add(&d, new_job("A", None), "t").unwrap();
-        let mut fx = Fake::new(vec![already()]);
-        fx.recent = vec![Ok(vec![in_gallery(8, "A", 1_000_010)])];
+        let added = 1_000_000;
+        add(&d, new_job("A", None), &stamp(added)).unwrap();
+        let mut fx = Fake::new(vec![lost(), already()]);
+        fx.now = added + 60;
+        let first_try = fx.now;
+        fx.recent = vec![Ok(vec![]), Ok(vec![]), Ok(vec![])];
+        fx.recent.push(Ok(vec![
+            in_gallery(8, "A", first_try),
+            in_gallery(2, "A", added - 600),
+        ]));
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
-        assert_eq!((s.posted, fx.posts.len()), (1, 1));
-        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(8));
+        assert_eq!((s.posted, fx.posts.len(), fx.looks.len()), (1, 2, 4));
+        let resend = fx.posts[1].1;
+        assert!(resend - first_try > CLOCK_SLACK_S);
+        assert_eq!(fx.looks[3], resend, "no wait before the look");
+        assert_eq!(
+            read(&d).unwrap().jobs[0].gallery_id,
+            Some(8),
+            "not the one from before the job"
+        );
         std::fs::remove_dir_all(d).unwrap();
         // Not found: unknown, and not sent again.
         let d = dir();
         add(&d, new_job("A", None), "t").unwrap();
         let mut fx = Fake::new(vec![already()]);
         assert!(run(&d, ME, 300, 0, &mut fx).is_err());
-        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 3));
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 1));
         assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
         std::fs::remove_dir_all(d).unwrap();
     }

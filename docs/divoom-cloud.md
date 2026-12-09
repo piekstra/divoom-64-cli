@@ -120,10 +120,17 @@ same pixels is refused with 16. Its `error.reason` is `outcome_unknown`;
 an upload that never left (no connection) is `not_sent`; one refused with
 16 is `already_posted`.
 
-A gateway timeout (HTTP 504) is the usual case. Two seen in one queue run,
-16 minutes apart, went both ways: one post was in the gallery a minute
-after the request, and the other never appeared (posting it again made
-exactly one).
+A gateway timeout (HTTP 504) is the usual case. Three seen in one queue
+run, within 30 minutes:
+
+| Request | In the gallery |
+| --- | --- |
+| first | never (posting it again made exactly one) |
+| second | 55 seconds after the request |
+| third | not 30 seconds after the request, after the 504 had come back; there at 38 seconds |
+
+So a post can be listed after the 504 arrives, and one missing at a
+first look may still appear.
 
 ### Publishing limits
 
@@ -169,7 +176,9 @@ How the CLI deals with it:
   upload, that no other job holds. The list has no pixel hash, so this
   relies on those three telling the account's posts apart: two alike
   posted in the same minutes, from the app or another machine, could be
-  taken for each other. Found, the job is recorded as posted, with the
+  taken for each other. After a 16 the post is an earlier try's, already
+  listed: the run looks once, at once, for one made since the job was
+  added. Found, the job is recorded as posted, with the
   FileId from the list, and the log names the gallery id and the time it
   went up. A lost answer still missing after 8 minutes goes again in its
   turn; a second one for the same job that run, a 16 with no post found,

@@ -2867,31 +2867,7 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             "GetMyUploadListV3",
             &crate::community::uploads_request(1, 50),
         )?;
-        // `community::posts` keeps no description; it is `Content` in the
-        // same entries, in the same order.
-        let descriptions: Vec<String> = v["FileList"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|p| p["Content"].as_str().unwrap_or_default().to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
-        Ok(crate::community::posts(&v)?
-            .into_iter()
-            .zip(descriptions)
-            .map(|(p, description)| crate::publishing::GalleryPost {
-                gallery_id: p.gallery_id,
-                title: p.title,
-                description,
-                private: p.private,
-                file_id: p.file_id,
-                posted: p
-                    .posted
-                    .and_then(|t| t.parse::<jiff::Timestamp>().ok())
-                    .map(|t| t.as_second()),
-            })
-            .collect())
+        crate::community::queue_posts(&v)
     }
 
     fn share(&mut self, job: &crate::publishing::Job, file_id: &str) -> Result<(), CliError> {
@@ -2967,6 +2943,11 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             Event::LookupRetry { id, secs, error } => {
                 format!("job {id}: looking up the post's FileId failed ({error}); asking again in {secs} s")
             }
+            Event::Looking {
+                id,
+                secs: 0,
+                why: Some(why),
+            } => format!("job {id}: {why}; looking for the post in the gallery"),
             Event::Looking {
                 id,
                 secs,

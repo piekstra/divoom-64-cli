@@ -138,6 +138,31 @@ pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
         .collect()
 }
 
+/// The account's posts from `GetMyUploadListV3`, as the publish queue
+/// matches them: with each one's description (`Content`) and time. An
+/// entry without a description or a date is an answer this build cannot
+/// read: matched without it, a post that is there would look missing and
+/// be sent again.
+pub fn queue_posts(v: &Value) -> Result<Vec<crate::publishing::GalleryPost>, CliError> {
+    const C: &str = "GetMyUploadListV3";
+    list(v, "FileList", C)?
+        .iter()
+        .map(|p| {
+            let description = p["Content"].as_str().ok_or_else(|| {
+                CliError::Upstream(format!("Divoom's {C} sent an entry without a Content"))
+            })?;
+            Ok(crate::publishing::GalleryPost {
+                gallery_id: id(p, "GalleryId", C)?,
+                title: text(&p["FileName"]),
+                description: description.to_string(),
+                private: num(&p["PrivateFlag"]) == Some(1),
+                file_id: text(&p["FileId"]),
+                posted: Some(id(p, "Date", C)?),
+            })
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Reply {
     pub comment_id: i64,
@@ -492,6 +517,27 @@ mod tests {
         assert_eq!(num(&json!("7")), Some(7));
         assert_eq!(num(&json!("")), None);
         assert_eq!(num(&Value::Null), None);
+    }
+
+    #[test]
+    fn the_queue_reads_each_post_with_its_description_visibility_and_time() {
+        let v = fixture("community-uploads.json");
+        let p = queue_posts(&v).unwrap();
+        assert_eq!(p.len(), 3);
+        assert_eq!(p[0].description, "A dummy description #pixelart");
+        assert!(!p[0].private && p[1].private);
+        assert_eq!(p[0].posted, Some(1_000_000_000));
+        assert!(p.iter().all(|p| p.file_id.starts_with("group1/")));
+        for (key, bad) in [
+            ("Content", Value::Null),
+            ("Content", json!(7)),
+            ("Date", Value::Null),
+        ] {
+            let mut v = v.clone();
+            v["FileList"][1][key] = bad;
+            assert!(queue_posts(&v).is_err(), "{key}");
+        }
+        assert!(queue_posts(&json!({"ReturnCode": 0})).is_err());
     }
 
     #[test]
