@@ -1,0 +1,38 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "UserPublicIP": "198.51.100.1",
+ "DeviceList": [
+  {
+   "DevicePublicIP": "198.51.100.1",
+   "DevicePrivateIP": "192.0.2.10",
+   "DeviceSSID": "dummy-network",
+   "DeviceType": 92,
+   "DeviceId": 100000001,
+   "DeviceBlueTooth": "000000000001",
+   "DevicePlace": 0,
+   "DeviceVersion": 90,
+   "CustomType": 0,
+   "MasterFlag": 1,
+   "DeviceName": "Pixoo64",
+   "NetMask": "255.255.255.0",
+   "LocalToken": 0
+  },
+  {
+   "DevicePublicIP": "198.51.100.1",
+   "DevicePrivateIP": "192.0.2.20",
+   "DeviceSSID": "dummy-network",
+   "DeviceType": 92,
+   "DeviceId": 100000002,
+   "DeviceBlueTooth": "000000000002",
+   "DevicePlace": 0,
+   "DeviceVersion": 90,
+   "CustomType": 0,
+   "MasterFlag": 1,
+   "DeviceName": "Pixoo64",
+   "NetMask": "255.255.255.0",
+   "LocalToken": 0
+  }
+ ],
+ "Command": "Device/GetListV2"
+}

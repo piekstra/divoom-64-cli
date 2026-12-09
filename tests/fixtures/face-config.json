@@ -1,0 +1,151 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "LikeCnt": 0,
+ "FavoriteCnt": 0,
+ "IsMyLike": 0,
+ "IsFavorite": 0,
+ "AlbumShapePicId": "",
+ "AuthorUserId": 100000003,
+ "ClockExPlain": "",
+ "ItemList": [
+  {
+   "Invisible": 0,
+   "ItemType": 26,
+   "ItemId": "RestoreId",
+   "ItemName": "Reset",
+   "ItemValueName": "",
+   "ItemValue": "",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": ""
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 12,
+   "ItemId": "ClockImg",
+   "ItemName": "DialImage",
+   "ItemValueName": "group1/M00/00/00/dummy-background",
+   "ItemValue": "group1/M00/00/00/dummy-background",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": ""
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 21,
+   "ItemId": "LeftPic",
+   "ItemName": "SelectGif",
+   "ItemValueName": "group1/M00/00/00/dummy-left",
+   "ItemValue": "group1/M00/00/00/dummy-left",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "LeftSwitchPic"
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 2,
+   "ItemId": "HourSwitch",
+   "ItemName": "Hour",
+   "ItemValueName": "",
+   "ItemValue": "0",
+   "ControlOtherItemShow": [
+    "HourXpos",
+    "HourColor",
+    "CustomDialFontList5"
+   ],
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": ""
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 1,
+   "ItemId": "HourXpos",
+   "ItemName": "StartXPos",
+   "ItemValueName": "",
+   "ItemValue": "3",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "HourSwitch"
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 24,
+   "ItemId": "HourColor",
+   "ItemName": "Color",
+   "ItemValueName": "",
+   "ItemValue": "#ebe500",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "HourSwitch"
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 8,
+   "ItemId": "CustomDialFontList5",
+   "ItemName": "SelectFont",
+   "ItemValueName": "small font",
+   "ItemValue": "34",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "HourSwitch"
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 2,
+   "ItemId": "TextSwitch",
+   "ItemName": "Text",
+   "ItemValueName": "",
+   "ItemValue": "0",
+   "ControlOtherItemShow": null,
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": ""
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 0,
+   "ItemId": "UserMessage",
+   "ItemName": "Input",
+   "ItemValueName": "",
+   "ItemValue": "",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "1",
+   "ShowByOtherItemId": "TextSwitch"
+  },
+  {
+   "Invisible": 0,
+   "ItemType": 28,
+   "ItemId": "WeekNames",
+   "ItemName": "WeekText",
+   "ItemValueName": "",
+   "ItemValue": "",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": "",
+   "ItemValueS": [
+    "SUN",
+    "MON",
+    "TUE",
+    "WED",
+    "THU",
+    "FRI",
+    "SAT"
+   ]
+  }
+ ],
+ "ItemList2": [
+  {
+   "Invisible": 0,
+   "ItemType": 24,
+   "ItemId": "NoiseColor",
+   "ItemName": "Color",
+   "ItemValueName": "",
+   "ItemValue": "#f8e403",
+   "ControlOtherItemShow": [],
+   "ShowByOtherItemValue": "",
+   "ShowByOtherItemId": ""
+  }
+ ],
+ "DeviceId": 100000001,
+ "Command": "Channel/GetClockConfig"
+}

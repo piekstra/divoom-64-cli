@@ -79,6 +79,11 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`auth login` first). `pixoo clock <id>` shows one.
+    Face(FaceArgs),
+    /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`auth login` first).
+    #[command(subcommand)]
+    Avatar(AvatarCmd),
     /// Design scenes: templates, validation, schema, the cheat sheet.
     #[command(subcommand)]
     Scene(SceneCmd),
@@ -393,6 +398,118 @@ pub struct PublishArgs {
     #[arg(long)]
     pub force: bool,
     /// Publish it even when the scene check finds a problem a viewer would see (`pixoo check --publish` lists them).
+    #[arg(long)]
+    pub override_check: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct FaceArgs {
+    /// The panel's id on Divoom's cloud (`DeviceId`), for an account with several panels when the configured address does not pick one.
+    #[arg(long, global = true)]
+    pub device_id: Option<i64>,
+    #[command(subcommand)]
+    pub cmd: FaceCmd,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum FaceCmd {
+    /// The face store's categories, with the id `face list` takes.
+    Categories,
+    /// The faces in one of the store's categories.
+    List {
+        /// A category id from `face categories`.
+        category: i64,
+    },
+    /// My Faces: the faces you added in the app or with `face add`, and your own.
+    Mine,
+    /// A face's settings on your panel, item by item: what `face set` changes.
+    Settings {
+        /// The face's id (`face list`, `face mine`).
+        id: u32,
+    },
+    /// Change a face's settings on your panel: ITEM=VALUE, such as HourColor=#ffe9c4 or ClockImg=<FileId>. Asks first unless --force.
+    Set {
+        /// The face's id.
+        id: u32,
+        /// ITEM=VALUE pairs; `face settings <id>` lists the items. Switches take 1/on or 0/off, colours #rrggbb or a name, fonts a font id, pictures a FileId.
+        #[arg(required = true, value_name = "ITEM=VALUE")]
+        changes: Vec<String>,
+        /// Change them without asking.
+        #[arg(long)]
+        force: bool,
+        /// Show what would change, without sending it.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Add a face to My Faces, so the Divoom app can switch to it. Asks first unless --force.
+    Add {
+        /// The face's id.
+        id: u32,
+        /// Add it without asking.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Remove a face from My Faces. Asks first unless --force.
+    Remove {
+        /// The face's id.
+        id: u32,
+        /// Remove it without asking.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Share your settings of a face with Divoom's face store, as the app's "Share config" does. Divoom reviews them and reports the result in the app. Asks first unless --force.
+    Share {
+        /// The face's id.
+        id: u32,
+        /// The name it is listed under.
+        #[arg(long)]
+        name: String,
+        /// The text shown with it.
+        #[arg(long)]
+        description: String,
+        /// Share it without asking.
+        #[arg(long)]
+        force: bool,
+        /// Show what would be sent, without sending it.
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AvatarCmd {
+    /// Your profile picture's FileId.
+    Show,
+    /// Post a picture, GIF or scene to the gallery privately, then make it your profile picture. Asks first unless --force.
+    Set(Box<AvatarArgs>),
+    /// Make an existing drawing your profile picture: a FileId, or a gallery post with --gallery-id. Puts an old picture back, or finishes a `set` that stopped after posting. Asks first unless --force.
+    Use {
+        /// The drawing's FileId.
+        #[arg(required_unless_present = "gallery_id", conflicts_with = "gallery_id")]
+        file_id: Option<String>,
+        /// A gallery post's id, whose drawing to use.
+        #[arg(long)]
+        gallery_id: Option<i64>,
+        /// Set it without asking.
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Args, Debug)]
+pub struct AvatarArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// The title of the private gallery post that holds it.
+    #[arg(long, default_value = "Avatar")]
+    pub title: String,
+    /// Render and encode it, and show what would be sent, without signing in or sending.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Post and set it without asking.
+    #[arg(long)]
+    pub force: bool,
+    /// Use it even when the scene check finds a problem a viewer would see.
     #[arg(long)]
     pub override_check: bool,
 }
@@ -923,6 +1040,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Publish(a) => publish(cli, a, load),
+        Command::Face(a) => face_cmd(cli, &a.cmd, a.device_id, load),
+        Command::Avatar(cmd) => avatar_cmd(cli, cmd, load),
         Command::Unpublish { gallery_id, force } => {
             if *gallery_id <= 0 {
                 return Err(CliError::Usage(
@@ -1398,6 +1517,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "overlay",
                     "publish",
                     "unpublish",
+                    "face",
+                    "avatar",
                     "brightness",
                     "screen",
                     "channel",
@@ -2149,11 +2270,17 @@ fn warn(report: &crate::render::check::Report, quiet: bool) {
     }
 }
 
-fn publish(
-    cli: &Cli,
-    a: &PublishArgs,
-    load: impl Fn() -> Result<App, CliError>,
-) -> Result<(), CliError> {
+/// A drawing rendered, checked and encoded for the gallery, and the
+/// `pixoo-publish/v1` record of it.
+struct Upload {
+    v: Value,
+    file: Vec<u8>,
+    publication: crate::gallery::Publication,
+    frames: usize,
+    md5: String,
+}
+
+fn prepare_upload(cli: &Cli, a: &PublishArgs, app: &App) -> Result<Upload, CliError> {
     use crate::gallery;
     let title = a.title.trim();
     if title.is_empty() {
@@ -2161,8 +2288,7 @@ fn publish(
     }
     let category = gallery::category_code(&a.category)
         .ok_or_else(|| CliError::Usage(format!("unknown --category {}", a.category)))?;
-    let app = load()?;
-    let what = what_from(&a.source, &app)?;
+    let what = what_from(&a.source, app)?;
     // Burnt-in panel text goes up with it; otherwise the gallery gets none.
     let purpose = if a.with_panel_text {
         Purpose::Show
@@ -2186,7 +2312,7 @@ fn publish(
         private: a.private,
         locked: a.locked,
     };
-    let mut v = json!({
+    let v = json!({
         "schema": "pixoo-publish/v1",
         "title": publication.title,
         "category": a.category.to_ascii_lowercase(),
@@ -2203,8 +2329,46 @@ fn publish(
         "state": null,
         "gallery_id": null,
     });
+    Ok(Upload {
+        v,
+        file,
+        publication,
+        frames: frames.len(),
+        md5,
+    })
+}
+
+fn need_session() -> Result<crate::gallery::Session, CliError> {
+    divoom_session()?.ok_or_else(|| {
+        CliError::Auth("not signed in to Divoom; run `pixoo auth login --account <account>`".into())
+    })
+}
+
+fn publish(
+    cli: &Cli,
+    a: &PublishArgs,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::gallery;
+    if a.title.trim().is_empty() {
+        return Err(CliError::Usage("--title is empty".into()));
+    }
+    if gallery::category_code(&a.category).is_none() {
+        return Err(CliError::Usage(format!(
+            "unknown --category {}",
+            a.category
+        )));
+    }
+    let app = load()?;
+    let Upload {
+        mut v,
+        file,
+        publication,
+        frames,
+        md5,
+    } = prepare_upload(cli, a, &app)?;
     if a.dry_run {
-        v["request"] = gallery::upload_request(None, &publication, frames.len(), &md5);
+        v["request"] = gallery::upload_request(None, &publication, frames, &md5);
         emit(cli.common.json, &v, |v| {
             println!(
                 "would publish \"{}\": {} frame(s), {} bytes, {}",
@@ -2216,21 +2380,19 @@ fn publish(
         });
         return Ok(());
     }
-    let session = divoom_session()?.ok_or_else(|| {
-        CliError::Auth("not signed in to Divoom; run `pixoo auth login --account <account>`".into())
-    })?;
+    let session = need_session()?;
     pk_cli_core::confirm::gate(
         &cli.common,
         a.force,
         &format!(
             "Publish \"{}\" ({} frame(s)) {} to the Divoom gallery as {}?",
             publication.title,
-            frames.len(),
+            frames,
             if a.private { "privately" } else { "publicly" },
             session.email
         ),
     )?;
-    let request = gallery::upload_request(Some(&session), &publication, frames.len(), &md5);
+    let request = gallery::upload_request(Some(&session), &publication, frames, &md5);
     let out = gallery::upload(file, &request)?;
     v["state"] = json!(out.state);
     v["gallery_id"] = json!(out.gallery_id);
@@ -2244,6 +2406,525 @@ fn publish(
             _ => println!("published{id}"),
         }
     });
+    Ok(())
+}
+
+/// The account's profile picture now: `GetSomeoneInfoV2` on itself.
+fn current_avatar(session: &crate::gallery::Session) -> Result<Option<String>, CliError> {
+    let me = crate::gallery::call(
+        session,
+        "GetSomeoneInfoV2",
+        &json!({"SomeOneUserId": session.user_id, "Language": "en"}),
+    )?;
+    Ok(me["HeadId"]
+        .as_str()
+        .filter(|f| !f.is_empty())
+        .map(str::to_string))
+}
+
+/// A gallery post's FileId, from `Cloud/GalleryInfo`.
+fn gallery_file_id(session: &crate::gallery::Session, gallery_id: i64) -> Result<String, CliError> {
+    let info = crate::gallery::call(
+        session,
+        "Cloud/GalleryInfo",
+        &json!({"GalleryId": gallery_id}),
+    )?;
+    info["FileId"]
+        .as_str()
+        .filter(|f| !f.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| CliError::Upstream("Cloud/GalleryInfo answered no FileId".into()))
+}
+
+fn print_avatar(v: &Value) {
+    match v["action"].as_str() {
+        Some("show") => println!("{}", v["file_id"].as_str().unwrap_or("no profile picture")),
+        Some("set") if v["dry_run"] == true => println!(
+            "would post \"{}\" privately ({} frame(s), {} bytes) and make it your profile picture",
+            v["title"].as_str().unwrap_or(""),
+            v["frames"],
+            v["bytes"]
+        ),
+        _ => {
+            match v["gallery_id"].as_i64() {
+                Some(g) => println!("profile picture set (gallery post {g})"),
+                None => println!("profile picture set"),
+            }
+            if let Some(prev) = v["previous_file_id"].as_str() {
+                println!("to put the old one back: pixoo avatar use {prev}");
+            }
+        }
+    }
+}
+
+/// The profile picture: read it, post and set a new one, or use an existing
+/// drawing, as the app does with a gallery pick (`HeadModel.b`).
+fn avatar_cmd(
+    cli: &Cli,
+    cmd: &AvatarCmd,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::gallery;
+    let json_mode = cli.common.json;
+    match cmd {
+        AvatarCmd::Show => {
+            let session = need_session()?;
+            let v = json!({"schema": "pixoo-avatar/v1", "action": "show", "file_id": current_avatar(&session)?});
+            emit(json_mode, &v, print_avatar);
+        }
+        AvatarCmd::Use {
+            file_id,
+            gallery_id,
+            force,
+        } => {
+            if let Some(f) = file_id {
+                if f.trim().is_empty() || f.chars().any(char::is_whitespace) {
+                    return Err(CliError::Usage(format!("`{f}` is not a FileId")));
+                }
+            }
+            if gallery_id.is_some_and(|g| g <= 0) {
+                return Err(CliError::Usage(
+                    "the gallery id is a positive number".into(),
+                ));
+            }
+            let what = match (file_id, gallery_id) {
+                (Some(f), _) => format!("drawing {f}"),
+                (None, Some(g)) => format!("the drawing of gallery post {g}"),
+                (None, None) => unreachable!("clap requires one"),
+            };
+            // Asked before the keychain is read, so a refusal raises no dialog.
+            pk_cli_core::confirm::gate(
+                &cli.common,
+                *force,
+                &format!("Make {what} your Divoom profile picture?"),
+            )?;
+            let session = need_session()?;
+            let previous = current_avatar(&session)?;
+            let file = match (file_id, gallery_id) {
+                (Some(f), _) => f.trim().to_string(),
+                (None, Some(g)) => gallery_file_id(&session, *g)?,
+                (None, None) => unreachable!("clap requires one"),
+            };
+            gallery::call(&session, "User/SetUserHeadV3", &json!({"FileId": file}))?;
+            let v = json!({
+                "schema": "pixoo-avatar/v1",
+                "action": "use",
+                "file_id": file,
+                "gallery_id": gallery_id,
+                "previous_file_id": previous,
+            });
+            emit(json_mode, &v, print_avatar);
+        }
+        AvatarCmd::Set(a) => {
+            if a.title.trim().is_empty() {
+                return Err(CliError::Usage("--title is empty".into()));
+            }
+            let pa = PublishArgs {
+                source: a.source.clone(),
+                title: a.title.clone(),
+                description: String::new(),
+                category: "default".into(),
+                private: true,
+                locked: true,
+                with_panel_text: false,
+                dry_run: a.dry_run,
+                force: a.force,
+                override_check: a.override_check,
+            };
+            let app = load()?;
+            let up = prepare_upload(cli, &pa, &app)?;
+            let mut v = json!({
+                "schema": "pixoo-avatar/v1",
+                "action": "set",
+                "title": up.publication.title,
+                "frames": up.frames,
+                "bytes": up.file.len(),
+                "dry_run": a.dry_run,
+                "check": up.v["check"],
+                "file_id": null,
+                "gallery_id": null,
+                "previous_file_id": null,
+            });
+            if a.dry_run {
+                emit(json_mode, &v, print_avatar);
+                return Ok(());
+            }
+            pk_cli_core::confirm::gate(
+                &cli.common,
+                a.force,
+                &format!(
+                    "Post \"{}\" privately to the Divoom gallery and make it your profile picture?",
+                    up.publication.title
+                ),
+            )?;
+            let session = need_session()?;
+            // Read first, so the way back is known whatever fails later.
+            let previous = current_avatar(&session)?;
+            let request =
+                gallery::upload_request(Some(&session), &up.publication, up.frames, &up.md5);
+            let out = gallery::upload(up.file, &request)?;
+            let gallery_id = out.gallery_id.ok_or_else(|| {
+                CliError::Upstream("the gallery answered no id for the upload".into())
+                    .with_remedy("look for the post in your gallery in the app, then `pixoo avatar use --gallery-id <id>`")
+            })?;
+            // The gallery refuses the same pixels twice, so a failure from
+            // here on is finished with the post, not by posting again.
+            let finish = format!(
+                "the drawing is posted privately as gallery post {gallery_id}; finish with `pixoo avatar use --gallery-id {gallery_id}`"
+            );
+            let file = gallery_file_id(&session, gallery_id)
+                .and_then(|file| {
+                    gallery::call(&session, "User/SetUserHeadV3", &json!({"FileId": file}))
+                        .map(|_| file)
+                })
+                .map_err(|e| e.with_remedy(finish))?;
+            v["file_id"] = json!(file);
+            v["gallery_id"] = json!(gallery_id);
+            v["previous_file_id"] = json!(previous);
+            emit(json_mode, &v, print_avatar);
+        }
+    }
+    Ok(())
+}
+
+fn face_cmd(
+    cli: &Cli,
+    cmd: &FaceCmd,
+    device_id: Option<i64>,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::{faces, gallery};
+    let json_mode = cli.common.json;
+    if device_id.is_some_and(|d| d <= 0) {
+        return Err(CliError::Usage("--device-id is a positive number".into()));
+    }
+    // Arguments are checked, and writes asked about, before the keychain is read.
+    let id = match cmd {
+        FaceCmd::Settings { id }
+        | FaceCmd::Set { id, .. }
+        | FaceCmd::Add { id, .. }
+        | FaceCmd::Remove { id, .. }
+        | FaceCmd::Share { id, .. } => Some(*id),
+        FaceCmd::List { category } => {
+            if *category < 0 {
+                return Err(CliError::Usage("a category id is 0 or more".into()));
+            }
+            None
+        }
+        _ => None,
+    };
+    if id == Some(0) {
+        return Err(CliError::Usage("a face id is a positive number".into()));
+    }
+    let id = id.unwrap_or(0);
+    let changes = match cmd {
+        FaceCmd::Set { changes, .. } => changes
+            .iter()
+            .map(|c| faces::parse_change(c))
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => Vec::new(),
+    };
+    if let FaceCmd::Share {
+        name, description, ..
+    } = cmd
+    {
+        if name.trim().is_empty() || description.trim().is_empty() {
+            return Err(CliError::Usage(
+                "a shared face needs a --name and a --description, as in the app".into(),
+            ));
+        }
+    }
+    let ask = match cmd {
+        FaceCmd::Set {
+            force,
+            dry_run: false,
+            ..
+        } => Some((
+            *force,
+            format!(
+                "Change {} of face {id} on your panel?",
+                changes
+                    .iter()
+                    .map(|c| c.item.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )),
+        FaceCmd::Add { force, .. } => Some((*force, format!("Add face {id} to My Faces?"))),
+        FaceCmd::Remove { force, .. } => {
+            Some((*force, format!("Remove face {id} from My Faces?")))
+        }
+        FaceCmd::Share {
+            name,
+            force,
+            dry_run: false,
+            ..
+        } => Some((
+            *force,
+            format!(
+                "Share your settings of face {id} as \"{}\" with Divoom's face store? Divoom reviews them before listing them.",
+                name.trim()
+            ),
+        )),
+        _ => None,
+    };
+    if let Some((force, question)) = ask {
+        pk_cli_core::confirm::gate(&cli.common, force, &question)?;
+    }
+    // A broken config stops here, before a write could go to another panel.
+    let app = load()?;
+    let session = need_session()?;
+    // The panel this command is about: --device-id, the configured one if
+    // the account lists it, or the account's only panel.
+    let device = match device_id {
+        Some(d) => d,
+        None => {
+            let host = app.host().ok();
+            let picked = faces::device_id(&session, host.as_deref())?;
+            if let (faces::Pick::Only, Some(host)) = (picked.how, &host) {
+                if !cli.common.quiet {
+                    eprintln!(
+                        "note: Divoom lists no panel at {host}; using the account's only panel ({})",
+                        picked.id
+                    );
+                }
+            }
+            picked.id
+        }
+    };
+    let call = |command: &str, fields: Value| -> Result<Value, CliError> {
+        let mut f = fields;
+        f["DeviceId"] = json!(device);
+        gallery::call(&session, command, &f)
+    };
+    // Pages of 100, at most 10; `truncated` says the last one was still full.
+    let face_list = |command: &str, fields: Value| -> Result<(Vec<Value>, bool), CliError> {
+        const PAGE: i64 = 100;
+        const PAGES: i64 = 10;
+        let mut out = Vec::new();
+        for page in 0..PAGES {
+            let mut f = fields.clone();
+            f["StartNum"] = json!(page * PAGE + 1);
+            f["EndNum"] = json!((page + 1) * PAGE);
+            let v = call(command, f)?;
+            if v.get("ClockList").is_none() {
+                return Err(CliError::Upstream(format!(
+                    "Divoom's {command} answered no ClockList"
+                )));
+            }
+            let got = v["ClockList"].as_array().cloned().unwrap_or_default();
+            let n = got.len() as i64;
+            out.extend(got.into_iter().map(|c| {
+                json!({
+                    "id": c["ClockId"],
+                    "name": c["ClockName"],
+                    "type": c["ClockType"],
+                    "in_my_faces": c["AddFlag"].as_i64().map(|f| f == 1),
+                })
+            }));
+            if n < PAGE {
+                return Ok((out, false));
+            }
+        }
+        Ok((out, true))
+    };
+    let quiet = cli.common.quiet;
+    let note_truncated = |truncated: bool| {
+        if truncated && !quiet {
+            eprintln!("note: only the first 1000 are listed");
+        }
+    };
+    let print_faces = |v: &Value| {
+        for f in v["faces"].as_array().into_iter().flatten() {
+            println!("{:>6}  {}", f["id"], f["name"].as_str().unwrap_or(""));
+        }
+    };
+    match cmd {
+        FaceCmd::Categories => {
+            let v = call("Channel/StoreClockGetClassify", json!({"Language": "en"}))?;
+            let cats: Vec<Value> = v["ClassifyList"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| json!({"id": c["ClassifyId"], "name": c["ClassifyName"]}))
+                .collect();
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-face-categories/v1", "categories": cats}),
+                |v| {
+                    for c in v["categories"].as_array().into_iter().flatten() {
+                        println!("{:>4}  {}", c["id"], c["name"].as_str().unwrap_or(""));
+                    }
+                },
+            );
+        }
+        FaceCmd::List { category } => {
+            let (faces, truncated) = face_list(
+                "Channel/StoreClockGetList",
+                json!({"ClassifyId": category, "Flag": 0, "Language": "en"}),
+            )?;
+            note_truncated(truncated);
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-faces/v1", "list": "store", "category": category, "faces": faces, "truncated": truncated}),
+                print_faces,
+            );
+        }
+        FaceCmd::Mine => {
+            let (faces, truncated) = face_list(
+                "Channel/MyClockGetList",
+                json!({"Flag": 0, "Language": "en"}),
+            )?;
+            note_truncated(truncated);
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-faces/v1", "list": "mine", "category": null, "faces": faces, "truncated": truncated}),
+                print_faces,
+            );
+        }
+        FaceCmd::Settings { .. } => {
+            let form = call(
+                "Channel/GetClockConfig",
+                json!({"ClockId": id, "Language": "en"}),
+            )?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-face-settings/v1", "clock_id": id, "items": faces::rows(&form)}),
+                |v| {
+                    for r in v["items"].as_array().into_iter().flatten() {
+                        let kind = r["kind"]
+                            .as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| format!("type {}", r["type"]));
+                        let value = match &r["value"] {
+                            Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
+                        let name = r["name"]
+                            .as_str()
+                            .filter(|n| *n != value)
+                            .map(|n| format!(" ({n})"))
+                            .unwrap_or_default();
+                        println!(
+                            "{:<24} {:<9} {value}{name}",
+                            r["item"].as_str().unwrap_or(""),
+                            kind
+                        );
+                    }
+                },
+            );
+        }
+        FaceCmd::Set { dry_run, .. } => {
+            let mut form = call(
+                "Channel/GetClockConfig",
+                json!({"ClockId": id, "Language": "en"}),
+            )?;
+            let changed = faces::apply(&mut form, &changes)?;
+            for c in changed
+                .iter()
+                .filter(|c| faces::kind(c.item_type) == Some("font"))
+            {
+                let search = gallery::call(
+                    &session,
+                    "Channel/ItemSearch",
+                    &faces::font_search(id, &c.item),
+                )?;
+                let name = faces::font_name(&search, &c.after).ok_or_else(|| {
+                    CliError::Usage(format!(
+                        "{} offers no font {} on face {id}",
+                        c.item, c.after
+                    ))
+                })?;
+                for part in ["ItemList", "ItemList2"] {
+                    for item in form[part].as_array_mut().into_iter().flatten() {
+                        if item["ItemId"] == c.item.as_str() {
+                            item["ItemValueName"] = json!(name);
+                        }
+                    }
+                }
+            }
+            if !*dry_run {
+                gallery::call(
+                    &session,
+                    "Channel/SetClockConfig",
+                    &faces::set_body(device, id, &form),
+                )?;
+            }
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-face-set/v1", "clock_id": id, "dry_run": dry_run, "changed": changed}),
+                |v| {
+                    let verb = if *dry_run { "would change" } else { "changed" };
+                    for c in v["changed"].as_array().into_iter().flatten() {
+                        println!(
+                            "{verb} {}: {} -> {}",
+                            c["item"].as_str().unwrap_or(""),
+                            c["before"].as_str().unwrap_or(""),
+                            c["after"].as_str().unwrap_or("")
+                        );
+                    }
+                },
+            );
+        }
+        FaceCmd::Add { .. } | FaceCmd::Remove { .. } => {
+            let (command, verb) = if matches!(cmd, FaceCmd::Add { .. }) {
+                ("Channel/MyClockAdd", "added")
+            } else {
+                ("Channel/MyClockRemove", "removed")
+            };
+            call(command, json!({"ClockId": id}))?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-face-mine/v1", "clock_id": id, "change": verb}),
+                |v| {
+                    let place = if verb == "added" { "to" } else { "from" };
+                    println!("{verb} face {} {place} My Faces", v["clock_id"]);
+                },
+            );
+        }
+        FaceCmd::Share {
+            name,
+            description,
+            dry_run,
+            ..
+        } => {
+            let form = call(
+                "Channel/GetClockConfig",
+                json!({"ClockId": id, "Language": "en"}),
+            )?;
+            let body = faces::share_body(device, id, name, description, &form)?;
+            if !*dry_run {
+                gallery::call(&session, "Channel/UploadClockConfig", &body)?;
+            }
+            emit(
+                json_mode,
+                &json!({
+                    "schema": "pixoo-face-share/v1",
+                    "clock_id": id,
+                    "name": body["Name"],
+                    "description": body["Explain"],
+                    "items": body["ItemList"].as_array().map(Vec::len),
+                    "dry_run": dry_run,
+                }),
+                |v| {
+                    if *dry_run {
+                        println!(
+                            "would share face {} as \"{}\" ({} items)",
+                            v["clock_id"],
+                            v["name"].as_str().unwrap_or(""),
+                            v["items"]
+                        );
+                    } else {
+                        println!(
+                            "shared face {} as \"{}\"; Divoom reviews it and reports the result in the app",
+                            v["clock_id"],
+                            v["name"].as_str().unwrap_or("")
+                        );
+                    }
+                },
+            );
+        }
+    }
     Ok(())
 }
 
