@@ -2,6 +2,11 @@
  "schema": "pixoo-designs/v1",
  "collections": [
   {
+   "id": "hearth",
+   "title": "By the fire",
+   "about": "The hearth the library began with, and the room around it: all year, and dressed for Christmas."
+  },
+  {
    "id": "seasons",
    "title": "Seasons",
    "about": "One for each season of the year."
@@ -9,7 +14,7 @@
   {
    "id": "holidays",
    "title": "Holidays",
-   "about": "Holidays through the year, and the hearth that started it all."
+   "about": "Holidays through the year."
   },
   {
    "id": "coasts",
@@ -48,6 +53,64 @@
   }
  ],
  "designs": [
+  {
+   "template": "hearth",
+   "title": "Hearth",
+   "description": "A fire crackles in a stone hearth, its light dancing over the room, while a cat sleeps on the rug.",
+   "tags": [
+    "fireplace",
+    "cozy",
+    "cat",
+    "pixelart"
+   ],
+   "collection": "hearth",
+   "face_gif": "gallery/hearth.gif",
+   "frames": 16,
+   "speed_ms": 140,
+   "clock": "#FFE6C2",
+   "date": "#E0A070",
+   "art": {
+    "template": "hearth-art",
+    "title": "Hearth",
+    "description": "A fire crackles in a stone hearth, its light dancing over the room, while a cat sleeps on the rug.",
+    "gif": "gallery/hearth-art.gif"
+   }
+  },
+  {
+   "template": "hearth-christmas",
+   "title": "Christmas Hearth",
+   "description": "Stockings hung by a crackling fire, a little tree aglow in the corner and snow falling past the window, while the cat sleeps on the rug.",
+   "tags": [
+    "christmas",
+    "fireplace",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "hearth",
+   "face_gif": "gallery/hearth-christmas.gif",
+   "frames": 16,
+   "speed_ms": 140,
+   "clock": "#FFE6C2",
+   "date": "#E89A7A",
+   "art": {
+    "template": "hearth-christmas-art",
+    "title": "Christmas Hearth",
+    "description": "Stockings hung by a crackling fire, a little tree aglow in the corner and snow falling past the window, while the cat sleeps on the rug.",
+    "gif": "gallery/hearth-christmas-art.gif"
+   }
+  },
+  {
+   "template": "fireplace",
+   "title": "Holiday Hearth",
+   "description": "A cozy Christmas fireplace with string lights, stockings and a crackling fire.",
+   "tags": [
+    "christmas",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "hearth",
+   "face_gif": "gallery/fireplace.gif"
+  },
   {
    "template": "spring",
    "title": "Spring Blossoms",
@@ -289,18 +352,6 @@
     "description": "A wreath of autumn leaves over a harvest table with turkey, pie and candles",
     "gif": "gallery/thanksgiving-art.gif"
    }
-  },
-  {
-   "template": "fireplace",
-   "title": "Holiday Hearth",
-   "description": "A cozy Christmas fireplace with string lights, stockings and a crackling fire.",
-   "tags": [
-    "christmas",
-    "cozy",
-    "pixelart"
-   ],
-   "collection": "holidays",
-   "face_gif": "gallery/fireplace.gif"
   },
   {
    "template": "tropical-beach",

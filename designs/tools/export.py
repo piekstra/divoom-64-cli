@@ -40,8 +40,9 @@ GALLERY = ROOT / "designs/gallery"
 CATALOGUE = ROOT / "designs/catalogue.json"
 
 COLLECTIONS = [
+    ("hearth", "By the fire", "The hearth the library began with, and the room around it: all year, and dressed for Christmas."),
     ("seasons", "Seasons", "One for each season of the year."),
-    ("holidays", "Holidays", "Holidays through the year, and the hearth that started it all."),
+    ("holidays", "Holidays", "Holidays through the year."),
     ("coasts", "Coasts", "Beaches, cliffs and shores, from the tropics to Antarctica."),
     ("mountains", "Mountains", "Peaks, lakes and canyons."),
     ("countryside", "Countryside", "Hills, fields and farms."),
@@ -52,9 +53,10 @@ COLLECTIONS = [
 ]
 
 MEMBERS = {
+    "hearth": ["hearth", "hearth-christmas", "fireplace"],
     "seasons": ["spring", "summer", "autumn", "winter"],
     "holidays": ["new-year", "valentines", "st-patricks", "easter", "fourth-of-july", "halloween",
-                 "thanksgiving", "fireplace"],
+                 "thanksgiving"],
     "coasts": ["tropical-beach", "oregon-coast", "new-england-shore", "caribbean-lagoon", "pier-sunset",
                "antarctic-icebergs", "tide-pools", "big-sur-cliffs"],
     "mountains": ["alpine-lake", "rocky-mountains", "alpine-meadow", "mount-fuji", "himalayan-flags",
@@ -233,6 +235,9 @@ def main():
             print(f"exported {template}{' and its art' if 'art' in entry else ''}")
 
     order = [t for members in MEMBERS.values() for t in members]
+    # A design moved to another collection in MEMBERS moves without a new export.
+    for entry in known.values():
+        entry["collection"] = collection_of(entry["template"])
     catalogue = {
         "schema": "pixoo-designs/v1",
         "collections": [{"id": c, "title": t, "about": a} for c, t, a in COLLECTIONS],

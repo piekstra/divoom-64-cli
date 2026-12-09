@@ -29,7 +29,7 @@ Commands below are run from the repository root with that Python.
 | `regenerate.py` | Runs the generators, all or some, and compares the result with the built-in scenes |
 | `export.py` | Copies finished designs into `src/render/scenes/`, `designs/gallery/` and `designs/catalogue.json` |
 | `paths.py` | Where output and scratch files go |
-| `landscape/` | The landscape designs: one script per design (`alpine_lake.py` draws `@alpine-lake`), `landkit.py` and `lib.py` underneath them all, and a kit for each collection (`coasts_kit.py`, `mountains_kit.py`, `countryside_kit.py`, `forests_kit.py`, `water_kit.py`, `places_kit.py`, `night_kit.py`) |
+| `landscape/` | The landscape designs: one script per design (`alpine_lake.py` draws `@alpine-lake`), `landkit.py` and `lib.py` underneath them all, a kit for each collection (`coasts_kit.py`, `mountains_kit.py`, `countryside_kit.py`, `forests_kit.py`, `water_kit.py`, `places_kit.py`, `night_kit.py`), and `hearth_kit.py`, the room `hearth.py` and `hearth_christmas.py` share |
 | `landscape/review.py`, `landscape/sheet.py` | Review sheets of built designs |
 | `seasonal/spring/` | `spring.py`, `summer.py`, `easter.py`, `st_patricks.py`, their `lib.py`, and `analyze.py` |
 | `seasonal/autumn/` | `autumn.py`, `halloween.py`, `independence_day.py` (`@fourth-of-july`), `thanksgiving.py`, their `lib.py`, `burst.py` (firework bursts) and `sheet.py` |
@@ -158,7 +158,8 @@ designs/build/quiet-pond/scene.json` puts it on a panel.
 The kits add what their collection needed: colour canvases with automatic
 legends (`mountains_kit.Canvas`, `coasts_kit.Canvas`), skies and clouds
 (`countryside_kit`, `places_kit`), per-pixel painted backdrops
-(`water_kit.paint`), canopies and lamplight (`forests_kit`), and builders
+(`water_kit.paint`), canopies and lamplight (`forests_kit`), a room painted
+in materials that the fire relights every frame (`hearth_kit`), and builders
 with extra checks (`CoastBuilder`, `CBuilder`, `NightBuilder`). The
 generators in each collection show them in use.
 
