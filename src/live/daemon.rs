@@ -412,7 +412,35 @@ impl Daemon {
             giphy: None,
             urgent,
             music_drawn: false,
-            held: None,
+            held: st.held,
+        }
+    }
+
+    /// Hold the daemon off one of the panel's screens, or end the hold, and
+    /// save it so a restart keeps it.
+    fn set_held(&mut self, held: Option<String>) {
+        if self.held == held {
+            return;
+        }
+        self.held = held.clone();
+        if let Err(e) = crate::state::update(&self.app, |st| st.held = held) {
+            log(&format!("could not save the hold: {}", e.message()));
+        }
+    }
+
+    /// What the daemon does first: leave the panel on the screen a hold kept
+    /// it on before a restart, or draw.
+    fn start(&mut self) {
+        match self.held.clone() {
+            Some(screen) => {
+                log(&format!(
+                    "the panel was left on its {screen}; drawing nothing over it"
+                ));
+                let mut st = self.state.lock().expect("status lock");
+                st.showing = format!("panel:{screen}");
+                st.showing_detail = None;
+            }
+            None => self.show_current(),
         }
     }
 
@@ -526,7 +554,7 @@ impl Daemon {
             Ok(what) => {
                 // The notification covers the held screen; when it ends the
                 // daemon's own scene comes back.
-                self.held = None;
+                self.set_held(None);
                 if n.sound.unwrap_or(false) {
                     if let Ok(d) = self.device() {
                         let _ = d.buzz(120, 80, 400);
@@ -545,7 +573,7 @@ impl Daemon {
             Event::Notify(n) => self.notify(n),
             Event::Show { what, drawn: false } => {
                 self.base = Some((what, "webhook".into()));
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -554,7 +582,7 @@ impl Daemon {
                 // The command line drew it. Recording it stops the minute
                 // redraw from covering it, and a notification puts it back.
                 log("showing what the command line sent");
-                self.held = None;
+                self.set_held(None);
                 self.on_screen_live = false;
                 self.on_screen_text = match &what {
                     What::Media { .. } => Vec::new(),
@@ -600,7 +628,7 @@ impl Daemon {
                     ));
                 }
                 self.base = None;
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -621,7 +649,7 @@ impl Daemon {
             }
             Event::Clear => {
                 self.base = None;
-                self.held = None;
+                self.set_held(None);
                 if self.notification_until.is_none() {
                     self.show_current();
                 }
@@ -635,7 +663,7 @@ impl Daemon {
                     (None, Some(_)) => false,
                 };
                 if ends {
-                    self.held = None;
+                    self.set_held(None);
                     if self.notification_until.is_none() {
                         self.show_current();
                     }
@@ -647,7 +675,7 @@ impl Daemon {
                 ));
                 // An upload this interrupted has stopped; later ones may run.
                 self.urgent.store(false, Ordering::SeqCst);
-                self.held = Some(screen.clone());
+                self.set_held(Some(screen.clone()));
                 self.on_screen_live = false;
                 self.on_screen_text.clear();
                 let mut st = self.state.lock().expect("status lock");
@@ -768,7 +796,7 @@ impl Daemon {
     }
 
     fn run(mut self, rx: Receiver<Event>) -> Result<(), CliError> {
-        self.show_current();
+        self.start();
         loop {
             while let Ok(ev) = rx.try_recv() {
                 self.handle(ev);
@@ -1345,6 +1373,42 @@ mod tests {
         state.lock().unwrap().showing = "ambient".into();
         d.handle(Event::Resume { screen: None });
         assert_eq!(showing(), "ambient");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hold_outlasts_a_restart_until_it_ends() {
+        let dir = std::env::temp_dir().join(format!("pixoo-hold-restart-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.json");
+        std::fs::write(&cfg, "{}").unwrap();
+        let daemon = || {
+            let app = App::load(Some(&cfg), None, false).unwrap();
+            let state = Arc::new(Mutex::new(Status::default()));
+            (
+                Daemon::new(app, state.clone(), Arc::new(AtomicBool::new(false))),
+                state,
+            )
+        };
+        let (mut d, _) = daemon();
+        d.handle(Event::Hold {
+            screen: "clock".into(),
+        });
+        drop(d);
+
+        // Restarted, it leaves the panel on its clock and draws nothing.
+        let (mut d, state) = daemon();
+        assert!(!d.may_draw());
+        d.start();
+        let st = state.lock().unwrap().clone();
+        assert_eq!(st.showing, "panel:clock");
+        assert_eq!(st.last_error, None, "nothing was sent");
+
+        // Ending the hold is saved too.
+        d.handle(Event::Resume { screen: None });
+        drop(d);
+        let (d, _) = daemon();
+        assert!(d.may_draw());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

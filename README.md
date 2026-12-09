@@ -274,7 +274,9 @@ daemon has stopped drawing; their JSON says `daemon_held`. If the panel then
 refuses the command, they post `/resume` with the same screen, which ends
 that hold and draws what the daemon was showing. A notification still
 interrupts, and puts back the ambient scene when it ends. `pixoo ambient resume` (`/clear`), or anything
-shown, hands the panel back to the daemon. A daemon older than the command
+shown, hands the panel back to the daemon. A hold is saved with the
+daemon's state, so a restarted daemon (a new build, a login) leaves the
+panel on that screen instead of drawing over it. A daemon older than the command
 line refuses `/hold`, and the warning says to restart it on the new build
 (`pixoo daemon install`).
 
