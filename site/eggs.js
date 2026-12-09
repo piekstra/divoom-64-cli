@@ -4,8 +4,8 @@
 //   ↑ ↑ ↓ ↓ ← → ← → B A   cheat mode: a CRT screen and the Bonus Stage track
 //   click the sun 5 times   the sun sets; 5 more and it rises (or type "sunset")
 //   the coin slot           the "designs · free · open source" badge takes
-//                           coins, as does the 5 key (an arcade emulator's
-//                           coin key); three start a random design
+//                           coins, as does typing "coin"; three start a
+//                           random design
 //   type "hearth"           the Holiday Hearth, with its tune
 //   the console             says hello
 
@@ -65,7 +65,6 @@ export function setupEggs({ radio, openDesign, designs }) {
         toast('Cheat off. Back to normal.');
       }
     }
-    if (key === '5') insertCoin();
     if (key.length === 1 && /[a-z]/.test(key)) {
       typed = (typed + key).slice(-12);
       if (typed.endsWith('hearth')) {
@@ -76,6 +75,10 @@ export function setupEggs({ radio, openDesign, designs }) {
           radio.playDesign('fireplace');
           toast('🔥 The hearth heard you.');
         }
+      }
+      if (typed.endsWith('coin')) {
+        typed = '';
+        insertCoin();
       }
       if (typed.endsWith('sunset')) {
         typed = '';

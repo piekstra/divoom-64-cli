@@ -263,9 +263,12 @@ export function setupRadio() {
     else if (e.key === 'Escape') { e.preventDefault(); closeList(); trackBtn.focus(); }
     else if (e.key === 'Tab') closeList();
   });
-  // Focus leaving the menu closes it.
+  // Focus moving to something else closes it. Safari and Firefox on macOS
+  // do not focus a clicked button, so a click on an item blurs to nothing
+  // (relatedTarget null); that must not close the menu before the click lands.
   list.addEventListener('focusout', (e) => {
-    if (!list.hidden && !list.contains(e.relatedTarget) && e.relatedTarget !== trackBtn) closeList();
+    const to = e.relatedTarget;
+    if (!list.hidden && to && !list.contains(to) && to !== trackBtn) closeList();
   });
   document.addEventListener('click', (e) => {
     if (!list.hidden && !root.contains(e.target)) closeList();
