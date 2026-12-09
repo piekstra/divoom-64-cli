@@ -138,6 +138,27 @@ pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
         .collect()
 }
 
+/// The account's posts from `GetMyUploadListV3`, as the publish queue
+/// matches them: with each one's description (`Content`) and time, or none
+/// where the gallery left one out. The queue refuses to rule on a post
+/// missing either that could be the job's.
+pub fn queue_posts(v: &Value) -> Result<Vec<crate::publishing::GalleryPost>, CliError> {
+    const C: &str = "GetMyUploadListV3";
+    list(v, "FileList", C)?
+        .iter()
+        .map(|p| {
+            Ok(crate::publishing::GalleryPost {
+                gallery_id: id(p, "GalleryId", C)?,
+                title: text(&p["FileName"]),
+                description: p["Content"].as_str().map(str::to_string),
+                private: num(&p["PrivateFlag"]) == Some(1),
+                file_id: text(&p["FileId"]),
+                posted: num(&p["Date"]).filter(|t| *t > 0),
+            })
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Reply {
     pub comment_id: i64,
@@ -492,6 +513,28 @@ mod tests {
         assert_eq!(num(&json!("7")), Some(7));
         assert_eq!(num(&json!("")), None);
         assert_eq!(num(&Value::Null), None);
+    }
+
+    #[test]
+    fn the_queue_reads_each_post_with_its_description_visibility_and_time() {
+        let v = fixture("community-uploads.json");
+        let p = queue_posts(&v).unwrap();
+        assert_eq!(p.len(), 3);
+        assert_eq!(
+            p[0].description.as_deref(),
+            Some("A dummy description #pixelart")
+        );
+        assert!(!p[0].private && p[1].private);
+        assert_eq!(p[0].posted, Some(1_000_000_000));
+        assert!(p.iter().all(|p| p.file_id.starts_with("group1/")));
+        // Left out, or not text: none, and the rest of the list stands.
+        let mut v = v.clone();
+        v["FileList"][1]["Content"] = json!(7);
+        v["FileList"][2]["Date"] = Value::Null;
+        let p = queue_posts(&v).unwrap();
+        assert_eq!((p[1].description.as_deref(), p[2].posted), (None, None));
+        assert!(p[0].description.is_some() && p[2].description.is_some());
+        assert!(queue_posts(&json!({"ReturnCode": 0})).is_err());
     }
 
     #[test]

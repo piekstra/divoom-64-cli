@@ -47,6 +47,9 @@ pub const RATE_LIMITED: Reason = Reason::Provider("rate_limited");
 pub const OUTCOME_UNKNOWN: Reason = Reason::Provider("outcome_unknown");
 /// `error.reason` of an upload that never left (no connection).
 pub const NOT_SENT: Reason = Reason::Provider("not_sent");
+/// `error.reason` of an upload refused because the gallery already has
+/// these exact pixels (`ReturnCode` 16): an earlier try was posted.
+pub const ALREADY_POSTED: Reason = Reason::Provider("already_posted");
 
 /// The app refuses more frames than this for a 64×64 animation.
 pub const MAX_FRAMES: usize = 92;
@@ -392,7 +395,8 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
             "the gallery already has a drawing with exactly these pixels, perhaps an earlier \
              attempt whose outcome was unknown; look in your gallery in the Divoom app"
                 .into(),
-        )),
+        )
+        .because(ALREADY_POSTED)),
         Some(19) => Err(CliError::Upstream(
             "the gallery says this account is publishing too often; try later".into(),
         )

@@ -77,6 +77,20 @@ impl Pace {
         };
     }
 
+    /// A post found in the gallery, made at `at`, rather than one just
+    /// sent: it is the last post only when it is later than the one on
+    /// record, and lifts a refusal only when it was made after it.
+    pub fn found(&mut self, account: i64, at: i64) {
+        let mut p = self.of(account);
+        p.account = Some(account);
+        p.last_post = Some(p.last_post.map_or(at, |l| l.max(at)));
+        if p.refused_at.is_some_and(|r| r <= at) {
+            p.refused_at = None;
+            p.backoff_s = None;
+        }
+        *self = p;
+    }
+
     /// The gallery refused a post as too frequent: stay off for twice as
     /// long as after the refusal before (the first time, 20 minutes).
     /// Returns the wait.
@@ -387,8 +401,10 @@ pub fn remove(dir: &Path, id: u32) -> Result<Job, CliError> {
 }
 
 /// Puts a failed or unknown job back in line: to be shared again when it
-/// was posted, otherwise to be posted again.
-pub fn retry(dir: &Path, id: u32) -> Result<JobState, CliError> {
+/// was posted, otherwise to be posted again. `found` is the gallery id of
+/// the post, when it turned out to be in the gallery after all: the job is
+/// then recorded as posted, and only its face share is left.
+pub fn retry(dir: &Path, id: u32, found: Option<i64>) -> Result<JobState, CliError> {
     update(dir, |q| {
         let j = q
             .job_mut(id)
@@ -399,10 +415,30 @@ pub fn retry(dir: &Path, id: u32) -> Result<JobState, CliError> {
                 j.state.as_str()
             )));
         }
-        j.state = if j.gallery_id.is_some() {
-            JobState::Posted
-        } else {
-            JobState::Queued
+        if let Some(g) = found {
+            if g <= 0 {
+                return Err(CliError::Usage(format!("{g} is not a gallery id")));
+            }
+            match j.gallery_id {
+                Some(had) if had != g => {
+                    return Err(CliError::Usage(format!(
+                        "job {id} was posted as gallery id {had}, not {g}"
+                    )))
+                }
+                Some(_) => {}
+                None => {
+                    j.gallery_id = Some(g);
+                    j.file_id = None;
+                }
+            }
+        }
+        j.state = match (j.gallery_id, &j.share) {
+            (None, _) => JobState::Queued,
+            (Some(_), Some(_)) => JobState::Posted,
+            (Some(_), None) => {
+                j.done_at = Some(stamp(jiff::Timestamp::now().as_second()));
+                JobState::Done
+            }
         };
         j.error = None;
         Ok(j.state)
@@ -424,6 +460,19 @@ pub struct Posted {
     pub gallery_id: Option<i64>,
     pub file_id: Option<String>,
     pub in_review: bool,
+}
+
+/// One of the account's own posts, as the gallery lists them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GalleryPost {
+    pub gallery_id: i64,
+    pub title: String,
+    /// None when the gallery left it out.
+    pub description: Option<String>,
+    pub private: bool,
+    pub file_id: String,
+    /// Unix seconds; None when the gallery left it out.
+    pub posted: Option<i64>,
 }
 
 /// What a running queue reports as it goes.
@@ -464,6 +513,28 @@ pub enum Event {
         secs: u64,
         error: String,
     },
+    /// The upload's answer was lost (a gateway timeout, say), or the
+    /// gallery says it already has these pixels, so the run looks for the
+    /// post in the gallery after `secs`. `why` comes with the first look
+    /// only.
+    Looking {
+        id: u32,
+        secs: u64,
+        why: Option<String>,
+    },
+    /// The post looked for is in the gallery, made at `posted`.
+    Found {
+        id: u32,
+        title: String,
+        gallery_id: i64,
+        posted: Option<i64>,
+    },
+    /// The post whose answer was lost is not in the gallery after
+    /// `secs`; it goes again in its turn.
+    NotFound {
+        id: u32,
+        secs: u64,
+    },
     /// Nothing left to post.
     Empty,
 }
@@ -489,6 +560,8 @@ pub trait Effects {
     fn post(&mut self, job: &Job, file: Vec<u8>) -> Result<Posted, CliError>;
     /// A posted drawing's FileId, from its gallery id. Only reads.
     fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError>;
+    /// The account's newest posts, newest first. Only reads.
+    fn recent_posts(&mut self) -> Result<Vec<GalleryPost>, CliError>;
     /// Share its face, with `file_id` for `{file_id}`. This publishes, so
     /// the run sends it once.
     fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError>;
@@ -533,6 +606,115 @@ fn look_up_file_id(fx: &mut dyn Effects, id: u32, gallery_id: i64) -> Result<Str
     }
 }
 
+/// After an upload whose answer was lost, the waits before each look for
+/// the post in the gallery. Divoom has made such a post within a minute of
+/// the request, and has dropped another altogether; one still missing
+/// after all of them (8 minutes) is taken as never made.
+const LOOK_S: [u64; 3] = [60, 120, 300];
+/// How much earlier than the upload a found post may say it was made, for
+/// clocks that disagree.
+const CLOCK_SLACK_S: i64 = 120;
+
+/// Looks in the gallery for a job's post, after each of `waits`: a post
+/// with its title, description and visibility, made no earlier than
+/// `sent`, that no other job holds. The gallery lists no
+/// pixel hash, so two posts alike in all of these cannot be told apart.
+/// `None` when the last look worked and no look found it; an error when
+/// the last look failed (the post may have come up since a look that
+/// worked), and at once when signed out.
+fn look_for_post(
+    fx: &mut dyn Effects,
+    dir: &Path,
+    job: &Job,
+    sent: i64,
+    waits: &[u64],
+    why: &str,
+) -> Result<Option<GalleryPost>, CliError> {
+    let mut last_failed = None;
+    for (n, &secs) in waits.iter().enumerate() {
+        fx.event(Event::Looking {
+            id: job.id,
+            secs,
+            why: (n == 0).then(|| why.to_string()),
+        });
+        fx.sleep(secs);
+        match fx.recent_posts() {
+            Ok(posts) => {
+                last_failed = None;
+                let q = read(dir)?;
+                let held = |g: i64| {
+                    q.jobs
+                        .iter()
+                        .any(|j| j.id != job.id && j.gallery_id == Some(g))
+                };
+                for p in posts {
+                    if p.title != job.title || p.private != job.private || held(p.gallery_id) {
+                        continue;
+                    }
+                    // Ruled out by its date where it has one; one that may
+                    // be the job's has to be readable to be ruled in or out.
+                    if p.posted.is_some_and(|t| t < sent - CLOCK_SLACK_S) {
+                        continue;
+                    }
+                    let (Some(description), Some(_)) = (&p.description, p.posted) else {
+                        return Err(CliError::Upstream(format!(
+                            "the gallery lists post {} with this job's title but without its description or date, so whether it is this job's cannot be told",
+                            p.gallery_id
+                        )));
+                    };
+                    if *description == job.description {
+                        return Ok(Some(p));
+                    }
+                }
+            }
+            Err(e) if e.is_auth() => return Err(e),
+            Err(e) => last_failed = Some(e),
+        }
+    }
+    match last_failed {
+        Some(e) => Err(e),
+        None => Ok(None),
+    }
+}
+
+/// Records a job's post, made at `at`: posted, or done when it shares no
+/// face. `found` when it was found in the gallery rather than sent now.
+fn record_post(
+    dir: &Path,
+    account: i64,
+    job: &Job,
+    p: &Posted,
+    at: i64,
+    found: bool,
+) -> Result<(), CliError> {
+    let shares = job.share.is_some();
+    update(dir, |q| {
+        if found {
+            q.pace.found(account, at);
+        } else {
+            q.pace.posted(account, at);
+        }
+        if let Some(j) = q.job_mut(job.id) {
+            j.tries += 1;
+            j.state = if shares {
+                JobState::Posted
+            } else {
+                JobState::Done
+            };
+            j.gallery_id = p.gallery_id;
+            j.file_id = p.file_id.clone();
+            j.in_review = p.in_review;
+            j.error = None;
+            if !shares {
+                j.done_at = Some(stamp(at));
+            }
+        }
+        Ok(())
+    })?;
+    let _ = std::fs::remove_file(file_path(dir, job.id));
+    Ok(())
+}
+
 /// Posts the queue one job at a time as `account`, `gap` seconds apart,
 /// waiting out the gallery's refusals. Stops at a job that fails for any
 /// other reason, after recording why. With nothing left it waits `linger`
@@ -556,6 +738,8 @@ pub fn run(
     })?;
     let mut summary = Summary::default();
     let mut not_sent = 0u32;
+    // Jobs whose upload answer was lost and that were not found, this run.
+    let mut went_missing: Vec<u32> = Vec::new();
     let mut idle_since: Option<i64> = None;
     let mut told_waiting: Option<i64> = None;
     loop {
@@ -599,32 +783,13 @@ pub fn run(
             // On record before it goes, so a run cut off mid-upload leaves
             // the job unknown rather than queued to go again.
             set_state(dir, job.id, JobState::Sending)?;
+            let sent = fx.now();
             let result = fx.post(&job, file);
             let now = fx.now();
             match result {
                 Ok(p) => {
                     not_sent = 0;
-                    let shares = job.share.is_some();
-                    update(dir, |q| {
-                        q.pace.posted(account, now);
-                        if let Some(j) = q.job_mut(job.id) {
-                            j.tries += 1;
-                            j.state = if shares {
-                                JobState::Posted
-                            } else {
-                                JobState::Done
-                            };
-                            j.gallery_id = p.gallery_id;
-                            j.file_id = p.file_id.clone();
-                            j.in_review = p.in_review;
-                            j.error = None;
-                            if !shares {
-                                j.done_at = Some(stamp(now));
-                            }
-                        }
-                        Ok(())
-                    })?;
-                    let _ = std::fs::remove_file(file_path(dir, job.id));
+                    record_post(dir, account, &job, &p, now, false)?;
                     summary.posted += 1;
                     fx.event(Event::Posted {
                         id: job.id,
@@ -658,13 +823,100 @@ pub fn run(
                     set_state(dir, job.id, JobState::Queued)?;
                     return Err(e);
                 }
-                Err(e) => {
-                    let state = if e.reason() == Some(gallery::OUTCOME_UNKNOWN) {
-                        JobState::Unknown
+                // The answer was lost, so the post may be up; or the
+                // gallery already has these pixels, so an earlier try is.
+                // Look before stopping or sending it again. The job stays
+                // `Sending` meanwhile, so a run cut off here leaves it
+                // unknown.
+                Err(e)
+                    if e.reason() == Some(gallery::OUTCOME_UNKNOWN)
+                        || e.reason() == Some(gallery::ALREADY_POSTED) =>
+                {
+                    not_sent = 0;
+                    let exists = e.reason() == Some(gallery::ALREADY_POSTED);
+                    let lost = e.message().to_string();
+                    // A lost answer's post is made at this upload, and may
+                    // take a while to be listed. One the gallery already
+                    // has came from an earlier try, so it is listed now
+                    // and is as old as the job.
+                    let (why, since, waits): (String, i64, &[u64]) = if exists {
+                        let Ok(added) = job.added_at.parse::<jiff::Timestamp>() else {
+                            let why = format!(
+                                "{lost}; the job's added time ({}) cannot be read, so its post cannot be told from an older one",
+                                job.added_at
+                            );
+                            return Err(stop(dir, job.id, JobState::Unknown, why));
+                        };
+                        let added = added.as_second();
+                        (
+                            "the gallery already has these pixels, so an earlier try was posted"
+                                .into(),
+                            added,
+                            &[0],
+                        )
                     } else {
-                        JobState::Failed
+                        (
+                            format!("the gallery's answer was lost ({lost})"),
+                            sent,
+                            &LOOK_S,
+                        )
                     };
-                    return Err(stop(dir, job.id, state, e.message().to_string()));
+                    match look_for_post(fx, dir, &job, since, waits, &why) {
+                        Ok(Some(found)) => {
+                            let p = Posted {
+                                gallery_id: Some(found.gallery_id),
+                                file_id: Some(found.file_id).filter(|f| !f.is_empty()),
+                                in_review: false,
+                            };
+                            let at = found.posted.unwrap_or(now);
+                            record_post(dir, account, &job, &p, at, true)?;
+                            summary.posted += 1;
+                            fx.event(Event::Found {
+                                id: job.id,
+                                title: job.title.clone(),
+                                gallery_id: found.gallery_id,
+                                posted: found.posted,
+                            });
+                        }
+                        Ok(None) if exists => {
+                            let why = format!(
+                                "{lost}, but no post with its title, description and visibility is among the account's newest"
+                            );
+                            return Err(stop(dir, job.id, JobState::Unknown, why));
+                        }
+                        Ok(None) if !went_missing.contains(&job.id) => {
+                            went_missing.push(job.id);
+                            update(dir, |q| {
+                                if let Some(j) = q.job_mut(job.id) {
+                                    j.tries += 1;
+                                    j.state = JobState::Queued;
+                                }
+                                Ok(())
+                            })?;
+                            fx.event(Event::NotFound {
+                                id: job.id,
+                                secs: LOOK_S.iter().sum(),
+                            });
+                        }
+                        Ok(None) => {
+                            let why = format!(
+                                "{lost}; for the second time this run, and the post was not in the gallery {} minutes later either",
+                                LOOK_S.iter().sum::<u64>() / 60
+                            );
+                            return Err(stop(dir, job.id, JobState::Unknown, why));
+                        }
+                        Err(le) => {
+                            let why = format!(
+                                "{lost}; looking for it in the gallery failed: {}",
+                                le.message()
+                            );
+                            let stopped = stop(dir, job.id, JobState::Unknown, why);
+                            return Err(if le.is_auth() { le } else { stopped });
+                        }
+                    }
+                }
+                Err(e) => {
+                    return Err(stop(dir, job.id, JobState::Failed, e.message().to_string()));
                 }
             }
             continue;
@@ -754,12 +1006,14 @@ fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
         Ok(())
     });
     let next = if state == JobState::Unknown {
-        "look in your gallery in the Divoom app; if it is not there, `pixoo publish-queue retry"
+        format!(
+            "look in your gallery (`pixoo community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
+        )
     } else {
-        "fix the cause, then `pixoo publish-queue retry"
+        format!("fix the cause, then `pixoo publish-queue retry {id}`")
     };
     CliError::Upstream(format!(
-        "the publish queue stopped at job {id}: {why}. {next} {id}`, or `pixoo publish-queue remove {id}`"
+        "the publish queue stopped at job {id}: {why}. {next}, or `pixoo publish-queue remove {id}`"
     ))
 }
 
@@ -872,6 +1126,9 @@ mod tests {
         lookup_error: CliError,
         lookups: Vec<(i64, i64)>,
         share_calls: usize,
+        /// What successive looks at the account's posts get; then none.
+        recent: Vec<Result<Vec<GalleryPost>, CliError>>,
+        looks: Vec<i64>,
         posts: Vec<(u32, i64)>,
         shares: Vec<u32>,
         events: Vec<Event>,
@@ -887,6 +1144,8 @@ mod tests {
                 lookup_error: CliError::Upstream("Cloud/GalleryInfo answered Failed".into()),
                 lookups: Vec::new(),
                 share_calls: 0,
+                recent: Vec::new(),
+                looks: Vec::new(),
                 posts: Vec::new(),
                 shares: Vec::new(),
                 events: Vec::new(),
@@ -925,6 +1184,14 @@ mod tests {
                 return Err(self.lookup_error.clone());
             }
             Ok(format!("group1/M00/{gallery_id}"))
+        }
+        fn recent_posts(&mut self) -> Result<Vec<GalleryPost>, CliError> {
+            self.looks.push(self.now);
+            if self.recent.is_empty() {
+                Ok(Vec::new())
+            } else {
+                self.recent.remove(0)
+            }
         }
         fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError> {
             self.share_calls += 1;
@@ -1037,22 +1304,346 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
     }
 
+    fn lost() -> Result<Posted, CliError> {
+        Err(CliError::Upstream("HTTP 504 Gateway Timeout".into()).because(gallery::OUTCOME_UNKNOWN))
+    }
+
+    fn in_gallery(g: i64, title: &str, posted: i64) -> GalleryPost {
+        let p = new_job(title, None).publication;
+        GalleryPost {
+            gallery_id: g,
+            title: title.into(),
+            description: Some(p.description),
+            private: p.private,
+            file_id: format!("group1/M00/{g}"),
+            posted: Some(posted),
+        }
+    }
+
     #[test]
-    fn an_unknown_outcome_stops_the_queue_and_waits_for_a_look() {
+    fn a_lost_answer_is_looked_for_and_a_post_found_is_shared_not_sent_again() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        // Not there at the first look; there at the second.
+        fx.recent = vec![
+            Ok(vec![in_gallery(3, "Older", 999_000)]),
+            Ok(vec![
+                in_gallery(7, "A", 1_000_040),
+                in_gallery(3, "Older", 999_000),
+            ]),
+        ];
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, s.shared, s.needs_a_look), (1, 1, 0));
+        assert_eq!(fx.posts.len(), 1, "found, so not sent again");
+        assert_eq!(fx.looks, vec![1_000_060, 1_000_180]);
+        assert!(fx.lookups.is_empty(), "the list gave its FileId");
+        assert_eq!(fx.shares, vec![1]);
+        assert!(fx.events.contains(&Event::Found {
+            id: 1,
+            title: "A".into(),
+            gallery_id: 7,
+            posted: Some(1_000_040),
+        }));
+        let q = read(&d).unwrap();
+        assert_eq!(q.jobs[0].gallery_id, Some(7));
+        assert_eq!(
+            q.pace.last_post,
+            Some(1_000_040),
+            "paced from when it went up"
+        );
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_look_skips_an_older_post_with_the_title_and_one_another_job_holds() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![ok(5), lost(), ok(9)]);
+        // Job 1 holds 5. An "A" from before the upload is not it either.
+        fx.recent = vec![
+            Ok(vec![
+                in_gallery(5, "A", 1_000_000),
+                in_gallery(2, "A", 900_000),
+            ]),
+            Ok(vec![in_gallery(5, "A", 1_000_000)]),
+            Ok(vec![in_gallery(5, "A", 1_000_000)]),
+        ];
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(fx.looks.len(), 3);
+        assert_eq!(fx.posts.len(), 3, "not found, so it went again");
+        assert_eq!((s.posted, s.needs_a_look), (2, 0));
+        assert!(fx.events.contains(&Event::NotFound { id: 2, secs: 480 }));
+        assert_eq!(read(&d).unwrap().jobs[1].gallery_id, Some(9));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_post_with_the_title_but_another_description_or_visibility_is_not_taken() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost(), ok(9)]);
+        let mut other_words = in_gallery(4, "A", 1_000_030);
+        other_words.description = Some("Something else".into());
+        let mut private = in_gallery(5, "A", 1_000_030);
+        private.private = true;
+        fx.recent = vec![Ok(vec![other_words, private]); 3];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(fx.posts.len(), 2, "neither is it, so it went again");
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(9));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_last_look_that_fails_leaves_the_job_unknown_after_one_that_worked() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        let down = || Err(CliError::Upstream("Failed".into()));
+        fx.recent = vec![Ok(vec![]), down(), down()];
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("--gallery-id"), "{}", e.message());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 3));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn pixels_the_gallery_already_has_are_looked_for_and_never_sent_again() {
+        let already =
+            || Err(CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED));
+        // An earlier try's answer was lost and its post not listed then;
+        // the try after gets 16. The post is as old as the first try, well
+        // before the second, and is found with one look at once.
+        let d = dir();
+        let added = 1_000_000;
+        add(&d, new_job("A", None), &stamp(added)).unwrap();
+        let mut fx = Fake::new(vec![lost(), already()]);
+        fx.now = added + 60;
+        let first_try = fx.now;
+        fx.recent = vec![Ok(vec![]), Ok(vec![]), Ok(vec![])];
+        fx.recent.push(Ok(vec![
+            in_gallery(8, "A", first_try),
+            in_gallery(2, "A", added - 600),
+        ]));
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, fx.posts.len(), fx.looks.len()), (1, 2, 4));
+        let resend = fx.posts[1].1;
+        assert!(resend - first_try > CLOCK_SLACK_S);
+        assert_eq!(fx.looks[3], resend, "no wait before the look");
+        assert_eq!(
+            read(&d).unwrap().jobs[0].gallery_id,
+            Some(8),
+            "not the one from before the job"
+        );
+        std::fs::remove_dir_all(d).unwrap();
+        // Not found: unknown, and not sent again.
+        let d = dir();
+        add(&d, new_job("A", None), &stamp(1_000_000)).unwrap();
+        let mut fx = Fake::new(vec![already()]);
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 1));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_retry_with_another_gallery_id_than_the_job_holds_is_refused() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![ok(5)]);
+        fx.share_fails = true;
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Failed);
+        assert!(retry(&d, 1, Some(6)).is_err());
+        let j = &read(&d).unwrap().jobs[0];
+        assert_eq!(
+            (j.state, j.gallery_id),
+            (JobState::Failed, Some(5)),
+            "left as it was"
+        );
+        assert_eq!(retry(&d, 1, Some(5)).unwrap(), JobState::Posted);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_found_post_older_than_the_record_keeps_the_last_post_and_the_refusal() {
+        let mut p = Pace {
+            account: Some(ME),
+            last_post: Some(1_000),
+            refused_at: Some(900),
+            backoff_s: Some(2400),
+        };
+        let kept = p.clone();
+        p.found(ME, 500);
+        assert_eq!(p, kept, "older than both: nothing changes");
+        p.found(ME, 950);
+        assert_eq!(
+            (p.last_post, p.refused_at),
+            (Some(1_000), None),
+            "made after the refusal"
+        );
+        p.found(ME, 2_000);
+        assert_eq!(p.last_post, Some(2_000));
+
+        // In a run: a 16 finds a post from long before.
+        let d = dir();
+        add(&d, new_job("A", None), &stamp(990_000)).unwrap();
+        update(&d, |q| {
+            q.pace = Pace {
+                account: Some(ME),
+                last_post: Some(999_990),
+                refused_at: Some(999_000),
+                backoff_s: Some(600),
+            };
+            Ok(())
+        })
+        .unwrap();
+        let mut fx = Fake::new(vec![Err(
+            CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED)
+        )]);
+        fx.recent = vec![Ok(vec![in_gallery(8, "A", 990_100)])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        let q = read(&d).unwrap();
+        assert_eq!(q.jobs[0].gallery_id, Some(8));
+        assert_eq!(
+            (q.pace.last_post, q.pace.refused_at, q.pace.backoff_s),
+            (Some(999_990), Some(999_000), Some(600))
+        );
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn only_a_post_that_may_be_the_jobs_has_to_be_readable() {
+        let unreadable = |g: i64, title: &str, private: bool| GalleryPost {
+            gallery_id: g,
+            title: title.into(),
+            description: None,
+            private,
+            file_id: String::new(),
+            posted: None,
+        };
+        // Unreadable posts with another title or visibility are skipped.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        fx.recent = vec![Ok(vec![
+            unreadable(3, "Other", false),
+            unreadable(4, "A", true),
+            in_gallery(7, "A", 1_000_030),
+        ])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(7));
+        std::fs::remove_dir_all(d).unwrap();
+        // An older one with the title but no description is ruled out by
+        // its date.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        let mut older = unreadable(6, "A", false);
+        older.posted = Some(900_000);
+        fx.recent = vec![Ok(vec![older, in_gallery(7, "A", 1_000_030)])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(7));
+        std::fs::remove_dir_all(d).unwrap();
+        // One that may be the job's stops the run, the job unknown.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        fx.recent = vec![Ok(vec![unreadable(5, "A", false)])];
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("post 5"), "{}", e.message());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (1, 1));
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_16_for_a_job_whose_added_time_cannot_be_read_stops_without_looking() {
+        let d = dir();
+        add(&d, new_job("A", None), "not a time").unwrap();
+        let mut fx = Fake::new(vec![Err(
+            CliError::Upstream("these pixels".into()).because(gallery::ALREADY_POSTED)
+        )]);
+        fx.recent = vec![Ok(vec![in_gallery(8, "A", 0)])];
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert!(fx.looks.is_empty());
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_post_lost_twice_and_not_found_stops_the_run_for_a_look() {
         let d = dir();
         add(&d, new_job("A", None), "t").unwrap();
         add(&d, new_job("B", None), "t").unwrap();
-        let unknown = Err(CliError::Upstream("timed out".into()).because(gallery::OUTCOME_UNKNOWN));
-        let mut fx = Fake::new(vec![unknown]);
+        let mut fx = Fake::new(vec![lost(), lost()]);
         let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("stopped at job 1"), "{}", e.message());
+        assert!(e.message().contains("second time"), "{}", e.message());
+        assert_eq!((fx.posts.len(), fx.looks.len()), (2, 6));
         assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
         // The next run leaves it for a look and goes on with B.
         let mut fx = Fake::new(vec![ok(2)]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.needs_a_look), (1, 1));
-        assert_eq!(retry(&d, 1).unwrap(), JobState::Queued);
-        assert!(retry(&d, 2).is_err(), "a done job is not retried");
+        assert_eq!(retry(&d, 1, None).unwrap(), JobState::Queued);
+        assert!(retry(&d, 2, None).is_err(), "a done job is not retried");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_look_that_cannot_reach_the_gallery_stops_the_run_and_sends_nothing_again() {
+        for (error, auth) in [
+            (CliError::Upstream("Failed".into()), false),
+            (CliError::Auth("signed out".into()), true),
+        ] {
+            let d = dir();
+            add(&d, new_job("A", None), "t").unwrap();
+            let mut fx = Fake::new(vec![lost()]);
+            fx.recent = vec![Err(error.clone()), Err(error.clone()), Err(error)];
+            let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+            assert_eq!(e.is_auth(), auth);
+            assert_eq!(fx.posts.len(), 1);
+            assert_eq!(fx.looks.len(), if auth { 1 } else { 3 });
+            let j = &read(&d).unwrap().jobs[0];
+            assert_eq!(j.state, JobState::Unknown);
+            assert!(
+                j.error.as_deref().unwrap().contains("looking for it"),
+                "{:?}",
+                j.error
+            );
+            std::fs::remove_dir_all(d).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_retry_with_the_gallery_id_found_records_the_post_and_shares_it() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        add(&d, new_job("B", None), "t").unwrap();
+        for id in [1, 2] {
+            set_state(&d, id, JobState::Unknown).unwrap();
+        }
+        assert!(retry(&d, 1, Some(0)).is_err(), "not a gallery id");
+        assert!(retry(&d, 1, Some(4)).is_ok());
+        assert!(retry(&d, 1, Some(5)).is_err(), "it is no longer unknown");
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Posted);
+        assert_eq!(
+            retry(&d, 2, Some(6)).unwrap(),
+            JobState::Done,
+            "nothing to share"
+        );
+        let mut fx = Fake::new(vec![]);
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!((s.posted, s.shared), (0, 1));
+        assert!(fx.posts.is_empty());
+        assert_eq!(
+            fx.lookups.len(),
+            1,
+            "its FileId is looked up from the id given"
+        );
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -1071,7 +1662,7 @@ mod tests {
         let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("gallery id 5"), "{}", e.message());
         assert_eq!(fx.share_calls, 1, "a share publishes, so it is sent once");
-        assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
+        assert_eq!(retry(&d, 1, None).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared), (0, 1));
@@ -1129,7 +1720,7 @@ mod tests {
         assert!(e.message().contains("gallery id 5"), "{}", e.message());
         assert!(e.message().contains("failed 4 times"), "{}", e.message());
         assert_eq!((fx.lookups.len(), fx.share_calls), (4, 0));
-        assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
+        assert_eq!(retry(&d, 1, None).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared), (0, 1));
@@ -1149,7 +1740,7 @@ mod tests {
             read(&d).unwrap().jobs[0].file_id.as_deref(),
             Some("group1/M00/5")
         );
-        assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
+        assert_eq!(retry(&d, 1, None).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!(s.shared, 1);
@@ -1338,6 +1929,9 @@ mod tests {
             }
             fn file_id(&mut self, gallery_id: i64) -> Result<String, CliError> {
                 self.fake.file_id(gallery_id)
+            }
+            fn recent_posts(&mut self) -> Result<Vec<GalleryPost>, CliError> {
+                self.fake.recent_posts()
             }
             fn share(&mut self, job: &Job, file_id: &str) -> Result<(), CliError> {
                 self.fake.share(job, file_id)

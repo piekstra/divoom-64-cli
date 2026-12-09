@@ -54,7 +54,14 @@ First release.
   `publish --queue` and `publish-queue run` post many one at a time, a gap
   apart. `--share-face` shares a clock face once its picture is posted;
   when the gallery fails to answer for the new post's FileId, the run
-  asks three more times, over about 7 minutes, before it stops.
+  asks three more times, over about 7 minutes, before it stops. When the
+  answer to an upload is lost (a gateway timeout), the run looks for the
+  post in the gallery instead of stopping: found, it goes on to the
+  share; missing after 8 minutes, it posts it again. A refusal with code
+  16 (the gallery already has these pixels) now has `error.reason`
+  `already_posted`; in the queue the post is looked for the same way and
+  never sent again. `publish-queue retry --gallery-id` records a post
+  found in the app.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and

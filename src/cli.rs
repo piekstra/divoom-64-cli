@@ -446,10 +446,13 @@ pub enum PublishQueueCmd {
         #[arg(long)]
         force: bool,
     },
-    /// Put a failed or unknown post back in line, after looking in the Divoom app.
+    /// Put a failed or unknown post back in line, after looking in the Divoom app. With --gallery-id, the post is there after all: only its face share is left.
     Retry {
         /// The job's id (`publish-queue list`).
         id: u32,
+        /// The post's gallery id, when it is in the gallery after all (`community posts` lists them).
+        #[arg(long, value_name = "ID")]
+        gallery_id: Option<i64>,
     },
     /// Take a post out of the queue. One already posted stays in the gallery (`unpublish` removes it).
     Remove {
@@ -2858,6 +2861,15 @@ impl crate::publishing::Effects for LiveQueue<'_> {
         gallery_file_id(&self.session, gallery_id)
     }
 
+    fn recent_posts(&mut self) -> Result<Vec<crate::publishing::GalleryPost>, CliError> {
+        let v = crate::gallery::call(
+            &self.session,
+            "GetMyUploadListV3",
+            &crate::community::uploads_request(1, 50),
+        )?;
+        crate::community::queue_posts(&v)
+    }
+
     fn share(&mut self, job: &crate::publishing::Job, file_id: &str) -> Result<(), CliError> {
         let Some(s) = &job.share else {
             return Ok(());
@@ -2931,6 +2943,34 @@ impl crate::publishing::Effects for LiveQueue<'_> {
             Event::LookupRetry { id, secs, error } => {
                 format!("job {id}: looking up the post's FileId failed ({error}); asking again in {secs} s")
             }
+            Event::Looking {
+                id,
+                secs: 0,
+                why: Some(why),
+            } => format!("job {id}: {why}; looking for the post in the gallery"),
+            Event::Looking {
+                id,
+                secs,
+                why: Some(why),
+            } => format!("job {id}: {why}; looking for the post in the gallery in {secs} s"),
+            Event::Looking { id, secs, .. } => {
+                format!("job {id}: not in the gallery yet; looking again in {secs} s")
+            }
+            Event::Found {
+                id,
+                title,
+                gallery_id,
+                posted,
+            } => format!(
+                "job {id}: \"{title}\" is in the gallery after all: gallery id {gallery_id}{}",
+                posted
+                    .map(|t| format!(", posted at {}", clock(t)))
+                    .unwrap_or_default()
+            ),
+            Event::NotFound { id, secs } => format!(
+                "job {id}: not in the gallery {} min later, so it was not posted; it goes again in its turn",
+                secs / 60
+            ),
             Event::Empty => "the queue is empty".into(),
         };
         eprintln!("{at} {line}");
@@ -3097,17 +3137,23 @@ fn publish_queue_cmd(
                 );
             });
         }
-        PublishQueueCmd::Retry { id } => {
+        PublishQueueCmd::Retry { id, gallery_id } => {
             let app = load()?;
-            let state = publishing::retry(&app.state_dir()?, *id)?;
+            let state = publishing::retry(&app.state_dir()?, *id, *gallery_id)?;
             let v = json!({"schema": publishing::SCHEMA, "id": id, "state": state.as_str()});
-            emit(json_mode, &v, |v| {
-                let what = if v["state"] == "posted" {
-                    "its face share goes again"
-                } else {
-                    "it posts again"
-                };
-                println!("job {} is back in line; {what} on the next run", v["id"]);
+            emit(json_mode, &v, |v| match v["state"].as_str() {
+                Some("done") => println!(
+                    "job {} is recorded as posted; nothing is left to do",
+                    v["id"]
+                ),
+                Some("posted") => println!(
+                    "job {} is back in line; its face share goes on the next run",
+                    v["id"]
+                ),
+                _ => println!(
+                    "job {} is back in line; it posts again on the next run",
+                    v["id"]
+                ),
             });
         }
         PublishQueueCmd::Remove { id } => {
