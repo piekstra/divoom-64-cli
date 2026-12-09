@@ -682,15 +682,19 @@ pub fn run(
         let file_id = match (&job.file_id, job.gallery_id) {
             (Some(f), _) => Ok(f.clone()),
             (None, _) if !share.needs_file_id() => Ok(String::new()),
-            (None, Some(g)) => look_up_file_id(fx, job.id, g).inspect(|f| {
-                // Kept, so a retry of this job does not look it up again.
-                let _ = update(dir, |q| {
-                    if let Some(j) = q.job_mut(job.id) {
-                        j.file_id = Some(f.clone());
-                    }
-                    Ok(())
-                });
-            }),
+            (None, Some(g)) => match look_up_file_id(fx, job.id, g) {
+                Ok(f) => {
+                    // Kept, so a retry of this job does not look it up again.
+                    update(dir, |q| {
+                        if let Some(j) = q.job_mut(job.id) {
+                            j.file_id = Some(f.clone());
+                        }
+                        Ok(())
+                    })?;
+                    Ok(f)
+                }
+                Err(e) => Err(e),
+            },
             (None, None) => Err(CliError::Upstream(
                 "the gallery gave the post no id, so its FileId is unknown".into(),
             )),
@@ -1130,6 +1134,26 @@ mod tests {
         let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared), (0, 1));
         assert!(fx.posts.is_empty());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_file_id_found_is_kept_so_a_retry_does_not_look_it_up_again() {
+        let d = dir();
+        add(&d, new_job("A", Some(clock_share())), "t").unwrap();
+        let mut fx = Fake::new(vec![posted_without_file_id(5)]);
+        fx.share_fails = true;
+        assert!(run(&d, ME, 300, 0, &mut fx).is_err());
+        assert_eq!((fx.lookups.len(), fx.share_calls), (1, 1));
+        assert_eq!(
+            read(&d).unwrap().jobs[0].file_id.as_deref(),
+            Some("group1/M00/5")
+        );
+        assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
+        let mut fx = Fake::new(vec![]);
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(s.shared, 1);
+        assert!(fx.lookups.is_empty() && fx.posts.is_empty());
         std::fs::remove_dir_all(d).unwrap();
     }
 
