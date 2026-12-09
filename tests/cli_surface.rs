@@ -588,6 +588,49 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
 }
 
 #[test]
+fn community_checks_its_arguments_and_asks_before_replying() {
+    let long = "x".repeat(501);
+    for args in [
+        &["community", "comments", "0"][..],
+        &["community", "comments", "abc"],
+        &["community", "reply", "0", "5", "Thanks!", "--force"],
+        &["community", "reply", "7", "-1", "Thanks!", "--force"],
+        &["community", "reply", "7", "5", "   ", "--force"],
+        &["community", "reply", "7", "5", &long, "--force"],
+        &["community", "reply", "7", "5"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // A reply asks first; with no terminal to answer, that is exit 6.
+    pixoo()
+        .args(["community", "reply", "7", "5", "Thanks!"])
+        .assert()
+        .code(6);
+    pixoo()
+        .args(["community", "reply", "7", "5", "Thanks!", "--like"])
+        .assert()
+        .code(6);
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["community", "posts", "--json"][..],
+        &["community", "unanswered", "--json"],
+        &[
+            "community",
+            "reply",
+            "7",
+            "5",
+            "Thanks!",
+            "--dry-run",
+            "--json",
+        ],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
 fn avatar_checks_its_arguments_and_asks_before_signing_in() {
     let v = json_of(
         &pixoo()

@@ -217,6 +217,25 @@ FileId: `pixoo avatar use <FileId>` puts it back, and `--gallery-id N`
 uses a gallery post's drawing instead, which also finishes a `set` that
 stopped after posting. `pixoo avatar show` prints the current one.
 
+**Community.** `pixoo community` reads what people do with your posts and
+answers them:
+
+```sh
+pixoo community posts                     # your posts' likes, comments and views; your followers
+pixoo community inbox                     # lately: comments, likes, new followers, and unread counts
+pixoo community followers                 # who follows you
+pixoo community comments <gallery-id>     # a post's comments and the replies under each
+pixoo community unanswered                # comments by others with no reply of yours after them
+pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
+```
+
+`unanswered` checks every post with comments and prints the `reply` command
+for each comment waiting. A reply to a reply in a thread goes under the
+thread's first comment, addressed to its author, as the app does it. `reply`
+asks first (`--force` skips the question) and takes `--dry-run`; `--like`
+likes the comment too. Reading `inbox` marks its entries read, as opening
+the app's messages does.
+
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
 otherwise copy it) to your phone's photos, import it in the app, and share
@@ -377,6 +396,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
+| `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |

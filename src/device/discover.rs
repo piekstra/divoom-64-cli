@@ -80,6 +80,18 @@ mod tests {
 
     #[test]
     fn fixtures_carry_only_dummy_identities() {
+        // Every object, however deep: a comment's replies and an inbox's
+        // entries carry people too.
+        fn objects<'a>(v: &'a Value, out: &mut Vec<&'a Value>) {
+            match v {
+                Value::Object(m) => {
+                    out.push(v);
+                    m.values().for_each(|x| objects(x, out));
+                }
+                Value::Array(a) => a.iter().for_each(|x| objects(x, out)),
+                _ => {}
+            }
+        }
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();
@@ -87,15 +99,25 @@ mod tests {
                 continue;
             }
             let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-            let mut devices = vec![v.clone()];
-            devices.extend(v["DeviceList"].as_array().cloned().unwrap_or_default());
-            for d in devices {
+            let mut all = Vec::new();
+            objects(&v, &mut all);
+            for d in all {
                 if let Some(ip) = d["DevicePrivateIP"].as_str() {
                     assert!(ip.starts_with("192.0.2."), "{}: {ip}", path.display());
                 }
-                // DeviceId 0 is "no panel"; account ids are dummies too.
-                for key in ["DeviceId", "UserId", "Token"] {
-                    if let Some(id) = d[key].as_u64().filter(|id| *id != 0 || key != "DeviceId") {
+                // An id of 0 is "none"; ids come as numbers or strings.
+                for key in [
+                    "DeviceId",
+                    "UserId",
+                    "Token",
+                    "AckUserId",
+                    "SomeOneUserId",
+                    "AuthorUserId",
+                ] {
+                    let id = d[key]
+                        .as_u64()
+                        .or_else(|| d[key].as_str().and_then(|s| s.parse().ok()));
+                    if let Some(id) = id.filter(|id| *id != 0) {
                         assert!(
                             (100000001..=100000099).contains(&id),
                             "{}: {key} {id}",
@@ -108,6 +130,19 @@ mod tests {
                 }
                 if let Some(name) = d["DeviceName"].as_str() {
                     assert!(name.starts_with("Pixoo"), "{}: {name}", path.display());
+                }
+                // People are `owner` or `viewer-NN`.
+                for key in ["NickName", "UserName", "AckUserNickName"] {
+                    if let Some(name) = d[key].as_str().filter(|n| !n.is_empty()) {
+                        let viewer = name
+                            .strip_prefix("viewer-")
+                            .is_some_and(|n| n.len() == 2 && n.chars().all(|c| c.is_ascii_digit()));
+                        assert!(
+                            name == "owner" || viewer,
+                            "{}: {key} {name}",
+                            path.display()
+                        );
+                    }
                 }
             }
         }

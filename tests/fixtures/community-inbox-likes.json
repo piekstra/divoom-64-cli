@@ -1,0 +1,39 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "UnReadCnt": "1",
+ "LikeList": [
+  {
+   "NickName": "viewer-16",
+   "UserId": 100000016,
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 13,
+   "Relation": 0,
+   "LikeType": 0,
+   "GalleryId": "900001",
+   "GalleryFileId": "group1/M00/00/00/dummy-galleryfileid",
+   "GalleryName": "Dummy Scene",
+   "Date": "1000000000"
+  },
+  {
+   "NickName": "viewer-17",
+   "UserId": 100000017,
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "PixelAmbId": "",
+   "PixelAmbName": "",
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 11,
+   "Relation": 0,
+   "LikeType": 0,
+   "GalleryId": "900001",
+   "GalleryFileId": "group1/M00/00/00/dummy-galleryfileid",
+   "GalleryName": "Dummy Scene",
+   "Date": "1000000000"
+  }
+ ]
+}

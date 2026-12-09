@@ -276,6 +276,32 @@ the write caused the hang is not known.
 private gallery upload answered 0, and `GetSomeoneInfoV2` then answered
 that `FileId` as `HeadId`.
 
+## Community
+
+`pixoo community` wraps these.
+
+| Need | Command | Fields |
+| --- | --- | --- |
+| The account's posts, with counts | `GetMyUploadListV3` | `StartNum`, `EndNum`, `FileSize` 127 (every size; 4 alone is 64×64, and 1 or 2 alone answer nothing), `FileSort` 0, `Classify` 0, `Version` 12, `RefreshIndex` 0; each of `FileList` has `LikeCnt`, `CommentCnt`, `WatchCnt`, `PrivateFlag` |
+| A post's comments | `Comment/GetCommentListV3` | `GalleryId`, `StartNum`, `EndNum`, `Language`; `CommentList[]` each with `CommentChildList[]` (the replies) and `SubNum` (how many replies there are) |
+| Reply, or comment | `ReportCommentV2` | `GalleryId`, `CommentId` (the thread's first comment; 0 comments on the post), `AckUserId` (0 answers that comment; a user id answers a reply in its thread), `Comment`; answers the new `CommentId` |
+| Like a comment | `CommentLikeV2` | `CommentId`, `IsLike` 1 or 0 |
+| Unread counts | `Message/GetUnReadCnt` | answers `CommentUnReadCnt`, `LikeUnReadCnt`, `FansUnReadCnt` as strings |
+| Lately: comments, likes, new followers | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList` | `StartNum`, `EndNum`, `Language`; all answer `LikeList[]` |
+| Followers | `GetFansListV2` | `StartNum`, `EndNum`; answers `FollowList[]` with `IsFollow` (the account follows them back) |
+
+The app's comment box calls `ReportCommentV2` ("report" here means submit;
+`CloudDetailsInputBoxDialog`). A reply to a comment sends that comment's id
+with `AckUserId` 0; a reply to a reply sends the thread's first comment id
+with the replier's user id (`CloudDetailsCommentFragment`).
+
+Numbers come as numbers in one answer and strings in another: `AckUserId`
+is a string in a thread and a number in the inbox, and `Date` and
+`GalleryId` are strings in `Message/GetLikeList`.
+
+**Tried on 2026-12-09:** after `Message/GetLikeList`, `Message/GetUnReadCnt`
+answered `LikeUnReadCnt` 0: reading a list marks its entries read.
+
 ## Tools
 
 The app reads a tool's state with `Tools/GetTimer`, `Tools/GetStopWatch`,

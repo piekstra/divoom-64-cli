@@ -14,6 +14,10 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `gallery-upload-request.json` | Not a capture: the `json` field `publish` sends, built field by field from the Divoom app's code (`docs/divoom-cloud.md`) |
 | `cloud-device-list.json` | `Device/GetListV2` on Divoom's cloud, signed in, with a second panel added |
 | `face-config.json` | `Channel/GetClockConfig` for DIY Digital Clock (284), cut to a few items of each kind, with a weekday item (`ItemType` 28, from the app's code) and a missing `ControlOtherItemShow` added |
+| `community-uploads.json` | `GetMyUploadListV3` (`FileSize` 127), cut to three posts: one with comments, one private, one without |
+| `community-comments.json` | `Comment/GetCommentListV3` for one post, its comments and replies rebuilt from the captured shapes into four cases: answered, unanswered, a follow-up after the owner's reply, the owner's own comment |
+| `community-inbox-comments.json`, `community-inbox-likes.json`, `community-inbox-followers.json` | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList`, two entries each |
+| `community-followers.json` | `GetFansListV2` |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:
@@ -22,5 +26,8 @@ Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
   and `198.51.100.0/24` (public).
 - Device ids, user ids and session tokens are `1000000NN` (a `DeviceId` of 0
   means no panel); MAC addresses are `0000000000NN`.
-- Names are the model name, never a person's or a room's.
+- Names are the model name, never a person's or a room's. People are
+  `owner` or `viewer-NN`, with user id `1000000NN`; comments, titles and
+  descriptions are invented, FileIds are `group1/M00/00/00/dummy-…`, gallery
+  ids are `9000NN`, dates are one fixed day.
 - Every other value (codes, flags, settings) is a plausible dummy.

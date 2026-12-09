@@ -2,6 +2,7 @@
 
 mod app;
 mod cli;
+mod community;
 mod config;
 mod device;
 mod faces;
