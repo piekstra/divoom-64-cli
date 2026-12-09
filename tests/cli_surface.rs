@@ -1169,7 +1169,7 @@ fn publish_queue_adds_lists_and_removes_without_signing_in() {
 }
 
 #[test]
-fn a_recent_refusal_holds_a_publish_before_any_sign_in() {
+fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
     let dir = config_dir();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1178,23 +1178,10 @@ fn a_recent_refusal_holds_a_publish_before_any_sign_in() {
     std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
     std::fs::write(
         dir.join("pixoo/state/publish-queue.json"),
-        json!({"pace": {"refused_at": now, "backoff_s": 1200}}).to_string(),
+        json!({"version": 1, "pace": {"account": 100000001, "refused_at": now, "backoff_s": 1200}})
+            .to_string(),
     )
     .unwrap();
-    let out = pixoo_in(&dir)
-        .args([
-            "publish",
-            "@snowfall",
-            "--title",
-            "Snow",
-            "--force",
-            "--json",
-        ])
-        .assert()
-        .code(5);
-    let v = json_of(&out);
-    assert_eq!(v["error"]["reason"], "rate_limited", "{v}");
-    // Queueing it is still fine; the queue waits the refusal out.
     pixoo_in(&dir)
         .args([
             "publish",
@@ -1213,6 +1200,18 @@ fn a_recent_refusal_holds_a_publish_before_any_sign_in() {
             .success(),
     );
     assert!(l["held_until"].is_string(), "{l}");
+    assert_eq!(l["jobs"][0]["state"], "queued");
+    // A file from a newer build is left alone.
+    std::fs::write(
+        dir.join("pixoo/state/publish-queue.json"),
+        json!({"version": 99}).to_string(),
+    )
+    .unwrap();
+    pixoo_in(&dir)
+        .args(["publish-queue", "list"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("newer pixoo"));
 }
 
 #[test]

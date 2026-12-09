@@ -406,7 +406,7 @@ pub struct PublishArgs {
     /// Publish it even when the scene check finds a problem a viewer would see (`pixoo check --publish` lists them).
     #[arg(long)]
     pub override_check: bool,
-    /// When the gallery says this account posts too often, wait and try again: 20 minutes, doubling up to 2 hours each time it says so again.
+    /// When the gallery says this account posts too often, wait and try again: 20 minutes, doubling up to 2 hours each time it says so again. It can take hours and stops only when the post goes up (or on Ctrl-C); for several posts use --queue.
     #[arg(long, conflicts_with_all = ["queue", "dry_run"])]
     pub wait: bool,
     /// Add it to the publish queue instead of posting now; `pixoo publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
@@ -434,12 +434,12 @@ pub enum PublishQueueCmd {
         #[arg(long)]
         all: bool,
     },
-    /// Post the queue one at a time, --gap apart, waiting out the gallery's refusals. Stops at a post that fails for another reason. Asks first unless --force.
+    /// Post the queue one at a time as the signed-in account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces queued posts ask for. Stops at a post that fails for another reason. Asks first unless --force.
     Run {
-        /// Time between posts: 90s, 5m, 1h.
+        /// Time between posts: 90s, 5m, 1h30m (a bare number is seconds); at most a week.
         #[arg(long, default_value = "5m")]
         gap: String,
-        /// With nothing left, wait this long for more (`publish --queue` from elsewhere) before finishing.
+        /// With nothing left, wait this long for more (`publish --queue` from elsewhere) before finishing: 90s, 5m, 1h30m (a bare number is seconds); 0 does not wait.
         #[arg(long, default_value = "0")]
         linger: String,
         /// Post without asking.
@@ -2510,14 +2510,16 @@ fn held_error(pace: &crate::publishing::Pace, until: i64) -> CliError {
     )
 }
 
-/// Uploads one post and keeps the publishing record (`state/publish-queue.json`)
-/// that pacing reads. While the gallery's last refusal for posting too
-/// often is expected to hold, it does not try: it refuses, or with `wait`
-/// waits it out. With `wait`, each further refusal waits twice as long as
-/// the one before, 20 minutes up to 2 hours.
+/// Uploads one post as `account` and keeps the publishing record
+/// (`state/publish-queue.json`) that pacing reads. While the gallery's last
+/// refusal of this account for posting too often is expected to hold, it
+/// does not try: it refuses, or with `wait` waits it out. With `wait`, each
+/// further refusal waits twice as long as the one before, 20 minutes up to
+/// 2 hours.
 fn upload_paced(
     cli: &Cli,
     app: &App,
+    account: i64,
     file: Vec<u8>,
     request: &Value,
     wait: bool,
@@ -2529,8 +2531,16 @@ fn upload_paced(
             eprintln!("{msg}");
         }
     };
+    // The record as this command kept it. A refusal that could not be
+    // written down is still waited out.
+    let mut own = publishing::Pace::default();
     loop {
-        let pace = publishing::read(&dir)?.pace;
+        let on_disk = publishing::read(&dir)?.pace.of(account);
+        let pace = if own.held_until() > on_disk.held_until() {
+            own.clone()
+        } else {
+            on_disk
+        };
         if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
             if !wait {
                 return Err(held_error(&pace, until));
@@ -2550,7 +2560,7 @@ fn upload_paced(
                 let t = now_s();
                 // The post is up whatever happens to the record.
                 if let Err(e) = publishing::update(&dir, |q| {
-                    q.pace.posted(t);
+                    q.pace.posted(account, t);
                     Ok(())
                 }) {
                     note(format!(
@@ -2562,15 +2572,24 @@ fn upload_paced(
             }
             Err(e) if e.reason() == Some(gallery::RATE_LIMITED) => {
                 let t = now_s();
-                let secs = publishing::update(&dir, |q| Ok(q.pace.refused(t)))
-                    .unwrap_or(publishing::FIRST_BACKOFF_S);
+                own = pace;
+                let secs = own.refused(account, t);
+                if let Err(w) = publishing::update(&dir, |q| {
+                    q.pace.refused(account, t);
+                    Ok(())
+                }) {
+                    note(format!(
+                        "note: the refusal was not recorded ({}); this command still waits it out",
+                        w.message()
+                    ));
+                }
                 if !wait {
                     return Err(e);
                 }
                 note(format!(
                     "the gallery says this account posts too often; trying again in {} min, at {}",
                     secs / 60,
-                    publishing::clock(t + secs as i64)
+                    publishing::clock(t.saturating_add(secs as i64))
                 ));
             }
             Err(e) => return Err(e),
@@ -2657,14 +2676,16 @@ fn publish(
         });
         return Ok(());
     }
-    // A refusal still holding stops it here, before the keychain is read.
+    let session = need_session()?;
+    // A refusal of this account still holding stops it here, before asking.
     if !a.wait {
-        let pace = publishing::read(&app.state_dir()?)?.pace;
+        let pace = publishing::read(&app.state_dir()?)?
+            .pace
+            .of(session.user_id);
         if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
             return Err(held_error(&pace, until));
         }
     }
-    let session = need_session()?;
     pk_cli_core::confirm::gate(
         &cli.common,
         a.force,
@@ -2674,7 +2695,7 @@ fn publish(
         ),
     )?;
     let request = gallery::upload_request(Some(&session), &publication, frames, &md5);
-    let out = upload_paced(cli, &app, file, &request, a.wait)?;
+    let out = upload_paced(cli, &app, session.user_id, file, &request, a.wait)?;
     v["state"] = json!(out.state);
     v["gallery_id"] = json!(out.gallery_id);
     // The drawing's FileId, which a face's picture item and `avatar use`
@@ -3028,13 +3049,14 @@ fn publish_queue_cmd(
                     }
                 ),
             )?;
+            let account = session.user_id;
             let mut fx = LiveQueue {
                 cli,
                 app: &app,
                 session,
                 device: None,
             };
-            let s = publishing::run(&dir, gap, linger, &mut fx)?;
+            let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "posted": s.posted,
@@ -3247,7 +3269,7 @@ fn avatar_cmd(
             let previous = current_avatar(&session)?;
             let request =
                 gallery::upload_request(Some(&session), &up.publication, up.frames, &up.md5);
-            let out = upload_paced(cli, &app, up.file, &request, false)?;
+            let out = upload_paced(cli, &app, session.user_id, up.file, &request, false)?;
             let gallery_id = out.gallery_id.ok_or_else(|| {
                 CliError::Upstream("the gallery answered no id for the upload".into())
                     .with_remedy("look for the post in your gallery in the app, then `pixoo avatar use --gallery-id <id>`")

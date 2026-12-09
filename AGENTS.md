@@ -101,7 +101,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   them only when the owner asks, and pass `--force` only then. `face set`,
   `face share` and `avatar set` take `--dry-run`; `avatar set --dry-run`
   needs no sign-in. `avatar set` posts the picture to the gallery privately
-  first.
+  first. `publish --share-face` and `publish-queue run` (for a queued post
+  that asks for one) also submit a face to the store; `publish-queue run
+  --force` posts every queued post and its share without asking, so pass
+  it only when the owner asked for that queue to go up.
 - `community reply` posts as the owner, in public. Reply only when the
   owner has asked for replies, keep them short and friendly, and never
   promise anything on their behalf. Check `community unanswered` first so

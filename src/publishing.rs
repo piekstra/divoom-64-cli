@@ -7,7 +7,10 @@
 //! the last post went up, when the gallery last refused one and how long to
 //! stay off after it, and the posts waiting their turn. `publish` and
 //! `publish-queue run` both keep it, so neither posts into a refusal the
-//! other has just met.
+//! other has just met. The record names the account it was measured for:
+//! the limit is the gallery's per account, so another account starts clean.
+//! The queued posts name no account; they go up as the one signed in when
+//! `publish-queue run` reaches them, which its confirmation names.
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +20,14 @@ use serde::{Deserialize, Serialize};
 use crate::gallery::{self, Publication};
 
 pub const SCHEMA: &str = "pixoo-publish-queue/v1";
+
+/// The layout of `publish-queue.json` this build writes. A file from a
+/// newer build is refused rather than misread or rewritten without what
+/// this build does not know.
+const FILE_VERSION: u32 = 1;
+
+/// The longest `--gap` or `--linger`.
+pub const MAX_DURATION_S: u64 = 7 * 24 * 60 * 60;
 
 /// The default time between two posts from the queue.
 pub const GAP_S: u64 = 5 * 60;
@@ -32,6 +43,9 @@ const NOT_SENT_WAIT_S: u64 = 60;
 /// When the account last posted, and the gallery's last refusal.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Pace {
+    /// The Divoom user id this record is for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<i64>,
     /// Unix seconds of the last post the gallery took.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_post: Option<i64>,
@@ -45,35 +59,55 @@ pub struct Pace {
 }
 
 impl Pace {
-    pub fn posted(&mut self, now: i64) {
-        self.last_post = Some(now);
-        self.refused_at = None;
-        self.backoff_s = None;
+    /// The record as it applies to `account`: empty when it was kept for
+    /// another one.
+    pub fn of(&self, account: i64) -> Pace {
+        match self.account {
+            Some(a) if a != account => Pace::default(),
+            _ => self.clone(),
+        }
+    }
+
+    pub fn posted(&mut self, account: i64, now: i64) {
+        *self = Pace {
+            account: Some(account),
+            last_post: Some(now),
+            refused_at: None,
+            backoff_s: None,
+        };
     }
 
     /// The gallery refused a post as too frequent: stay off for twice as
     /// long as after the refusal before (the first time, 20 minutes).
     /// Returns the wait.
-    pub fn refused(&mut self, now: i64) -> u64 {
-        let wait = match (self.refused_at, self.backoff_s) {
-            (Some(_), Some(b)) => (b * 2).min(MAX_BACKOFF_S),
+    pub fn refused(&mut self, account: i64, now: i64) -> u64 {
+        let mine = self.of(account);
+        let wait = match (mine.refused_at, mine.backoff_s) {
+            (Some(_), Some(b)) => b.saturating_mul(2).clamp(FIRST_BACKOFF_S, MAX_BACKOFF_S),
             _ => FIRST_BACKOFF_S,
         };
-        self.refused_at = Some(now);
-        self.backoff_s = Some(wait);
+        *self = Pace {
+            account: Some(account),
+            last_post: mine.last_post,
+            refused_at: Some(now),
+            backoff_s: Some(wait),
+        };
         wait
     }
 
-    /// Until when to stay off after the last refusal; None with none on record.
+    /// Until when to stay off after the last refusal; None with none on
+    /// record. A hand-edited wait counts for at most two hours.
     pub fn held_until(&self) -> Option<i64> {
         let at = self.refused_at?;
-        Some(at + self.backoff_s.unwrap_or(FIRST_BACKOFF_S) as i64)
+        let wait = self.backoff_s.unwrap_or(FIRST_BACKOFF_S).min(MAX_BACKOFF_S);
+        Some(at.saturating_add(wait as i64))
     }
 
     /// The earliest the next post should go: `gap` after the last one, and
     /// not while a refusal holds.
     pub fn next_post(&self, gap: u64) -> i64 {
-        let after_last = self.last_post.map_or(i64::MIN, |t| t + gap as i64);
+        let gap = gap.min(MAX_DURATION_S) as i64;
+        let after_last = self.last_post.map_or(i64::MIN, |t| t.saturating_add(gap));
         after_last.max(self.held_until().unwrap_or(i64::MIN))
     }
 }
@@ -83,6 +117,9 @@ impl Pace {
 pub enum JobState {
     /// Waiting its turn.
     Queued,
+    /// Being uploaded. A job found in this state by the next run was cut
+    /// off mid-upload, so its outcome is unknown.
+    Sending,
     /// Posted; the face share it asks for has not gone yet.
     Posted,
     /// Posted, and shared when it asked to be.
@@ -99,6 +136,7 @@ impl JobState {
     pub fn as_str(self) -> &'static str {
         match self {
             JobState::Queued => "queued",
+            JobState::Sending => "sending",
             JobState::Posted => "posted",
             JobState::Done => "done",
             JobState::Unknown => "unknown",
@@ -190,6 +228,9 @@ pub struct NewJob {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Queue {
+    /// [`FILE_VERSION`] when written.
+    #[serde(default)]
+    pub version: u32,
     #[serde(default)]
     pub next_id: u32,
     #[serde(default)]
@@ -234,16 +275,28 @@ pub fn file_path(dir: &Path, id: u32) -> PathBuf {
 /// cannot read is an error, not an empty queue: the posts in it are kept.
 pub fn read(dir: &Path) -> Result<Queue, CliError> {
     let p = queue_path(dir);
-    match std::fs::read_to_string(&p) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| {
-            CliError::Other(format!(
-                "{} could not be read ({e}); fix or move it before using the publish queue",
-                p.display()
-            ))
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Queue::default()),
-        Err(e) => Err(CliError::Other(format!("reading {}: {e}", p.display()))),
+    let text = match std::fs::read_to_string(&p) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Queue::default()),
+        Err(e) => return Err(CliError::Other(format!("reading {}: {e}", p.display()))),
+    };
+    let unreadable = |why: String| {
+        CliError::Other(format!(
+            "{} could not be read ({why}); fix or move it before publishing",
+            p.display()
+        ))
+    };
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| unreadable(e.to_string()))?;
+    let version = v["version"].as_u64().unwrap_or(0);
+    if version > FILE_VERSION as u64 {
+        return Err(CliError::Other(format!(
+            "{} was written by a newer pixoo (layout {version}; this build reads {FILE_VERSION}); \
+             use that build, or upgrade this one",
+            p.display()
+        )));
     }
+    serde_json::from_value(v).map_err(|e| unreadable(e.to_string()))
 }
 
 /// Read, change and write the queue as one step, under a lock: `publish`,
@@ -265,6 +318,7 @@ pub fn update<R>(
         .map_err(|e| CliError::Other(format!("locking {}: {e}", lock_path.display())))?;
     let mut q = read(dir)?;
     let out = change(&mut q)?;
+    q.version = FILE_VERSION;
     let p = queue_path(dir);
     let tmp = p.with_extension(format!("json.{}.tmp", std::process::id()));
     let written = std::fs::write(
@@ -435,11 +489,27 @@ pub trait Effects {
 /// meanwhile is seen.
 const NAP_S: u64 = 60;
 
-/// Posts the queue one job at a time, `gap` seconds apart, waiting out the
-/// gallery's refusals. Stops at a job that fails for any other reason, after
-/// recording why. With nothing left it waits `linger` seconds for more
-/// before returning.
-pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Summary, CliError> {
+/// Posts the queue one job at a time as `account`, `gap` seconds apart,
+/// waiting out the gallery's refusals. Stops at a job that fails for any
+/// other reason, after recording why. With nothing left it waits `linger`
+/// seconds for more before returning. Only one run may work on a queue at a
+/// time (the CLI holds a lock for it): a job found mid-upload at the start
+/// was cut off, and is marked unknown.
+pub fn run(
+    dir: &Path,
+    account: i64,
+    gap: u64,
+    linger: u64,
+    fx: &mut dyn Effects,
+) -> Result<Summary, CliError> {
+    update(dir, |q| {
+        for j in q.jobs.iter_mut().filter(|j| j.state == JobState::Sending) {
+            j.state = JobState::Unknown;
+            j.error =
+                Some("a run stopped while this was being sent, so it may already be posted".into());
+        }
+        Ok(())
+    })?;
     let mut summary = Summary::default();
     let mut not_sent = 0u32;
     let mut idle_since: Option<i64> = None;
@@ -460,10 +530,11 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
         idle_since = None;
         if job.state == JobState::Queued {
             let now = fx.now();
-            let at = q.pace.next_post(gap);
+            let pace = q.pace.of(account);
+            let at = pace.next_post(gap);
             if at > now {
                 if told_waiting != Some(at) {
-                    let refused = q.pace.held_until() == Some(at);
+                    let refused = pace.held_until() == Some(at);
                     fx.event(Event::Waiting {
                         secs: (at - now) as u64,
                         until: at,
@@ -481,6 +552,9 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
                     return Err(stop(dir, job.id, JobState::Failed, why));
                 }
             };
+            // On record before it goes, so a run cut off mid-upload leaves
+            // the job unknown rather than queued to go again.
+            set_state(dir, job.id, JobState::Sending)?;
             let result = fx.post(&job, file);
             let now = fx.now();
             match result {
@@ -488,7 +562,7 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
                     not_sent = 0;
                     let shares = job.share.is_some();
                     update(dir, |q| {
-                        q.pace.posted(now);
+                        q.pace.posted(account, now);
                         if let Some(j) = q.job_mut(job.id) {
                             j.tries += 1;
                             j.state = if shares {
@@ -518,14 +592,16 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
                     let secs = update(dir, |q| {
                         if let Some(j) = q.job_mut(job.id) {
                             j.tries += 1;
+                            j.state = JobState::Queued;
                         }
-                        Ok(q.pace.refused(now))
+                        Ok(q.pace.refused(account, now))
                     })?;
                     summary.rate_limited += 1;
                     fx.event(Event::RateLimited { id: job.id, secs });
                 }
                 Err(e) if e.reason() == Some(gallery::NOT_SENT) && not_sent < NOT_SENT_RETRIES => {
                     not_sent += 1;
+                    set_state(dir, job.id, JobState::Queued)?;
                     fx.event(Event::NotSent {
                         id: job.id,
                         secs: NOT_SENT_WAIT_S,
@@ -534,7 +610,10 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
                     fx.sleep(NOT_SENT_WAIT_S);
                 }
                 // A lapsed sign-in stops the run and leaves the job in line.
-                Err(e) if e.is_auth() => return Err(e),
+                Err(e) if e.is_auth() => {
+                    set_state(dir, job.id, JobState::Queued)?;
+                    return Err(e);
+                }
                 Err(e) => {
                     let state = if e.reason() == Some(gallery::OUTCOME_UNKNOWN) {
                         JobState::Unknown
@@ -592,6 +671,15 @@ pub fn run(dir: &Path, gap: u64, linger: u64, fx: &mut dyn Effects) -> Result<Su
     Ok(summary)
 }
 
+fn set_state(dir: &Path, id: u32, state: JobState) -> Result<(), CliError> {
+    update(dir, |q| {
+        if let Some(j) = q.job_mut(id) {
+            j.state = state;
+        }
+        Ok(())
+    })
+}
+
 /// Records why the queue stopped at a job, and says so.
 fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
     let _ = update(dir, |q| {
@@ -629,11 +717,20 @@ pub fn clock(secs: i64) -> String {
         .unwrap_or_default()
 }
 
-/// A length of time: `90`, `90s`, `5m`, `2h` or `1h30m`.
+/// A length of time: `90s`, `5m`, `2h` or `1h30m`; a bare number is
+/// seconds. At most a week.
 pub fn parse_duration(s: &str) -> Result<u64, CliError> {
+    let total = duration_secs(s)?;
+    if total > MAX_DURATION_S {
+        return Err(CliError::Usage(format!("`{s}` is longer than a week")));
+    }
+    Ok(total)
+}
+
+fn duration_secs(s: &str) -> Result<u64, CliError> {
     let bad = || {
         CliError::Usage(format!(
-            "`{s}` is not a length of time: write 90s, 5m, 2h or 1h30m"
+            "`{s}` is not a length of time: write 90s, 5m, 2h or 1h30m (a bare number is seconds)"
         ))
     };
     let t = s.trim().to_ascii_lowercase();
@@ -672,6 +769,9 @@ pub fn parse_duration(s: &str) -> Result<u64, CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The signed-in account's user id in these tests.
+    const ME: i64 = 100000001;
 
     fn dir() -> PathBuf {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -760,16 +860,16 @@ mod tests {
     #[test]
     fn refusals_double_the_wait_up_to_two_hours_and_a_post_starts_it_over() {
         let mut p = Pace::default();
-        assert_eq!(p.refused(0), 20 * 60);
-        assert_eq!(p.refused(1), 40 * 60);
-        assert_eq!(p.refused(2), 80 * 60);
-        assert_eq!(p.refused(3), 120 * 60);
-        assert_eq!(p.refused(4), 120 * 60);
+        assert_eq!(p.refused(ME, 0), 20 * 60);
+        assert_eq!(p.refused(ME, 1), 40 * 60);
+        assert_eq!(p.refused(ME, 2), 80 * 60);
+        assert_eq!(p.refused(ME, 3), 120 * 60);
+        assert_eq!(p.refused(ME, 4), 120 * 60);
         assert_eq!(p.held_until(), Some(4 + 7200));
-        p.posted(10);
+        p.posted(ME, 10);
         assert_eq!(p.held_until(), None);
         assert_eq!(p.next_post(300), 310);
-        assert_eq!(p.refused(20), 20 * 60);
+        assert_eq!(p.refused(ME, 20), 20 * 60);
         assert_eq!(p.next_post(300), 20 + 1200);
     }
 
@@ -785,7 +885,7 @@ mod tests {
         add(&d, new_job("Lake", None), "t").unwrap();
         add(&d, new_job("Lake Clock Face", Some(share)), "t").unwrap();
         let mut fx = Fake::new(vec![ok(7), ok(8)]);
-        let s = run(&d, 300, 0, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared, s.queued, s.needs_a_look), (2, 1, 0, 0));
         assert_eq!(fx.posts, vec![(1, 1_000_000), (2, 1_000_300)]);
         assert_eq!(fx.shares, vec![2]);
@@ -803,7 +903,7 @@ mod tests {
         add(&d, new_job("A", None), "t").unwrap();
         add(&d, new_job("B", None), "t").unwrap();
         let mut fx = Fake::new(vec![ok(1), limited(), limited(), ok(2)]);
-        let s = run(&d, 300, 0, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.rate_limited), (2, 2));
         let t0 = 1_000_000;
         // A, then B after the gap, refused; again 20 minutes on, refused;
@@ -834,12 +934,12 @@ mod tests {
         let d = dir();
         add(&d, new_job("A", None), "t").unwrap();
         update(&d, |q| {
-            q.pace.refused(1_000_000 - 600);
+            q.pace.refused(ME, 1_000_000 - 600);
             Ok(())
         })
         .unwrap();
         let mut fx = Fake::new(vec![ok(1)]);
-        run(&d, 300, 0, &mut fx).unwrap();
+        run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!(fx.posts, vec![(1, 1_000_000 + 600)]);
         assert!(matches!(
             fx.events[0],
@@ -859,12 +959,12 @@ mod tests {
         add(&d, new_job("B", None), "t").unwrap();
         let unknown = Err(CliError::Upstream("timed out".into()).because(gallery::OUTCOME_UNKNOWN));
         let mut fx = Fake::new(vec![unknown]);
-        let e = run(&d, 300, 0, &mut fx).unwrap_err();
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("stopped at job 1"), "{}", e.message());
         assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Unknown);
         // The next run leaves it for a look and goes on with B.
         let mut fx = Fake::new(vec![ok(2)]);
-        let s = run(&d, 300, 0, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.needs_a_look), (1, 1));
         assert_eq!(retry(&d, 1).unwrap(), JobState::Queued);
         assert!(retry(&d, 2).is_err(), "a done job is not retried");
@@ -883,11 +983,11 @@ mod tests {
         add(&d, new_job("A", Some(share)), "t").unwrap();
         let mut fx = Fake::new(vec![ok(5)]);
         fx.share_fails = true;
-        let e = run(&d, 300, 0, &mut fx).unwrap_err();
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
         assert!(e.message().contains("gallery id 5"), "{}", e.message());
         assert_eq!(retry(&d, 1).unwrap(), JobState::Posted);
         let mut fx = Fake::new(vec![]);
-        let s = run(&d, 300, 0, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!((s.posted, s.shared), (0, 1));
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -898,15 +998,137 @@ mod tests {
         add(&d, new_job("A", None), "t").unwrap();
         let not_sent = || Err(CliError::Upstream("no route".into()).because(gallery::NOT_SENT));
         let mut fx = Fake::new(vec![not_sent(), not_sent(), ok(3)]);
-        let s = run(&d, 300, 0, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!(s.posted, 1);
-        assert_eq!(fx.posts.len(), 3);
-        let mut fx = Fake::new(vec![]);
+        let t0 = 1_000_000;
+        assert_eq!(fx.posts, vec![(1, t0), (1, t0 + 60), (1, t0 + 120)]);
+        let not_sent_events = fx
+            .events
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    Event::NotSent {
+                        id: 1,
+                        secs: 60,
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(not_sent_events, 2);
+        // A post that goes up starts the count over: B gets three more
+        // tries, a minute apart, and then the run stops on it.
         add(&d, new_job("B", None), "t").unwrap();
-        fx.answers = (0..4).map(|_| not_sent()).collect();
-        let e = run(&d, 0, 0, &mut fx).unwrap_err();
-        assert!(e.message().contains("stopped at job 2"));
+        let mut fx = Fake::new((0..4).map(|_| not_sent()).collect());
+        fx.now = t0 + 120 + 300;
+        let e = run(&d, ME, 300, 0, &mut fx).unwrap_err();
+        assert!(e.message().contains("stopped at job 2"), "{}", e.message());
+        let t1 = t0 + 120 + 300;
+        assert_eq!(
+            fx.posts,
+            vec![(2, t1), (2, t1 + 60), (2, t1 + 120), (2, t1 + 180)]
+        );
+        let q = read(&d).unwrap();
+        assert_eq!(q.jobs[1].state, JobState::Failed);
+        assert!(q.jobs[1].error.as_deref().unwrap().contains("no route"));
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn refusals_in_a_run_wait_twice_as_long_each_time_up_to_two_hours() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![
+            limited(),
+            limited(),
+            limited(),
+            limited(),
+            limited(),
+            ok(1),
+        ]);
+        run(&d, ME, 0, 0, &mut fx).unwrap();
+        let gaps: Vec<i64> = fx.posts.windows(2).map(|w| w[1].1 - w[0].1).collect();
+        assert_eq!(gaps, vec![1200, 2400, 4800, 7200, 7200]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn another_accounts_record_does_not_hold_this_one() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        update(&d, |q| {
+            q.pace.refused(ME + 1, 1_000_000);
+            Ok(())
+        })
+        .unwrap();
+        let mut fx = Fake::new(vec![ok(1)]);
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(fx.posts, vec![(1, 1_000_000)]);
+        assert_eq!(read(&d).unwrap().pace.account, Some(ME));
+        let mut p = Pace::default();
+        p.refused(ME, 0);
+        assert_eq!(p.of(ME + 1), Pace::default());
+        assert_eq!(p.of(ME), p);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_run_cut_off_mid_upload_leaves_the_job_unknown_not_queued() {
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        // As a run leaves it when it is stopped during the upload.
+        set_state(&d, 1, JobState::Sending).unwrap();
+        let mut fx = Fake::new(vec![]);
+        let s = run(&d, ME, 0, 0, &mut fx).unwrap();
+        assert!(fx.posts.is_empty(), "it is not sent again");
+        assert_eq!(s.needs_a_look, 1);
+        let j = &read(&d).unwrap().jobs[0];
+        assert_eq!(j.state, JobState::Unknown);
+        assert!(j
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("may already be posted"));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_queue_file_from_a_newer_build_is_refused_and_kept() {
+        let d = dir();
+        std::fs::create_dir_all(&d).unwrap();
+        let newer = r#"{"version": 2, "jobs": [{"id": 1, "state": "paused"}]}"#;
+        std::fs::write(d.join("publish-queue.json"), newer).unwrap();
+        let e = read(&d).unwrap_err();
+        assert!(e.message().contains("newer pixoo"), "{}", e.message());
+        assert!(add(&d, new_job("A", None), "t").is_err());
+        assert_eq!(
+            std::fs::read_to_string(d.join("publish-queue.json")).unwrap(),
+            newer
+        );
+        add(&d, new_job("A", None), "t").unwrap_err();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn wild_values_saturate_instead_of_wrapping() {
+        let p = Pace {
+            account: None,
+            last_post: Some(i64::MAX - 5),
+            refused_at: Some(i64::MAX - 5),
+            backoff_s: Some(u64::MAX),
+        };
+        assert_eq!(p.held_until(), Some(i64::MAX));
+        assert_eq!(p.next_post(u64::MAX), i64::MAX);
+        let mut q = Pace {
+            backoff_s: Some(u64::MAX),
+            refused_at: Some(0),
+            ..Pace::default()
+        };
+        assert_eq!(q.refused(ME, 1), MAX_BACKOFF_S);
+        assert!(parse_duration("8d").is_err());
+        assert!(parse_duration("200h").is_err());
+        assert!(parse_duration("99999999999999999999h").is_err());
     }
 
     #[test]
@@ -943,7 +1165,7 @@ mod tests {
             dir: &d,
             added: false,
         };
-        let s = run(&d, 300, 600, &mut fx).unwrap();
+        let s = run(&d, ME, 300, 600, &mut fx).unwrap();
         assert_eq!(s.posted, 1);
         assert_eq!(fx.fake.events.last(), Some(&Event::Empty));
         std::fs::remove_dir_all(d).unwrap();
@@ -959,7 +1181,7 @@ mod tests {
         assert!(!file_path(&d, 2).exists());
         assert_eq!(remove(&d, 2).unwrap_err().exit_code(), 4);
         let mut fx = Fake::new(vec![ok(1)]);
-        run(&d, 0, 0, &mut fx).unwrap();
+        run(&d, ME, 0, 0, &mut fx).unwrap();
         assert_eq!(prune(&d).unwrap(), 1);
         assert!(read(&d).unwrap().jobs.is_empty());
         // Ids are not reused after a removal.
@@ -996,6 +1218,7 @@ mod tests {
         assert_eq!(parse_duration("5m").unwrap(), 300);
         assert_eq!(parse_duration("2h").unwrap(), 7200);
         assert_eq!(parse_duration("1h30m").unwrap(), 5400);
+        assert_eq!(parse_duration("168h").unwrap(), MAX_DURATION_S);
         for bad in ["", "m", "5x", "5m3", "-1"] {
             assert!(parse_duration(bad).is_err(), "{bad}");
         }

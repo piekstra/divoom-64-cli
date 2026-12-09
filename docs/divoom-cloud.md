@@ -143,20 +143,22 @@ How the CLI deals with it:
 
 - A refused upload's `error.reason` is `rate_limited` (exit 5).
 - The CLI keeps a record in `state/publish-queue.json` beside the config:
-  when the last post went up, and when the gallery last refused one. After
-  a refusal it holds posts for 20 minutes, then 40, 80 and at most 120
-  after each further refusal in a row. A post that goes up starts that
-  over.
-- While a hold lasts, `publish` refuses before reading the keychain
-  (`rate_limited` again), so it does not add another refused attempt.
-  `publish --wait` waits the hold out and tries again, and keeps doing so
-  until the post goes up.
+  which account it is for, when the last post went up, and when the
+  gallery last refused one. After a refusal it holds posts for 20
+  minutes, then 40, 80 and at most 120 after each further refusal in a
+  row. A post that goes up starts that over. Another account starts with
+  no record.
+- While a hold lasts, `publish` refuses before sending (`rate_limited`
+  again), so it does not add another refused attempt. `publish --wait`
+  waits the hold out and tries again, and keeps doing so until the post
+  goes up.
 - `publish --queue` adds the post to a queue instead, encoded and checked
   then. `publish-queue run` posts the queue one at a time, 5 minutes apart
   by default (`--gap`), and waits out each refusal on the same schedule.
   It stops at a post that fails for any other reason. A job whose outcome
   is unknown waits for `publish-queue retry` or `remove`, after a look in
-  the app. `--share-face` shares a clock face once its post is up, with
+  the app; so does one a run was sending when it was stopped. Queued
+  posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
 
 ## Removing a drawing
