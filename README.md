@@ -10,7 +10,8 @@ Everything a person can do from the terminal, an AI assistant can do through
 the MCP server, and the output of every command is available as JSON.
 
 Its built-in clock faces and scenes are on the
-[Pixoo Design Library](https://piekstra.github.io/divoom-64-cli/).
+[Pixoo Design Library](https://piekstra.github.io/divoom-64-cli/), each
+with an 8-bit tune of its own.
 
 Unofficial; not affiliated with or endorsed by Divoom.
 

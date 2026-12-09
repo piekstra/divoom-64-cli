@@ -1,4 +1,5 @@
 import { setupRadio } from './player.js';
+import { setupEggs } from './eggs.js';
 
 const REPO = 'https://github.com/piekstra/divoom-64-cli';
 const SCENES = `${REPO}/blob/main/src/render/scenes/`;
@@ -15,6 +16,11 @@ const ANIMATE_KEY = 'pixoo-designs.animate';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// The radio; replaced in main() once the page is ready.
+let radio = { on: () => () => {}, state: () => ({}), playDesign: async () => {}, stop: () => {}, setDesigns: () => {} };
+// Each design's tune title, once tunes.json has loaded.
+const tuneTitles = new Map();
 
 const state = {
   designs: [],
@@ -356,9 +362,17 @@ const showcase = {
     next.addEventListener('load', reveal, { once: true });
     next.src = d.face_gif;
   },
+  // While the radio plays design tunes, the panel shows the design playing.
+  follow(template) {
+    if ((this.following || null) === (template || null)) return;
+    this.following = template || null;
+    $('.now-label').textContent = template ? 'Now playing' : 'Now showing';
+    if (template) this.show(template);
+    this.sync();
+  },
   sync() {
     clearInterval(this.timer);
-    const run = this.list.length > 1 && state.animate && this.inView && !document.hidden && !reduceMotion.matches;
+    const run = !this.following && this.list.length > 1 && state.animate && this.inView && !document.hidden && !reduceMotion.matches;
     if (!run) return;
     this.timer = setInterval(() => {
       this.index = (this.index + 1) % this.list.length;
@@ -435,6 +449,22 @@ function fillDetail(d, version) {
 
   if (isColor(d.date)) dialog.style.setProperty('--accent', d.date);
   dialog.scrollTop = 0;
+  renderTune();
+}
+
+// The detail view's tune button: plays this design's tune on the radio.
+function renderTune() {
+  const row = D('tune-row');
+  if (!window.Chip || !state.current) { row.hidden = true; return; }
+  row.hidden = false;
+  const s = radio.state();
+  const playing = Boolean(s.playing && s.mode !== 'track' && s.design === state.current);
+  const btn = D('tune-btn');
+  btn.setAttribute('aria-pressed', String(playing));
+  btn.classList.toggle('is-playing', playing);
+  D('tune-verb').textContent = playing ? 'Stop its tune' : 'Play its tune';
+  const title = tuneTitles.get(state.current);
+  D('tune-name').textContent = title ? `“${title}”` : '';
 }
 
 function openDetail(template, { fromPage }) {
@@ -510,6 +540,11 @@ function focusables(root) {
 
 function bindDetail() {
   dialog.addEventListener('close', onDialogClose);
+  D('tune-btn').addEventListener('click', () => {
+    const s = radio.state();
+    if (s.playing && s.mode !== 'track' && s.design === state.current) radio.stop();
+    else radio.playDesign(state.current);
+  });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
     if (e.target.closest('[data-close]')) dialog.close();
@@ -592,7 +627,11 @@ function showError(err) {
 
 async function main() {
   bindCopy();
-  setupRadio();
+  radio = setupRadio();
+  window.Chip?.tunes().then((tunes) => {
+    tunes.forEach((t) => tuneTitles.set(t.id, t.title));
+    if (dialog.open) renderTune();
+  }).catch(() => { /* the tune button names no title */ });
   try {
     await loadCatalogue();
   } catch (err) {
@@ -613,6 +652,17 @@ async function main() {
   bindDetail();
   showcase.init();
   bindMotion();
+
+  radio.setDesigns(state.designs.map((d) => ({ template: d.template, title: d.title })));
+  radio.on((s) => {
+    showcase.follow(s.playing && s.mode !== 'track' ? s.design : null);
+    if (dialog.open) renderTune();
+  });
+  setupEggs({
+    radio,
+    designs: () => state.designs,
+    openDesign: (template) => { location.hash = `#${encodeURIComponent(template)}`; },
+  });
 
   const footer = $('.footer');
   new IntersectionObserver(([entry]) => footer.classList.toggle('is-onscreen', entry.isIntersecting)).observe(footer);

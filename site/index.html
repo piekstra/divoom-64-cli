@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="preload" href="catalogue.json" as="fetch" type="application/json" crossorigin="anonymous">
 <script src="music.js" defer></script>
+<script src="chip.js" defer></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -167,6 +168,7 @@
     <p class="footer-brand">pixoo<span class="brand-dim">/designs</span></p>
     <p>Made with <a href="https://github.com/piekstra/divoom-64-cli">pixoo</a>, a free command line and MCP server for the 64×64 panel. Licensed <a href="https://github.com/piekstra/divoom-64-cli/blob/main/LICENSE">AGPL-3.0-only</a>.</p>
     <p class="disclaimer-foot">Unofficial; not affiliated with or endorsed by Divoom. Pixoo is a trademark of its owner. No cookies, no tracking.</p>
+    <p class="secret-foot" title="Try the sun. Try the coin slot. Try the code everyone knew.">A few secrets are hidden on this page. Old habits from old games.</p>
   </div>
 </footer>
 
@@ -217,6 +219,13 @@
           <code data-d="cmd-art"></code>
           <button type="button" class="copy-btn" data-copy-from="[data-d=cmd-art]" data-copy-label="the command"><span class="copy-text">Copy</span></button>
         </div>
+        <div class="d-tune" data-d="tune-row" hidden>
+          <button type="button" class="tune-btn" data-d="tune-btn" aria-pressed="false">
+            <span class="tune-glyph" aria-hidden="true">♪</span>
+            <span data-d="tune-verb">Play its tune</span>
+          </button>
+          <span class="tune-name" data-d="tune-name"></span>
+        </div>
         <p class="d-links">
           <a data-d="src-face" href="#">Scene JSON on GitHub</a>
           <a data-d="src-art" href="#">Art scene JSON</a>
@@ -233,11 +242,19 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </div>
+  <div class="radio-list" id="radio-list" role="listbox" aria-label="Radio tracks" hidden></div>
   <div class="radio-deck">
     <button type="button" class="radio-btn" aria-pressed="false">
       <span class="tape" aria-hidden="true"><i></i><i></i></span>
       <span class="radio-glyph" aria-hidden="true">▶</span>
-      <span class="radio-label"><span class="sr-only" data-radio-verb>Play </span>synthwave radio</span>
+      <span class="sr-only"><span data-radio-verb>Play </span>the radio</span>
+    </button>
+    <button type="button" class="radio-track" aria-haspopup="listbox" aria-expanded="false" aria-controls="radio-list">
+      <span class="radio-now" data-radio-now>Neon Horizon</span>
+      <svg class="radio-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="radio-next" aria-label="Next track" title="Next track">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5v9l6-4.5zM10.5 3.5h2v9h-2z" fill="currentColor"/></svg>
     </button>
     <label class="radio-vol">
       <span class="sr-only">Music volume</span>
@@ -247,5 +264,6 @@
 </div>
 
 <div class="sr-only" aria-live="polite" data-announce></div>
+<div class="toast" role="status" hidden></div>
 </body>
 </html>

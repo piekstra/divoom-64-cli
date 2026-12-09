@@ -50,7 +50,9 @@ if [ -n "$(ls -A -- "$out")" ]; then
 fi
 
 cp -R -- "$site"/. "$out"/
-rm -f -- "$out/build.sh"
+rm -f -- "$out/build.sh" "$out/TUNES.md"
+# Tools for working on the site, not part of it.
+rm -rf -- "$out/dev"
 find "$out" -name .DS_Store -exec rm -f -- {} +
 cp -- "$root/designs/catalogue.json" "$out/catalogue.json"
 cp -R -- "$root/designs/gallery" "$out/gallery"
