@@ -86,6 +86,27 @@ pub fn device_id(session: &Session, ip: Option<&str>) -> Result<Picked, CliError
     pick_device(&gallery::call(session, "Device/GetListV2", &json!({}))?, ip)
 }
 
+/// What `face share` asks before sending: the face, its name, and which
+/// items the shared copy changes.
+pub fn share_question(id: u32, name: &str, changes: &[Change]) -> String {
+    let changed = if changes.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ", with {} changed,",
+            changes
+                .iter()
+                .map(|c| c.item.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    format!(
+        "Share your settings of face {id}{changed} as \"{}\" with Divoom's face store? Divoom reviews them before listing them.",
+        name.trim()
+    )
+}
+
 /// One `ITEM=VALUE` from the command line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
@@ -182,7 +203,7 @@ pub fn apply(form: &mut Value, changes: &[Change]) -> Result<Vec<Changed>, CliEr
             Some("picture") | Some("animation") => {
                 if v.is_empty() || v.chars().any(char::is_whitespace) {
                     return Err(CliError::Usage(format!(
-                        "{} takes a FileId, such as a gallery upload's (`pixoo api --cloud Cloud/GalleryInfo`)",
+                        "{} takes a FileId, such as the `file_id` `pixoo publish` reports",
                         c.item
                     )));
                 }
@@ -448,6 +469,41 @@ mod tests {
         for (n, d) in [("", "x"), ("x", "  ")] {
             assert_eq!(share_body(1, 284, n, d, &form).unwrap_err().exit_code(), 2);
         }
+    }
+
+    #[test]
+    fn changes_reach_the_shared_copy_and_its_question() {
+        let mut form = fixture("face-config.json");
+        let changes = [
+            change("ClockImg=group1/M00/00/00/dummy-new"),
+            change("HourColor=#E8F2FF"),
+        ];
+        let done = apply(&mut form, &changes).unwrap();
+        assert_eq!(done.len(), 2);
+        let share = share_body(100000001, 284, "Lakeside Clock", "A lake", &form).unwrap();
+        let item = |id: &str| {
+            share["ItemList"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["ItemId"] == id)
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(item("ClockImg")["ItemValue"], "group1/M00/00/00/dummy-new");
+        assert_eq!(
+            item("ClockImg")["ItemValueName"],
+            "group1/M00/00/00/dummy-new"
+        );
+        assert_eq!(item("HourColor")["ItemValue"], "#e8f2ff");
+
+        let q = share_question(284, " Lakeside Clock ", &changes);
+        assert!(
+            q.contains("face 284, with ClockImg, HourColor changed, as \"Lakeside Clock\""),
+            "{q}"
+        );
+        let plain = share_question(284, "Hearth", &[]);
+        assert!(plain.contains("face 284 as \"Hearth\""), "{plain}");
     }
 
     #[test]
