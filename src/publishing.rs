@@ -651,15 +651,18 @@ fn look_for_post(
                     if p.title != job.title || p.private != job.private || held(p.gallery_id) {
                         continue;
                     }
-                    // A post that may be the job's has to be readable to
-                    // be ruled in or out; other posts do not matter.
-                    let (Some(description), Some(t)) = (&p.description, p.posted) else {
+                    // Ruled out by its date where it has one; one that may
+                    // be the job's has to be readable to be ruled in or out.
+                    if p.posted.is_some_and(|t| t < sent - CLOCK_SLACK_S) {
+                        continue;
+                    }
+                    let (Some(description), Some(_)) = (&p.description, p.posted) else {
                         return Err(CliError::Upstream(format!(
                             "the gallery lists post {} with this job's title but without its description or date, so whether it is this job's cannot be told",
                             p.gallery_id
                         )));
                     };
-                    if *description == job.description && t >= sent - CLOCK_SLACK_S {
+                    if *description == job.description {
                         return Ok(Some(p));
                     }
                 }
@@ -1530,6 +1533,17 @@ mod tests {
             unreadable(4, "A", true),
             in_gallery(7, "A", 1_000_030),
         ])];
+        run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(7));
+        std::fs::remove_dir_all(d).unwrap();
+        // An older one with the title but no description is ruled out by
+        // its date.
+        let d = dir();
+        add(&d, new_job("A", None), "t").unwrap();
+        let mut fx = Fake::new(vec![lost()]);
+        let mut older = unreadable(6, "A", false);
+        older.posted = Some(900_000);
+        fx.recent = vec![Ok(vec![older, in_gallery(7, "A", 1_000_030)])];
         run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!(read(&d).unwrap().jobs[0].gallery_id, Some(7));
         std::fs::remove_dir_all(d).unwrap();

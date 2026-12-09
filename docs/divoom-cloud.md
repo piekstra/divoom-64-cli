@@ -177,8 +177,9 @@ How the CLI deals with it:
   relies on those three telling the account's posts apart: two alike
   posted in the same minutes, from the app or another machine, could be
   taken for each other. A listed post with the job's title and
-  visibility but no description or date stops the look, since it can be
-  neither ruled in nor out; other posts are not read that closely. After
+  visibility, no date older than the upload, and no description or no
+  date stops the look, since it can be neither ruled in nor out; other
+  posts are not read that closely. After
   a 16 the post is an earlier try's, already listed: the run looks once,
   at once, for one made since the job was added. A post found by looking
   moves the record of the last post only forward, and lifts a refusal
