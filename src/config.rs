@@ -35,6 +35,26 @@ pub struct Config {
     pub webhook_port: Option<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub feeds: Vec<Feed>,
+    /// `pixoo observe`'s camera and crop.
+    #[serde(default, skip_serializing_if = "ObserveConfig::is_empty")]
+    pub observe: ObserveConfig,
+}
+
+/// `pixoo observe`'s settings: which camera, and where the panel is in its frame.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct ObserveConfig {
+    /// The camera's index or name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    /// The panel in the camera's frame: x,y,w,h in pixels, or auto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<String>,
+}
+
+impl ObserveConfig {
+    fn is_empty(&self) -> bool {
+        self.camera.is_none() && self.crop.is_none()
+    }
 }
 
 pub const CONFIG_KEYS: &[&str] = &[
@@ -44,6 +64,8 @@ pub const CONFIG_KEYS: &[&str] = &[
     "max_frames",
     "style",
     "webhook_port",
+    "observe.camera",
+    "observe.crop",
 ];
 
 impl Config {
@@ -86,6 +108,14 @@ impl Config {
             "webhook_port" => {
                 self.webhook_port = Some(value.parse().map_err(|_| bad("a port number"))?)
             }
+            "observe.camera" => {
+                self.observe.camera =
+                    Some(crate::observe::capture::valid_camera(value).map_err(CliError::Usage)?)
+            }
+            "observe.crop" => {
+                let crop = crate::observe::analyse::Crop::parse(value).map_err(CliError::Usage)?;
+                self.observe.crop = Some(crop.map_or("auto".into(), |c| c.text()))
+            }
             other => return Err(unknown_key(other)),
         }
         Ok(())
@@ -99,6 +129,8 @@ impl Config {
             "max_frames" => self.max_frames = None,
             "style" => self.style = None,
             "webhook_port" => self.webhook_port = None,
+            "observe.camera" => self.observe.camera = None,
+            "observe.crop" => self.observe.crop = None,
             other => return Err(unknown_key(other)),
         }
         Ok(())
@@ -289,6 +321,19 @@ mod tests {
         assert!(c.set("colour", "x").is_err());
         c.unset("device").unwrap();
         assert!(c.device.is_none());
+        c.set("observe.crop", " 285, 150,600,550").unwrap();
+        assert_eq!(c.observe.crop.as_deref(), Some("285,150,600,550"));
+        c.set("observe.crop", "AUTO").unwrap();
+        assert_eq!(c.observe.crop.as_deref(), Some("auto"));
+        assert!(c.set("observe.crop", "1,2,3").is_err());
+        c.set("observe.camera", "MacBook Pro Camera").unwrap();
+        assert!(c.set("observe.camera", "0:0").is_err());
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(v["observe"]["camera"], "MacBook Pro Camera");
+        c.unset("observe.camera").unwrap();
+        c.unset("observe.crop").unwrap();
+        let v = serde_json::to_value(&c).unwrap();
+        assert!(v.get("observe").is_none());
     }
 
     #[test]

@@ -11,6 +11,7 @@ mod gallery;
 mod guide;
 mod live;
 mod mcp;
+mod observe;
 mod playlists;
 mod publishing;
 mod render;

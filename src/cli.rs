@@ -56,6 +56,12 @@ pub enum Command {
     /// Changes nothing on screen, so it leaves out the timer, stopwatch and
     /// scoreboard: read those with `pixoo timer`, `stopwatch` and `scoreboard`.
     Status,
+    /// Watch the panel through the camera and report what it showed: frames,
+    /// a contact strip, a picture of each look, and a timeline of segments
+    /// (`--match` names them after known designs). `--snapshot` takes one
+    /// frame. Needs ffmpeg; on macOS it goes through Terminal when this app
+    /// may not use the camera.
+    Observe(ObserveArgs),
     /// Show a picture, GIF, video, scene file, inline scene JSON, or @template.
     Show(ShowArgs),
     /// Show words on a card.
@@ -328,6 +334,86 @@ pub struct SourceArgs {
     /// Draw the scene's `music_layers`, as the daemon does while music plays.
     #[arg(long)]
     pub music: bool,
+}
+
+impl SourceArgs {
+    /// Just a source, every option left to its default.
+    fn of(src: &str) -> Self {
+        SourceArgs {
+            src: src.to_string(),
+            pixel: PixelArgs::default(),
+            frames: None,
+            speed: None,
+            start: None,
+            duration: None,
+            fps: None,
+            background: None,
+            set: vec![],
+            music: false,
+        }
+    }
+}
+
+#[derive(Args, Debug)]
+pub struct ObserveArgs {
+    /// Seconds to watch, 1-600.
+    #[arg(long, default_value_t = crate::observe::DEFAULT_SECONDS, value_parser = observe_seconds)]
+    pub seconds: f64,
+    /// Frames a second to keep, 0.2-10 (default 2; with --from, the earlier run's).
+    #[arg(long, value_parser = observe_fps)]
+    pub fps: Option<f64>,
+    /// The camera: its index, or its name from --list-cameras (default: config `observe.camera`, else 0).
+    #[arg(long, value_name = "INDEX|NAME", conflicts_with = "from")]
+    pub camera: Option<String>,
+    /// The folder for the frames, strip and pictures (default: a new one under ~/.cache/pixoo/observe/, where runs older than 7 days are removed). With --from an earlier run's folder, the new analysis replaces the old one there unless this is given.
+    #[arg(long, short = 'o', visible_alias = "output", value_name = "DIR")]
+    pub out: Option<PathBuf>,
+    /// The panel in the camera's 1280×720 frame: x,y,w,h in pixels, or auto to find it as the region coloured unlike the room (default: config `observe.crop`, else auto).
+    #[arg(long, value_name = "X,Y,W,H|auto")]
+    pub crop: Option<String>,
+    /// Known designs (scene JSON, @template, GIF or PNG), rendered as `pixoo preview` renders them: each picture is named after the nearest, with a confidence, or `unknown` when none is close.
+    #[arg(long = "match", value_name = "FILE", num_args = 1..)]
+    pub matches: Vec<String>,
+    /// One frame, for what the panel shows now: prints the path of the panel's cropped PNG.
+    #[arg(long, conflicts_with_all = ["seconds", "fps", "threshold"])]
+    pub snapshot: bool,
+    /// Read frames already taken instead of the camera: an earlier run's folder (its frames, rate and crop), or a folder of JPEG or PNG frames. Writes into that run's folder unless --out.
+    #[arg(long, value_name = "DIR", conflicts_with = "seconds")]
+    pub from: Option<PathBuf>,
+    /// The change between frames that starts a new segment, 0-255 as the mean per colour channel (default: 4 times the median change, kept within 12-30).
+    #[arg(long, value_parser = observe_threshold)]
+    pub threshold: Option<f32>,
+    /// List the cameras ffmpeg can open, and stop.
+    #[arg(long, conflicts_with_all = ["snapshot", "from", "matches", "out", "crop", "threshold", "seconds", "fps", "camera"])]
+    pub list_cameras: bool,
+}
+
+fn observe_seconds(s: &str) -> Result<f64, String> {
+    let v: f64 = s
+        .parse()
+        .map_err(|_| format!("`{s}` is not a number of seconds"))?;
+    if !(1.0..=600.0).contains(&v) {
+        return Err("--seconds is 1 to 600".into());
+    }
+    Ok(v)
+}
+
+fn observe_fps(s: &str) -> Result<f64, String> {
+    let v: f64 = s
+        .parse()
+        .map_err(|_| format!("`{s}` is not a number of frames a second"))?;
+    if !(0.2..=10.0).contains(&v) {
+        return Err("--fps is 0.2 to 10".into());
+    }
+    Ok(v)
+}
+
+fn observe_threshold(s: &str) -> Result<f32, String> {
+    let v: f32 = s.parse().map_err(|_| format!("`{s}` is not a number"))?;
+    if !(v > 0.0 && v <= 255.0) {
+        return Err("--threshold is above 0, up to 255".into());
+    }
+    Ok(v)
 }
 
 #[derive(Args, Debug)]
@@ -1640,6 +1726,191 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
     Ok(())
 }
 
+fn observe_cmd(cli: &Cli, a: &ObserveArgs) -> Result<(), CliError> {
+    use crate::observe::{self, analyse::Crop, capture, CropFrom, Options, Source};
+    let json_mode = cli.common.json;
+    if a.list_cameras {
+        let cameras = capture::cameras(&capture::ffmpeg()?)?;
+        emit(
+            json_mode,
+            &json!({"schema": "pixoo-observe-cameras/v1", "cameras": cameras}),
+            |v| {
+                for c in v["cameras"].as_array().into_iter().flatten() {
+                    println!("{}  {}", c["index"], c["name"].as_str().unwrap_or(""));
+                }
+            },
+        );
+        return Ok(());
+    }
+    if let Some(dir) = &a.from {
+        if !dir.is_dir() {
+            return Err(CliError::NotFound(format!(
+                "{} is not a folder",
+                dir.display()
+            )));
+        }
+    }
+    if a.out.as_ref().is_some_and(|o| o.is_file()) {
+        return Err(CliError::Usage("--out is a file; give a folder".into()));
+    }
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let settings = app.cfg.observe.clone();
+    let earlier = a.from.as_deref().map(observe::earlier).unwrap_or_default();
+    let (crop, crop_from) = match (&a.crop, earlier.crop, &settings.crop) {
+        (Some(s), _, _) => (Crop::parse(s).map_err(CliError::Usage)?, CropFrom::Flag),
+        (None, Some(c), _) => (Some(c), CropFrom::Run),
+        (None, None, Some(s)) => (
+            Crop::parse(s).map_err(|e| CliError::Usage(format!("config observe.crop: {e}")))?,
+            CropFrom::Config,
+        ),
+        (None, None, None) => (None, CropFrom::Auto),
+    };
+    let crop_from = if crop.is_some() {
+        crop_from
+    } else {
+        CropFrom::Auto
+    };
+    let (vw, vh) = capture::VIDEO_SIZE;
+    if let Some(c) = crop.filter(|c| a.from.is_none() && !c.fits(vw, vh)) {
+        return Err(CliError::Usage(format!(
+            "the crop {} does not fit the camera's {vw}×{vh} frame",
+            c.text()
+        )));
+    }
+    let source = match &a.from {
+        Some(dir) => Source::Frames(dir.clone()),
+        None => Source::Camera {
+            camera: capture::valid_camera(
+                a.camera
+                    .as_deref()
+                    .or(settings.camera.as_deref())
+                    .unwrap_or(observe::DEFAULT_CAMERA),
+            )
+            .map_err(CliError::Usage)?,
+            seconds: a.seconds,
+        },
+    };
+    let known = known_designs(&app, &a.matches)?;
+    let out = match (&a.out, &a.from) {
+        (Some(o), _) => o.clone(),
+        (None, Some(d)) if d.join("frames").is_dir() => d.clone(),
+        _ => observe::default_dir()?,
+    };
+    let v = observe::run(&Options {
+        source,
+        fps: a.fps.or(earlier.fps).unwrap_or(observe::DEFAULT_FPS),
+        out,
+        crop,
+        crop_from,
+        threshold: a.threshold,
+        snapshot: a.snapshot,
+        known,
+        at: earlier.at,
+        quiet: cli.common.quiet,
+    })?;
+    emit(json_mode, &v, |v| print_observe(v, cli.common.quiet));
+    Ok(())
+}
+
+/// The designs `--match` names, rendered as `pixoo preview` renders them.
+/// Each is named for its file (or template) unless two share a name.
+fn known_designs(
+    app: &App,
+    srcs: &[String],
+) -> Result<Vec<crate::observe::analyse::Known>, CliError> {
+    let short: Vec<String> = srcs
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            if let Some(t) = s.strip_prefix('@') {
+                t.to_string()
+            } else if s.trim_start().starts_with('{') {
+                format!("scene-{}", i + 1)
+            } else {
+                std::path::Path::new(s)
+                    .file_stem()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| s.clone())
+            }
+        })
+        .collect();
+    srcs.iter()
+        .zip(&short)
+        .map(|(src, name)| {
+            let name = if short.iter().filter(|n| *n == name).count() > 1 {
+                src.clone()
+            } else {
+                name.clone()
+            };
+            let what = what_from(&SourceArgs::of(src), app)?;
+            let p = app.prepare(&what)?;
+            Ok(crate::observe::analyse::Known::new(
+                &name,
+                &p.preview_anim().frames,
+            ))
+        })
+        .collect()
+}
+
+fn print_observe(v: &Value, quiet: bool) {
+    let s = |x: &Value| x.as_str().unwrap_or("").to_string();
+    let c = &v["crop"];
+    let crop = format!(
+        "the panel at {},{},{},{} ({}); {} shows the crop",
+        c["x"],
+        c["y"],
+        c["w"],
+        c["h"],
+        s(&c["from"]),
+        s(&v["crop_image"])
+    );
+    let named = |m: &Value| match m["design"].as_str() {
+        Some("unknown") => format!(
+            "unknown (nearest {}, {})",
+            s(&m["nearest"]),
+            m["confidence"]
+        ),
+        Some(d) => format!("{d} ({})", m["confidence"]),
+        None => String::new(),
+    };
+    if v["snapshot"] == true {
+        println!("{}", s(&v["picture"]));
+        if !quiet {
+            eprintln!("{crop}");
+            if v["match"].is_object() {
+                eprintln!("looks like {}", named(&v["match"]));
+            }
+        }
+        return;
+    }
+    println!("{}", s(&v["timeline"]));
+    println!("{}", s(&v["strip"]));
+    for p in v["pictures"].as_array().into_iter().flatten() {
+        let m = if p["match"].is_object() {
+            format!("  {}", named(&p["match"]))
+        } else {
+            String::new()
+        };
+        println!(
+            "{}  {}  {} s in {} showing(s){m}",
+            s(&p["label"]),
+            s(&p["path"]),
+            p["seconds"],
+            p["showings"]
+        );
+    }
+    if !quiet {
+        let how = match v["route"].as_str() {
+            Some("terminal") => ", read through Terminal",
+            _ => "",
+        };
+        eprintln!(
+            "{} frames, {} s at {} fps{how}; {crop}",
+            v["frames"], v["seconds"], v["fps"]
+        );
+    }
+}
+
 fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     match cmd {
@@ -2149,6 +2420,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::Scene(cmd) => scene_cmd(cli, cmd),
         Command::Video(a) => video_cmd(cli, a),
+        Command::Observe(a) => observe_cmd(cli, a),
         Command::Tune(cmd) => tune_cmd(cli, cmd),
         Command::Notify(a) => {
             let app = load()?;
@@ -2522,6 +2794,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                 &[
                     "discover",
                     "status",
+                    "observe",
                     "show",
                     "text",
                     "preview",

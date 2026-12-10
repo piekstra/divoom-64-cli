@@ -25,8 +25,8 @@ make install            # cargo install --locked, into ~/.cargo/bin/pixoo
 Or download a release binary (macOS arm64/x86_64, Linux x86_64) and later
 keep it current with `pixoo self-update`.
 
-Optional tools: `ffmpeg` for video (`brew install ffmpeg`), `yt-dlp` for
-video-site links.
+Optional tools: `ffmpeg` for video and for watching the panel through the
+camera (`brew install ffmpeg`), `yt-dlp` for video-site links.
 
 ## Quick start
 
@@ -530,6 +530,92 @@ asks once for permission to control the player. GIFs for songs come from
 GIPHY with a key: `pixoo auth set-credential` (stored in the keychain) or
 `GIPHY_API_KEY`.
 
+## Watching the panel
+
+`pixoo observe` watches the panel through the computer's camera and says
+what it showed over time, so you, or an agent, can check what the panel
+does without anyone looking at it:
+
+```sh
+pixoo observe                          # 30 s at 2 frames a second
+pixoo observe --seconds 60 --match @hearth playlist/*.gif
+pixoo observe --snapshot               # one frame: what is on the panel now
+pixoo observe --from ~/.cache/pixoo/observe/20261210-153000 --threshold 20
+pixoo observe --list-cameras
+```
+
+It writes a new folder under `~/.cache/pixoo/observe/` (or `--out DIR`,
+also `-o`), holding:
+
+- `frames/`: the camera's frames, as JPEG;
+- `strip.png`: a contact strip, with the timeline as a coloured bar and
+  then every frame (up to 120, evenly spread) labelled with its time and
+  picture;
+- `picture-A.png`, `picture-B.png`…: the panel as it looked in each distinct
+  picture, from its most typical frame;
+- `crop.png`: a frame with the panel's crop outlined;
+- `observe.json`: the same document as `--json`.
+
+It prints the timeline, such as `A 2.0s · B 2.0s · C 2.5s · A 2.0s`, then
+the strip's path and each picture's. `--json` is `pixoo-observe/v1`, in one
+of two shapes told apart by `snapshot`:
+
+- `"snapshot": false`, a watch: `timeline`, the `segments` (start, seconds,
+  picture, and `partial` for the first and last, which the capture's start
+  and end cut short), the `pictures` (frames, seconds, showings, path),
+  `strip`, `crop`, `analysis` (median change, threshold), and `match` on
+  each picture and segment with `--match`;
+- `"snapshot": true`, one frame: `picture` (the panel's crop), `frame`,
+  `crop`, and `match` with `--match`.
+
+`--list-cameras --json` is `pixoo-observe-cameras/v1`: `cameras`, each an
+`index` and a `name`.
+
+The panel is found as the biggest region coloured unlike the room around
+it (`crop.png` shows where): a lit LED is coloured even where a design is
+dark, and a sunlit wall, brighter than the panel, is not. Edges without the
+fine texture of LEDs and the gaps between them, such as the panel's light
+on the shelf below it, are left out. Or it is given as `--crop x,y,w,h` in
+the camera's 1280×720 pixels.
+`pixoo config set observe.crop 285,150,600,550` keeps it, and `pixoo config
+set observe.camera 1` picks another camera (`--camera`, by index or name).
+Each frame's panel is shrunk to a 16×16 grid, and the timeline is cut where
+consecutive frames differ by 4 times the median difference (kept within 12
+and 30, out of 255 per colour channel; `--threshold` sets it). Pieces that
+look alike are one picture: a design's own animation, a flash, or a frame
+caught mid-change does not start a new one.
+
+`--match` takes known designs (scene JSON, `@template`, GIF or PNG),
+renders them as `pixoo preview` does, and names each picture after the
+nearest, with a confidence from 0 to 1, or `unknown` (and the nearest) below
+0.6. A GIF or scene gives every frame of its animation to compare with; a
+PNG of an animated design matches only the moments it shows.
+
+`--snapshot` takes one frame after the camera has settled and prints the
+path of the panel's crop, `snapshot.png`; with `--match` it names the
+design. `--from DIR` analyses frames already taken, an earlier run's folder
+(with its rate and crop) or any folder of JPEG or PNG frames, without the
+camera. On an earlier run's folder the new analysis replaces the old one
+there (the frames stay, so it can be made again); `--out` puts it elsewhere.
+
+It needs `ffmpeg`. On macOS the camera is read through AVFoundation, and
+macOS asks once whether the app running `pixoo` may use the camera. An app
+that cannot ask, such as a terminal host without a camera usage
+description, is stopped by macOS (SIGABRT): `pixoo` then runs the capture
+in a Terminal window instead, and says so. Terminal needs the camera
+permission (System Settings > Privacy & Security > Camera); the first time,
+macOS asks on the Mac, and `pixoo` says so once if no frame has come after
+20 seconds. It waits up to the capture's length plus a minute, then stops
+ffmpeg: with no frame by then it is an error, otherwise it analyses the
+frames that came. On Linux it reads `/dev/videoN` through v4l2.
+
+The frames show the room the camera looks at. The folders `observe` makes,
+and the `frames/` folder in one you give, are opened by your user alone
+(mode 0700), the files it writes are yours alone (0600), and runs under
+`~/.cache/pixoo/observe/` older than 7 days are removed when a new one
+starts there. Nothing is sent anywhere. A run elsewhere (`--out`) stays
+until you delete it.
+
 ## Use with Claude
 
 The MCP server has six tools: `pixoo_status`, `pixoo_preview` (renders to an
@@ -594,6 +680,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | Command | What it does |
 | --- | --- |
 | `discover [--save]` | Find panels on this network |
+| `observe [--seconds N] [--match FILE…]`, `observe --snapshot` | Watch the panel through the camera: frames, a contact strip, each distinct picture and a timeline, named after known designs (needs ffmpeg) |
 | `status` | Reachability, settings, the noise meter and visualizer style, what is showing, the daemon. It does not read the timer, stopwatch or scoreboard, since reading one can put it on the screen; their own commands read them |
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |

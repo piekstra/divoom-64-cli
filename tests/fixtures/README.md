@@ -37,6 +37,7 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `contest-match.json` | `Cloud/GetMatchInfo`, with an invented key |
 | `contest-tag.json` | `Tag/GetTagInfo` on the contest's key, `UserList` cut to two |
 | `contest-forum.json` | `Forum/GetList`, cut to three posts: one pinned first, then the others; titles and authors invented |
+| `ffmpeg-avfoundation-list-devices.txt` | `ffmpeg -f avfoundation -list_devices true -i ""` on a MacBook Pro (ffmpeg 9.1), stderr; the devices' `uid`s and the log's object addresses replaced with dummies |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:

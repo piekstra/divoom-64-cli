@@ -1,0 +1,9 @@
+[AVFoundation indev @ 0x1234abcd] AVFoundation video devices:
+[AVFoundation indev @ 0x1234abcd] [0] MacBook Pro Camera  [uid:dummy-camera-0]
+[AVFoundation indev @ 0x1234abcd] [1] MacBook Pro Desk View Camera  [uid:dummy-camera-1]
+[AVFoundation indev @ 0x1234abcd] [2] Capture screen 0
+[AVFoundation indev @ 0x1234abcd] AVFoundation audio devices:
+[AVFoundation indev @ 0x1234abcd] [0] MacBook Pro Microphone  [uid:dummy-microphone-0]
+[in#0 @ 0x5678abcd] Error opening input: Input/output error
+Error opening input file .
+Error opening input files: Input/output error

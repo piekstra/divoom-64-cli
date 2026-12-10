@@ -52,6 +52,11 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   an arrangement or a design's tune.
 - `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
   of the tune), the frame and backdrop, and the ffmpeg encode.
+- `src/observe/`: `pixoo observe`. `capture.rs` reads the camera with
+  ffmpeg, directly or through a Terminal `.command` script when macOS
+  stops ffmpeg for want of camera permission; `analyse.rs` finds the
+  panel, cuts the timeline and groups and names the pictures; `strip.rs`
+  draws the contact strip and the crop check.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),
   feeds (`feeds.rs`), music (`music.rs`, AppleScript + GIPHY),
   notifications (`notify.rs`), launchd/systemd install (`service.rs`).
@@ -105,6 +110,24 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - The tracked tree carries no personal data: documentation addresses
   (192.0.2.x) and the fixture dummies only. `tests/tracked_content.rs`
   enforces the shapes.
+
+## Seeing the panel
+
+- Confirm what the panel shows with `pixoo observe`; do not ask the owner
+  what it shows. `pixoo observe --snapshot` is what is on it now (open the
+  PNG it prints); `pixoo observe --seconds N` is what it does over time:
+  read the timeline it prints and open `strip.png`, and the
+  `picture-*.png` of a look in question. Pass the designs it may be
+  showing with `--match` to have the pictures named.
+- Check the crop once on a new setup: open `crop.png`. When the outline is
+  not the panel, set `--crop x,y,w,h` (or config `observe.crop`); re-run
+  the analysis on the same frames with `--from DIR`, which needs no camera.
+- The camera raises macOS's permission prompt the first time: run
+  `observe` once and wait for it. It says when it is probably waiting on
+  the prompt; do not run it in a loop or start another while one waits.
+- Frames show the owner's room. They stay in `~/.cache/pixoo/observe/`
+  (runs there are removed after 7 days) and never go into the repo or
+  anywhere else; test frames are synthetic.
 
 ## Safety
 
