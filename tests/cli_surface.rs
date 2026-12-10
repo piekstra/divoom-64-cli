@@ -204,6 +204,9 @@ fn a_command_needing_the_panel_says_how_to_configure_one() {
         vec!["brightness"],
         vec!["api", "Channel/GetIndex"],
         vec!["overlay", "clear"],
+        // No panel to reach is not one that could not be reached: the face
+        // does not go through the cloud.
+        vec!["clock", "61"],
     ] {
         let out = pixoo().args(&args).arg("--json").assert().code(2);
         let v = json_of(&out);
@@ -216,6 +219,23 @@ fn a_command_needing_the_panel_says_how_to_configure_one() {
             "{args:?}"
         );
     }
+}
+
+#[test]
+fn clock_checks_its_device_id_first() {
+    let out = pixoo()
+        .args(["clock", "61", "--device-id", "0", "--json"])
+        .assert()
+        .code(2);
+    assert!(json_of(&out)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("--device-id"));
+    // It is for a face's cloud route, so it needs a face.
+    pixoo()
+        .args(["clock", "--device-id", "100000001"])
+        .assert()
+        .code(2);
 }
 
 #[test]

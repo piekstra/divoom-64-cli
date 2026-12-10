@@ -13,6 +13,7 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `device-get-eq-position.json`, `device-get-onoff-screen.json` | `Channel/GetEqPosition`, `Channel/GetOnOffScreen` on the panel |
 | `gallery-upload-request.json` | Not a capture: the `json` field `publish` sends, built field by field from the Divoom app's code (`docs/divoom-cloud.md`) |
 | `cloud-device-list.json` | `Device/GetListV2` on Divoom's cloud, signed in, with a second panel added |
+| `cloud-select-face-request.json` | The fields sent with `Channel/SetClockSelectId` through the cloud (`pixoo api --cloud`, 2026-12-10), which switched a panel that refused LAN connections |
 | `face-config.json` | `Channel/GetClockConfig` for DIY Digital Clock (284), cut to a few items of each kind, with a weekday item (`ItemType` 28, from the app's code) and a missing `ControlOtherItemShow` added |
 | `community-uploads.json` | `GetMyUploadListV3` (`FileSize` 127), cut to three posts: one with comments, one private, one without |
 | `community-comments.json` | `Comment/GetCommentListV3` for one post, its comments and replies rebuilt from the captured shapes into four cases: answered, unanswered, a follow-up after the owner's reply, the owner's own comment |

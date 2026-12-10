@@ -30,6 +30,13 @@ pub struct Picked {
     pub how: Pick,
 }
 
+/// The fields that show face `id` on panel `device` through Divoom's cloud
+/// (`Channel/SetClockSelectId`), for a panel that does not answer on the
+/// LAN. docs/divoom-app.md, "Clock faces", has what was tried.
+pub fn select_body(device: i64, id: u32) -> Value {
+    json!({"DeviceId": device, "ClockId": id})
+}
+
 /// The panel's `DeviceId` from `Device/GetListV2`: the panel Divoom lists at
 /// `ip`, or the account's only panel.
 pub fn pick_device(list: &Value, ip: Option<&str>) -> Result<Picked, CliError> {
@@ -358,6 +365,14 @@ mod tests {
                 .unwrap_err()
                 .exit_code(),
             4
+        );
+    }
+
+    #[test]
+    fn a_face_is_shown_through_the_cloud_by_device_and_face() {
+        assert_eq!(
+            select_body(100000001, 61),
+            fixture("cloud-select-face-request.json")
         );
     }
 

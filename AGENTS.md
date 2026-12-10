@@ -183,7 +183,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   show that page until the command puts it back. Run them only when the
   owner asks; reads and `--dry-run` are safe. `playlist sync` and `custom
   sync` change nothing without `--force`; read their plan before passing
-  it, and `--prune` deletes playlists.
+  it, and `--prune` deletes playlists. `custom play` and `clock <id>` go
+  through Divoom's cloud, as the signed-in account, when the panel does
+  not answer on the LAN; their `route` says which way they went.
 - `community reply` and `community comments reply` post as the owner, in
   public. Reply only when the owner has asked for replies, keep them short
   and friendly, and never promise anything on their behalf. Check

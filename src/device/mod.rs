@@ -12,7 +12,7 @@ pub mod transport;
 use std::time::Duration;
 
 use base64::Engine;
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -88,6 +88,88 @@ pub struct Showing {
     pub clock_channel_face: Option<u64>,
 }
 
+/// `error.reason` of a request that never reached the panel: the
+/// connection failed or timed out. An error without it means the panel
+/// answered, or may have.
+pub const UNREACHABLE: Reason = Reason::Provider("panel_unreachable");
+
+/// How a command reached the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Route {
+    /// Its HTTP API on this network.
+    Lan,
+    /// Divoom's cloud, as the signed-in account.
+    Cloud,
+}
+
+/// What [`lan_or_cloud`] did.
+#[derive(Debug)]
+pub enum Routed<T> {
+    /// The panel answered on this network.
+    Lan(T),
+    /// It could not be reached there, for the reason given, and Divoom's
+    /// cloud took the command.
+    Cloud(CliError),
+}
+
+/// Sends a command over this network (`lan`), and through Divoom's cloud
+/// (`cloud`) only when the panel could not be reached there, as the Divoom
+/// app routes the commands it may send either way (docs/divoom-app.md).
+/// A panel that answered, even with an error, is not sent the command
+/// again. When both fail, the error gives both reasons, with the cloud's
+/// kind (so its exit code) and remedy.
+pub fn lan_or_cloud<T>(
+    lan: impl FnOnce() -> Result<T, CliError>,
+    cloud: impl FnOnce() -> Result<(), CliError>,
+) -> Result<Routed<T>, CliError> {
+    match lan() {
+        Ok(v) => Ok(Routed::Lan(v)),
+        Err(e) if e.reason() == Some(UNREACHABLE) => match cloud() {
+            Ok(()) => Ok(Routed::Cloud(e)),
+            Err(c) => Err(both_failed(&e, c)),
+        },
+        Err(e) => Err(e),
+    }
+}
+
+/// The route [`lan_or_cloud`] would take, from `check`, a read over this
+/// network that changes nothing: the LAN when the panel answered, the
+/// cloud when it could not be reached. When the check failed otherwise
+/// (no panel configured, an answer that is not the panel's), the route is
+/// not known. The error comes back for any route but the LAN.
+pub fn would_route<T>(check: Result<T, CliError>) -> (Option<Route>, Option<CliError>) {
+    match check {
+        Ok(_) => (Some(Route::Lan), None),
+        Err(e) if e.reason() == Some(UNREACHABLE) => (Some(Route::Cloud), Some(e)),
+        Err(e) => (None, Some(e)),
+    }
+}
+
+fn both_failed(lan: &CliError, cloud: CliError) -> CliError {
+    let message = format!(
+        "the panel did not answer on this network ({}), and Divoom's cloud failed too: {}",
+        lan.message(),
+        cloud.message()
+    );
+    let mut e = match cloud.base() {
+        CliError::Usage(_) => CliError::Usage(message),
+        CliError::Auth(_) => CliError::Auth(message),
+        CliError::NotFound(_) => CliError::NotFound(message),
+        CliError::ConfirmationRequired(_) => CliError::ConfirmationRequired(message),
+        CliError::Keychain(_) => CliError::Keychain(message),
+        CliError::Other(_) => CliError::Other(message),
+        _ => CliError::Upstream(message),
+    };
+    if let Some(r) = cloud.reason() {
+        e = e.because(r);
+    }
+    if let Some(r) = cloud.remedy().or(lan.remedy()) {
+        e = e.with_remedy(r);
+    }
+    e
+}
+
 impl Device {
     /// `revision` None probes current then legacy.
     pub fn connect(
@@ -112,28 +194,9 @@ impl Device {
 
     fn probe(&self) -> Result<ApiRevision, CliError> {
         let body = json!({"Command": "Channel/GetIndex"});
-        let mut last = None;
-        for rev in [ApiRevision::Current, ApiRevision::Legacy] {
-            match self
-                .transport
-                .post(&rev.url(&self.host), &body, Duration::from_secs(4))
-            {
-                Ok(v) if v.get("ReturnCode").is_some() || v.get("error_code").is_some() => {
-                    return Ok(rev)
-                }
-                Ok(_) => {}
-                Err(e) => last = Some(e),
-            }
-        }
-        Err(CliError::Upstream(format!(
-            "no Pixoo answered at {} on port 9000 or 80{}",
-            self.host,
-            last.map(|e| format!(" ({})", e.message()))
-                .unwrap_or_default()
-        ))
-        .with_remedy(
-            "check the panel is on and on this network; `pixoo discover` finds its address",
-        ))
+        probe_with(&self.host, |url| {
+            self.transport.post(url, &body, Duration::from_secs(4))
+        })
     }
 
     pub fn transport_name(&self) -> &'static str {
@@ -381,6 +444,35 @@ impl Device {
     }
 }
 
+/// The API revision answering at `host`, by `post`ing to each. When
+/// neither port took the connection, the error is [`UNREACHABLE`].
+fn probe_with(
+    host: &str,
+    post: impl Fn(&str) -> Result<Value, CliError>,
+) -> Result<ApiRevision, CliError> {
+    let mut last = None;
+    let mut answered = false;
+    for rev in [ApiRevision::Current, ApiRevision::Legacy] {
+        match post(&rev.url(host)) {
+            Ok(v) if v.get("ReturnCode").is_some() || v.get("error_code").is_some() => {
+                return Ok(rev)
+            }
+            Ok(_) => answered = true,
+            Err(e) => {
+                answered |= e.reason() != Some(UNREACHABLE);
+                last = Some(e);
+            }
+        }
+    }
+    let e = CliError::Upstream(format!(
+        "no Pixoo answered at {host} on port 9000 or 80{}",
+        last.map(|e| format!(" ({})", e.message()))
+            .unwrap_or_default()
+    ))
+    .with_remedy("check the panel is on and on this network; `pixoo discover` finds its address");
+    Err(if answered { e } else { e.because(UNREACHABLE) })
+}
+
 fn align_code(a: Align) -> u32 {
     match a {
         Align::Left => 1,
@@ -486,6 +578,129 @@ mod tests {
             e.remedy()
         );
         assert!(check_reply("x", json!({"hello": 1})).is_err());
+    }
+
+    fn unreachable_err() -> CliError {
+        CliError::Upstream("could not reach the panel at http://192.0.2.2:9000/divoom_api".into())
+            .because(UNREACHABLE)
+    }
+
+    #[test]
+    fn the_cloud_is_tried_only_when_the_panel_cannot_be_reached() {
+        use std::cell::Cell;
+        let sent = Cell::new(0);
+        let cloud = || {
+            sent.set(sent.get() + 1);
+            Ok(())
+        };
+        // The panel took it: the cloud is not asked.
+        let r = lan_or_cloud(|| Ok(5), cloud).unwrap();
+        assert!(matches!(r, Routed::Lan(5)));
+        assert_eq!(sent.get(), 0);
+        // It refused the command: an answer, so nothing goes to the cloud.
+        let refused = lan_or_cloud(
+            || check_reply("Channel/SetClockSelectId", json!({"ReturnCode": 1})),
+            cloud,
+        )
+        .unwrap_err();
+        assert!(
+            refused.message().contains("refused"),
+            "{}",
+            refused.message()
+        );
+        assert_eq!(sent.get(), 0);
+        // An answer that is not the panel's, too.
+        let odd = || Err::<(), _>(CliError::Upstream("answered HTTP 500".into()));
+        assert!(lan_or_cloud(odd, cloud).is_err());
+        assert_eq!(sent.get(), 0);
+        // It could not be reached: the cloud takes it, and the reason is kept.
+        match lan_or_cloud::<()>(|| Err(unreachable_err()), cloud).unwrap() {
+            Routed::Cloud(why) => assert!(why.message().contains("could not reach")),
+            Routed::Lan(_) => panic!("went over the LAN"),
+        }
+        assert_eq!(sent.get(), 1);
+    }
+
+    #[test]
+    fn a_dry_run_names_the_route_it_would_take_or_none() {
+        assert_eq!(would_route(Ok(3)).0, Some(Route::Lan));
+        let (route, why) = would_route::<u64>(Err(unreachable_err()));
+        assert_eq!(route, Some(Route::Cloud));
+        assert!(why.unwrap().message().contains("could not reach"));
+        // No panel to ask, or an answer that is not the panel's: neither
+        // route is known, and the dry run still previews.
+        let none = CliError::Usage("no panel configured".into());
+        let (route, why) = would_route::<u64>(Err(none));
+        assert_eq!(route, None);
+        assert!(why.is_some());
+        let odd = CliError::Upstream("answered HTTP 404".into());
+        assert_eq!(would_route::<u64>(Err(odd)).0, None);
+    }
+
+    #[test]
+    fn when_both_routes_fail_both_are_reported() {
+        let signed_out = || {
+            Err(CliError::Auth(
+                "not signed in to Divoom; run `pixoo auth login --account <account>`".into(),
+            ))
+        };
+        let e = lan_or_cloud::<()>(|| Err(unreachable_err()), signed_out).unwrap_err();
+        assert!(
+            e.message().contains("could not reach the panel")
+                && e.message().contains("not signed in"),
+            "{}",
+            e.message()
+        );
+        // The cloud's kind sets the exit code.
+        assert_eq!(e.exit_code(), 3);
+        let down = || {
+            Err(CliError::Upstream(
+                "Divoom's Channel/SetClockSelectId answered ReturnCode 1".into(),
+            ))
+        };
+        let lan = || Err::<(), _>(unreachable_err().with_remedy("check the panel is on"));
+        let e = lan_or_cloud(lan, down).unwrap_err();
+        assert_eq!(e.exit_code(), 5);
+        assert!(e.message().contains("ReturnCode 1"), "{}", e.message());
+        assert_eq!(e.remedy(), Some("check the panel is on"));
+    }
+
+    #[test]
+    fn the_probe_says_unreachable_only_when_no_port_answered() {
+        let host = "192.0.2.2";
+        let current = ApiRevision::Current.url(host);
+        // Neither port took the connection.
+        let e = probe_with(host, |_| Err(unreachable_err())).unwrap_err();
+        assert_eq!(e.reason(), Some(UNREACHABLE));
+        assert!(e.remedy().is_some());
+        // One answered, with something other than a panel's reply.
+        let e = probe_with(host, |url| {
+            if url == current {
+                Err(unreachable_err())
+            } else {
+                Err(CliError::Upstream("answered HTTP 404".into()))
+            }
+        })
+        .unwrap_err();
+        assert_eq!(e.reason(), None);
+        let e = probe_with(host, |url| {
+            if url == current {
+                Ok(json!({"hello": 1}))
+            } else {
+                Err(unreachable_err())
+            }
+        })
+        .unwrap_err();
+        assert_eq!(e.reason(), None);
+        // The legacy port answered as a panel.
+        let rev = probe_with(host, |url| {
+            if url == current {
+                Err(unreachable_err())
+            } else {
+                Ok(json!({"error_code": 0}))
+            }
+        });
+        assert_eq!(rev.unwrap(), ApiRevision::Legacy);
     }
 
     #[test]

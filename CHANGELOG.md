@@ -132,6 +132,14 @@ First release.
   channel's face as the face showing on another channel: off the clock
   channel `clock_id` is the face just chosen, or `null`, and `status` adds
   `clock_channel_face`. `clock` adds `channel`.
+- `clock <id>` and `custom play` send the face through Divoom's cloud
+  (`Channel/SetClockSelectId` with the panel's `DeviceId`) when the panel
+  cannot be reached on the LAN, as the Divoom app does; a panel that
+  answered with an error is not retried. Their output and JSON say the
+  route (`route`: `lan` or `cloud`, and `lan_error`); `custom play
+  --dry-run` gives the route it would take; `clock` takes `--device-id`.
+  A connection that fails or times out is `error.reason`
+  `panel_unreachable`.
 - `community rewards [--shop]`: the account's level and its cat, points,
   experience to the next level and today's missions, as the app's level
   screen shows them; `--shop` adds the points shop, cheapest first.

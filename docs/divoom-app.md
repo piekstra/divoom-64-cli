@@ -130,7 +130,7 @@ id and gets its settings from the cloud.
 | A face's settings | `Channel/GetClockConfig` | `DeviceId`, `ClockId`; answers `ItemList[]` and `ItemList2[]` |
 | Change them | `Channel/SetClockConfig` | `ClockId` and both lists, each split where `GetClockConfig` split it |
 | The face on the panel | `Channel/GetClockInfo` | `DeviceId`; answers `ClockId`, `Brightness`. Off the clock channel `ClockId` is still the clock channel's face, not what shows |
-| Show a face | `Channel/SetClockSelectId` | `ClockId`; one of the 50 commands the app sends to a 5G panel directly |
+| Show a face | `Channel/SetClockSelectId` | `ClockId`; one of the 50 commands the app sends to a 5G panel directly. Through the cloud it also takes `DeviceId` (below) |
 | Add to or remove from My Faces | `Channel/MyClockAdd`, `Channel/MyClockRemove` | `ClockId` |
 | Make your own | `Channel/NewPixelClock` | `ClockType` 1 cloud channel, 2 visualizer, 3 custom; answers a new `ClockId` |
 | Share your settings of a face | `Channel/UploadClockConfig` | `ClockId`, `Name`, `Explain`, `ItemList`; Divoom reviews it |
@@ -152,6 +152,46 @@ sign-in, are not used by the app. Their lists differ from the store's.
 - The Custom category holds Divoom's DIY faces: DIY Analog Clock (283),
   DIY Digital Clock (284), DIY Digit Pic Clock (285), DIY Weather (306) and
   DIY Net Data Clock (310).
+
+### Showing a face when the panel does not answer
+
+The app sends `SetClockSelectId` to the panel over the LAN, and through
+the cloud, with the panel's `DeviceId` and the `ClockId`, when no LAN
+link is up (`DeviceAndServerCmd`, above). `pixoo clock <id>` and
+`pixoo custom play` do the same:
+
+- They send over the LAN first, as `Channel/SetIndex` 0 then
+  `SetClockSelectId`.
+- They send through the cloud only when the panel could not be reached:
+  the connection failed or timed out (on both ports, when config `api`
+  does not name one). A panel that answered, even with an error, is not
+  sent the face again.
+- The `DeviceId` is the panel Divoom lists at the configured address, or
+  the account's only panel; `--device-id` names another. The keychain's
+  session is read only for the cloud route.
+- `route` in the JSON is `lan` or `cloud`, and the line printed says
+  which. Through the cloud the panel is not read back: `clock_id` is the
+  face sent, as it is off the clock channel on the LAN, `channel` is
+  null, and `lan_error` says why the LAN was not used.
+- `custom play --dry-run` asks the panel for its channel, which changes
+  nothing, and gives the route the send would take. When that read fails
+  otherwise (no panel configured, an answer that is not the panel's),
+  `route` is null and `lan_error` says why; the dry run still previews.
+- A panel that answers with its headers and then stalls has answered: a
+  timeout reading the rest is not a reason to use the cloud.
+- When the cloud fails too, the error gives both reasons, with the
+  cloud's exit code (3 when not signed in).
+
+`pixoo clock` without a face, `channel`, `visualizer` and MCP's
+`pixoo_settings` stay on the LAN. `Channel/SetIndex` has no known cloud
+form (the app never sends it), and `pixoo_settings` reads no Divoom
+session.
+
+**Tried on 2026-12-10:** right after `pixoo custom sync`, the panel kept
+showing its face and answered ping, but refused TCP connections on ports
+80 and 9000 for over two minutes. `pixoo api --cloud
+Channel/SetClockSelectId` with `DeviceId` and `ClockId` 61 answered
+`ReturnCode` 0, and the camera showed the panel switch to that face.
 
 ### What a face's settings look like
 
