@@ -1,6 +1,6 @@
 # Designs
 
-64 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+87 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -28,6 +28,9 @@ draws them and says how to change one or make your own.
 - [Water and hills](#water)
 - [Deserts and places](#places)
 - [Night](#night)
+- [Winter Nights](#winter-nights)
+- [Coffee Bar](#coffee-bar)
+- [Animal portraits](#portraits)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -145,6 +148,41 @@ Stars, moonlight, city lights and a quiet garden.
 <tr><td align="center" valign="top"><img src="gallery/northern-lights.gif" width="120" alt="Northern Lights, clock face"> <img src="gallery/northern-lights-art.gif" width="120" alt="Northern Lights, art version"><br><b>Northern Lights</b><br><code>@northern-lights</code><br><code>@northern-lights-art</code></td><td align="center" valign="top"><img src="gallery/desert-night.gif" width="120" alt="Desert Night, clock face"> <img src="gallery/desert-night-art.gif" width="120" alt="Desert Night, art version"><br><b>Desert Night</b><br><code>@desert-night</code><br><code>@desert-night-art</code></td><td align="center" valign="top"><img src="gallery/moonlit-sea.gif" width="120" alt="Moonlit Sea, clock face"> <img src="gallery/moonlit-sea-art.gif" width="120" alt="Moonlit Sea, art version"><br><b>Moonlit Sea</b><br><code>@moonlit-sea</code><br><code>@moonlit-sea-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/firefly-meadow.gif" width="120" alt="Firefly Meadow, clock face"> <img src="gallery/firefly-meadow-art.gif" width="120" alt="Firefly Meadow, art version"><br><b>Firefly Meadow</b><br><code>@firefly-meadow</code><br><code>@firefly-meadow-art</code></td><td align="center" valign="top"><img src="gallery/city-lights.gif" width="120" alt="City Lights, clock face"> <img src="gallery/city-lights-art.gif" width="120" alt="City Lights, art version"><br><b>City Lights</b><br><code>@city-lights</code><br><code>@city-lights-art</code></td><td align="center" valign="top"><img src="gallery/koi-pond.gif" width="120" alt="Koi Pond, clock face"> <img src="gallery/koi-pond-art.gif" width="120" alt="Koi Pond, art version"><br><b>Koi Pond</b><br><code>@koi-pond</code><br><code>@koi-pond-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/mountain-village.gif" width="120" alt="Mountain Village, clock face"> <img src="gallery/mountain-village-art.gif" width="120" alt="Mountain Village, art version"><br><b>Mountain Village</b><br><code>@mountain-village</code><br><code>@mountain-village-art</code></td></tr>
+</table>
+
+<a id="winter-nights"></a>
+
+## Winter Nights
+
+Snowy nights and the holidays from the solstice to New Year's Day.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/winter-solstice.gif" width="120" alt="Longest Night, clock face"> <img src="gallery/winter-solstice-art.gif" width="120" alt="Longest Night, art version"><br><b>Longest Night</b><br><code>@winter-solstice</code><br><code>@winter-solstice-art</code></td><td align="center" valign="top"><img src="gallery/snow-globe.gif" width="120" alt="Snow Globe, clock face"> <img src="gallery/snow-globe-art.gif" width="120" alt="Snow Globe, art version"><br><b>Snow Globe</b><br><code>@snow-globe</code><br><code>@snow-globe-art</code></td><td align="center" valign="top"><img src="gallery/gingerbread-house.gif" width="120" alt="Gingerbread House, clock face"> <img src="gallery/gingerbread-house-art.gif" width="120" alt="Gingerbread House, art version"><br><b>Gingerbread House</b><br><code>@gingerbread-house</code><br><code>@gingerbread-house-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/christmas-eve-sleigh.gif" width="120" alt="Christmas Eve, clock face"> <img src="gallery/christmas-eve-sleigh-art.gif" width="120" alt="Christmas Eve, art version"><br><b>Christmas Eve</b><br><code>@christmas-eve-sleigh</code><br><code>@christmas-eve-sleigh-art</code></td><td align="center" valign="top"><img src="gallery/christmas-morning.gif" width="120" alt="Christmas Morning, clock face"> <img src="gallery/christmas-morning-art.gif" width="120" alt="Christmas Morning, art version"><br><b>Christmas Morning</b><br><code>@christmas-morning</code><br><code>@christmas-morning-art</code></td><td align="center" valign="top"><img src="gallery/kwanzaa-kinara.gif" width="120" alt="Kwanzaa, clock face"> <img src="gallery/kwanzaa-kinara-art.gif" width="120" alt="Kwanzaa, art version"><br><b>Kwanzaa</b><br><code>@kwanzaa-kinara</code><br><code>@kwanzaa-kinara-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/quebec-winter.gif" width="120" alt="Old Québec, clock face"> <img src="gallery/quebec-winter-art.gif" width="120" alt="Old Québec, art version"><br><b>Old Québec</b><br><code>@quebec-winter</code><br><code>@quebec-winter-art</code></td><td align="center" valign="top"><img src="gallery/skating-pond.gif" width="120" alt="Skating Pond, clock face"> <img src="gallery/skating-pond-art.gif" width="120" alt="Skating Pond, art version"><br><b>Skating Pond</b><br><code>@skating-pond</code><br><code>@skating-pond-art</code></td><td align="center" valign="top"><img src="gallery/sledding-hill.gif" width="120" alt="Sledding Hill, clock face"> <img src="gallery/sledding-hill-art.gif" width="120" alt="Sledding Hill, art version"><br><b>Sledding Hill</b><br><code>@sledding-hill</code><br><code>@sledding-hill-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/cocoa-window.gif" width="120" alt="Cocoa by the Window, clock face"> <img src="gallery/cocoa-window-art.gif" width="120" alt="Cocoa by the Window, art version"><br><b>Cocoa by the Window</b><br><code>@cocoa-window</code><br><code>@cocoa-window-art</code></td><td align="center" valign="top"><img src="gallery/new-year-countdown.gif" width="120" alt="Countdown, clock face"> <img src="gallery/new-year-countdown-art.gif" width="120" alt="Countdown, art version"><br><b>Countdown</b><br><code>@new-year-countdown</code><br><code>@new-year-countdown-art</code></td><td align="center" valign="top"><img src="gallery/first-sunrise.gif" width="120" alt="First Sunrise, clock face"> <img src="gallery/first-sunrise-art.gif" width="120" alt="First Sunrise, art version"><br><b>First Sunrise</b><br><code>@first-sunrise</code><br><code>@first-sunrise-art</code></td></tr>
+</table>
+
+<a id="coffee-bar"></a>
+
+## Coffee Bar
+
+The café counter and its cups: an espresso pull, latte art, matcha and ube.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/espresso-pull.gif" width="120" alt="Espresso Pull, clock face"> <img src="gallery/espresso-pull-art.gif" width="120" alt="Espresso Pull, art version"><br><b>Espresso Pull</b><br><code>@espresso-pull</code><br><code>@espresso-pull-art</code></td><td align="center" valign="top"><img src="gallery/latte-art.gif" width="120" alt="Latte Art, clock face"> <img src="gallery/latte-art-art.gif" width="120" alt="Latte Art, art version"><br><b>Latte Art</b><br><code>@latte-art</code><br><code>@latte-art-art</code></td><td align="center" valign="top"><img src="gallery/matcha-latte.gif" width="120" alt="Matcha Latte, clock face"> <img src="gallery/matcha-latte-art.gif" width="120" alt="Matcha Latte, art version"><br><b>Matcha Latte</b><br><code>@matcha-latte</code><br><code>@matcha-latte-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/ube-latte.gif" width="120" alt="Ube Latte, clock face"> <img src="gallery/ube-latte-art.gif" width="120" alt="Ube Latte, art version"><br><b>Ube Latte</b><br><code>@ube-latte</code><br><code>@ube-latte-art</code></td><td align="center" valign="top"><img src="gallery/latte-heart.gif" width="120" alt="Latte Heart, clock face"> <img src="gallery/latte-heart-art.gif" width="120" alt="Latte Heart, art version"><br><b>Latte Heart</b><br><code>@latte-heart</code><br><code>@latte-heart-art</code></td><td align="center" valign="top"><img src="gallery/latte-rosetta.gif" width="120" alt="Latte Rosetta, clock face"> <img src="gallery/latte-rosetta-art.gif" width="120" alt="Latte Rosetta, art version"><br><b>Latte Rosetta</b><br><code>@latte-rosetta</code><br><code>@latte-rosetta-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/latte-swan.gif" width="120" alt="Latte Swan, clock face"> <img src="gallery/latte-swan-art.gif" width="120" alt="Latte Swan, art version"><br><b>Latte Swan</b><br><code>@latte-swan</code><br><code>@latte-swan-art</code></td><td align="center" valign="top"><img src="gallery/latte-teddy.gif" width="120" alt="Latte Teddy, clock face"> <img src="gallery/latte-teddy-art.gif" width="120" alt="Latte Teddy, art version"><br><b>Latte Teddy</b><br><code>@latte-teddy</code><br><code>@latte-teddy-art</code></td><td align="center" valign="top"><img src="gallery/latte-tulip.gif" width="120" alt="Latte Tulip, clock face"> <img src="gallery/latte-tulip-art.gif" width="120" alt="Latte Tulip, art version"><br><b>Latte Tulip</b><br><code>@latte-tulip</code><br><code>@latte-tulip-art</code></td></tr>
+</table>
+
+<a id="portraits"></a>
+
+## Animal portraits
+
+Close-up portraits of cats and dogs.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>

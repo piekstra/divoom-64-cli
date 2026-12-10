@@ -50,6 +50,21 @@
    "id": "night",
    "title": "Night",
    "about": "Stars, moonlight, city lights and a quiet garden."
+  },
+  {
+   "id": "winter-nights",
+   "title": "Winter Nights",
+   "about": "Snowy nights and the holidays from the solstice to New Year's Day."
+  },
+  {
+   "id": "coffee-bar",
+   "title": "Coffee Bar",
+   "about": "The café counter and its cups: an espresso pull, latte art, matcha and ube."
+  },
+  {
+   "id": "portraits",
+   "title": "Animal portraits",
+   "about": "Close-up portraits of cats and dogs."
   }
  ],
  "designs": [
@@ -1515,6 +1530,537 @@
     "title": "Mountain Village",
     "description": "Snow drifts down on an alpine village at blue hour, its windows glowing and chimneys smoking.",
     "gif": "gallery/mountain-village-art.gif"
+   }
+  },
+  {
+   "template": "winter-solstice",
+   "title": "Longest Night",
+   "description": "At Stonehenge on the longest night, the great trilithon frames the last sliver of the midwinter sunset as the first stars come out over the frost.",
+   "tags": [
+    "wintersolstice",
+    "stonehenge",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/winter-solstice.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "winter-solstice-art",
+    "title": "Longest Night",
+    "description": "At Stonehenge on the longest night, the great trilithon frames the last sliver of the midwinter sunset as the first stars come out over the frost.",
+    "gif": "gallery/winter-solstice-art.gif"
+   }
+  },
+  {
+   "template": "snow-globe",
+   "title": "Snow Globe",
+   "description": "A snow globe with a tiny lit village swirls and settles on a candlelit windowsill while snow falls outside.",
+   "tags": [
+    "snowglobe",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/snow-globe.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "snow-globe-art",
+    "title": "Snow Globe",
+    "description": "A snow globe with a tiny lit village swirls and settles on a candlelit windowsill while snow falls outside.",
+    "gif": "gallery/snow-globe-art.gif"
+   }
+  },
+  {
+   "template": "gingerbread-house",
+   "title": "Gingerbread House",
+   "description": "A gingerbread house on a cake plate by candlelight, gumdrop lights blinking along its icing eaves.",
+   "tags": [
+    "gingerbread",
+    "christmas",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/gingerbread-house.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "gingerbread-house-art",
+    "title": "Gingerbread House",
+    "description": "A gingerbread house on a cake plate by candlelight, gumdrop lights blinking along its icing eaves.",
+    "gif": "gallery/gingerbread-house-art.gif"
+   }
+  },
+  {
+   "template": "christmas-eve-sleigh",
+   "title": "Christmas Eve",
+   "description": "A sleigh and its reindeer cross the full moon over the snowy rooftops of an old town on Christmas Eve.",
+   "tags": [
+    "christmas",
+    "christmaseve",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/christmas-eve-sleigh.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "christmas-eve-sleigh-art",
+    "title": "Christmas Eve",
+    "description": "A sleigh and its reindeer cross the full moon over the snowy rooftops of an old town on Christmas Eve.",
+    "gif": "gallery/christmas-eve-sleigh-art.gif"
+   }
+  },
+  {
+   "template": "christmas-morning",
+   "title": "Christmas Morning",
+   "description": "Low morning sun slants across the presents and a beagle puppy pops up out of its gift box by the tree.",
+   "tags": [
+    "christmas",
+    "puppy",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/christmas-morning.gif",
+   "frames": 20,
+   "speed_ms": 160,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "christmas-morning-art",
+    "title": "Christmas Morning",
+    "description": "Low morning sun slants across the presents and a beagle puppy pops up out of its gift box by the tree.",
+    "gif": "gallery/christmas-morning-art.gif"
+   }
+  },
+  {
+   "template": "kwanzaa-kinara",
+   "title": "Kwanzaa",
+   "description": "The seven candles of a kinara are lit one by one on a woven mat with fruit, corn and the unity cup.",
+   "tags": [
+    "kwanzaa",
+    "kinara",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/kwanzaa-kinara.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "kwanzaa-kinara-art",
+    "title": "Kwanzaa",
+    "description": "The seven candles of a kinara are lit one by one on a woven mat with fruit, corn and the unity cup.",
+    "gif": "gallery/kwanzaa-kinara-art.gif"
+   }
+  },
+  {
+   "template": "quebec-winter",
+   "title": "Old Québec",
+   "description": "A horse-drawn sleigh passes snowy stone houses in Old Québec's Lower Town, the château lit on the cliff above.",
+   "tags": [
+    "quebec",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "nature",
+   "face_gif": "gallery/quebec-winter.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "quebec-winter-art",
+    "title": "Old Québec",
+    "description": "A horse-drawn sleigh passes snowy stone houses in Old Québec's Lower Town, the château lit on the cliff above.",
+    "gif": "gallery/quebec-winter-art.gif"
+   }
+  },
+  {
+   "template": "skating-pond",
+   "title": "Skating Pond",
+   "description": "Skaters glide around a frozen village pond at dusk under flickering lanterns, while a thermos and two steaming cups wait on the bench.",
+   "tags": [
+    "iceskating",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "nature",
+   "face_gif": "gallery/skating-pond.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "skating-pond-art",
+    "title": "Skating Pond",
+    "description": "Skaters glide around a frozen village pond at dusk under flickering lanterns, while a thermos and two steaming cups wait on the bench.",
+    "gif": "gallery/skating-pond-art.gif"
+   }
+  },
+  {
+   "template": "sledding-hill",
+   "title": "Sledding Hill",
+   "description": "Sleds whoosh down the hill at sundown and one tips its rider headfirst into a snowbank, beside a bonfire.",
+   "tags": [
+    "sledding",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "nature",
+   "face_gif": "gallery/sledding-hill.gif",
+   "frames": 20,
+   "speed_ms": 160,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "sledding-hill-art",
+    "title": "Sledding Hill",
+    "description": "Sleds whoosh down the hill at sundown and one tips its rider headfirst into a snowbank, beside a bonfire.",
+    "gif": "gallery/sledding-hill-art.gif"
+   }
+  },
+  {
+   "template": "cocoa-window",
+   "title": "Cocoa by the Window",
+   "description": "A steaming mug of cocoa sits on a windowsill while a cat watches the snow fall and flicks its tail.",
+   "tags": [
+    "cocoa",
+    "snow",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "everyday",
+   "face_gif": "gallery/cocoa-window.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "cocoa-window-art",
+    "title": "Cocoa by the Window",
+    "description": "A steaming mug of cocoa sits on a windowsill while a cat watches the snow fall and flicks its tail.",
+    "gif": "gallery/cocoa-window-art.gif"
+   }
+  },
+  {
+   "template": "new-year-countdown",
+   "title": "Countdown",
+   "description": "The clock tower in a snowy town square strikes midnight and fireworks bloom over the crowd as the new year begins.",
+   "tags": [
+    "newyear",
+    "fireworks",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/new-year-countdown.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "new-year-countdown-art",
+    "title": "Countdown",
+    "description": "The clock tower in a snowy town square strikes midnight and fireworks bloom over the crowd as the new year begins.",
+    "gif": "gallery/new-year-countdown-art.gif"
+   }
+  },
+  {
+   "template": "first-sunrise",
+   "title": "First Sunrise",
+   "description": "Watchers on a snowy clifftop greet the year's first sunrise over the sea as gulls lift off across the light.",
+   "tags": [
+    "newyear",
+    "sunrise",
+    "pixelart"
+   ],
+   "collection": "winter-nights",
+   "category": "holiday",
+   "face_gif": "gallery/first-sunrise.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "first-sunrise-art",
+    "title": "First Sunrise",
+    "description": "Watchers on a snowy clifftop greet the year's first sunrise over the sea as gulls lift off across the light.",
+    "gif": "gallery/first-sunrise-art.gif"
+   }
+  },
+  {
+   "template": "espresso-pull",
+   "title": "Espresso Pull",
+   "description": "A shot of espresso pulls into a little glass as the morning sun comes through the café window.",
+   "tags": [
+    "coffee",
+    "espresso",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/espresso-pull.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "espresso-pull-art",
+    "title": "Espresso Pull",
+    "description": "A shot of espresso pulls into a little glass as the morning sun comes through the café window.",
+    "gif": "gallery/espresso-pull-art.gif"
+   }
+  },
+  {
+   "template": "latte-art",
+   "title": "Latte Art",
+   "description": "A heart of steamed milk is poured into a latte on a sunny café table.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-art.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-art-art",
+    "title": "Latte Art",
+    "description": "A heart of steamed milk is poured into a latte on a sunny café table.",
+    "gif": "gallery/latte-art-art.gif"
+   }
+  },
+  {
+   "template": "matcha-latte",
+   "title": "Matcha Latte",
+   "description": "Bright green matcha is poured over milk and ice and marbles through the glass.",
+   "tags": [
+    "matcha",
+    "coffee",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/matcha-latte.gif",
+   "frames": 16,
+   "speed_ms": 160,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "matcha-latte-art",
+    "title": "Matcha Latte",
+    "description": "Bright green matcha is poured over milk and ice and marbles through the glass.",
+    "gif": "gallery/matcha-latte-art.gif"
+   }
+  },
+  {
+   "template": "ube-latte",
+   "title": "Ube Latte",
+   "description": "Purple ube swirls through an iced latte under lavender cold foam, beside a slice of ube roll cake.",
+   "tags": [
+    "ube",
+    "coffee",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/ube-latte.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "ube-latte-art",
+    "title": "Ube Latte",
+    "description": "Purple ube swirls through an iced latte under lavender cold foam, beside a slice of ube roll cake.",
+    "gif": "gallery/ube-latte-art.gif"
+   }
+  },
+  {
+   "template": "latte-heart",
+   "title": "Latte Heart",
+   "description": "A heart of steamed milk is poured into a latte in a white cup on black marble.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-heart.gif",
+   "frames": 28,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-heart-art",
+    "title": "Latte Heart",
+    "description": "A heart of steamed milk is poured into a latte in a white cup on black marble.",
+    "gif": "gallery/latte-heart-art.gif"
+   }
+  },
+  {
+   "template": "latte-rosetta",
+   "title": "Latte Rosetta",
+   "description": "A rosetta of steamed milk is poured leaf by leaf into a latte on a walnut table.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-rosetta.gif",
+   "frames": 30,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-rosetta-art",
+    "title": "Latte Rosetta",
+    "description": "A rosetta of steamed milk is poured leaf by leaf into a latte on a walnut table.",
+    "gif": "gallery/latte-rosetta-art.gif"
+   }
+  },
+  {
+   "template": "latte-swan",
+   "title": "Latte Swan",
+   "description": "A swan of steamed milk, a rosetta wing and a curved neck, is poured into a latte in a terracotta cup.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-swan.gif",
+   "frames": 32,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-swan-art",
+    "title": "Latte Swan",
+    "description": "A swan of steamed milk, a rosetta wing and a curved neck, is poured into a latte in a terracotta cup.",
+    "gif": "gallery/latte-swan-art.gif"
+   }
+  },
+  {
+   "template": "latte-teddy",
+   "title": "Latte Teddy",
+   "description": "A teddy bear of steamed milk is poured and etched into a latte in a black cup on a copper counter.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-teddy.gif",
+   "frames": 32,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-teddy-art",
+    "title": "Latte Teddy",
+    "description": "A teddy bear of steamed milk is poured and etched into a latte in a black cup on a copper counter.",
+    "gif": "gallery/latte-teddy-art.gif"
+   }
+  },
+  {
+   "template": "latte-tulip",
+   "title": "Latte Tulip",
+   "description": "Four pushes of steamed milk stack into a tulip in a latte in a sage cup on slate.",
+   "tags": [
+    "coffee",
+    "latteart",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/latte-tulip.gif",
+   "frames": 30,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "latte-tulip-art",
+    "title": "Latte Tulip",
+    "description": "Four pushes of steamed milk stack into a tulip in a latte in a sage cup on slate.",
+    "gif": "gallery/latte-tulip-art.gif"
+   }
+  },
+  {
+   "template": "tuxedo-cat",
+   "title": "Tuxedo Cat",
+   "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
+   "tags": [
+    "cat",
+    "tuxedocat",
+    "americanshorthair",
+    "pixelart"
+   ],
+   "collection": "portraits",
+   "category": "nature",
+   "face_gif": "gallery/tuxedo-cat.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#FFF4EA",
+   "date": "#F2C9B0",
+   "art": {
+    "template": "tuxedo-cat-art",
+    "title": "Tuxedo Cat",
+    "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
+    "gif": "gallery/tuxedo-cat-art.gif"
+   }
+  },
+  {
+   "template": "cocker-spaniel",
+   "title": "Cocker Spaniel",
+   "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
+   "tags": [
+    "dog",
+    "cockerspaniel",
+    "spaniel",
+    "pixelart"
+   ],
+   "collection": "portraits",
+   "category": "nature",
+   "face_gif": "gallery/cocker-spaniel.gif",
+   "frames": 16,
+   "speed_ms": 190,
+   "clock": "#FFF4E4",
+   "date": "#FFD49A",
+   "art": {
+    "template": "cocker-spaniel-art",
+    "title": "Cocker Spaniel",
+    "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
+    "gif": "gallery/cocker-spaniel-art.gif"
    }
   }
  ]
