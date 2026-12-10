@@ -91,7 +91,7 @@ def pose_rows(set_, name):
     return set_[name]
 
 
-def stamp(d, rows, legend, ax, ay, anchor_col, facing):
+def stamp_anchored(d, rows, legend, ax, ay, anchor_col, facing):
     """Put a sprite into frame d with its anchor (anchor_col, last row) at (ax, ay)."""
     h = len(rows)
     for j, r in enumerate(rows):
@@ -135,11 +135,11 @@ def skater_frames(n, phase, legend, stride=0, child=None, side=6):
         d = {}
         ax, ay = int(round(x)), int(round(y))
         pose = CYCLE[(k + stride) % 4]
-        stamp(d, pose_rows(ADULT, pose), legend, ax, ay, 4, f)
+        stamp_anchored(d, pose_rows(ADULT, pose), legend, ax, ay, 4, f)
         if child:
             cpose = CYCLE[(k + stride + 1) % 4]
             cx = ax + side
-            stamp(d, pose_rows(CHILD, cpose), child, cx, ay + 1, 2, f)
+            stamp_anchored(d, pose_rows(CHILD, cpose), child, cx, ay + 1, 2, f)
             # their arms reach across and their mittens meet
             gap = [hx for hx in range(min(ax, cx) + 1, max(ax, cx)) if (hx, ay - 4) not in d]
             gap.sort(key=lambda hx: abs(hx - ax))
@@ -454,7 +454,8 @@ def paint(v):
     pair = skater_frames(v.n, 0.0, GROWNUP, stride=0, child=CHILDS, side=-6)
     solo = skater_frames(v.n, 0.55, SOLO, stride=1)
     near = {(x + dx, y + dy) for (x, y) in front for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-    assert not any(p in near for f in pair + solo for p in f), 'a skater runs into the bench or a lamp post'
+    if any(p in near for f in pair + solo for p in f):
+        raise ValueError('a skater runs into the bench or a lamp post')
     v.anim('pair', pair)
     v.anim('solo', solo)
     cups = []

@@ -19,8 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, N, mix, rgb, noise  # noqa: E402
-from night_kit import lum  # noqa: E402
+from winter_kit import M, C, N, mix, rgb, noise, lum  # noqa: E402
 
 
 def breath(n, depth=0.12, seed=0.0):
@@ -203,7 +202,8 @@ def wheeling_birds(n, cx, cy, rx, ry, flock=((0, 0),), phase=0.0, colour='#14122
             pose = up if ((k + b * flap // 2 + b) // (flap // 2)) % 2 == 0 else down
             for dx, dy in pose:
                 p = (xi + dx, yi + dy)
-                assert p not in clear and 0 <= p[0] < N, ('bird crosses', p, k)
+                if p in clear or not 0 <= p[0] < N:
+                    raise ValueError(f'a bird crosses a stone or leaves the panel at {p}, frame {k}')
                 out[k][p] = colour
     return out
 
@@ -376,7 +376,8 @@ def steam(n, x, y, height, strands=((0, 0.0, 1.0),), amp=0.8, speed=1, period=8,
     must be a multiple of `period` and `gap`. Faint where it leaves the cup, brightest a
     little above, fading out at its top."""
     travel = n * speed
-    assert travel % period == 0 and travel % gap == 0, 'steam must loop'
+    if travel % period or travel % gap:
+        raise ValueError('steam must loop: travel must be a multiple of period and gap')
     out = [dict() for _ in range(n)]
     for (dx, ph, share) in strands:
         top = max(2, int(round(height * share)))

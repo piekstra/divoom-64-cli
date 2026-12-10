@@ -260,9 +260,6 @@ def sun_frames(n):
     return out
 
 
-# ---- the sky's furniture
-
-
 # ---- the picture
 
 def star_points(v):

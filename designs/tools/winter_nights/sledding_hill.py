@@ -187,7 +187,7 @@ DOGC = {'e': '#8A4E1C', 'h': '#D8903C', 's': '#24160E', 't': '#E0A04C', 'b': '#D
 SPRAY = ('#FFFFFF', '#F2F0FA', '#D8DCEE')
 
 
-def stamp(d, rows, legend, x, y):
+def stamp_bottom_left(d, rows, legend, x, y):
     """Put a sprite into frame d with its bottom-left at (x, y)."""
     h = len(rows)
     for j, r in enumerate(rows):
@@ -213,7 +213,7 @@ def red_sled(d, x, y, slope):
     f = deck_y(y, slope, 10)
     for (dx, dy) in ((10, 1), (10, 0), (10, -1), (9, -1)):     # the runners curl up at the front
         d[(x + dx, f + dy)] = RED_RUNNER
-    stamp(d, RIDER, REDKID, x, deck_y(y, slope, 4) - 1)
+    stamp_bottom_left(d, RIDER, REDKID, x, deck_y(y, slope, 4) - 1)
 
 
 def toboggan(d, x, y, slope):
@@ -229,8 +229,8 @@ def toboggan(d, x, y, slope):
     for (dx, dy, c) in ((0, 0, TOBOGGAN[1]), (0, -1, TOBOGGAN[1]), (0, -2, TOBOGGAN[1]), (0, -3, TOBOGGAN[0]),
                         (-1, -4, TOBOGGAN[0]), (-2, -4, TOBOGGAN[1])):
         d[(x + L + dx, f + dy)] = c
-    stamp(d, BACK, BACKKID, x, deck_y(y, slope, 4) - 1)
-    stamp(d, FRONT, FRONTKID, x + 8, deck_y(y, slope, 11) - 1)
+    stamp_bottom_left(d, BACK, BACKKID, x, deck_y(y, slope, 4) - 1)
+    stamp_bottom_left(d, FRONT, FRONTKID, x + 8, deck_y(y, slope, 11) - 1)
 
 
 def spray(d, x, y, k, amount, seed):
@@ -281,12 +281,12 @@ def tumble(d, t):
     sled_tail = None
     if t == 0:                                    # stopped dead: the tail kicks up, the rider pitches forward
         sled_tail = 0
-        stamp(out, PITCH, kid, 24, 44)
+        stamp_bottom_left(out, PITCH, kid, 24, 44)
         for (x, y) in ((33, 45), (34, 44), (33, 43), (35, 46), (32, 42), (35, 43), (36, 45)):
             out[(x, y)] = SPRAY[0]
     elif t == 1:                                  # sailing over the crest
         sled_tail = 0
-        stamp(out, FLYER, kid, 22, 42)
+        stamp_bottom_left(out, FLYER, kid, 22, 42)
         for (x, y) in ((30, 46), (32, 47), (28, 47)):
             out[(x, y)] = SPRAY[1]
     elif t == 2:                                  # in! a burst of snow
@@ -318,9 +318,9 @@ def tumble(d, t):
         hx = px - 9                               # her hat, knocked off, lying on the bank
         hy = int(round(bank_top(hx + 1))) - 1
         if t < 6:
-            stamp(out, HAT, kid, hx, hy)
+            stamp_bottom_left(out, HAT, kid, hx, hy)
         elif t == 6:                              # a mitten comes up and takes it
-            stamp(out, HAT, kid, hx + 2, hy - 1)
+            stamp_bottom_left(out, HAT, kid, hx + 2, hy - 1)
             out[(hx + 4, hy)] = kid['m']
             out[(hx + 5, hy)] = kid['m']
         if t in (3, 4):                           # the burst settling, drifting apart
@@ -377,7 +377,7 @@ def dog_frames(n):
         if t < TOB_RUN:
             u = (t + 0.3) / TOB_RUN
             x, y, sl = at(path, L * u ** 1.3)
-            stamp(d, DOG['a' if k % 2 else 'b'], DOGC, x, y)
+            stamp_bottom_left(d, DOG['a' if k % 2 else 'b'], DOGC, x, y)
         out.append(d)
     return out
 
@@ -697,7 +697,8 @@ def paint(v):
     dog = dog_frames(v.n)
     tob = toboggan_frames(v.n)
     spaced = wk.spaced(tob, [dog])                # the spray thrown at the dog is lost behind it
-    assert all(len(a) - len(b) <= 4 for a, b in zip(tob, spaced)), 'the toboggan runs into the dog'
+    if not all(len(a) - len(b) <= 4 for a, b in zip(tob, spaced)):
+        raise ValueError('the toboggan runs into the dog')
     v.anim('red sled', red_frames(v.n))
     v.anim('toboggan', spaced)
     v.anim('dog', dog)
