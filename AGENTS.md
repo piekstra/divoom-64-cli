@@ -166,6 +166,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `publish-queue run`), never a loop of `publish`: the gallery refuses an
   account that posts too often (`error.reason` `rate_limited`) and keeps
   refusing for a while after.
+- `publish-design` posts a design publicly and shares its face to
+  Divoom's face store: run it only for a design the owner has scheduled or
+  asked for, and check it with `--dry-run` first.
 - `face set`, `face add`, `face remove`, `face share`, `avatar set` and
   `avatar use` change the owner's account: the face on their panel, My
   Faces, a submission to Divoom's face store, their profile picture. Run

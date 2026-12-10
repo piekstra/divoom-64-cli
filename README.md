@@ -215,6 +215,26 @@ pixoo publish-queue list
 pixoo publish-queue run --gap 5m --force   # one at a time, waiting out each refusal
 ```
 
+**A built-in design** goes up as the library's designs do with one command,
+everything taken from the catalogue (`designs/catalogue.json`): the art
+version publicly under its title, description, tags and gallery category,
+then the clock face's picture stored on Divoom's file host (no gallery post)
+and shared on DIY Digital Clock (284) with the design's clock and date
+colours, as the app's face editor does it:
+
+```sh
+pixoo publish-design rice-terraces --dry-run        # renders, checks and encodes both; no sign-in
+pixoo publish-design rice-terraces                  # asks first; --force does not
+pixoo publish-design rice-terraces --part face      # the face alone, after an art post whose face failed
+```
+
+Both are checked before either is sent: the art as the gallery gets it, the
+face as the panel shows it with its clock. A design merged after this
+binary was built is not in its catalogue (exit 4) until `make install`.
+`--json` prints `pixoo-publish-design/v1`: `art` is the art post's
+`pixoo-publish/v1` record (`gallery_id`, `file_id`), and `face` holds the
+stored picture's `file_id` and the share.
+
 `pixoo unpublish ID`
 removes a drawing (`publish` reports its id), and `auth logout` forgets
 the session here. Divoom has no published API for this:
@@ -716,6 +736,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `tune list [--kind K]`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes and its playlists' soundtracks; render one as the site plays it |
 | `tune arrange [--check]` | In a checkout of this repository: arrange the playlists' soundtracks into `site/soundtracks.json` (`make soundtracks` also sets their gains) |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
+| `publish-design NAME` | Post a built-in design as the library's go up: its art version publicly, its clock face shared on face 284, all from the catalogue |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `playlist list\|show\|create\|add\|remove\|rename\|describe\|cover\|hide\|unhide\|delete\|play\|time\|sync` | Playlists on your Divoom account; `play` starts one on the panel, shuffled |

@@ -150,6 +150,59 @@ pub fn library_playlists() -> Vec<LibraryPlaylist> {
         .collect()
 }
 
+/// A built-in design as the catalogue lists it, for `pixoo publish-design`.
+#[derive(Debug, Clone)]
+pub struct Design {
+    /// The face's template name, which is the design's name.
+    pub template: String,
+    pub title: String,
+    /// Without hashtags; `tags` holds them, without the `#`.
+    pub description: String,
+    pub tags: Vec<String>,
+    /// The gallery category both posts go under (`pixoo publish --category`).
+    pub category: Option<String>,
+    pub clock: Option<String>,
+    pub date: Option<String>,
+    pub art: Option<ArtVersion>,
+}
+
+/// A design's art version: its own template, title and description.
+#[derive(Debug, Clone)]
+pub struct ArtVersion {
+    pub template: String,
+    pub title: String,
+    pub description: String,
+}
+
+/// The catalogue's design by its name (`hearth`), its art version's name
+/// (`hearth-art`) or either with a leading `@`.
+pub fn design(name: &str) -> Option<Design> {
+    let name = name.trim().trim_start_matches('@');
+    let catalogue: Value = serde_json::from_str(CATALOGUE).ok()?;
+    let d = catalogue["designs"].as_array()?.iter().find(|d| {
+        d["template"].as_str() == Some(name) || d["art"]["template"].as_str() == Some(name)
+    })?;
+    let text = |v: &Value| v.as_str().map(str::to_string);
+    let art = d["art"]["template"].as_str().map(|t| ArtVersion {
+        template: t.to_string(),
+        title: text(&d["art"]["title"]).unwrap_or_default(),
+        description: text(&d["art"]["description"]).unwrap_or_default(),
+    });
+    Some(Design {
+        template: text(&d["template"])?,
+        title: text(&d["title"])?,
+        description: text(&d["description"]).unwrap_or_default(),
+        tags: d["tags"]
+            .as_array()
+            .map(|t| t.iter().filter_map(&text).collect())
+            .unwrap_or_default(),
+        category: text(&d["category"]),
+        clock: text(&d["clock"]),
+        date: text(&d["date"]),
+        art,
+    })
+}
+
 /// One line of `pixoo scene templates`.
 pub struct Listed {
     pub name: &'static str,
@@ -743,6 +796,42 @@ mod tests {
             listing().iter().all(|l| !l.about.is_empty()),
             "every template says what it is"
         );
+    }
+
+    #[test]
+    fn every_design_has_a_gallery_category_and_a_face_publish_design_can_share() {
+        let catalogue: Value = serde_json::from_str(CATALOGUE).unwrap();
+        for d in catalogue["designs"].as_array().unwrap() {
+            let t = d["template"].as_str().unwrap();
+            let found = design(t).unwrap();
+            let category = found.category.as_deref().unwrap_or_else(|| {
+                panic!("{t}: no `category`; designs/tools/export.py takes it from meta.json")
+            });
+            assert!(
+                crate::gallery::category_code(category).is_some(),
+                "{t}: category {category} is not one of the gallery's"
+            );
+            if found.art.is_some() {
+                assert!(
+                    found.clock.is_some() && found.date.is_some(),
+                    "{t}: a face shared on face 284 needs its clock and date colours"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_design_is_found_by_its_name_its_art_version_or_either_with_an_at() {
+        for name in ["hearth", "hearth-art", "@hearth", "@hearth-art"] {
+            let d = design(name).unwrap();
+            assert_eq!(d.template, "hearth");
+            assert_eq!(d.art.as_ref().unwrap().template, "hearth-art");
+            assert_eq!(d.category.as_deref(), Some("everyday"));
+            assert!(d.tags.iter().all(|t| !t.starts_with('#')));
+        }
+        assert!(design("fireplace").unwrap().art.is_none());
+        assert!(design("no-such-design").is_none());
+        assert!(design("").is_none());
     }
 
     #[test]

@@ -83,6 +83,9 @@ pub enum Command {
     Tune(TuneCmd),
     /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
     Publish(PublishArgs),
+    /// Post a built-in design to the gallery as the library's designs go up, everything from the catalogue: its art version publicly under its title, description, tags and category, then its clock face stored (no gallery post) and shared on DIY Digital Clock 284 with its clock and date colours. Checks both first. Asks first unless --force.
+    #[command(name = "publish-design")]
+    PublishDesign(PublishDesignArgs),
     /// Posts waiting their turn in the gallery (`publish --queue` adds them): list them, post them paced for the gallery's limit, retry or remove one.
     #[command(subcommand, name = "publish-queue")]
     PublishQueue(PublishQueueCmd),
@@ -582,6 +585,29 @@ pub struct PublishArgs {
     /// ITEM=VALUE changes to the shared face, as `face share` takes them; `{file_id}` in a value is this drawing's FileId, as in ClockImg={file_id}. Repeat it for each.
     #[arg(long = "share-set", requires = "share_face", value_name = "ITEM=VALUE")]
     pub share_set: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct PublishDesignArgs {
+    /// The design's name in the catalogue (`pixoo scene templates`): hearth, or hearth-art, with or without the @.
+    pub design: String,
+    /// What to send: both (the default), art (the public post alone) or face (the clock face's share alone, as after an art post whose face failed).
+    #[arg(long, value_enum, default_value = "both")]
+    pub part: DesignPart,
+    /// Render, check and encode both, and show what would be sent, without signing in or sending.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Send without asking.
+    #[arg(long)]
+    pub force: bool,
+}
+
+/// What `publish-design` sends.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DesignPart {
+    Both,
+    Art,
+    Face,
 }
 
 #[derive(Subcommand, Debug)]
@@ -2507,6 +2533,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Publish(a) => publish(cli, a, load),
+        Command::PublishDesign(a) => publish_design(cli, a, load),
         Command::PublishQueue(cmd) => publish_queue_cmd(cli, cmd, load),
         Command::Face(a) => face_cmd(cli, &a.cmd, a.device_id, load),
         Command::Playlist(a) => playlist_cmd(cli, a, load),
@@ -3025,6 +3052,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "notify",
                     "overlay",
                     "publish",
+                    "publish-design",
                     "publish-queue",
                     "unpublish",
                     "face",
@@ -3809,6 +3837,18 @@ struct Upload {
 }
 
 fn prepare_upload(cli: &Cli, a: &PublishArgs, app: &App) -> Result<Upload, CliError> {
+    prepare_upload_as(cli, a, app, false)
+}
+
+/// [`prepare_upload`]; for a face's picture (`face_picture`), the panel
+/// draws the clock and date over the drawing, so the check is the one a
+/// panel showing it gets, while the frames still leave that text out.
+fn prepare_upload_as(
+    cli: &Cli,
+    a: &PublishArgs,
+    app: &App,
+    face_picture: bool,
+) -> Result<Upload, CliError> {
     use crate::gallery;
     let title = a.title.trim();
     if title.is_empty() {
@@ -3818,7 +3858,7 @@ fn prepare_upload(cli: &Cli, a: &PublishArgs, app: &App) -> Result<Upload, CliEr
         .ok_or_else(|| CliError::Usage(format!("unknown --category {}", a.category)))?;
     let what = what_from(&a.source, app)?;
     // Burnt-in panel text goes up with it; otherwise the gallery gets none.
-    let purpose = if a.with_panel_text {
+    let purpose = if a.with_panel_text || face_picture {
         Purpose::Show
     } else {
         Purpose::Publish
@@ -4116,30 +4156,21 @@ fn publish(
             publication.title, frames, session.email
         ),
     )?;
-    let request = gallery::upload_request(Some(&session), &publication, frames, &md5);
-    let out = upload_paced(cli, &app, session.user_id, file, &request, a.wait)?;
-    v["state"] = json!(out.state);
-    v["gallery_id"] = json!(out.gallery_id);
-    // The drawing's FileId, which a face's picture item and `avatar use`
-    // take. The post is made either way, so a failure here is only noted,
-    // unless a share needs it.
-    let mut file_id_error = None;
-    if let Some(g) = out.gallery_id {
-        match gallery_file_id(&session, g) {
-            Ok(f) => v["file_id"] = json!(f),
-            Err(e) => {
-                if !cli.common.quiet {
-                    eprintln!("posted, but its FileId could not be read: {}", e.message());
-                }
-                file_id_error = Some(e.message().to_string());
-            }
-        }
-    }
+    let up = Upload {
+        v,
+        file,
+        publication,
+        frames,
+        md5,
+    };
+    let (mut v, file_id_error) = post_prepared(cli, &app, &session, up, a.wait)?;
     if let Some(s) = &share {
         let posted = format!(
             "posted \"{}\" (gallery id {})",
             v["title"].as_str().unwrap_or(""),
-            out.gallery_id.map_or("unknown".into(), |g| g.to_string())
+            v["gallery_id"]
+                .as_i64()
+                .map_or("unknown".into(), |g| g.to_string())
         );
         let file_id = v["file_id"].as_str().map(str::to_string);
         let file_id = match (file_id, s.needs_file_id()) {
@@ -4205,6 +4236,308 @@ fn publish(
         }
     });
     Ok(())
+}
+
+/// Post a prepared upload as `session`, paced as `publish` is, and read the
+/// drawing's FileId, which a face's picture item and `avatar use` take.
+/// The record gains `state`, `gallery_id` and `file_id`. The post is made
+/// either way, so a failed FileId read is only noted and handed back.
+fn post_prepared(
+    cli: &Cli,
+    app: &App,
+    session: &crate::gallery::Session,
+    up: Upload,
+    wait: bool,
+) -> Result<(Value, Option<String>), CliError> {
+    use crate::gallery;
+    let Upload {
+        mut v,
+        file,
+        publication,
+        frames,
+        md5,
+    } = up;
+    let request = gallery::upload_request(Some(session), &publication, frames, &md5);
+    let out = upload_paced(cli, app, session.user_id, file, &request, wait)?;
+    v["state"] = json!(out.state);
+    v["gallery_id"] = json!(out.gallery_id);
+    let mut file_id_error = None;
+    if let Some(g) = out.gallery_id {
+        match gallery_file_id(session, g) {
+            Ok(f) => v["file_id"] = json!(f),
+            Err(e) => {
+                if !cli.common.quiet {
+                    eprintln!("posted, but its FileId could not be read: {}", e.message());
+                }
+                file_id_error = Some(e.message().to_string());
+            }
+        }
+    }
+    Ok((v, file_id_error))
+}
+
+/// The face DIY Digital Clock, whose picture and colours a design's face share sets.
+const DESIGN_FACE: u32 = 284;
+
+/// `publish`'s arguments for one of a design's posts, from the catalogue.
+fn design_publish_args(
+    src: String,
+    title: String,
+    description: String,
+    category: &str,
+    private: bool,
+) -> PublishArgs {
+    PublishArgs {
+        source: SourceArgs {
+            src,
+            pixel: PixelArgs::default(),
+            frames: None,
+            speed: None,
+            start: None,
+            duration: None,
+            fps: None,
+            background: None,
+            set: Vec::new(),
+            music: false,
+        },
+        title,
+        description,
+        category: category.to_string(),
+        private,
+        locked: false,
+        with_panel_text: false,
+        dry_run: false,
+        force: true,
+        override_check: false,
+        wait: false,
+        queue: false,
+        share_face: None,
+        share_name: None,
+        share_description: None,
+        share_set: Vec::new(),
+    }
+}
+
+/// The catalogue's description with its tags as the gallery takes them.
+fn with_tags(description: &str, tags: &[String]) -> String {
+    let tags: Vec<String> = tags.iter().map(|t| format!("#{t}")).collect();
+    [description.trim().to_string(), tags.join(" ")]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn publish_design(
+    cli: &Cli,
+    a: &PublishDesignArgs,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::{faces, gallery, publishing};
+    // Everything is checked from the catalogue before the keychain is read.
+    let d = templates::design(&a.design).ok_or_else(|| {
+        CliError::NotFound(format!(
+            "`{}` is not a design in the catalogue built into this pixoo ({}); \
+             `pixoo scene templates` lists them, and a design merged since this build needs \
+             `make install`",
+            a.design.trim(),
+            env!("CARGO_PKG_VERSION")
+        ))
+    })?;
+    let t = d.template.clone();
+    let category = d.category.clone().ok_or_else(|| {
+        CliError::Usage(format!(
+            "{t} has no gallery category in the catalogue; designs/tools/export.py takes it from its meta.json"
+        ))
+    })?;
+    let art = matches!(a.part, DesignPart::Both | DesignPart::Art);
+    let face = matches!(a.part, DesignPart::Both | DesignPart::Face);
+    if art && d.art.is_none() {
+        return Err(CliError::Usage(format!(
+            "{t} has no art version; `--part face` shares its face alone"
+        )));
+    }
+    let (clock, date) = match (&d.clock, &d.date) {
+        (Some(c), Some(dd)) => (c.clone(), dd.clone()),
+        _ if face => {
+            return Err(CliError::Usage(format!(
+                "{t} has no clock and date colours in the catalogue, which its face share needs"
+            )))
+        }
+        _ => (String::new(), String::new()),
+    };
+    let share_name = format!("{} Clock", d.title);
+    let share_changes: Vec<String> = [
+        "ClockImg={file_id}".to_string(),
+        format!("HourColor={clock}"),
+        format!("MinColor={clock}"),
+        format!("TextColor={clock}"),
+        format!("MonAColor={date}"),
+        format!("MdayColor={date}"),
+    ]
+    .into();
+    if face {
+        for c in &share_changes {
+            faces::parse_change(c)?;
+        }
+    }
+    let app = load()?;
+    // Render, check and encode both before anything is sent, so a finding
+    // in the face stops the art post too.
+    let art_up = match (&d.art, art) {
+        (Some(v), true) => Some(prepare_upload(
+            cli,
+            &design_publish_args(
+                format!("@{}", v.template),
+                v.title.clone(),
+                with_tags(&v.description, &d.tags),
+                &category,
+                false,
+            ),
+            &app,
+        )?),
+        _ => None,
+    };
+    let face_up = if face {
+        Some(prepare_upload_as(
+            cli,
+            &design_publish_args(
+                format!("@{t}"),
+                format!("{} Clock Face", d.title),
+                with_tags(&d.description, &d.tags),
+                &category,
+                true,
+            ),
+            &app,
+            true,
+        )?)
+    } else {
+        None
+    };
+    let face_record = |up: &Upload| {
+        json!({
+            "template": t,
+            "frames": up.v["frames"],
+            "bytes": up.v["bytes"],
+            "check": up.v["check"],
+            "file_id": null,
+            "share": {
+                "face": DESIGN_FACE,
+                "name": share_name,
+                "description": d.description,
+                "changes": share_changes,
+                "shared": false,
+            },
+        })
+    };
+    let mut v = json!({
+        "schema": "pixoo-publish-design/v1",
+        "design": t,
+        "title": d.title,
+        "category": category,
+        "part": match a.part { DesignPart::Both => "both", DesignPart::Art => "art", DesignPart::Face => "face" },
+        "dry_run": a.dry_run,
+        "art": art_up.as_ref().map(|u| u.v.clone()),
+        "face": face_up.as_ref().map(face_record),
+    });
+    let what = match (&art_up, &face_up) {
+        (Some(u), Some(_)) => format!(
+            "publish \"{}\" publicly, then store its clock face and share it on face {DESIGN_FACE} as \"{share_name}\"",
+            u.publication.title
+        ),
+        (Some(u), None) => format!("publish \"{}\" publicly", u.publication.title),
+        _ => format!("store {t}'s clock face and share it on face {DESIGN_FACE} as \"{share_name}\""),
+    };
+    if a.dry_run {
+        if let Some(u) = &art_up {
+            v["art"]["request"] = gallery::upload_request(None, &u.publication, u.frames, &u.md5);
+        }
+        if face_up.is_some() {
+            v["face"]["request"] = gallery::upload_local_request(None);
+        }
+        emit(cli.common.json, &v, |_| println!("would {what}"));
+        return Ok(());
+    }
+    let session = need_session()?;
+    if art_up.is_some() {
+        let pace = publishing::read(&app.state_dir()?)?
+            .pace
+            .of(session.user_id);
+        if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
+            return Err(held_error(&pace, until));
+        }
+    }
+    pk_cli_core::confirm::gate(
+        &cli.common,
+        a.force,
+        &format!(
+            "{} to the Divoom gallery as {}?",
+            capitalized(&what),
+            session.email
+        ),
+    )?;
+    let mut posted = None;
+    if let Some(up) = art_up {
+        let (out, _) = post_prepared(cli, &app, &session, up, false)?;
+        posted = out["gallery_id"].as_i64();
+        v["art"] = out;
+    }
+    if let Some(up) = face_up {
+        let finish = |e: CliError| {
+            match posted {
+            Some(g) => e.with_remedy(format!(
+                "the art is posted (gallery id {g}); `pixoo publish-design {t} --part face` stores and shares the face"
+            )),
+            None => e,
+        }
+        };
+        let file_id = gallery::upload_local(&session, up.file).map_err(finish)?;
+        v["face"]["file_id"] = json!(file_id);
+        let changes = share_changes
+            .iter()
+            .map(|c| faces::parse_change(&c.replace("{file_id}", &file_id)))
+            .collect::<Result<Vec<_>, _>>()?;
+        face_device(cli, &app, &session, None)
+            .and_then(|device| {
+                share_face(&session, device, DESIGN_FACE, &share_name, &d.description, &changes, true)
+            })
+            .map_err(|e| {
+                finish(e).with_remedy(format!(
+                    "the face is stored (FileId {file_id}); `pixoo face share {DESIGN_FACE} --name \"{share_name}\" \
+                     --description … ClockImg={file_id} …` shares it, or `pixoo publish-design {t} --part face` again"
+                ))
+            })?;
+        v["face"]["share"]["shared"] = json!(true);
+    }
+    emit(cli.common.json, &v, |v| {
+        if let Some(g) = v["art"]["gallery_id"].as_i64() {
+            match v["art"]["state"].as_str() {
+                Some("in_review") => println!(
+                    "uploaded \"{}\"; the gallery holds it for review (gallery id {g})",
+                    v["art"]["title"].as_str().unwrap_or("")
+                ),
+                _ => println!(
+                    "published \"{}\" (gallery id {g})",
+                    v["art"]["title"].as_str().unwrap_or("")
+                ),
+            }
+        }
+        if v["face"]["share"]["shared"] == true {
+            println!(
+                "shared face {DESIGN_FACE} as \"{}\" with its picture stored as {}; Divoom reviews it and reports the result in the app",
+                v["face"]["share"]["name"].as_str().unwrap_or(""),
+                v["face"]["file_id"].as_str().unwrap_or("")
+            );
+        }
+    });
+    Ok(())
+}
+
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
 }
 
 /// A running queue's side effects: the gallery, the panel's face store,

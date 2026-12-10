@@ -522,6 +522,145 @@ fn publish_refuses_bad_input_and_a_missing_sign_in() {
 }
 
 #[test]
+fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in() {
+    let v = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "@rice-terraces-art",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-publish-design/v1");
+    assert_eq!(v["design"], "rice-terraces");
+    assert_eq!(v["part"], "both");
+    assert_eq!(v["category"], "nature");
+    assert_eq!(v["dry_run"], true);
+    // The art version, publicly, with the catalogue's tags.
+    let art = &v["art"];
+    assert_eq!(art["schema"], "pixoo-publish/v1");
+    assert_eq!(art["visibility"], "public");
+    assert_eq!(art["title"], "Rice Terraces");
+    assert_eq!(art["check"]["passed"], true);
+    assert_eq!(art["request"]["Classify"], 6);
+    assert_eq!(
+        art["request"]["FileTagArray"],
+        json!(["riceterraces", "landscape", "pixelart"])
+    );
+    assert!(art["request"]["Content"]
+        .as_str()
+        .unwrap()
+        .ends_with("#riceterraces #landscape #pixelart"));
+    assert!(art["request"].get("Token").is_none(), "{v}");
+    // The face: stored, never a gallery post, then shared on 284 with its colours.
+    let face = &v["face"];
+    assert_eq!(face["template"], "rice-terraces");
+    assert_eq!(face["request"]["Command"], "Cloud/UploadLocal");
+    assert!(face["request"].get("Token").is_none(), "{v}");
+    assert!(face["file_id"].is_null());
+    assert_eq!(face["check"]["passed"], true);
+    assert!(
+        !face["check"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "panel_text_left_out"),
+        "the face draws its own clock: {v}"
+    );
+    assert_eq!(face["share"]["face"], 284);
+    assert_eq!(face["share"]["name"], "Rice Terraces Clock");
+    assert_eq!(face["share"]["shared"], false);
+    assert_eq!(
+        face["share"]["changes"],
+        json!([
+            "ClockImg={file_id}",
+            "HourColor=#FFFFFF",
+            "MinColor=#FFFFFF",
+            "TextColor=#FFFFFF",
+            "MonAColor=#FFF0D8",
+            "MdayColor=#FFF0D8"
+        ])
+    );
+    // One part at a time.
+    let art_only = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "rice-terraces",
+                "--part",
+                "art",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(
+        art_only["face"].is_null() && art_only["art"].is_object(),
+        "{art_only}"
+    );
+    let face_only = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "rice-terraces",
+                "--part",
+                "face",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(
+        face_only["art"].is_null() && face_only["face"].is_object(),
+        "{face_only}"
+    );
+}
+
+#[test]
+fn publish_design_refuses_what_the_catalogue_cannot_post() {
+    let out = pixoo()
+        .args(["publish-design", "no-such-design", "--dry-run", "--json"])
+        .assert()
+        .code(4);
+    let e = json_of(&out);
+    assert!(
+        e["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not a design in the catalogue"),
+        "{e}"
+    );
+    // The Holiday Hearth has no art version, and no colours for a share.
+    pixoo()
+        .args(["publish-design", "fireplace", "--dry-run"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("no art version"));
+    pixoo()
+        .args(["publish-design", "fireplace", "--part", "face", "--dry-run"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("clock and date colours"));
+    pixoo()
+        .args(["publish-design", "hearth", "--part", "nope", "--dry-run"])
+        .assert()
+        .code(2);
+    // No session in the test keychain: refused before anything is sent.
+    // Linux CI has no keychain service, which is exit 1.
+    let out = pixoo()
+        .args(["publish-design", "hearth", "--force", "--json"])
+        .assert()
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
+}
+
+#[test]
 fn unpublish_needs_an_id_and_a_sign_in() {
     pixoo().args(["unpublish", "0", "--force"]).assert().code(2);
     pixoo().args(["unpublish", "abc"]).assert().code(2);
