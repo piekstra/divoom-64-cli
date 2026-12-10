@@ -647,12 +647,12 @@ pub struct Followed {
     pub name: String,
     /// They follow the account too; none when the follower list was cut
     /// short and they are not in the part read.
-    pub follows_back: Option<bool>,
+    pub follows_you: Option<bool>,
 }
 
 /// The accounts `GetFollowListV2` lists. It answers `FollowList` as
 /// `GetFansListV2` does, without `IsFollow`, so whether each follows back
-/// comes from the follower list (`mark_follows_back`).
+/// comes from the follower list (`mark_follows_you`).
 pub fn following(v: &Value) -> Result<Vec<Followed>, CliError> {
     const C: &str = "GetFollowListV2";
     list(v, "FollowList", C)?
@@ -661,7 +661,7 @@ pub fn following(v: &Value) -> Result<Vec<Followed>, CliError> {
             Ok(Followed {
                 user_id: id(f, "UserId", C)?,
                 name: text(&f["NickName"]),
-                follows_back: None,
+                follows_you: None,
             })
         })
         .collect()
@@ -669,10 +669,10 @@ pub fn following(v: &Value) -> Result<Vec<Followed>, CliError> {
 
 /// Whether each followed account is among the followers. One missing from
 /// a follower list cut short may be in the part not read: not known.
-pub fn mark_follows_back(following: &mut [Followed], followers: &[Follower], followers_cut: bool) {
+pub fn mark_follows_you(following: &mut [Followed], followers: &[Follower], followers_cut: bool) {
     let fans: std::collections::HashSet<i64> = followers.iter().map(|f| f.user_id).collect();
     for f in following {
-        f.follows_back = if fans.contains(&f.user_id) {
+        f.follows_you = if fans.contains(&f.user_id) {
             Some(true)
         } else if followers_cut {
             None
@@ -727,7 +727,8 @@ pub fn follow_body(user_id: i64, follow: bool) -> Value {
 /// `pixoo-community-follow/v1` document. Their profile is read first:
 /// already so, nothing is sent. Otherwise `FollowExpertV2` is sent (not
 /// for a dry run) and the profile read again, so `confirmed` says whether
-/// Divoom now shows it; `null` when that read fails, with `confirm_error`.
+/// Divoom now shows it; `null` when that read fails or the profile does
+/// not say, with `confirm_error` saying which.
 /// A profile that still shows the old state comes back as the error
 /// beside the document. `call` sends a cloud command.
 pub fn follow(
@@ -773,6 +774,9 @@ pub fn follow(
         doc["name"] = json!(after.name);
     }
     doc["confirmed"] = json!(after.following.map(|f| f == follow));
+    if after.following.is_none() {
+        doc["confirm_error"] = json!("their profile does not say whether you follow them");
+    }
     let error = (after.following == Some(!follow)).then(|| {
         CliError::Upstream(format!(
             "Divoom answered the {} as done, but its profile of user {user_id} still shows you {}",
@@ -1536,29 +1540,29 @@ mod tests {
     }
 
     #[test]
-    fn following_says_who_follows_back() {
+    fn following_says_who_follows_you() {
         let mut f = following(&fixture("community-following.json")).unwrap();
         assert_eq!(
             f.iter().map(|f| f.user_id).collect::<Vec<_>>(),
             [100000015, 100000017]
         );
-        assert!(f.iter().all(|f| f.follows_back.is_none()));
+        assert!(f.iter().all(|f| f.follows_you.is_none()));
         // 100000015 is a follower; 100000017 is not.
         let fans = followers(&fixture("community-followers.json")).unwrap();
-        mark_follows_back(&mut f, &fans, false);
+        mark_follows_you(&mut f, &fans, false);
         assert_eq!(
-            f.iter().map(|f| f.follows_back).collect::<Vec<_>>(),
+            f.iter().map(|f| f.follows_you).collect::<Vec<_>>(),
             [Some(true), Some(false)]
         );
         // With the follower list cut short, one not found may be past the cut.
-        mark_follows_back(&mut f, &fans, true);
+        mark_follows_you(&mut f, &fans, true);
         assert_eq!(
-            f.iter().map(|f| f.follows_back).collect::<Vec<_>>(),
+            f.iter().map(|f| f.follows_you).collect::<Vec<_>>(),
             [Some(true), None]
         );
         let doc = following_doc(&f, false);
         assert_eq!(doc["schema"], "pixoo-community-following/v1");
-        assert_eq!(doc["following"][1]["follows_back"], Value::Null);
+        assert_eq!(doc["following"][1]["follows_you"], Value::Null);
         let mut bad = fixture("community-following.json");
         bad["FollowList"][0]
             .as_object_mut()
@@ -1728,6 +1732,31 @@ mod tests {
             (&json!(true), &Value::Null)
         );
         assert!(doc["confirm_error"].as_str().unwrap().contains("502"));
+
+        // The read after succeeds but carries no IsFollow: not confirmed, and said why.
+        let calls = Cell::new(0);
+        let (doc, error) = follow(100000015, true, false, |command, _| {
+            calls.set(calls.get() + 1);
+            match (command, calls.get()) {
+                ("GetSomeoneInfoV2", 1) => Ok(fixture("community-someone-info.json")),
+                ("FollowExpertV2", _) => Ok(json!({"ReturnCode": 0})),
+                _ => {
+                    let mut v = fixture("community-someone-followed.json");
+                    v.as_object_mut().unwrap().remove("IsFollow");
+                    Ok(v)
+                }
+            }
+        })
+        .unwrap();
+        assert!(error.is_none());
+        assert_eq!(
+            (&doc["sent"], &doc["confirmed"], &doc["following"]),
+            (&json!(true), &Value::Null, &Value::Null)
+        );
+        assert!(doc["confirm_error"]
+            .as_str()
+            .unwrap()
+            .contains("does not say"));
 
         // A refused follow is the command's error, with nothing to confirm.
         let r = follow(100000015, true, false, |command, _| match command {

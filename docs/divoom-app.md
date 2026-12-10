@@ -356,7 +356,7 @@ everything:
 | Command | Reads | Cut short | Failed |
 | --- | --- | --- | --- |
 | `posts`, `followers` | 100 a page, at most 1000 | `truncated` | the command fails |
-| `following` | the accounts followed, then the followers, each 100 a page and at most 1000 | `truncated`; `follows_back` is `null` for one not among followers cut at 1000 | the command fails |
+| `following` | the accounts followed, then the followers, each 100 a page and at most 1000 | `truncated`; `follows_you` is `null` for one not among followers cut at 1000 | the command fails |
 | `follow` | their profile, before and after | | `confirmed` `null` and `confirm_error` when the read after fails; exit 5 after the document when it still shows the old state |
 | `messages` | the thread list, then the profile of each thread listed (`--limit`, 20) | `truncated`, `total` | a profile that cannot be read leaves `name` `null`; an expired session fails the command |
 | `bio set` | the profile, before and after | | `status` `unknown` and `read_error` when the read after fails |

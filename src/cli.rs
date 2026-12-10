@@ -4510,11 +4510,11 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             let (mut following, cut) =
                 cm::user_pages(|req| call("GetFollowListV2", req), cm::following)?;
             let (fans, fans_cut) = cm::user_pages(|req| call("GetFansListV2", req), cm::followers)?;
-            cm::mark_follows_back(&mut following, &fans, fans_cut);
+            cm::mark_follows_you(&mut following, &fans, fans_cut);
             if cut {
                 note("only the first 1000 accounts you follow are listed");
             }
-            if following.iter().any(|f| f.follows_back.is_none()) {
+            if following.iter().any(|f| f.follows_you.is_none()) {
                 note("only your first 1000 followers were read, so whether some of these follow you back is not known");
             }
             emit(json_mode, &cm::following_doc(&following, cut), |v| {
@@ -4523,7 +4523,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         "{:>10}  {}{}",
                         f["user_id"],
                         cm::one_line(f["name"].as_str().unwrap_or(""), 30),
-                        match f["follows_back"].as_bool() {
+                        match f["follows_you"].as_bool() {
                             Some(true) => " (follows you)",
                             Some(false) => "",
                             None => " (whether they follow you is not known)",
