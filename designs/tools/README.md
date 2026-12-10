@@ -31,6 +31,7 @@ Commands below are run from the repository root with that Python.
 | `paths.py` | Where output and scratch files go |
 | `landscape/` | The landscape designs: one script per design (`alpine_lake.py` draws `@alpine-lake`), `landkit.py` and `lib.py` underneath them all, a kit for each collection (`coasts_kit.py`, `mountains_kit.py`, `countryside_kit.py`, `forests_kit.py`, `water_kit.py`, `places_kit.py`, `night_kit.py`), and `hearth_kit.py`, the room `hearth.py` and `hearth_christmas.py` share |
 | `landscape/review.py`, `landscape/sheet.py` | Review sheets of built designs |
+| `coffee/` | The coffee designs, one café at sunrise: `espresso_pull.py`, `latte_art.py`, `matcha_latte.py`, `ube_latte.py`, and `coffee_kit.py` underneath them (materials lit by the sunbeam and a candle, the window, tiles, counter, glassware, steam, motes). Not yet in `export.py`'s `MEMBERS` |
 | `seasonal/spring/` | `spring.py`, `summer.py`, `easter.py`, `st_patricks.py`, their `lib.py`, and `analyze.py` |
 | `seasonal/autumn/` | `autumn.py`, `halloween.py`, `independence_day.py` (`@fourth-of-july`), `thanksgiving.py`, their `lib.py`, `burst.py` (firework bursts) and `sheet.py` |
 | `seasonal/winter/` | `winter.py`, `new_year.py`, `valentines.py`, their `lib.py`, and `analyze.py` |
