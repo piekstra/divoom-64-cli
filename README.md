@@ -313,6 +313,33 @@ they read now. The file is written whole or not at all, and never over its
 own source. `--json` reports `path`, `frames`, `delay_ms` and `colors` under
 the same names as `preview`, plus `bytes`.
 
+**Or make a video:** `pixoo video @hearth-art -o hearth.mp4` writes an MP4
+for Instagram Reels, TikTok and YouTube Shorts: 1080×1920 at 30 frames a
+second, H.264 and AAC, with the panel enlarged ten times, its pixels kept
+square, in the area every platform's buttons and captions leave clear.
+The backdrop is a dark shade of the design's own sky and ground, lit by
+its glow, or `--backdrop COLOR[,COLOR]`. A built-in design plays its own
+tune (an art version its face's), rendered by a port of the site's sound
+chip that sounds as the site does in Chrome; `--tune ID` picks another
+(`pixoo tune list`) and `--tune none` leaves the sound track silent.
+
+The video is whole loops of the design, about 15 seconds (`--length`;
+never under 0.8 or over 4/3 of it), ending where a phrase of the tune
+ends. When a phrase ends within 8% of a loop's end, the design plays that
+much faster or slower so the two end together, and the tune's last notes
+ring on over the start: played on a loop, as the platforms play it, it
+has no seam. The tune is mixed as the site's volume slider mixes it
+(`--volume`, the site's 0.35 by default), then raised to -16 dBFS RMS with
+peaks under -1 dBFS (`--gain auto`; `--gain 0` keeps the site's level).
+`--title` puts the design's title over the panel (or `--title=TEXT`),
+`--site` the library's address under it (or `--site=TEXT`); both are off
+by default.
+`--aspect 1:1` makes a 1080×1080 square. It needs `ffmpeg` with libx264
+(or VideoToolbox on a Mac); `PIXOO_FFMPEG` names one elsewhere, for
+reading video sources too. `--json`
+reports the length, loops, speed, the phrase it ends on and the
+loudness. `pixoo tune render ID -o tune.wav` writes a tune alone.
+
 ## Live: the daemon
 
 `pixoo daemon install` runs a background service (launchd on macOS, a
@@ -461,6 +488,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `show SRC`, `text WORDS`, `preview SRC -o FILE` | Put something on the panel, or render it to a file |
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
+| `video SRC -o FILE.mp4` | A video for Reels, TikTok and Shorts: the design playing whole loops with its tune (needs ffmpeg) |
+| `tune list`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes; render one as the site plays it |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |

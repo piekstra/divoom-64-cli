@@ -70,6 +70,11 @@ pub enum Command {
     Check(CheckArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
+    /// Make a video for Instagram Reels, TikTok and YouTube Shorts: the design playing whole loops with its tune, 1080×1920 (or 1080×1080) MP4. Needs ffmpeg.
+    Video(VideoArgs),
+    /// The design library's 8-bit tunes: list them, or render one to a WAV file as the site plays it.
+    #[command(subcommand)]
+    Tune(TuneCmd),
     /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
     Publish(PublishArgs),
     /// Posts waiting their turn in the gallery (`publish --queue` adds them): list them, post them paced for the gallery's limit, retry or remove one.
@@ -373,6 +378,55 @@ pub struct ExportArgs {
     /// now. Off by default: in a shared GIF a clock would stand still.
     #[arg(long)]
     pub with_panel_text: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct VideoArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+    /// The MP4 to write. Default: a temp file.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+    /// 9:16 is 1080×1920, for Reels, TikTok and Shorts; 1:1 is 1080×1080.
+    #[arg(long, value_enum, default_value = "9:16")]
+    pub aspect: crate::video::Aspect,
+    /// Seconds to aim for. The video is whole loops of the design ending where a phrase of its tune ends, between 0.8 and 4/3 of this: 12 to 20 seconds for 15.
+    #[arg(long, default_value_t = crate::video::TARGET_SECONDS, value_parser = video_length)]
+    pub length: f64,
+    /// The tune: an id from `pixoo tune list`, or `none`. Default: a built-in design's own (@hearth-art plays hearth's); none for anything else.
+    #[arg(long, value_name = "ID")]
+    pub tune: Option<String>,
+    /// Read --tune from this file of tunes, in site/tunes.json's shape.
+    #[arg(long, value_name = "PATH", requires = "tune")]
+    pub tune_file: Option<PathBuf>,
+    /// A title over the panel: the design's title from the catalogue, or --title=TEXT.
+    #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
+    pub title: Option<Option<String>>,
+    /// The design library's address under the panel, or --site=TEXT instead.
+    #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
+    pub site: Option<Option<String>>,
+    /// The backdrop: a colour, or two as top,bottom. Default: dark shades of the design's own sky and ground, lit by its glow.
+    #[arg(long, value_name = "COLOR[,COLOR]")]
+    pub backdrop: Option<String>,
+    /// The site's volume slider, 0-1: the tune is mixed as the site plays it at this setting (the site starts at 0.35).
+    #[arg(long, default_value_t = 0.35)]
+    pub volume: f64,
+    /// Then this many dB louder, the sound otherwise unchanged. `auto`: the music's RMS at -16 dBFS, its peaks no higher than -1.
+    #[arg(long, default_value = "auto", allow_hyphen_values = true)]
+    pub gain: crate::video::Gain,
+    /// Burn the panel-drawn text (clock, date) in as it reads now. Off by default: in a video a clock would stand still.
+    #[arg(long)]
+    pub with_panel_text: bool,
+}
+
+fn video_length(s: &str) -> Result<f64, String> {
+    let v: f64 = s
+        .parse()
+        .map_err(|_| format!("`{s}` is not a number of seconds"))?;
+    if !(5.0..=120.0).contains(&v) {
+        return Err("--length is 5 to 120 seconds".into());
+    }
+    Ok(v)
 }
 
 #[derive(Args, Debug)]
@@ -763,6 +817,42 @@ fn preview_time_from(s: &str, now: &jiff::Zoned) -> Result<jiff::Zoned, CliError
 }
 
 #[derive(Subcommand, Debug)]
+pub enum TuneCmd {
+    /// Every tune: its id, title, tempo and loop length.
+    #[command(visible_alias = "ls")]
+    List,
+    /// Render a tune to a WAV file (16-bit stereo), as the site plays it.
+    Render {
+        /// The tune's id: a design's name (`hearth`), or `radio-…`, `bonus-…`.
+        id: String,
+        /// The WAV to write. Default: a temp file.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Times through the loop after the intro.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=20))]
+        loops: u32,
+        /// Stop after this many seconds instead, ending the notes there.
+        #[arg(long, conflicts_with = "loops")]
+        seconds: Option<f64>,
+        /// The site's volume slider, 0-1: mixed as the site plays it at this setting (the site starts at 0.35).
+        #[arg(long, default_value_t = 0.35)]
+        volume: f64,
+        /// Samples a second.
+        #[arg(long, default_value_t = 48000, value_parser = clap::value_parser!(u32).range(8000..=96000))]
+        sample_rate: u32,
+        /// Read the tune from this file of tunes (site/tunes.json's shape) instead of the built-in ones.
+        #[arg(long, value_name = "PATH")]
+        tune_file: Option<PathBuf>,
+        /// Where every drum hit starts reading the noise, in seconds (chip.js picks at random); for comparing renders.
+        #[arg(long, hide = true)]
+        noise_offset: Option<f64>,
+        /// The audio clock's time at the song's start, as the page's would be; for comparing renders.
+        #[arg(long, hide = true, default_value_t = 0.0)]
+        start_at: f64,
+    },
+}
+
+#[derive(Subcommand, Debug)]
 pub enum SceneCmd {
     /// List the built-in templates.
     #[command(visible_alias = "ls")]
@@ -1025,6 +1115,314 @@ fn giphy_key_state(read: Option<Result<bool, String>>) -> (&'static str, Option<
 
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Whether `src` names the file at `out`.
+fn same_file(src: &str, out: &std::path::Path) -> bool {
+    let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(out)) else {
+        return false;
+    };
+    a == b
+}
+
+fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
+    use crate::video::{self, Caption, Layout, Look, Stage};
+    let out_path = a
+        .output
+        .clone()
+        .unwrap_or_else(|| default_out_path("video", "mp4"));
+    let is_mp4 = out_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp4"));
+    if !is_mp4 {
+        return Err(CliError::Usage("video writes a .mp4".into()));
+    }
+    if same_file(&a.source.src, &out_path) {
+        return Err(CliError::Usage(
+            "the output is the source file; choose another -o".into(),
+        ));
+    }
+    if !(0.0..=1.0).contains(&a.volume) {
+        return Err(CliError::Usage("--volume must be 0-1".into()));
+    }
+    let template = a.source.src.strip_prefix('@');
+    let tune_id = match a.tune.as_deref() {
+        Some("none") => None,
+        Some(id) => Some(id.to_string()),
+        None => template.and_then(crate::sound::tune_for_template),
+    };
+    let song = match (&tune_id, &a.tune_file) {
+        (Some(id), Some(f)) => Some(crate::sound::song_from_file(f, id)?),
+        (Some(id), None) => Some(crate::sound::song(id)?),
+        (None, _) => None,
+    };
+    let backdrop = a.backdrop.as_deref().map(Look::parse).transpose()?;
+    let catalogued = template.and_then(templates::catalogued);
+    let title = match &a.title {
+        None => None,
+        Some(Some(t)) if t.trim().is_empty() => {
+            return Err(CliError::Usage("--title is empty".into()))
+        }
+        Some(Some(t)) => Some(t.trim().to_string()),
+        Some(None) => Some(
+            catalogued
+                .as_ref()
+                .map(|c| c.title.clone())
+                .ok_or_else(|| {
+                    CliError::Usage(format!(
+                        "{} is not a design in the catalogue: give the title, --title=TEXT",
+                        a.source.src
+                    ))
+                })?,
+        ),
+    };
+    let site = match &a.site {
+        None => None,
+        Some(Some(t)) if t.trim().is_empty() => {
+            return Err(CliError::Usage("--site is empty".into()))
+        }
+        Some(t) => Some(t.as_deref().unwrap_or(video::SITE).trim().to_string()),
+    };
+    let layout = Layout::new(a.aspect, title.is_some() || site.is_some());
+    for (text, kind, flag) in [
+        (&title, video::Line::Title, "--title"),
+        (&site, video::Line::Site, "--site"),
+    ] {
+        if let Some(t) = text.as_deref().filter(|t| !layout.fits(t, kind)) {
+            return Err(CliError::Usage(format!(
+                "{flag} is too long to fit the frame: `{t}`"
+            )));
+        }
+    }
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    let what = what_from(&a.source, &app)?;
+    // Before the rendering, so a missing ffmpeg fails at once.
+    let ff = video::ffmpeg()?;
+    let p = app.prepare(&what)?;
+    let anim = if a.with_panel_text {
+        p.preview_anim()
+    } else {
+        p.anim.clone()
+    };
+    let still = anim.frames.len() <= 1;
+    let timing = video::timing(video::loop_seconds(&anim), still, song.as_ref(), a.length);
+    let (audio, gain_db) = match &song {
+        Some(s) => {
+            let (au, db) = video::music(s, &timing, a.volume, a.gain);
+            (au, Some(db))
+        }
+        None => (video::silence(&timing), None),
+    };
+    let look = backdrop.unwrap_or_else(|| Look::from_design(&anim));
+    let clock = catalogued.as_ref().and_then(|c| c.clock);
+    let date = catalogued.as_ref().and_then(|c| c.date);
+    let title_caption = title.as_ref().map(|t| Caption {
+        text: t.clone(),
+        color: clock.unwrap_or([240, 236, 228]),
+    });
+    let site_caption = site.as_ref().map(|t| Caption {
+        text: t.clone(),
+        color: date.unwrap_or([196, 192, 186]),
+    });
+    let stage = Stage::new(layout, &look, title_caption.as_ref(), site_caption.as_ref());
+    let bytes = video::encode(&ff, &out_path, &stage, &anim, &timing, &audio)?;
+    let tune = song.as_ref().map(|s| {
+        let (rms, peak) = crate::sound::levels(&audio);
+        json!({
+            "id": s.id,
+            "title": s.title,
+            "music_end": timing.music_end.map(round2),
+            "phrase": timing.phrase,
+            "seamless": timing.seamless,
+            "volume": a.volume,
+            "gain_db": gain_db,
+            "rms_db": round2(rms),
+            "peak_db": round2(peak),
+        })
+    });
+    let v = json!({
+        "schema": "pixoo-video/v1",
+        "path": out_path.display().to_string(),
+        "bytes": bytes,
+        "width": layout.width,
+        "height": layout.height,
+        "fps": video::FPS,
+        "seconds": round2(timing.seconds),
+        "frames": timing.frames,
+        "design": {
+            "frames": anim.frames.len(),
+            "delay_ms": anim.delay_ms,
+            "loop_seconds": round2(video::loop_seconds(&anim)),
+            "loops": timing.loops,
+            "speed": (1000.0 / timing.stretch).round() / 1000.0,
+        },
+        "tune": tune,
+        "title": title,
+        "site": site,
+        "backdrop": [color::hex(look.top), color::hex(look.bottom)],
+        "encoder": ff.codec,
+        "live": p.live,
+        "panel_text_left_out": !a.with_panel_text && !p.device_text.is_empty(),
+    });
+    emit(cli.common.json, &v, |v| {
+        println!("{}", v["path"].as_str().unwrap_or(""));
+        if cli.common.quiet {
+            return;
+        }
+        let d = &v["design"];
+        let loops = d["loops"].as_f64().unwrap_or(0.0);
+        let loops = if loops.fract() == 0.0 {
+            format!("{loops:.0}")
+        } else {
+            format!("{loops:.2}")
+        };
+        let pct = ((d["speed"].as_f64().unwrap_or(1.0) - 1.0) * 100.0).round();
+        let speed = match pct {
+            p if p > 0.0 => format!(", played {p}% faster to end with the tune"),
+            p if p < 0.0 => format!(", played {}% slower to end with the tune", -p),
+            _ => String::new(),
+        };
+        eprintln!(
+            "{}×{}, {} s: {loops} loop(s) of the design{speed}",
+            v["width"], v["height"], v["seconds"]
+        );
+        match v["tune"].as_object() {
+            Some(t) => {
+                let end = match (t["seamless"].as_bool(), t["phrase"].as_str()) {
+                    (Some(true), Some(p)) => format!("ends with a {p} and loops without a seam"),
+                    (_, Some(p)) => format!("stops after a {p} at {} s and fades", t["music_end"]),
+                    _ => "fades at the end".to_string(),
+                };
+                eprintln!(
+                    "tune {}: {end}; {} dB of gain, RMS {} dBFS, peak {} dBFS",
+                    t["id"].as_str().unwrap_or(""),
+                    t["gain_db"],
+                    t["rms_db"],
+                    t["peak_db"]
+                );
+            }
+            None => eprintln!("no tune: the sound track is silent (--tune ID adds one)"),
+        }
+        if v["panel_text_left_out"] == true {
+            eprintln!("the panel-drawn clock and date are left out; --with-panel-text burns them in as they read now");
+        }
+    });
+    Ok(())
+}
+
+fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
+    let json_mode = cli.common.json;
+    match cmd {
+        TuneCmd::List => {
+            let mut rows = Vec::new();
+            for (id, title) in crate::sound::list() {
+                let song = crate::sound::song(&id)?;
+                rows.push(json!({
+                    "id": id,
+                    "title": title,
+                    "bpm": song.bpm,
+                    "intro_seconds": round2(song.intro_seconds()),
+                    "loop_seconds": round2(song.loop_seconds()),
+                }));
+            }
+            let v = json!({"schema": "pixoo-tunes/v1", "items": rows});
+            emit(json_mode, &v, |v| {
+                for t in v["items"].as_array().into_iter().flatten() {
+                    println!(
+                        "{:<28} {:>5.1}s  {}",
+                        t["id"].as_str().unwrap_or(""),
+                        t["loop_seconds"].as_f64().unwrap_or(0.0),
+                        t["title"].as_str().unwrap_or("")
+                    );
+                }
+            });
+            Ok(())
+        }
+        TuneCmd::Render {
+            id,
+            output,
+            loops,
+            seconds,
+            volume,
+            sample_rate,
+            tune_file,
+            noise_offset,
+            start_at,
+        } => {
+            if !(0.0..=1.0).contains(volume) {
+                return Err(CliError::Usage("--volume must be 0-1".into()));
+            }
+            if let Some(s) = seconds {
+                if !(*s > 0.0 && *s <= 600.0) {
+                    return Err(CliError::Usage(
+                        "--seconds must be above 0 and at most 600".into(),
+                    ));
+                }
+            }
+            let out = output
+                .clone()
+                .unwrap_or_else(|| default_out_path(&format!("tune-{id}"), "wav"));
+            if !out
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+            {
+                return Err(CliError::Usage("tune render writes a .wav".into()));
+            }
+            let song = match tune_file {
+                Some(f) => crate::sound::song_from_file(f, id)?,
+                None => crate::sound::song(id)?,
+            };
+            // The notes, then a second and a half for the last ones and the
+            // echo to die away, as site/dev/check-tunes.cjs renders.
+            let music =
+                seconds.unwrap_or(song.intro_seconds() + *loops as f64 * song.loop_seconds());
+            let audio = crate::sound::chip::render(
+                &song,
+                &crate::sound::RenderOpts {
+                    sample_rate: *sample_rate,
+                    music_end: music,
+                    total: music + 1.5,
+                    volume: *volume,
+                    fade_out: 0.0,
+                    noise_offset: *noise_offset,
+                    start_at: *start_at,
+                },
+            );
+            let bytes = crate::sound::write_wav(&audio, &out)?;
+            let (rms, peak) = crate::sound::levels(&audio);
+            let v = json!({
+                "schema": "pixoo-tune-render/v1",
+                "path": out.display().to_string(),
+                "id": song.id,
+                "title": song.title,
+                "seconds": round2(audio.left.len() as f64 / *sample_rate as f64),
+                "music_seconds": round2(music),
+                "sample_rate": sample_rate,
+                "rms_db": round2(rms),
+                "peak_db": round2(peak),
+                "bytes": bytes,
+            });
+            emit(json_mode, &v, |v| {
+                println!("{}", v["path"].as_str().unwrap_or(""));
+                if !cli.common.quiet {
+                    eprintln!(
+                        "\u{201c}{}\u{201d}: {} s, RMS {} dBFS, peak {} dBFS",
+                        v["title"].as_str().unwrap_or(""),
+                        v["seconds"],
+                        v["rms_db"],
+                        v["peak_db"]
+                    );
+                }
+            });
+            Ok(())
+        }
+    }
+}
+
+fn round2(x: f64) -> f64 {
+    (x * 100.0).round() / 100.0
+}
+
 /// One JSON document with --json; otherwise the human text, unless --quiet.
 fn emit(json_mode: bool, v: &Value, text: impl FnOnce(&Value)) {
     if json_mode {
@@ -1211,14 +1609,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             if !is_gif {
                 return Err(CliError::Usage("export writes a .gif".into()));
             }
-            let same_file = |src: &str| {
-                let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(&out_path))
-                else {
-                    return false;
-                };
-                a == b
-            };
-            if same_file(&a.source.src) {
+            if same_file(&a.source.src, &out_path) {
                 return Err(CliError::Usage(
                     "the output is the source file; choose another -o".into(),
                 ));
@@ -1370,6 +1761,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             Ok(())
         }
         Command::Scene(cmd) => scene_cmd(cli, cmd),
+        Command::Video(a) => video_cmd(cli, a),
+        Command::Tune(cmd) => tune_cmd(cli, cmd),
         Command::Notify(a) => {
             let app = load()?;
             let n = Notification {
@@ -1729,6 +2122,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "preview",
                     "check",
                     "export",
+                    "video",
+                    "tune",
                     "scene",
                     "notify",
                     "overlay",

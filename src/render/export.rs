@@ -162,6 +162,56 @@ fn changed_box(a: &[u8], b: &[u8]) -> Option<(usize, usize, usize, usize)> {
     (x1 > 0).then_some((x0, y0, x1, y1))
 }
 
+/// How old another run's staging file must be before a run takes it
+/// for abandoned: far longer than any encode takes.
+const STALE_PART: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// The staging file for writing `path` in this process: beside it, so the
+/// rename stays on one filesystem, and named for the process, so two runs
+/// writing one file do not share it (`hearth.4242.mp4.part`). Removes what
+/// an interrupted run left for the same file over an hour ago.
+pub fn staging_path(path: &Path) -> std::path::PathBuf {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("out");
+    remove_stale_parts(path, ext, STALE_PART);
+    path.with_extension(format!("{}.{ext}.part", std::process::id()))
+}
+
+/// Remove `<stem>.<anything>.<ext>.part` files beside `path` last changed
+/// more than `age` ago.
+fn remove_stale_parts(path: &Path, ext: &str, age: std::time::Duration) {
+    let (Some(dir), Some(stem)) = (path.parent(), path.file_stem().and_then(|s| s.to_str())) else {
+        return;
+    };
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let (head, tail) = (format!("{stem}."), format!(".{ext}.part"));
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let ours = name.len() > head.len() + tail.len()
+            && name.starts_with(&head)
+            && name.ends_with(&tail)
+            && name[head.len()..name.len() - tail.len()]
+                .bytes()
+                .all(|b| b.is_ascii_digit());
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|d| d > age);
+        if ours && old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 fn io_err(path: &Path, e: std::io::Error) -> CliError {
     CliError::Other(format!("writing {}: {e}", path.display()))
 }
@@ -229,6 +279,40 @@ fn encode(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_another_runs_old_staging_file_is_removed() {
+        let dir = std::env::temp_dir().join(format!("pixoo-parts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let touch = |name: &str, hours: u64| {
+            let f = std::fs::File::create(dir.join(name)).unwrap();
+            let t = std::time::SystemTime::now() - std::time::Duration::from_secs(hours * 3600);
+            f.set_modified(t).unwrap();
+        };
+        touch("out.111.mp4.part", 2);
+        touch("out.222.mp4.part", 0);
+        touch("out.mp4.part", 2);
+        touch("other.333.mp4.part", 2);
+        touch("out.444.wav.part", 2);
+        let part = staging_path(&dir.join("out.mp4"));
+        assert_eq!(
+            part.file_name().unwrap().to_str().unwrap(),
+            format!("out.{}.mp4.part", std::process::id())
+        );
+        let left: std::collections::BTreeSet<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        let want = [
+            "out.222.mp4.part",
+            "out.mp4.part",
+            "other.333.mp4.part",
+            "out.444.wav.part",
+        ];
+        assert_eq!(left, want.iter().map(|s| s.to_string()).collect());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
     use image::{Rgb as Px, RgbImage};
 

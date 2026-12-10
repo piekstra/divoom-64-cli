@@ -963,6 +963,198 @@ fn export_writes_a_gif_and_refuses_other_formats() {
 }
 
 #[test]
+fn tunes_list_and_render_offline() {
+    let dir = config_dir();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["tune", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-tunes/v1");
+    let tunes = v["items"].as_array().unwrap();
+    assert!(tunes.iter().any(|t| t["id"] == "hearth"));
+    assert!(tunes
+        .iter()
+        .all(|t| t["loop_seconds"].as_f64().unwrap() > 0.0));
+
+    let out = dir.join("hearth.wav");
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["tune", "render", "hearth", "--seconds", "2", "--json", "-o"])
+            .arg(&out)
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-tune-render/v1");
+    let wav = std::fs::read(&out).unwrap();
+    assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]));
+    assert_no_part_files(&dir);
+
+    for (args, code) in [
+        (vec!["tune", "render", "nope"], 4),
+        (vec!["tune", "render", "hearth", "-o", "x.mp3"], 2),
+        (vec!["tune", "render", "hearth", "--volume", "2"], 2),
+        (vec!["tune", "render", "hearth", "--loops", "0"], 2),
+    ] {
+        pixoo_in(&dir).args(&args).assert().code(code);
+    }
+}
+
+#[test]
+fn video_checks_its_arguments_before_any_work() {
+    let dir = config_dir();
+    let mp4 = dir.join("v.mp4");
+    let mp4 = mp4.to_str().unwrap();
+    let long = "piekstra.github.io/".repeat(5);
+    for (args, code) in [
+        (vec!["video", "@hearth-art", "-o", "v.gif"], 2),
+        (vec!["video", "@hearth-art", "--volume", "2", "-o", mp4], 2),
+        (vec!["video", "@hearth-art", "--length", "3", "-o", mp4], 2),
+        (
+            vec!["video", "@hearth-art", "--aspect", "4:5", "-o", mp4],
+            2,
+        ),
+        (vec!["video", "@hearth-art", "--gain", "loud", "-o", mp4], 2),
+        (
+            vec!["video", "@hearth-art", "--backdrop", "nope", "-o", mp4],
+            2,
+        ),
+        (vec!["video", "@hearth-art", "--title=", "-o", mp4], 2),
+        (
+            vec!["video", "@hearth-art", "--title", "Hearth", "-o", mp4],
+            2,
+        ),
+        (
+            vec!["video", "@hearth-art", &format!("--site={long}"), "-o", mp4],
+            2,
+        ),
+        (vec!["video", "@hearth-art", "--tune", "nope", "-o", mp4], 4),
+        // Only a design in the catalogue has a title to put there.
+        (vec!["video", "@clock", "--title", "-o", mp4], 2),
+        (vec!["video", "@nope", "-o", mp4], 4),
+    ] {
+        let out = pixoo_in(&dir)
+            .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+            .args(&args)
+            .arg("--json")
+            .assert()
+            .code(code);
+        let stdout = String::from_utf8_lossy(&out.get_output().stdout).to_string();
+        if !stdout.is_empty() {
+            assert!(json_of(&out)["error"]["message"].is_string(), "{args:?}");
+        }
+    }
+    assert!(!dir.join("v.mp4").exists());
+}
+
+/// Nothing half-written is left beside the output.
+fn assert_no_part_files(dir: &std::path::Path) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let name = e.unwrap().file_name();
+        assert!(!name.to_string_lossy().ends_with(".part"), "{name:?} left");
+    }
+}
+
+#[test]
+fn a_bare_title_or_site_leaves_the_source_where_it_is() {
+    // `--title` takes its text only after `=`, so a source after it is
+    // still the source: these get as far as looking for ffmpeg.
+    let dir = config_dir();
+    for flag in ["--title", "--site"] {
+        let v = json_of(
+            &pixoo_in(&dir)
+                .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+                .args(["video", flag, "@hearth-art", "--json", "-o"])
+                .arg(dir.join("v.mp4"))
+                .assert()
+                .code(1),
+        );
+        assert!(
+            v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"),
+            "{flag}"
+        );
+    }
+}
+
+#[test]
+fn video_without_ffmpeg_says_how_to_get_it() {
+    let dir = config_dir();
+    let v = json_of(
+        &pixoo_in(&dir)
+            .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+            .args(["video", "@hearth-art", "--json", "-o"])
+            .arg(dir.join("v.mp4"))
+            .assert()
+            .code(1),
+    );
+    assert!(v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"));
+}
+
+/// The installed ffmpeg, if it can encode the video; tests that need one
+/// pass without it (CI has none).
+fn ffmpeg_with_h264() -> bool {
+    std::process::Command::new("ffmpeg")
+        .args(["-hide_banner", "-encoders"])
+        .output()
+        .map(|o| {
+            let list = String::from_utf8_lossy(&o.stdout);
+            (list.contains(" libx264 ") || list.contains(" h264_videotoolbox "))
+                && list.contains(" aac ")
+        })
+        .unwrap_or(false)
+}
+
+#[test]
+fn video_writes_an_mp4_with_its_tune() {
+    if !ffmpeg_with_h264() {
+        eprintln!("skipped: no ffmpeg with H.264 and AAC");
+        return;
+    }
+    let dir = config_dir();
+    let out = dir.join("hearth.mp4");
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["video", "@hearth-art", "--length", "5", "--title", "--site"])
+            .args(["--json", "-o"])
+            .arg(&out)
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-video/v1");
+    assert_eq!(
+        (v["width"].as_u64(), v["height"].as_u64()),
+        (Some(1080), Some(1920))
+    );
+    assert_eq!(v["fps"], 30);
+    assert_eq!(v["tune"]["id"], "hearth");
+    assert_eq!(v["title"], "Hearth");
+    assert_eq!(v["design"]["loops"].as_f64().unwrap().fract(), 0.0);
+    let bytes = std::fs::read(&out).unwrap();
+    assert_eq!(&bytes[4..8], b"ftyp");
+    // +faststart: the index comes before the media.
+    let at = |tag: &[u8]| bytes.windows(4).position(|w| w == tag).unwrap();
+    assert!(at(b"moov") < at(b"mdat"));
+    assert_eq!(v["bytes"].as_u64(), Some(bytes.len() as u64));
+    assert_no_part_files(&dir);
+
+    // A square one with no tune.
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["video", "@hearth-art", "--aspect", "1:1", "--tune", "none"])
+            .args(["--length", "5", "--json", "-o"])
+            .arg(&out)
+            .assert()
+            .success(),
+    );
+    assert_eq!(
+        (v["width"].as_u64(), v["height"].as_u64()),
+        (Some(1080), Some(1080))
+    );
+    assert!(v["tune"].is_null());
+}
+
+#[test]
 fn music_layers_preview_for_scenes_and_are_refused_for_pictures() {
     let dir = config_dir();
     let out = |n: &str| dir.join(n);

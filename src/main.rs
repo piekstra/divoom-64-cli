@@ -14,7 +14,9 @@ mod publishing;
 mod render;
 mod secrets;
 mod social;
+mod sound;
 mod state;
+mod video;
 
 use clap::Parser;
 use pk_cli_core::output;
