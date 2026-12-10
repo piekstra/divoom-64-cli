@@ -3,10 +3,9 @@ designs set on a windowsill (snow-globe, cocoa-window, kwanzaa-kinara).
 
 A wooden window seen from inside, its upper panes keeping the clock's space
 plain; the night beyond it (sky, snowy roofs with lit windows, pines); a
-deep wooden sill; curtains hanging in folds; candles on the sill whose flames
-flicker and whose light falls on everything near them. All painted in the
-series' materials (winter_kit), so the candle's glow relights the wood, the
-wax and the cloth every frame.
+deep wooden sill and the shadow of what stands on it; candle flames that
+flicker. All painted in the series' materials (winter_kit). Pieces only one
+design uses (Snow Globe's frost, curtains and candle) live in that design.
 """
 import math
 import random
@@ -163,35 +162,6 @@ def roofline(v, glass, houses, ground_y, pines=(), seed=31, dim=0.0):
     return tmp
 
 
-FROST = ('#EEF4FF', '#C2D2EE', '#8FA2CE')   # bright at the corner .. faint at the tips
-
-
-def frost(v, x0, y0, dx, dy, r, keep, seed=1, colours=FROST):
-    """Frost grown into a pane's corner at (x0, y0), toward (dx, dy) (each +1 or -1): three
-    crisp fern strokes a pixel wide, brightest where they start in the corner and fading
-    toward their tips, each with a short barb off its middle. keep(x, y): where it may form
-    (the night showing through the glass)."""
-    rnd = random.Random(seed)
-    done = set()
-
-    def put(x, y, i, n):
-        if (x, y) in done or not keep(x, y) or not v.free(x, y):
-            return
-        c = colours[0] if i < n * 0.34 else colours[1] if i < n * 0.7 else colours[2]
-        v.base.put(x, y, C(c))
-        done.add((x, y))
-
-    for ang, share in ((12, 1.0), (45, 0.75), (78, 0.9)):
-        a = math.radians(ang + rnd.uniform(-5, 5))
-        n = max(2, int(round(r * share)))
-        for i in range(n):
-            put(int(round(x0 + dx * i * math.cos(a))), int(round(y0 + dy * i * math.sin(a))), i, n)
-        # a barb off the middle of the two outer strokes, leaning out from the corner
-        if ang != 45:
-            i = n // 2
-            put(int(round(x0 + dx * i * math.cos(a))) + dx, int(round(y0 + dy * i * math.sin(a))) + dy, i + 1, n)
-
-
 # ---- the sill
 
 def sill(v, y_back, y_nose, x0, x1, ramp='timber', base=3.0, plane=None):
@@ -228,77 +198,7 @@ def contact_shadow(v, x0, x1, y, depth=1.2, plane=None):
             pl.put(x, y, M(p[1], p[2] - depth, p[3]))
 
 
-# ---- curtains
-
-def curtain(v, x_wall, y0, y1, width, tie=None, ramp='red', base=2.6, folds=2.0, plane=None):
-    """A curtain hanging in folds from y0 to y1 against the wall at column x_wall (the
-    panel's left or right edge), `width` px toward the window. tie: (y, w) where a
-    tieback gathers it to w px; above that it curves in, below it flares out again a
-    pixel wider than it hangs at the top. Each fold has a lit ridge and a dark trough
-    that follow the cloth as it narrows; the hem at its inner edge catches the light."""
-    pl = plane or v.base
-    sgn = 1 if x_wall < N / 2 else -1
-
-    def w_at(y):
-        if not tie:
-            return width
-        ty, tw = tie
-        if y <= ty:
-            t = (y - y0) / max(1, ty - y0)
-            return width - (width - tw) * t * t
-        t = min(1.0, (y - ty) / max(1, y1 - ty) * 2.2)
-        return tw + (width + 1 - tw) * t ** 0.7
-
-    for y in range(y0, y1 + 1):
-        w = max(2, int(round(w_at(y))))
-        for i in range(w):
-            x = x_wall + sgn * i
-            if not v.free(x, y):
-                continue
-            u = (i + 0.5) / w
-            st = base + 1.1 * math.cos(2 * math.pi * u * folds)
-            if i == w - 1:
-                st = base + 1.6
-            elif i == w - 2:
-                st = min(st, base - 0.2)
-            pl.put(x, y, M(ramp, st, 0.85))
-    if tie:
-        ty, tw = tie
-        for i in range(tw):
-            x = x_wall + sgn * i
-            pl.put(x, ty, M('brass', 5.0 if i == tw - 1 else 4.2, 0.9))
-            pl.put(x, ty + 1, M('brass', 2.6, 0.7))
-
-
-# ---- candles
-
-def candle(v, cx, base_y, h, w=5, ramp='wax', base=4.0, plane=None, dish='brass', drip=True):
-    """A pillar candle standing on base_y on a small dish: w wide (odd, so the wick
-    is on a pixel), h tall, lit on its left, its top a little hollowed with a pool
-    of melted wax. Returns (wick_x, wick_y): where the flame stands."""
-    pl = plane or v.base
-    half = w // 2
-    top = base_y - h + 1
-    for y in range(top, base_y + 1):
-        for x in range(cx - half, cx + half + 1):
-            i = x - (cx - half)
-            st = base + (1.6 if i == 1 else 1.0 if i == 0 else 0.4 if i <= half else -0.6 if i < w - 1 else -1.2)
-            if y == top:
-                st = base + 2.2 if 0 < i < w - 1 else base + 1.0
-            pl.put(x, y, M(ramp, st - 0.04 * (y - top), 0.95))
-    if drip:
-        pl.put(cx - half + 1, top + 1, M(ramp, base + 2.4, 0.95))
-        pl.put(cx - half + 1, top + 2, M(ramp, base + 2.0, 0.95))
-        pl.put(cx + half - 1, top + 1, M(ramp, base + 1.4, 0.95))
-    if dish:
-        for x in range(cx - half - 2, cx + half + 3):
-            e = abs(x - cx) == half + 2
-            pl.put(x, base_y + 1, M(dish, 3.0 if e else 4.4 if x < cx else 3.6, 0.9))
-        for x in range(cx - half - 1, cx + half + 2):
-            pl.put(x, base_y + 2, M(dish, 1.6, 0.6))
-    wick = (cx, top - 1)
-    pl.put(wick[0], wick[1], C('#2A1A12'))
-    return wick
+# ---- candle flames
 
 
 def flame_frames(n, wick, flick, seed=0, tall=6):

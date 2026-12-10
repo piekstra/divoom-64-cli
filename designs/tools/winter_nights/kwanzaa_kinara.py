@@ -34,7 +34,7 @@ META = {"title": "Kwanzaa", "category": "holiday",
                        "the unity cup. #kwanzaa #kinara #pixelart"}
 
 # Materials the series kit lacks: a terracotta clay wall, black wax, woven straw.
-wk.RAMPS.update({
+wk.register_ramps({
     'clay': ['#140A08', '#1E0F0B', '#2A160F', '#381D13', '#472517', '#582E1B', '#6C3820', '#824426',
              '#9A522D', '#B26236', '#C87440', '#DC884C'],
     'ebony': ['#08080A', '#0F0F13', '#17171D', '#202028', '#2B2B35', '#383844', '#484856', '#5C5C6A',
