@@ -13,6 +13,7 @@ mod live;
 mod mcp;
 mod observe;
 mod playlists;
+mod published_designs;
 mod publishing;
 mod render;
 mod rewards;
