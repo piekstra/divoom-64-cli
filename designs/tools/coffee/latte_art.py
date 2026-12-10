@@ -4,7 +4,15 @@ then the pitcher pulls through it and the blob becomes a heart; the pitcher
 lifts away and the heart holds before the loop begins again. A spoon rests
 on the saucer, a croissant waits on a napkin in a patch of morning sun, and
 a tealight flickers in its glass at the corner. The art version adds an open
-book, a sugar bowl, a bud vase and a few beans where the clock was."""
+book, a sugar bowl, a bud vase and a few beans where the clock was.
+
+Its pitcher, pour and spoon are its own rather than latte_kit's, on purpose.
+This is the café series' table scene: the drink is about 19 px across among
+the other things on the table, and everything is drawn pixel by pixel at that
+scale with coffee_kit alone. The latte-art close-ups (latte_kit) fill the
+picture with one cup about 29 px across, drawn from distance fields, with a
+larger pitcher and a loop that settles back to plain crema. Putting this
+design on latte_kit would change how it looks."""
 import math
 import os
 import sys

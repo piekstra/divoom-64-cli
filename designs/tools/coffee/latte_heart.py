@@ -26,6 +26,9 @@ META = {"title": "Latte Heart", "category": "everyday",
 CUP = lk.Cup(31, 45, r=14.2, glaze='porcelain', lip_step=7.2, handle=-28, saucer=19.4)
 DRINK = lk.Drink(CUP)
 AXIS = (1, 0.35)
+AT = lk.pitcher_at(DRINK, AXIS)
+ENTER = AT((DRINK.cx + 12, DRINK.cy - 3))     # the pitcher comes in over the rim
+LEAVE = AT((DRINK.cx + 15, DRINK.cy + 9))     # and lifts away
 
 # The heart: standing on its point near the drink's lower edge, lobes up.
 TIP, SX, SY = 9.6, 17.5, 16.0
@@ -47,22 +50,16 @@ def blob(U, V, r, cy, k):
     return np.hypot(U, V - cy) - (r + 0.3 * np.sin(3 * a + k * 1.7))
 
 
-def build(k):
+def pour(k):
+    """Frame k of the pour (see lk.pour_frames), None once the heart is finished."""
     U, V = DRINK.U, DRINK.V
     cx, cy = DRINK.cx, DRINK.cy
-
-    def at(p):
-        return lambda d: lk.pitcher(d, p, AXIS, drink=DRINK)
-    if k == 0:
-        return np.zeros((64, 64)), None, None
-    if k == 1:          # the pitcher comes in over the rim
-        return np.zeros((64, 64)), None, at((cx + 12, cy - 3))
     if k <= 7:          # the blob grows where the milk goes in
         t = (k - 2) / 5
         r = 2.0 + (BLOB_R - 2.0) * t ** 0.75
         c = BLOB_C - 1.0 + 1.0 * t
         tip = (cx + 0.5, cy + c - r * 0.35 + (0.6 if k % 2 else 0.0))
-        return lk.cover(blob(U, V, r, c, k)), None, at(tip)
+        return lk.cover(blob(U, V, r, c, k)), None, AT(tip)
     if k <= 10:         # the pull-through: down the middle, the blob turns into the heart
         a = (k - 7) / 3
         top = BLOB_C - BLOB_R
@@ -71,9 +68,8 @@ def build(k):
         y_now = top + (TIP + 2.4 - top) * a
         sd = np.minimum(sd, lk.capsule(U, V, [(0, top + 4), (0, y_now)], 0.42))
         m = final_heart(U, V)[0] if a >= 1.0 else lk.cover(sd)
-        return m, None, at((cx, cy + y_now))
-    m, _ = final_heart(U, V)
-    return m, None, (at((cx + 15, cy + 9)) if k == 11 else None)     # k 11: the pitcher lifts away
+        return m, None, AT((cx, cy + y_now))
+    return None
 
 
 def marble(v):
@@ -135,11 +131,7 @@ def spoon(v, bowl, end):
         pts[(x, y)] = 7.2
         if i > L - 4:
             pts[(int(round(x - uy)), int(round(y + ux)))] = 4.6
-    for (x, y) in pts:
-        q = (x + 1, y + 2)
-        b = v.back.get(*q)
-        if q not in pts and b:
-            v.back.put(q[0], q[1], M(b[1], b[2] - 1.5, b[3]))
+    lk.drop_shadow(v.back, pts, depth=1.5)
     for (x, y), st in pts.items():
         pl.put(x, y, M('chrome', st, 0.8))
 
@@ -181,7 +173,7 @@ def paint(v):
         for (x, y, f) in ((40, 6, False), (46, 12, True), (38, 16, False), (50, 19, False), (31, 7, True),
                           (14, 21, True)):
             lk.bean(v, x, y, f)
-    v.anim('pour', lk.pour_frames(DRINK, N, build, final_heart, SETTLE))
+    v.anim('pour', lk.pour_frames(DRINK, N, pour, final_heart, SETTLE, ENTER, LEAVE))
 
 
 if __name__ == '__main__':

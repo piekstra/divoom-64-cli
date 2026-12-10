@@ -30,6 +30,10 @@ CUP = lk.Cup(31, 44, r=14.4, glaze='onyx', lip_step=4.4, handle=140)
 DRINK = lk.Drink(CUP)
 AXIS = (1, 0.3)
 PICK = (0.72, 0.7)
+JUG = lk.pitcher_at(DRINK, AXIS)
+ETCHER = lk.pick_at(PICK)
+ENTER = JUG((DRINK.cx + 13, DRINK.cy + 3))       # the pitcher comes in over the rim
+LEAVE = ETCHER((DRINK.cx + 17, DRINK.cy + 15))   # the pick goes once the face is etched
 
 # The bear, about the drink's centre: poured shapes, then the pixels the pick etches.
 FACE = (0.0, 2.2, 8.8)
@@ -73,40 +77,29 @@ def final(U, V):
     return poured(U, V, 1.0, (1.0, 1.0), 1.0), etched(U, V, len(ETCH))
 
 
-def build(k):
+def pour(k):
+    """Frame k of the pour and the etching (see lk.pour_frames), None once the bear is finished."""
     U, V = DRINK.U, DRINK.V
     cx, cy = DRINK.cx, DRINK.cy
-
-    def jug(p):
-        return lambda d: lk.pitcher(d, p, AXIS, drink=DRINK)
-
-    def pick(p):
-        return lambda d: lk.pick(d, p, PICK)
-    if k == 0:
-        return np.zeros((64, 64)), None, None
-    if k == 1:
-        return np.zeros((64, 64)), None, jug((cx + 13, cy + 3))
     if k <= 4:          # the face
         g = (0.42, 0.74, 1.0)[k - 2]
-        return poured(U, V, g), None, jug((cx + 0.5, cy + FACE[1] - 2))
+        return poured(U, V, g), None, JUG((cx + 0.5, cy + FACE[1] - 2))
     if k <= 6:          # an ear at each side
         ears = (1.0, 0.0) if k == 5 else (1.0, 1.0)
         ex, ey, _ = EARS[k - 5]
-        return poured(U, V, 1.0, ears), None, jug((cx + ex, cy + ey + 1))
+        return poured(U, V, 1.0, ears), None, JUG((cx + ex, cy + ey + 1))
     if k <= 8:          # the muzzle, low in the face
         g = 0.6 if k == 7 else 1.0
-        return poured(U, V, 1.0, (1.0, 1.0), g), None, jug((cx, cy + MUZZLE[1] - 1))
+        return poured(U, V, 1.0, (1.0, 1.0), g), None, JUG((cx, cy + MUZZLE[1] - 1))
     milk = poured(U, V, 1.0, (1.0, 1.0), 1.0)
     if k == 9:          # the pitcher lifts away
-        return milk, None, jug((cx + 17, cy + 12))
+        return milk, None, JUG((cx + 17, cy + 12))
     n = k - 9
     if n <= len(ETCH):  # the pick dabs one feature a frame
         px = ETCH[n - 1][1]
         tip = (cx + max(x for x, _ in px), cy + max(y for _, y in px))
-        return milk, etched(U, V, n), pick(tip)
-    if k == 16:         # the pick goes
-        return milk, etched(U, V, len(ETCH)), pick((cx + 17, cy + 15))
-    return milk, etched(U, V, len(ETCH)), None
+        return milk, etched(U, V, n), ETCHER(tip)
+    return None
 
 
 def copper(v):
@@ -155,11 +148,7 @@ def bear_biscuit(v, cx, cy):
             ear = min(math.hypot(x - cx + 3.6, y - cy + 4.2), math.hypot(x - cx - 3.6, y - cy + 4.2)) <= 1.8
             if face or ear:
                 pts[(x, y)] = face
-    for (x, y) in pts:
-        q = (x + 1, y + 2)
-        b = v.back.get(*q)
-        if q not in pts and b:
-            v.back.put(q[0], q[1], M(b[1], b[2] - 1.6, b[3]))
+    lk.drop_shadow(v.back, pts, depth=1.6)
     for (x, y), face in pts.items():
         edge = any((x + dx, y + dy) not in pts for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)))
         lit = -(x - cx) * 0.25 - (y - cy) * 0.25
@@ -201,7 +190,7 @@ def paint(v):
     bear_biscuit(v, 7, 34)
     if v.art:
         honey(v, 24, 14)
-    v.anim('pour', lk.pour_frames(DRINK, N, build, final, SETTLE))
+    v.anim('pour', lk.pour_frames(DRINK, N, pour, final, SETTLE, ENTER, LEAVE))
 
 
 if __name__ == '__main__':

@@ -28,6 +28,9 @@ META = {"title": "Latte Tulip", "category": "everyday",
 CUP = lk.Cup(31, 44, r=14.4, glaze='sage', lip_step=6.4, handle=212)
 DRINK = lk.Drink(CUP)
 AXIS = (1, 0.25)
+AT = lk.pitcher_at(DRINK, AXIS)
+ENTER = AT((DRINK.cx + 13, DRINK.cy + 4))     # the pitcher comes in over the rim
+LEAVE = AT((DRINK.cx + 16, DRINK.cy + 12))    # and lifts away
 
 # The pushes, first to last: centre down the cup's middle and radius. Each bends the one before into a bowl.
 BLOBS = [(4.0, 9.4), (-0.6, 7.6), (-4.8, 5.8), (-8.4, 4.0)]
@@ -67,26 +70,19 @@ def final(U, V):
     return lk.cover(sd, 0.35), None
 
 
-def build(k):
+def pour(k):
+    """Frame k of the pour (see lk.pour_frames), None once the tulip is finished."""
     U, V = DRINK.U, DRINK.V
     cx, cy = DRINK.cx, DRINK.cy
-
-    def at(p):
-        return lambda d: lk.pitcher(d, p, AXIS, drink=DRINK)
-    if k == 0:
-        return np.zeros((64, 64)), None, None
-    if k == 1:
-        return np.zeros((64, 64)), None, at((cx + 13, cy + 4))
     if k in GROWTH:     # the pushes
         grown = GROWTH[k]
         c, r = BLOBS[len(grown) - 1]
         tip = (cx + (0.5 if k % 2 else -0.5), cy + c - r * grown[-1] * 0.35)
-        return lk.cover(stack(U, V, grown), 0.35), None, at(tip)
+        return lk.cover(stack(U, V, grown), 0.35), None, AT(tip)
     if k <= 13:         # the cut, down the middle
         sd, y_now = pulled(U, V, (k - 11) / 2)
-        return lk.cover(sd, 0.35), None, at((cx, cy + y_now))
-    m, _ = final(U, V)
-    return m, None, (at((cx + 16, cy + 12)) if k == 14 else None)     # k 14: the pitcher lifts away
+        return lk.cover(sd, 0.35), None, AT((cx, cy + y_now))
+    return None
 
 
 def slate(v):
@@ -124,11 +120,7 @@ def sugar_packet(v, x0, y0, w=8, h=12, tilt=0.3):
             t = -(x - x0) * sa + (y - y0) * ca
             if 0 <= u < w and 0 <= t < h:
                 pts[(x, y)] = (u, t)
-    for (x, y) in pts:
-        for q in ((x + 1, y + 2), (x + 1, y + 1)):
-            b = v.back.get(*q)
-            if q not in pts and b and b[1] == 'slate':
-                v.back.put(q[0], q[1], M('slate', 1.4, b[3]))
+    lk.drop_shadow(v.back, pts, ((1, 2), (1, 1)), to=1.4, ramp='slate')
     for (x, y), (u, t) in pts.items():
         if t < 1.5 or t > h - 1.5:
             st = 7.8 if (int(u) + int(t)) % 2 else 6.2                    # crimped ends
@@ -186,7 +178,7 @@ def paint(v):
         tulip_flower(v, 17, 11)
         sugar_cube(v.base, 48, 8)
         sugar_cube(v.base, 44, 15)
-    v.anim('pour', lk.pour_frames(DRINK, N, build, final, SETTLE))
+    v.anim('pour', lk.pour_frames(DRINK, N, pour, final, SETTLE, ENTER, LEAVE))
 
 
 if __name__ == '__main__':

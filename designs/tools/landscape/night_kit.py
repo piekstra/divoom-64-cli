@@ -6,6 +6,9 @@ NightBuilder adds checks Builder.finish leaves out:
 - clock/date contrast against what is drawn under them, every frame;
 - the loop seam (frame 15 -> 0) is no bigger a change than any other step;
 - a zoom sheet (two frames at 8x) and a 16-frame strip to look at.
+
+emit_versions adds a face and its art version, as the kits that paint both in
+materials make them (hearth_kit, coffee_kit), to the builder as layers.
 """
 import pathlib
 import json
@@ -330,6 +333,38 @@ def fit_palette(dicts, n, iters=12, seed=1, keep=()):
         for p in d:
             if d[p] in remap:
                 d[p] = remap[d[p]]
+
+
+def frames_sprite(frames):
+    """A sprite layer from a layer's frames: a still one when every frame is the same."""
+    if all(f == frames[0] for f in frames):
+        return color_sprite(frames[0])
+    return color_sprite(frames)
+
+
+def emit_versions(b, face, art, max_colours=240, keep=()):
+    """Add a face and its art version to the builder b, for kits that paint both
+    (hearth_kit, coffee_kit). face.layers() and art.layers() give (name, role, frames)
+    or (name, role, frames, sky), sky marking a face backdrop allowed to fill the calm
+    zone. The colours of both are fitted to one palette of max_colours (those in keep
+    stay exact); a layer the same in both is shared, one that differs goes in as a
+    face layer and an art layer."""
+    fl, al = face.layers(), art.layers()
+    fit_palette([d for layer in fl + al for d in layer[2]], max_colours, keep=set(keep))
+    names = []
+    for layer in fl + al:
+        if layer[0] not in names:
+            names.append(layer[0])
+    F = {layer[0]: (layer[1], layer[2], len(layer) > 3 and layer[3]) for layer in fl}
+    A = {layer[0]: (layer[1], layer[2]) for layer in al}
+    for n in names:
+        if n in F and n in A and F[n][1] == A[n][1]:
+            b.add(frames_sprite(F[n][1]), F[n][0], sky=F[n][2])
+            continue
+        if n in F:
+            b.add(frames_sprite(F[n][1]), F[n][0], sky=F[n][2], only='face')
+        if n in A:
+            b.art(frames_sprite(A[n][1]), A[n][0])
 
 
 def crop_sheet(slug, box, frames, scale=12, name='crop.png'):

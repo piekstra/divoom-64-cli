@@ -28,6 +28,9 @@ META = {"title": "Latte Swan", "category": "everyday",
 CUP = lk.Cup(31, 44, r=14.4, glaze='terracotta', lip_step=5.8, handle=148, inner='ceramic')
 DRINK = lk.Drink(CUP)
 AXIS = (1, 0.35)
+AT = lk.pitcher_at(DRINK, AXIS)
+ENTER = AT((DRINK.cx + 13, DRINK.cy + 2))     # the pitcher comes in over the rim
+LEAVE = AT((DRINK.cx + 16, DRINK.cy + 12))    # and lifts away
 
 # The swan in its own coordinates (facing left), placed in the cup at OFFSET and SCALE.
 SCALE, OFFSET = 0.94, (0.6, 0.6)
@@ -76,32 +79,24 @@ def final(U, V):
     return swan(U, V, None, 1.0, 1.0, 1.0), None
 
 
-def build(k):
+def pour(k):
+    """Frame k of the pour (see lk.pour_frames), None once the swan is finished."""
     U, V = DRINK.U, DRINK.V
-    cx, cy = DRINK.cx, DRINK.cy
-
-    def at(p):
-        return lambda d: lk.pitcher(d, p, AXIS, drink=DRINK)
-    if k == 0:
-        return np.zeros((64, 64)), None, None
-    if k == 1:
-        return np.zeros((64, 64)), None, at((cx + 13, cy + 2))
     if k <= 9:          # the wing: the wiggle runs from its tip down to the body
         upto = 2.5 + (WING_LEN - 1.5) * ((k - 2) / 7) ** 0.9
         (px, py), (dx, dy) = lk.point_at(WING, min(upto, WING_LEN))
         side = 2.2 if k % 2 else -2.2
         tip = panel((px - dy * side, py + dx * side))
-        return swan(U, V, upto), None, at(tip)
+        return swan(U, V, upto), None, AT(tip)
     if k <= 12:         # the neck, drawn up from the body
         reach = (k - 9) / 3
         (px, py), _ = lk.point_at(NECK, reach * NECK_LEN)
-        return swan(U, V, None, reach), None, at(panel((px, py)))
+        return swan(U, V, None, reach), None, AT(panel((px, py)))
     if k == 13:         # the head dropped at the top of the neck
-        return swan(U, V, None, 1.0, 0.75), None, at(panel(HEAD))
+        return swan(U, V, None, 1.0, 0.75), None, AT(panel(HEAD))
     if k == 14:         # pulled out into the beak
-        return swan(U, V, None, 1.0, 1.0, 1.0), None, at(panel(BEAK))
-    m, _ = final(U, V)
-    return m, None, (at((cx + 16, cy + 12)) if k == 15 else None)
+        return swan(U, V, None, 1.0, 1.0, 1.0), None, AT(panel(BEAK))
+    return None
 
 
 def linen(v):
@@ -143,11 +138,7 @@ def cinnamon(v, x0, y0, x1, y1):
             n = -rx * uy + ry * ux
             if -0.4 <= t <= L + 0.4 and abs(n) <= 1.45:
                 pts[(x, y)] = (t, n)
-    for (x, y) in pts:
-        q = (x + 1, y + 2)
-        b = v.back.get(*q)
-        if q not in pts and b:
-            v.back.put(q[0], q[1], M(b[1], b[2] - 1.4, b[3]))
+    lk.drop_shadow(v.back, pts, depth=1.4)
     for (x, y), (t, n) in pts.items():
         up = n * (uy - ux)                              # > 0 on the side toward the upper left
         st = 5.0 + 1.6 * up - (1.4 if abs(n + 0.2) < 0.4 and int(t) % 5 else 0.0)
@@ -202,7 +193,7 @@ def paint(v):
         feather(v, 16, 20, 34, 8)
         star_anise(v.base, 43, 10)
         star_anise(v.base, 49, 18)
-    v.anim('pour', lk.pour_frames(DRINK, N, build, final, SETTLE))
+    v.anim('pour', lk.pour_frames(DRINK, N, pour, final, SETTLE, ENTER, LEAVE))
 
 
 if __name__ == '__main__':

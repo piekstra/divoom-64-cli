@@ -19,6 +19,13 @@ y 6 and the date at y 18, centred, so x 12-52, y 4-24 holds only the wall
 Layers, bottom first: a backdrop that may fill the clock's space (the table
 seen from above; bg), the still picture (bg), the pixels the light changes
 (light), then each moving thing (anim: a pour, steam, motes in the sunbeam).
+Turning both versions into the builder's layers is night_kit.emit_versions,
+shared with hearth_kit. The materials themselves (M, Plane, Version) stay this
+kit's own: the Hearth's are lit by the fire through light classes, the café's
+by lights and tints, and neither model fits the other.
+
+RAMPS holds the café's ramps. A kit with ramps of its own (latte_kit) adds
+them with register_ramps, which refuses to change one already there.
 """
 import math
 import os
@@ -28,7 +35,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'landscape'))
-from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix  # noqa: E402,F401
+from night_kit import NightBuilder, emit_versions, rgb, hexc, mix  # noqa: E402,F401
 from landkit import noise  # noqa: E402
 
 N = 64
@@ -92,6 +99,17 @@ def C(hexcol):
     return ('c', hexcol.upper())
 
 
+def register_ramps(ramps):
+    """Add a kit's own ramps to RAMPS, where ramp_colour finds them. A name already
+    there must come with the same colours: a kit may add ramps but never change
+    one that other designs already use."""
+    for name, colours in ramps.items():
+        if name in RAMPS and RAMPS[name] != list(colours):
+            raise ValueError(f'ramp {name!r} is already registered with other colours')
+    for name, colours in ramps.items():
+        RAMPS[name] = list(colours)
+
+
 def ramp_colour(ramp, step):
     r = RAMPS[ramp]
     return r[max(0, min(len(r) - 1, int(math.floor(step + 0.5))))]
@@ -114,6 +132,10 @@ class Plane:
 
 
 # ---- light
+
+# The gold a sunbeam adds where it falls (Version.tints): the same in every café design.
+SUNLIGHT = '#34240C'
+
 
 def sunbeam(origin, direction, width, length, strength=1.0):
     """Low morning sun through the window: a crisp band of light from `origin` (the middle
@@ -247,41 +269,13 @@ def near_calm(x, y):
     return CALM[0] - 2 <= x <= CALM[2] + 2 and y <= CALM[3] + 3
 
 
-def _layer(frames):
-    if all(f == frames[0] for f in frames):
-        return color_sprite(frames[0])
-    return color_sprite(frames)
-
-
-def emit(b, face, art, max_colours=240, keep=()):
-    """Add both versions' layers to the builder: a layer the same in both is shared;
-    one that differs goes in as a face layer and an art layer."""
-    fl, al = face.layers(), art.layers()
-    dicts = [d for (_, _, fr, _) in fl + al for d in fr]
-    fit_palette(dicts, max_colours, keep=set(keep))
-    names = []
-    for n, _, _, _ in fl + al:
-        if n not in names:
-            names.append(n)
-    F = {n: (r, f, s) for n, r, f, s in fl}
-    A = {n: (r, f, s) for n, r, f, s in al}
-    for n in names:
-        if n in F and n in A and F[n][1] == A[n][1]:
-            b.add(_layer(F[n][1]), F[n][0], sky=F[n][2])
-            continue
-        if n in F:
-            b.add(_layer(F[n][1]), F[n][0], sky=F[n][2], only='face')
-        if n in A:
-            b.art(_layer(A[n][1]), A[n][0])
-
-
 def build(slug, paint, meta, n=FRAMES, speed_ms=150, text=TEXT, background=None, keep=()):
     """Paint the face and the art version with paint(version), then write and check both."""
     face, art = Version(False, n), Version(True, n)
     paint(face)
     paint(art)
     b = NightBuilder(slug)
-    emit(b, face, art, keep=keep)
+    emit_versions(b, face, art, keep=keep)
     return b.finish(background or BG, text, meta, speed_ms=speed_ms, frames=n, zoom=(0, n // 2))
 
 
@@ -450,6 +444,13 @@ def motes(n, area, inside, avoid, count=6, seed=4, rise=0.25, palette=('#FFE6B0'
     return out
 
 
+def sun_motes(v, beam, area, busy, count=6, seed=4):
+    """Add the 'motes' layer to v: dust turning in the sunbeam `beam` (see sunbeam) within
+    area (x0, y0, x1, y1), kept clear of the moving things in busy (lists of frames)."""
+    avoid = {p for frames in busy for f in frames for p in f}
+    v.anim('motes', motes(v.n, area, lambda x, y: 2 * beam(x, y, 0), avoid, count=count, seed=seed))
+
+
 # ---- things on the counter and table
 
 def saucer_side(pl, cx, y, w, ramp='ceramic'):
@@ -483,6 +484,18 @@ def cup_upturned(pl, cx, y_base):
             else:
                 st = 7.2 if x <= cx + a + 1 else 5.6 if x < cx + 2 else 3.8
             pl.put(x, y, M('ceramic', st, 0.7))
+
+
+def shelf(v, sy, x0=14, x1=50, brackets=(17, 47)):
+    """A long walnut wall shelf: its top at row sy from x0 to x1, its front a row below,
+    and two brackets under it at x in `brackets`."""
+    pl = v.base
+    for x in range(x0, x1 + 1):
+        pl.put(x, sy, M('walnut', 6.4, 0.8))
+        pl.put(x, sy + 1, M('walnut', 3.2, 0.5))
+    for x in brackets:
+        pl.put(x, sy + 2, M('walnut', 2.4, 0.4))
+        pl.put(x, sy + 3, M('walnut', 2.0, 0.4))
 
 
 def wall_plant(v, cx, y_shelf):

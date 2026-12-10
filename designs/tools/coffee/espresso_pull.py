@@ -30,7 +30,6 @@ SPOUTS = (30, 32)
 STREAM_TOP = 42
 
 SUN = ck.sunbeam(origin=(5.5, 12), direction=(0.58, 1.0), width=13, length=54)
-SUNLIGHT = '#34240C'
 GLOW = ck.window_glow(6, 14, 46, 2.6)
 
 
@@ -195,14 +194,8 @@ def cup_warmer(v):
         for x in range(40, 48):
             edge = x in (40, 47)
             pl.put(x, y, M('ceramic', (7.0 if x < 43 else 5.4) - (1.6 if edge else 0) - (0.8 if i % 2 else 0), 0.7))
-    # the shelf
     sy = 9
-    for x in range(14, 51):
-        pl.put(x, sy, M('walnut', 6.4, 0.8))
-        pl.put(x, sy + 1, M('walnut', 3.2, 0.5))
-    for x in (17, 47):
-        pl.put(x, sy + 2, M('walnut', 2.4, 0.4))
-        pl.put(x, sy + 3, M('walnut', 2.0, 0.4))
+    ck.shelf(v, sy)
     # three jars of beans on it
     for (jx, h) in ((20, 6), (27, 5), (34, 6)):
         for y in range(sy - h, sy):
@@ -304,14 +297,12 @@ def paint(v):
     if v.art:
         cup_warmer(v)
     v.lights.append(GLOW)
-    v.tints.append((SUN, SUNLIGHT))
+    v.tints.append((SUN, ck.SUNLIGHT))
     shot = shot_frames()
     v.anim('shot', shot)
     st = ck.steam(N, steam_at[0], steam_at[1], 24, strands=((-1, 0.0, 1.0), (2, 0.4, 0.55)), lean=0.04)
     v.anim('steam', st)
-    busy = {p for f in shot + st for p in f}
-    dust = ck.motes(N, (6, 26, 26, 52), lambda x, y: 2 * SUN(x, y, 0), busy, count=8)
-    v.anim('motes', dust)
+    ck.sun_motes(v, SUN, (6, 26, 26, 52), (shot, st), count=8)
 
 
 if __name__ == '__main__':

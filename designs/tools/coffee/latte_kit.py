@@ -11,11 +11,16 @@ shades the drink's upper-left edge.
 A design brings a surface, a cup (glaze, handle, a saucer or none), a prop, the
 art version's additions, and its pour: for each frame the milk on the drink as
 a field (0 crema .. 1 milk), lines etched into it, and where the tool is. The
-kit turns those into pixels.
+kit turns those into pixels. A prop's shadow is drop_shadow's, a held tool's
+cast_shadow's, so the light falls the same way in every design.
 
-Every design loops the same way: plain crema, the pour builds the pattern, it
-holds, then the art drifts a few degrees and softens as the milk sinks into
-the crema (settle), so the loop comes back to plain crema without a cut.
+Every design loops the same way (pour_frames): plain crema, the tool comes in,
+the design's own frames build the pattern, the tool lifts away, the art holds,
+then it drifts a few degrees and softens as the milk sinks into the crema
+(settle), so the loop comes back to plain crema without a cut.
+
+The kit's ramps (glazes, surfaces, the latte's crema, props) are its own,
+added to coffee_kit's with register_ramps.
 """
 import math
 import os
@@ -30,7 +35,7 @@ from coffee_kit import M  # noqa: E402
 
 CALM = ck.CALM
 
-ck.RAMPS.update({
+RAMPS = {
     # cup glazes
     'porcelain':  ['#26262A', '#3A3A3E', '#535356', '#6E6E70', '#8C8B8A', '#AAA8A4', '#C6C3BD', '#DEDBD4',
                    '#F0EDE6', '#FDFBF6'],
@@ -61,9 +66,10 @@ ck.RAMPS.update({
                    '#FAC64E', '#FFE07E'],
     'paper':      ['#2E2C2A', '#46433F', '#625E58', '#827C74', '#A29B91', '#C0B9AE', '#D9D3C8', '#ECE7DD',
                    '#F8F5EE', '#FFFFFA'],
-})
+}
+ck.register_ramps(RAMPS)
 
-LATTE = ck.RAMPS['latte']
+LATTE = RAMPS['latte']
 MILK = ck.RAMPS['milk']
 ETCH = LATTE[3]
 
@@ -117,6 +123,36 @@ def smooth_noise(x, y, k=0, scale=6.0):
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
+# ---- shadows: the light is up and to the left, so they fall down and to the right
+
+def shade(plane, pts, depth=1.5, to=None, ramp=None):
+    """Darken plane's materials at pts by `depth` ramp steps, or to step `to`; only
+    those of `ramp` when it is given."""
+    for (x, y) in pts:
+        p = plane.get(x, y)
+        if p and p[0] == 'm' and (ramp is None or p[1] == ramp):
+            plane.put(x, y, M(p[1], p[2] - depth if to is None else to, p[3]))
+
+
+def drop_shadow(plane, pts, offsets=((1, 2),), depth=1.5, to=None, ramp=None):
+    """The shadow a prop lying on the surface throws on plane: each of its pixels pts
+    shades the pixel `offsets` away (one right and two down: a low thing such as a
+    bean throws a shorter one), wherever the prop itself is not. depth, to, ramp: as
+    for shade."""
+    own = set(pts)
+    shade(plane, {(x + dx, y + dy) for (x, y) in own for (dx, dy) in offsets} - own, depth, to, ramp)
+
+
+def cast_shadow(d, pts, amount, offset=(2, 3)):
+    """A held tool's shadow in the drink's frame d: the drink's pixels `offset` from the
+    tool's pixels pts (farther than a prop's, as the tool is held above the cup) mixed
+    `amount` toward dark crema."""
+    for (x, y) in pts:
+        q = (x + offset[0], y + offset[1])
+        if q not in pts and q in d:
+            d[q] = mix(d[q], '#1C0E06', amount)
+
+
 # ---- the cup
 
 class Cup:
@@ -160,17 +196,20 @@ class Cup:
                     out.append((x, y, max(-1.0, min(1.0, side / 1.2)), t))
         return out
 
-    def _shadow(self, plane, radius, dx, dy, depth, also=()):
-        """Darken plane's materials in a disk of `radius` shifted (dx, dy), outside the disk itself."""
+    def _shadow(self, radius, dx, dy, also=(), pad=0):
+        """The pixels the shadow of a disk of `radius` on the cup's centre covers when it
+        falls (dx, dy) away, outside the disk itself, with those of `also` (the handle's
+        shadow): looked for from `pad` px above and left of the disk to 4 px below and
+        right of it."""
         cx, cy = self.cx, self.cy
-        for y in range(int(cy - radius) - 1, int(cy + radius) + 5):
-            for x in range(int(cx - radius) - 1, int(cx + radius) + 5):
+        out = set()
+        for y in range(int(cy - radius) - pad, int(cy + radius) + 5):
+            for x in range(int(cx - radius) - pad, int(cx + radius) + 5):
                 if math.hypot(x - cx, y - cy) <= radius + 0.3:
                     continue
                 if math.hypot(x - cx - dx, y - cy - dy) <= radius + 0.3 or (x, y) in also:
-                    p = plane.get(x, y)
-                    if p and p[0] == 'm':
-                        plane.put(x, y, M(p[1], p[2] - depth, p[3]))
+                    out.add((x, y))
+        return out
 
     def draw(self, v):
         pl = v.base
@@ -178,7 +217,7 @@ class Cup:
         hshadow = {(x + 1, y + 2) for (x, y, _, _) in hp}
         outer = self.saucer or self.r_out
         # the shadow on the surface, down and to the right
-        self._shadow(v.back, outer, 1.6, 2.2, 1.7, also=hshadow if not self.saucer else ())
+        shade(v.back, self._shadow(outer, 1.6, 2.2, also=hshadow if not self.saucer else (), pad=1), 1.7)
         if self.saucer:
             rs = self.saucer
             for y in range(int(self.cy - rs) - 1, int(self.cy + rs) + 2):
@@ -193,13 +232,7 @@ class Cup:
                         st = self.lip_step - 1.4 - 0.8 * f      # the well dips: shaded toward the light
                     pl.put(x, y, M(self.saucer_glaze, st, 0.7))
             # the cup's shadow on the saucer
-            for y in range(int(self.cy - self.r_out), int(self.cy + self.r_out) + 5):
-                for x in range(int(self.cx - self.r_out), int(self.cx + self.r_out) + 5):
-                    if self.d(x, y) > self.r_out + 0.3 and (
-                            math.hypot(x - self.cx - 1.4, y - self.cy - 1.9) <= self.r_out + 0.3 or (x, y) in hshadow):
-                        p = pl.get(x, y)
-                        if p and p[1] == self.saucer_glaze:
-                            pl.put(x, y, M(p[1], p[2] - 2.0, p[3]))
+            shade(pl, self._shadow(self.r_out, 1.4, 1.9, also=hshadow), 2.0, ramp=self.saucer_glaze)
         # the handle
         for (x, y, side, t) in hp:
             st = self.lip_step - 0.6 + 1.6 * side - (0.6 if t > self.r_out + 3.6 else 0.0)
@@ -232,12 +265,7 @@ def bean(v, x, y, flip=False):
     rows = ((1, 0, 6.0), (2, 0, 4.6), (0, 1, 6.4), (1, 1, 2.0), (2, 1, 4.2), (0, 2, 5.0), (1, 2, 2.2),
             (2, 2, 3.6), (1, 3, 3.4))
     px = [((dy, dx) if flip else (dx, dy), st) for (dx, dy, st) in rows]
-    own = {(x + dx, y + dy) for (dx, dy), _ in px}
-    for (dx, dy), _ in px:
-        q = (x + dx + 1, y + dy + 1)
-        b = v.back.get(*q)
-        if q not in own and b and b[0] == 'm':
-            v.back.put(q[0], q[1], M(b[1], b[2] - 1.4, b[3]))
+    drop_shadow(v.back, [(x + dx, y + dy) for (dx, dy), _ in px], ((1, 1),), 1.4)
     for (dx, dy), st in px:
         v.base.put(x + dx, y + dy, M('coffee', st + 1.0, 0.8))
     gx, gy = (x + 1, y) if not flip else (x, y + 1)
@@ -511,15 +539,33 @@ def settle(final, t, cx=0.0, cy=0.0, turn=7.0):
     return milk, etch
 
 
-def pour_frames(drink, n, build, final, settle_from, turn=7.0):
-    """The drink's n frames. Before settle_from, build(k) gives (milk, etch, tool): the fields
-    over the panel and a function that draws the tool into the frame (or None). From
-    settle_from to the end, final(U, V) (local coordinates) settles back to plain crema."""
+def pour_frames(drink, n, pour, final, settle_from, enter, leave, turn=7.0):
+    """The drink's n frames, looping as every close-up does. Frame 0 is plain crema; in
+    frame 1 the tool comes in over the rim (enter). From frame 2, pour(k) gives the
+    design's own frames as (milk, etch, tool): the fields over the panel and a function
+    drawing the tool, or None. Once pour(k) gives None the pattern is finished: frame k
+    is the finished art, final(U, V) over the drink's local coordinates, with the tool
+    lifting away (leave). The art then holds until settle_from, when it turns, softens
+    and sinks back to plain crema. enter, leave and the tools draw into a frame
+    {(x, y): colour} (see pitcher_at). The tool must lift away before settle_from: a
+    pour that runs into the settle raises ValueError."""
+    plain = np.zeros((64, 64))
+    milk_end, etch_end = final(drink.U, drink.V)
+    script = [(plain, None, None), (plain, None, enter)]
+    for k in range(2, settle_from):
+        step = pour(k)
+        if step is None:
+            break
+        script.append(step)
+    else:
+        raise ValueError(f'the pour runs to frame {settle_from - 1}: it must lift away before '
+                         f'the settle starts at frame {settle_from}')
+    script.append((milk_end, etch_end, leave))
     out = []
     count = n - settle_from
     for k in range(n):
         if k < settle_from:
-            milk, etch, tool = build(k)
+            milk, etch, tool = script[k] if k < len(script) else (milk_end, etch_end, None)
             d = drink.frame(milk, etch)
             if tool:
                 tool(d)
@@ -532,6 +578,17 @@ def pour_frames(drink, n, build, final, settle_from, turn=7.0):
 
 
 # ---- tools
+
+def pitcher_at(drink, axis, size=1.15):
+    """at(tip): a tool for pour_frames, the pitcher (see pitcher) with its spout at tip,
+    its body along axis, its shadow on drink."""
+    return lambda tip: (lambda d: pitcher(d, tip, axis, size, drink))
+
+
+def pick_at(axis, length=26):
+    """at(tip): a tool for pour_frames, the etching pick (see pick) with its point at tip."""
+    return lambda tip: (lambda d: pick(d, tip, axis, length))
+
 
 STEEL = {'hi': '#EEF2F4', 'lit': '#BCC3C8', 'mid': '#92999E', 'dim': '#6C7378', 'dark': '#4A5054', 'deep': '#2E3337'}
 
@@ -585,10 +642,7 @@ def pitcher(d, tip, axis=(1.0, 0.3), size=1.15, drink=None):
             if c:
                 pts[(x, y)] = c
     if drink is not None:
-        for (x, y) in pts:
-            q = (x + 2, y + 3)
-            if q not in pts and q in drink.base and q in d:
-                d[q] = mix(d[q], '#1C0E06', 0.38)
+        cast_shadow(d, pts, 0.38)
     d.update(pts)
 
 
@@ -610,28 +664,5 @@ def pick(d, tip, axis=(0.8, 0.6), length=26):
         pts[(xi, yi)] = c
         if i >= 12:
             pts[(int(round(x + ay)), int(round(y - ax)))] = '#3E3834' if i % 5 else '#5C5650'
-    for (x, y) in pts:
-        q = (x + 2, y + 3)
-        if q not in pts and q in d:
-            d[q] = mix(d[q], '#1C0E06', 0.3)
+    cast_shadow(d, pts, 0.3)
     d.update(pts)
-
-
-# ---- a quick look
-
-def strip(frames, path, scale=4, cols=8, bg='#202020', box=None):
-    """Moving frames ({(x, y): colour}) side by side in a PNG, cropped to box: a look at a
-    pour while tuning it, without building the design."""
-    from PIL import Image
-    x0, y0, x1, y1 = box or (0, 0, 63, 63)
-    w, h = (x1 - x0 + 1) * scale, (y1 - y0 + 1) * scale
-    rows = (len(frames) + cols - 1) // cols
-    im = Image.new('RGB', (cols * (w + 4), rows * (h + 4)), (40, 40, 40))
-    for i, f in enumerate(frames):
-        tile = Image.new('RGB', (x1 - x0 + 1, y1 - y0 + 1), ck.rgb(bg))
-        for (x, y), c in f.items():
-            if x0 <= x <= x1 and y0 <= y <= y1:
-                tile.putpixel((x - x0, y - y0), ck.rgb(c))
-        im.paste(tile.resize((w, h), Image.NEAREST), ((i % cols) * (w + 4), (i // cols) * (h + 4)))
-    im.save(path)
-    return path

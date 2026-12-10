@@ -34,6 +34,9 @@ LENGTH = BOTTOM - TOP
 WIDTH = lk.leaf_width(11.5, 0.42, 1.2)
 SPACING, CURVE, SCALLOP = 4.0, 0.07, 0.45
 AXIS = (1, 0.2)
+AT = lk.pitcher_at(DRINK, AXIS)
+ENTER = AT((DRINK.cx + 13, DRINK.cy + 6))     # the pitcher comes in over the rim
+LEAVE = AT((DRINK.cx + 16, DRINK.cy + 12))    # and lifts away
 
 
 def leaves(U, V, upto=None):
@@ -55,29 +58,22 @@ def final(U, V):
     return lk.cover(sd), None
 
 
-def build(k):
+def pour(k):
+    """Frame k of the pour (see lk.pour_frames), None once the rosetta is finished."""
     U, V = DRINK.U, DRINK.V
     cx, cy = DRINK.cx, DRINK.cy
-
-    def at(p):
-        return lambda d: lk.pitcher(d, p, AXIS, drink=DRINK)
-    if k == 0:
-        return np.zeros((64, 64)), None, None
-    if k == 1:
-        return np.zeros((64, 64)), None, at((cx + 13, cy + 6))
     if k <= 10:         # the wiggle: leaves stack up from the far side toward the tip
         upto = 3.0 + (LENGTH - 2.0) * ((k - 2) / 8) ** 0.9
         w = float(WIDTH(np.array(min(1.0, upto / LENGTH))))
         tip = (cx + (0.4 * w if k % 2 else -0.4 * w), cy + BOTTOM - upto + 1)
-        return lk.cover(leaves(U, V, upto)), None, at(tip)
+        return lk.cover(leaves(U, V, upto)), None, AT(tip)
     if k == 11:         # the small heart dropped at the top
         sd = np.minimum(leaves(U, V), lk.circle(U, V, 0, TOP + 0.6, 2.0))
-        return lk.cover(sd), None, at((cx, cy + TOP))
+        return lk.cover(sd), None, AT((cx, cy + TOP))
     if k <= 13:         # the pull-through, down the middle
         sd, y_now = pulled(U, V, (k - 11) / 2)
-        return lk.cover(sd), None, at((cx, cy + y_now))
-    m, _ = final(U, V)
-    return m, None, (at((cx + 16, cy + 12)) if k == 14 else None)     # k 14: the pitcher lifts away
+        return lk.cover(sd), None, AT((cx, cy + y_now))
+    return None
 
 
 SEAMS = (2, 47)
@@ -113,11 +109,7 @@ def cookie(v, cx, cy, r=6.3):
             d = math.hypot(x - cx, y - cy)
             if d <= rr:
                 pts[(x, y)] = (d, rr, a)
-    for (x, y) in pts:
-        q = (x + 1, y + 2)
-        b = v.back.get(*q)
-        if q not in pts and b:
-            v.back.put(q[0], q[1], M(b[1], b[2] - 1.6, b[3]))
+    lk.drop_shadow(v.back, pts, depth=1.6)
     for (x, y), (d, rr, a) in pts.items():
         f = -math.cos(a + math.pi / 4)
         st = 5.4 + 0.9 * (lk.smooth_noise(x, y, 91, 2.5) - 0.5)
@@ -182,7 +174,7 @@ def paint(v):
         notebook(v, 15, 6)
         for (x, y, f) in ((43, 8, False), (48, 14, True), (40, 18, False), (51, 6, True)):
             lk.bean(v, x, y, f)
-    v.anim('pour', lk.pour_frames(DRINK, N, build, final, SETTLE))
+    v.anim('pour', lk.pour_frames(DRINK, N, pour, final, SETTLE, ENTER, LEAVE))
 
 
 if __name__ == '__main__':

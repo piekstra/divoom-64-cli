@@ -29,7 +29,6 @@ MILK_TOP = 41                # the milk before the pour
 FULL_TOP = 37                # the drink once the matcha is in
 
 SUN = ck.sunbeam(origin=(5.5, 12), direction=(0.6, 1.0), width=13, length=52)
-SUNLIGHT = '#34240C'
 
 MATCHA = ck.RAMPS['matcha']
 MILK = ck.RAMPS['milk']
@@ -244,12 +243,7 @@ def tea_shelf(v):
     """A walnut shelf: a matcha tin, two tea bowls stacked, a trailing plant."""
     pl = v.base
     sy = 15
-    for x in range(14, 51):
-        pl.put(x, sy, M('walnut', 6.4, 0.8))
-        pl.put(x, sy + 1, M('walnut', 3.2, 0.5))
-    for x in (17, 47):
-        pl.put(x, sy + 2, M('walnut', 2.4, 0.4))
-        pl.put(x, sy + 3, M('walnut', 2.0, 0.4))
+    ck.shelf(v, sy)
     # the tin: green, a cream band, a lid
     for y in range(sy - 8, sy):
         for x in range(18, 24):
@@ -297,12 +291,10 @@ def paint(v):
     GLASS.draw(v, COUNTER_Y)
     if v.art:
         tea_shelf(v)
-    v.tints.append((SUN, SUNLIGHT))
+    v.tints.append((SUN, ck.SUNLIGHT))
     pour = pour_frames()
     v.anim('pour', pour)
-    busy = {p for f in pour for p in f}
-    dust = ck.motes(N, (8, 26, 34, 48), lambda x, y: 2 * SUN(x, y, 0), busy, count=7, seed=9)
-    v.anim('motes', dust)
+    ck.sun_motes(v, SUN, (8, 26, 34, 48), (pour,), count=7, seed=9)
 
 
 if __name__ == '__main__':

@@ -22,7 +22,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from night_kit import NightBuilder, FRAMES, color_sprite, fit_palette  # noqa: E402
+from night_kit import NightBuilder, FRAMES, emit_versions  # noqa: E402
 from landkit import noise, smooth  # noqa: E402
 
 N = 64
@@ -816,34 +816,6 @@ class Version:
         return out
 
 
-def _layer(frames):
-    if all(f == frames[0] for f in frames):
-        return color_sprite(frames[0])
-    return color_sprite(frames)
-
-
-def emit(b, face, art, max_colours=240, keep=()):
-    """Add the layers of both versions to the builder: a layer the same in both is
-    shared, one that differs goes in as a face layer and an art layer."""
-    fl, al = face.layers(), art.layers()
-    dicts = [d for (_, _, fr) in fl + al for d in fr]
-    fit_palette(dicts, max_colours, keep=set(keep))
-    names = []
-    for n, _, _ in fl + al:
-        if n not in names:
-            names.append(n)
-    F = {n: (r, f) for n, r, f in fl}
-    A = {n: (r, f) for n, r, f in al}
-    for n in names:
-        if n in F and n in A and F[n][1] == A[n][1]:
-            b.add(_layer(F[n][1]), F[n][0])
-            continue
-        if n in F:
-            b.add(_layer(F[n][1]), F[n][0], only='face')
-        if n in A:
-            b.art(_layer(A[n][1]), A[n][0])
-
-
 # ---- the room both versions share
 
 def books(pl):
@@ -905,5 +877,5 @@ def build(slug, decorate, text, meta, speed_ms=140):
     """Draw the face and the art version, write and check them."""
     face, art = rooms(decorate)
     b = NightBuilder(slug)
-    emit(b, face, art, keep=FIRE)
+    emit_versions(b, face, art, keep=FIRE)
     return b.finish(BG, text, meta, speed_ms=speed_ms)

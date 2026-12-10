@@ -33,7 +33,6 @@ MILK = ck.RAMPS['milk']
 
 SUN_ORIGIN, SUN_DIR = (5.5, 12), (0.62, 1.0)
 SUN = ck.sunbeam(origin=SUN_ORIGIN, direction=SUN_DIR, width=13, length=50)
-SUNLIGHT = '#34240C'
 
 # Shadows of the sill plant's leaves, laid on the tiles in the sunbeam: x, y, half-width, half-height, sway.
 LEAVES = [(13, 29, 2.2, 1.1, 0.9), (17, 31, 1.8, 1.0, 1.2), (12, 33, 1.6, 0.9, 0.7), (19, 35, 2.0, 1.0, 1.0),
@@ -256,13 +255,11 @@ def paint(v):
     GLASS.draw(v, COUNTER_Y)
     straw(v)
     roll_cake(v, 51, COUNTER_Y - 1)
-    v.tints.append((dappled, SUNLIGHT))
+    v.tints.append((dappled, ck.SUNLIGHT))
     drink = drink_frames()
     v.anim('drink', drink, lit=False)
     v.anim('drip', drip_frames())
-    busy = {p for f in drink for p in f}
-    dust = ck.motes(N, (10, 26, 24, 46), lambda x, y: 2 * SUN(x, y, 0), busy, count=5, seed=7)
-    v.anim('motes', dust)
+    ck.sun_motes(v, SUN, (10, 26, 24, 46), (drink,), count=5, seed=7)
     if v.art:
         v.anim('lights', string_lights(), lit=False)
 
