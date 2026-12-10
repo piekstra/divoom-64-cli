@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn root() -> PathBuf {
@@ -24,7 +25,11 @@ fn build() -> Out {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let out = std::env::temp_dir().join(format!("pixoo-site-{}-{nanos}", std::process::id()));
+    // The tests run in parallel in one process, and macOS's clock counts whole
+    // microseconds: the counter keeps two builds in the same one apart.
+    static BUILDS: AtomicUsize = AtomicUsize::new(0);
+    let n = BUILDS.fetch_add(1, Ordering::Relaxed);
+    let out = std::env::temp_dir().join(format!("pixoo-site-{}-{nanos}-{n}", std::process::id()));
     let status = Command::new("sh")
         .arg(root().join("site/build.sh"))
         .arg(&out)
