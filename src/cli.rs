@@ -92,7 +92,7 @@ pub enum Command {
     /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`auth login` first).
     #[command(subcommand)]
     Avatar(AvatarCmd),
-    /// The people around your gallery posts: counts, comments and replies, likes, followers (`auth login` first).
+    /// The people around your gallery posts: counts, comments and replies, likes, followers and following, messages, your bio (`auth login` first).
     #[command(subcommand)]
     Community(CommunityCmd),
     /// Design scenes: templates, validation, schema, the cheat sheet.
@@ -596,10 +596,17 @@ pub enum FaceCmd {
 
 #[derive(Subcommand, Debug)]
 pub enum CommunityCmd {
-    /// Your gallery posts with their likes, comments and views, and your follower count. `posts list` and `posts get` give the social/v1 shapes.
+    /// Your gallery posts with their likes, comments and views, your follower count, and the totals of the posts listed. `posts list` and `posts get` give the social/v1 shapes.
+    #[command(args_conflicts_with_subcommands = true)]
     Posts {
         #[command(subcommand)]
         cmd: Option<PostsCmd>,
+        /// The order: newest first, or by views, likes or comments, most first (posts with the same count stay newest first).
+        #[arg(long, value_enum, default_value_t = crate::community::PostOrder::Newest)]
+        sort: crate::community::PostOrder,
+        /// Leave out private posts, such as clock-face shares and profile pictures, which show no views.
+        #[arg(long)]
+        public: bool,
     },
     /// The account you are signed in as, with its followers (social/v1).
     #[command(subcommand)]
@@ -608,6 +615,35 @@ pub enum CommunityCmd {
     Inbox,
     /// Who follows you.
     Followers,
+    /// Who you follow, and whether each follows you back.
+    Following,
+    /// Follow someone as your account, in public, or unfollow them with --undo. Their profile is read first and again after, to confirm Divoom shows the change. Asks first unless --force.
+    Follow {
+        /// Their user id (`community followers`, `community following`).
+        user_id: i64,
+        /// Unfollow them instead.
+        #[arg(long)]
+        undo: bool,
+        /// Follow or unfollow without asking.
+        #[arg(long)]
+        force: bool,
+        /// Read their profile and show what would be sent, without sending it.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Your direct-message threads, newest first: who, when, and the thread's last message, which may be theirs or yours (Divoom does not say). Names come from each person's profile.
+    ///
+    /// Divoom keeps this list for the app, which writes each thread's latest message to it. It carries no unread count. Reading it left the unread counts of comments, likes and new followers as they were; whether it marks messages read is not known. Messages cannot be sent from here: they go through a separate chat service.
+    Messages {
+        /// How many threads to list, newest first.
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=500))]
+        limit: u32,
+    },
+    /// Your profile's bio: `bio` shows it, `bio set <TEXT>` changes it.
+    Bio {
+        #[command(subcommand)]
+        cmd: Option<BioCmd>,
+    },
     /// A post's comments, with the replies under each: `comments <GALLERY_ID>`. `comments list`, `unanswered` and `reply` give the social/v1 shapes.
     #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Comments {
@@ -650,6 +686,25 @@ pub enum PostsCmd {
     Get {
         /// The post's gallery id.
         id: String,
+    },
+}
+
+/// `community bio`: the profile's bio.
+#[derive(Subcommand, Debug)]
+pub enum BioCmd {
+    /// Change your profile's bio, in public. Divoom shows digits in a bio as `***`, so text with digits is refused: spell numbers out. After sending, the bio is read back and the command says what Divoom shows, which may still be the old one while Divoom reviews the new one. Asks first unless --force.
+    Set {
+        /// The new bio. An empty one clears it, as emptying the app's box does.
+        text: String,
+        /// Send digits anyway, though Divoom shows them as `***`.
+        #[arg(long)]
+        allow_digits: bool,
+        /// Change it without asking.
+        #[arg(long)]
+        force: bool,
+        /// Read the current bio and show what would be sent, without sending it.
+        #[arg(long)]
+        dry_run: bool,
     },
 }
 
@@ -3906,12 +3961,54 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         CommunityCmd::Posts {
             cmd: Some(PostsCmd::Get { id }),
+            ..
         } => {
             crate::social::gallery_id(id, "post")?;
         }
         CommunityCmd::Posts {
             cmd: Some(PostsCmd::List(range)),
+            ..
         } => range.validate()?,
+        CommunityCmd::Follow {
+            user_id,
+            undo,
+            force,
+            dry_run,
+        } => {
+            if *user_id <= 0 {
+                return Err(CliError::Usage("a user id is a positive number".into()));
+            }
+            if !*dry_run {
+                let prompt = if *undo {
+                    format!("Unfollow Divoom user {user_id} as your account?")
+                } else {
+                    format!("Follow Divoom user {user_id} as your account, in public?")
+                };
+                pk_cli_core::confirm::gate(&cli.common, *force, &prompt)?;
+            }
+        }
+        CommunityCmd::Bio {
+            cmd:
+                Some(BioCmd::Set {
+                    text,
+                    allow_digits,
+                    force,
+                    dry_run,
+                }),
+        } => {
+            let bio = cm::check_bio(text, *allow_digits)?;
+            if !*dry_run {
+                let prompt = if bio.is_empty() {
+                    "Clear your Divoom profile's bio?".to_string()
+                } else {
+                    format!(
+                        "Set your Divoom profile's bio, in public, to \"{}\"?",
+                        cm::one_line(bio, 120)
+                    )
+                };
+                pk_cli_core::confirm::gate(&cli.common, *force, &prompt)?;
+            }
+        }
         CommunityCmd::Comments {
             cmd: Some(CommentsCmd::Reply(a)),
             ..
@@ -4022,23 +4119,18 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
     };
     match cmd {
-        CommunityCmd::Posts { cmd: None } => {
-            let (posts, cut) = all_posts()?;
+        CommunityCmd::Posts {
+            cmd: None,
+            sort,
+            public,
+        } => {
+            let (mut posts, cut) = all_posts()?;
             if cut {
                 note("only the first 1000 posts are listed");
             }
-            let me_info = call(
-                "GetSomeoneInfoV2",
-                json!({"SomeOneUserId": me, "Language": "en"}),
-            )?;
-            let v = json!({
-                "schema": "pixoo-community-posts/v1",
-                "follower_count": num(&me_info["FansCnt"]),
-                "following_count": num(&me_info["FollowCnt"]),
-                "like_count": num(&me_info["LikeCnt"]),
-                "posts": posts,
-                "truncated": cut,
-            });
+            let me_info = call("GetSomeoneInfoV2", cm::profile_request(me))?;
+            cm::arrange(&mut posts, *sort, *public);
+            let v = cm::posts_doc(&posts, &me_info, cut);
             emit(json_mode, &v, |v| {
                 println!(
                     "{} followers, {} likes in all",
@@ -4059,10 +4151,16 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         }
                     );
                 }
+                let t = &v["totals"];
+                println!(
+                    "totals: {} posts, {} views, {} likes, {} comments",
+                    t["posts"], t["views"], t["likes"], t["comments"]
+                );
             });
         }
         CommunityCmd::Posts {
             cmd: Some(PostsCmd::List(range)),
+            ..
         } => {
             let (posts, cut) = social_posts(crate::social::posts_needed(range))?;
             let page = crate::social::post_page(posts, cut, range);
@@ -4086,6 +4184,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         CommunityCmd::Posts {
             cmd: Some(PostsCmd::Get { id }),
+            ..
         } => {
             let gallery_id = crate::social::gallery_id(id, "post")?;
             let not_yours = || {
@@ -4388,20 +4487,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             }
         }
         CommunityCmd::Followers => {
-            let mut out = Vec::new();
-            let mut cut = true;
-            for page in 0..10 {
-                let got = cm::followers(&call(
-                    "GetFansListV2",
-                    json!({"StartNum": page * 100 + 1, "EndNum": (page + 1) * 100}),
-                )?)?;
-                let n = got.len();
-                out.extend(got);
-                if n < 100 {
-                    cut = false;
-                    break;
-                }
-            }
+            let (out, cut) = cm::user_pages(|req| call("GetFansListV2", req), cm::followers)?;
             if cut {
                 note("only the first 1000 followers are listed");
             }
@@ -4417,6 +4503,196 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                             ""
                         }
                     );
+                }
+            });
+        }
+        CommunityCmd::Following => {
+            let (mut following, cut) =
+                cm::user_pages(|req| call("GetFollowListV2", req), cm::following)?;
+            let (fans, fans_cut) = cm::user_pages(|req| call("GetFansListV2", req), cm::followers)?;
+            cm::mark_follows_you(&mut following, &fans, fans_cut);
+            if cut {
+                note("only the first 1000 accounts you follow are listed");
+            }
+            if following.iter().any(|f| f.follows_you.is_none()) {
+                note("only your first 1000 followers were read, so whether some of these follow you back is not known");
+            }
+            emit(json_mode, &cm::following_doc(&following, cut), |v| {
+                for f in v["following"].as_array().into_iter().flatten() {
+                    println!(
+                        "{:>10}  {}{}",
+                        f["user_id"],
+                        cm::one_line(f["name"].as_str().unwrap_or(""), 30),
+                        match f["follows_you"].as_bool() {
+                            Some(true) => " (follows you)",
+                            Some(false) => "",
+                            None => " (whether they follow you is not known)",
+                        }
+                    );
+                }
+            });
+        }
+        CommunityCmd::Follow {
+            user_id,
+            undo,
+            dry_run,
+            ..
+        } => {
+            if *user_id == me {
+                return Err(CliError::Usage(
+                    "that is the account you are signed in as".into(),
+                ));
+            }
+            let follow = !*undo;
+            let (v, error) = cm::follow(*user_id, follow, *dry_run, call)?;
+            emit(json_mode, &v, |v| {
+                let who = match v["name"].as_str() {
+                    Some(n) => format!("{} (user {})", cm::one_line(n, 30), v["user_id"]),
+                    None => format!("user {}", v["user_id"]),
+                };
+                let verb = if follow { "follow" } else { "unfollow" };
+                let state = if follow { "follow" } else { "do not follow" };
+                let back = if v["follows_you"] == true {
+                    "; they follow you"
+                } else {
+                    ""
+                };
+                let already = v["was_following"].as_bool() == Some(follow);
+                if v["dry_run"] == true {
+                    if already {
+                        println!("you already {state} {who}; nothing would be sent{back}");
+                    } else {
+                        println!("would {verb} {who}{back}");
+                    }
+                } else if v["sent"] == false {
+                    println!("you already {state} {who}; nothing sent{back}");
+                } else {
+                    match v["confirmed"].as_bool() {
+                        Some(true) => {
+                            println!("{verb}ed {who}; Divoom's profile of them shows it{back}")
+                        }
+                        Some(false) => println!(
+                            "sent the {verb} for {who}, but Divoom's profile of them does not show it"
+                        ),
+                        None => println!(
+                            "{verb}ed {who}: Divoom answered that it is done, but it could not be confirmed ({})",
+                            v["confirm_error"]
+                                .as_str()
+                                .unwrap_or("their profile does not say")
+                        ),
+                    }
+                }
+            });
+            if let Some(e) = error {
+                exit_after_document(&e);
+            }
+        }
+        CommunityCmd::Messages { limit } => {
+            let mut threads = cm::threads(&call("Message/GetConversationList", json!({}))?)?;
+            let total = threads.len();
+            threads.truncate(*limit as usize);
+            let unnamed = cm::name_threads(&mut threads, |user| {
+                call("GetSomeoneInfoV2", cm::profile_request(user))
+            })?;
+            if total > threads.len() {
+                note(&format!(
+                    "the newest {} of {total} threads are listed",
+                    threads.len()
+                ));
+            }
+            if !unnamed.is_empty() {
+                let ids: Vec<String> = unnamed.iter().map(i64::to_string).collect();
+                note(&format!(
+                    "the profile of user {} could not be read, so the name is left out",
+                    ids.join(", ")
+                ));
+            }
+            emit(json_mode, &cm::messages_doc(&threads, total), |v| {
+                let rows = v["threads"].as_array().cloned().unwrap_or_default();
+                if rows.is_empty() {
+                    println!("no message threads");
+                }
+                // Names and messages are other people's words: one line
+                // each, never part of a command.
+                for t in rows {
+                    let when = t["date"]
+                        .as_str()
+                        .and_then(|d| d.get(..16))
+                        .map(|d| format!("{} UTC", d.replace('T', " ")))
+                        .unwrap_or_else(|| "(no date)".into());
+                    let who = match t["name"].as_str() {
+                        Some(n) => format!("{} (user {})", cm::one_line(n, 30), t["user_id"]),
+                        None => format!("user {}", t["user_id"]),
+                    };
+                    println!(
+                        "{when}  {who}: {}",
+                        cm::one_line(t["last_message"].as_str().unwrap_or(""), 100)
+                    );
+                }
+            });
+        }
+        CommunityCmd::Bio { cmd: None } => {
+            let info = call("GetSomeoneInfoV2", cm::profile_request(me))?;
+            let v = json!({
+                "schema": "pixoo-community-bio/v1",
+                "action": "show",
+                "bio": cm::bio_of(&info),
+            });
+            emit(json_mode, &v, |v| match v["bio"].as_str().unwrap_or("") {
+                "" => println!("(no bio)"),
+                b => println!("{}", cm::one_line(b, cm::MAX_BIO)),
+            });
+        }
+        CommunityCmd::Bio {
+            cmd:
+                Some(BioCmd::Set {
+                    text,
+                    allow_digits,
+                    dry_run,
+                    ..
+                }),
+        } => {
+            let bio = cm::check_bio(text, *allow_digits)?;
+            let v = cm::set_bio(me, bio, *dry_run, call)?;
+            emit(json_mode, &v, |v| {
+                let quoted = |key: &str| match v[key].as_str() {
+                    Some("") => "no bio".to_string(),
+                    Some(b) => format!("\"{}\"", cm::one_line(b, 200)),
+                    None => "-".to_string(),
+                };
+                if v["dry_run"] == true {
+                    if v["status"] == "shown" {
+                        println!("your bio already says that; nothing would be sent");
+                    } else {
+                        println!(
+                            "would change your bio from {} to {}",
+                            quoted("previous"),
+                            quoted("text")
+                        );
+                    }
+                    return;
+                }
+                match v["status"].as_str() {
+                    Some("shown") if v["sent"] == false => {
+                        println!("your bio already says that; nothing sent")
+                    }
+                    Some("shown") => println!("bio changed; Divoom shows {}", quoted("bio")),
+                    Some("in_review") => println!(
+                        "sent; Divoom holds the new bio for review before showing it, and shows {} until then",
+                        quoted("bio")
+                    ),
+                    Some("unchanged") => println!(
+                        "sent, and Divoom answered that it is done, but it still shows the old bio, {}; the new one may be waiting for review",
+                        quoted("bio")
+                    ),
+                    Some("different") => println!(
+                        "sent; Divoom shows {}, which is not the text sent",
+                        quoted("bio")
+                    ),
+                    _ => println!(
+                        "sent; the bio could not be read back to see what Divoom shows: {}",
+                        v["read_error"].as_str().unwrap_or("")
+                    ),
                 }
             });
         }
@@ -5162,7 +5438,11 @@ mod tests {
         ));
         assert!(matches!(
             community(&["posts"]).unwrap(),
-            CommunityCmd::Posts { cmd: None }
+            CommunityCmd::Posts {
+                cmd: None,
+                sort: crate::community::PostOrder::Newest,
+                public: false
+            }
         ));
         assert!(matches!(
             community(&["unanswered"]).unwrap(),
@@ -5202,11 +5482,11 @@ mod tests {
         ));
         assert!(matches!(
             community(&["posts", "list", "--limit", "5"]).unwrap(),
-            CommunityCmd::Posts { cmd: Some(PostsCmd::List(r)) } if r.limit == Some(5)
+            CommunityCmd::Posts { cmd: Some(PostsCmd::List(r)), .. } if r.limit == Some(5)
         ));
         assert!(matches!(
             community(&["posts", "get", "900001"]).unwrap(),
-            CommunityCmd::Posts { cmd: Some(PostsCmd::Get { id }) } if id == "900001"
+            CommunityCmd::Posts { cmd: Some(PostsCmd::Get { id }), .. } if id == "900001"
         ));
         assert!(matches!(
             community(&["accounts", "list"]).unwrap(),
@@ -5214,6 +5494,72 @@ mod tests {
         ));
         // A subcommand and a gallery id together are refused.
         assert!(community(&["comments", "900001", "list", "900001"]).is_err());
+    }
+
+    #[test]
+    fn the_follow_messages_bio_and_posts_options_parse() {
+        use crate::community::PostOrder;
+        assert!(matches!(
+            community(&["posts", "--sort", "views", "--public"]).unwrap(),
+            CommunityCmd::Posts {
+                cmd: None,
+                sort: PostOrder::Views,
+                public: true
+            }
+        ));
+        for (word, order) in [
+            ("newest", PostOrder::Newest),
+            ("likes", PostOrder::Likes),
+            ("comments", PostOrder::Comments),
+        ] {
+            assert!(matches!(
+                community(&["posts", "--sort", word]).unwrap(),
+                CommunityCmd::Posts { sort, .. } if sort == order
+            ));
+        }
+        assert!(community(&["posts", "--sort", "shares"]).is_err());
+        // The options belong to `posts` itself, not its social/v1 subcommands.
+        assert!(community(&["posts", "--public", "list"]).is_err());
+        assert!(community(&["posts", "list", "--sort", "views"]).is_err());
+        assert!(matches!(
+            community(&["follow", "100000015"]).unwrap(),
+            CommunityCmd::Follow {
+                user_id: 100000015,
+                undo: false,
+                force: false,
+                dry_run: false
+            }
+        ));
+        assert!(matches!(
+            community(&["follow", "100000015", "--undo", "--dry-run"]).unwrap(),
+            CommunityCmd::Follow {
+                undo: true,
+                dry_run: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            community(&["following"]).unwrap(),
+            CommunityCmd::Following
+        ));
+        assert!(matches!(
+            community(&["messages"]).unwrap(),
+            CommunityCmd::Messages { limit: 20 }
+        ));
+        assert!(community(&["messages", "--limit", "0"]).is_err());
+        assert!(matches!(
+            community(&["bio"]).unwrap(),
+            CommunityCmd::Bio { cmd: None }
+        ));
+        assert!(matches!(
+            community(&["bio", "set", "Pixel art clocks", "--allow-digits"]).unwrap(),
+            CommunityCmd::Bio {
+                cmd: Some(BioCmd::Set {
+                    allow_digits: true,
+                    ..
+                })
+            }
+        ));
     }
 
     #[test]

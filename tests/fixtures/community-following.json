@@ -1,0 +1,33 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "FollowListNum": 2,
+ "CurListNum": 2,
+ "FollowList": [
+  {
+   "UserId": 100000015,
+   "NickName": "viewer-15",
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "Score": 4200,
+   "FansCnt": 20,
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 10,
+   "PixelAmbId": "",
+   "PixelAmbName": ""
+  },
+  {
+   "UserId": 100000017,
+   "NickName": "viewer-17",
+   "HeadId": "group1/M00/00/00/dummy-headid",
+   "Score": 1800,
+   "FansCnt": 7,
+   "RegionId": 1,
+   "CountryISOCode": "ZZ",
+   "Level": 9,
+   "PixelAmbId": "",
+   "PixelAmbName": ""
+  }
+ ],
+ "Command": "GetFollowListV2"
+}

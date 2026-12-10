@@ -631,6 +631,79 @@ fn community_checks_its_arguments_and_asks_before_replying() {
 }
 
 #[test]
+fn follow_bio_and_messages_check_their_arguments_and_ask_before_signing_in() {
+    let long = "x".repeat(501);
+    for args in [
+        &["community", "follow", "0", "--force"][..],
+        &["community", "follow", "abc", "--force"],
+        &["community", "follow"],
+        &["community", "bio", "set", "Pixoo 64 faces", "--force"],
+        &["community", "bio", "set", "Pixoo 64 faces", "--dry-run"],
+        &["community", "bio", "set", &long, "--force"],
+        &["community", "messages", "--limit", "0"],
+        &["community", "posts", "--sort", "shares"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // Digits are refused with the reason and what to do instead.
+    let out = pixoo()
+        .args(["community", "bio", "set", "Pixoo 64", "--json"])
+        .assert()
+        .code(2);
+    let msg = json_of(&out)["error"]["message"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        msg.contains("***") && msg.contains("spell numbers out"),
+        "{msg}"
+    );
+    // Follow, unfollow and a new bio ask first; with no terminal, exit 6.
+    for args in [
+        &["community", "follow", "7"][..],
+        &["community", "follow", "7", "--undo"],
+        &["community", "bio", "set", "Pixel art clocks"],
+        &["community", "bio", "set", ""],
+        &["community", "bio", "set", "Pixoo 64", "--allow-digits"],
+    ] {
+        let out = pixoo().args(args).arg("--json").assert().code(6);
+        assert_eq!(
+            json_of(&out)["error"]["code"],
+            "confirmation_required",
+            "{args:?}"
+        );
+    }
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["community", "following", "--json"][..],
+        &["community", "messages", "--json"],
+        &["community", "bio", "--json"],
+        &[
+            "community",
+            "posts",
+            "--sort",
+            "views",
+            "--public",
+            "--json",
+        ],
+        &["community", "follow", "7", "--dry-run", "--json"],
+        &["community", "follow", "7", "--force", "--json"],
+        &[
+            "community",
+            "bio",
+            "set",
+            "Pixel art clocks",
+            "--dry-run",
+            "--json",
+        ],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
 fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
     let long = "x".repeat(501);
     for args in [

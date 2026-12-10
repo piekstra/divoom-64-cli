@@ -118,6 +118,55 @@ pub struct Post {
     pub posted: Option<String>,
 }
 
+/// The order `community posts --sort` lists posts in. Counts sort most
+/// first; posts with the same count keep the newest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum PostOrder {
+    #[default]
+    Newest,
+    Views,
+    Likes,
+    Comments,
+}
+
+/// The posts as `community posts` lists them: private ones left out when
+/// `public_only`, in `order`. `posts` comes newest first, as Divoom sends it.
+pub fn arrange(posts: &mut Vec<Post>, order: PostOrder, public_only: bool) {
+    if public_only {
+        posts.retain(|p| !p.private);
+    }
+    let count = |p: &Post| match order {
+        PostOrder::Newest => 0,
+        PostOrder::Views => p.views,
+        PostOrder::Likes => p.likes,
+        PostOrder::Comments => p.comments,
+    };
+    // Stable, so equal counts stay newest first.
+    posts.sort_by_key(|p| std::cmp::Reverse(count(p)));
+}
+
+/// The `pixoo-community-posts/v1` document. pixoo-studio's community
+/// watcher reads `posts[].gallery_id`, `title`, `posted`, `likes`,
+/// `comments`, `views` and `follower_count`, so those keep their names,
+/// types and order; `totals` (over the posts listed) came later, last.
+/// `profile` is `GetSomeoneInfoV2` on the account.
+pub fn posts_doc(posts: &[Post], profile: &Value, truncated: bool) -> Value {
+    json!({
+        "schema": "pixoo-community-posts/v1",
+        "follower_count": num(&profile["FansCnt"]),
+        "following_count": num(&profile["FollowCnt"]),
+        "like_count": num(&profile["LikeCnt"]),
+        "posts": posts,
+        "truncated": truncated,
+        "totals": {
+            "posts": posts.len(),
+            "views": posts.iter().map(|p| p.views).sum::<i64>(),
+            "likes": posts.iter().map(|p| p.likes).sum::<i64>(),
+            "comments": posts.iter().map(|p| p.comments).sum::<i64>(),
+        },
+    })
+}
+
 /// The account's posts from `GetMyUploadListV3`.
 pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
     const C: &str = "GetMyUploadListV3";
@@ -566,6 +615,345 @@ pub fn followers_doc(followers: &[Follower], truncated: bool) -> Value {
     json!({"schema": "pixoo-community-followers/v1", "followers": followers, "truncated": truncated})
 }
 
+/// Users a page of `GetFansListV2` and `GetFollowListV2` asks for.
+pub const USER_PAGE: i64 = 100;
+
+/// A whole list of users, `USER_PAGE` a page and at most 1000, and
+/// whether that cut it short. `fetch` sends the list's command with the
+/// page's `StartNum` and `EndNum`; `read` takes one answer apart.
+pub fn user_pages<T>(
+    mut fetch: impl FnMut(Value) -> Result<Value, CliError>,
+    read: impl Fn(&Value) -> Result<Vec<T>, CliError>,
+) -> Result<(Vec<T>, bool), CliError> {
+    let mut out = Vec::new();
+    for page in 0..10 {
+        let got = read(&fetch(json!({
+            "StartNum": page * USER_PAGE + 1,
+            "EndNum": (page + 1) * USER_PAGE,
+        }))?)?;
+        let n = got.len() as i64;
+        out.extend(got);
+        if n < USER_PAGE {
+            return Ok((out, false));
+        }
+    }
+    Ok((out, true))
+}
+
+/// An account the signed-in one follows.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Followed {
+    pub user_id: i64,
+    pub name: String,
+    /// They follow the account too; none when the follower list was cut
+    /// short and they are not in the part read.
+    pub follows_you: Option<bool>,
+}
+
+/// The accounts `GetFollowListV2` lists. It answers `FollowList` as
+/// `GetFansListV2` does, without `IsFollow`, so whether each follows back
+/// comes from the follower list (`mark_follows_you`).
+pub fn following(v: &Value) -> Result<Vec<Followed>, CliError> {
+    const C: &str = "GetFollowListV2";
+    list(v, "FollowList", C)?
+        .iter()
+        .map(|f| {
+            Ok(Followed {
+                user_id: id(f, "UserId", C)?,
+                name: text(&f["NickName"]),
+                follows_you: None,
+            })
+        })
+        .collect()
+}
+
+/// Whether each followed account is among the followers. One missing from
+/// a follower list cut short may be in the part not read: not known.
+pub fn mark_follows_you(following: &mut [Followed], followers: &[Follower], followers_cut: bool) {
+    let fans: std::collections::HashSet<i64> = followers.iter().map(|f| f.user_id).collect();
+    for f in following {
+        f.follows_you = if fans.contains(&f.user_id) {
+            Some(true)
+        } else if followers_cut {
+            None
+        } else {
+            Some(false)
+        };
+    }
+}
+
+/// The `pixoo-community-following/v1` document.
+pub fn following_doc(following: &[Followed], truncated: bool) -> Value {
+    json!({"schema": "pixoo-community-following/v1", "following": following, "truncated": truncated})
+}
+
+/// The request `GetSomeoneInfoV2` takes for an account's profile.
+pub fn profile_request(user_id: i64) -> Value {
+    json!({"SomeOneUserId": user_id, "Language": "en"})
+}
+
+/// What another account's profile (`GetSomeoneInfoV2`) says about them and
+/// the signed-in account.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Someone {
+    pub name: Option<String>,
+    /// The signed-in account follows them (`IsFollow` 1); none when the
+    /// answer leaves it out.
+    pub following: Option<bool>,
+    /// They follow the signed-in account. `Relation` is 1 when only you
+    /// follow them, 2 when only they follow you and 3 both ways, as the
+    /// app's message lists label it; none for anything else.
+    pub follows_you: Option<bool>,
+}
+
+pub fn someone(v: &Value) -> Someone {
+    Someone {
+        name: Some(text(&v["NickName"])).filter(|n| !n.is_empty()),
+        following: num(&v["IsFollow"]).map(|f| f == 1),
+        follows_you: match num(&v["Relation"]) {
+            Some(2 | 3) => Some(true),
+            Some(0 | 1) => Some(false),
+            _ => None,
+        },
+    }
+}
+
+/// `FollowExpertV2`'s fields, as the app's follow button sends them.
+pub fn follow_body(user_id: i64, follow: bool) -> Value {
+    json!({"IsFollow": i32::from(follow), "SomeOneUserId": user_id})
+}
+
+/// Follow (`follow`) or unfollow `user_id` as the signed-in account, as the
+/// `pixoo-community-follow/v1` document. Their profile is read first:
+/// already so, nothing is sent. Otherwise `FollowExpertV2` is sent (not
+/// for a dry run) and the profile read again, so `confirmed` says whether
+/// Divoom now shows it; `null` when that read fails or the profile does
+/// not say, with `confirm_error` saying which.
+/// A profile that still shows the old state comes back as the error
+/// beside the document. `call` sends a cloud command.
+pub fn follow(
+    user_id: i64,
+    follow: bool,
+    dry_run: bool,
+    call: impl Fn(&str, Value) -> Result<Value, CliError>,
+) -> Result<(Value, Option<CliError>), CliError> {
+    let before = someone(&call("GetSomeoneInfoV2", profile_request(user_id))?);
+    let already = before.following == Some(follow);
+    let mut doc = json!({
+        "schema": "pixoo-community-follow/v1",
+        "action": if follow { "follow" } else { "unfollow" },
+        "user_id": user_id,
+        "name": before.name,
+        "dry_run": dry_run,
+        "command": "FollowExpertV2",
+        "request": follow_body(user_id, follow),
+        "sent": false,
+        "was_following": before.following,
+        "following": before.following,
+        "follows_you": before.follows_you,
+        "confirmed": if dry_run { None } else { Some(already) },
+        "confirm_error": null,
+    });
+    if dry_run || already {
+        return Ok((doc, None));
+    }
+    call("FollowExpertV2", follow_body(user_id, follow))?;
+    doc["sent"] = json!(true);
+    let after = match call("GetSomeoneInfoV2", profile_request(user_id)) {
+        Ok(v) => someone(&v),
+        Err(e) => {
+            doc["confirmed"] = Value::Null;
+            doc["following"] = Value::Null;
+            doc["confirm_error"] = json!(e.message());
+            return Ok((doc, None));
+        }
+    };
+    doc["following"] = json!(after.following);
+    doc["follows_you"] = json!(after.follows_you);
+    if after.name.is_some() {
+        doc["name"] = json!(after.name);
+    }
+    doc["confirmed"] = json!(after.following.map(|f| f == follow));
+    if after.following.is_none() {
+        doc["confirm_error"] = json!("their profile does not say whether you follow them");
+    }
+    let error = (after.following == Some(!follow)).then(|| {
+        CliError::Upstream(format!(
+            "Divoom answered the {} as done, but its profile of user {user_id} still shows you {}",
+            if follow { "follow" } else { "unfollow" },
+            if follow {
+                "not following them"
+            } else {
+                "following them"
+            }
+        ))
+    });
+    Ok((doc, error))
+}
+
+/// Longest bio sent. The app's box sets no limit; this one catches a file
+/// pasted by mistake.
+pub const MAX_BIO: usize = 500;
+
+/// A bio as the command line takes it. Divoom shows every run of digits in
+/// a bio as `***` ("Pixoo 64" became "Pixoo ***"), so text with digits is
+/// refused unless `allow_digits`. Empty clears the bio, as emptying the
+/// app's box does.
+pub fn check_bio(bio: &str, allow_digits: bool) -> Result<&str, CliError> {
+    let b = bio.trim();
+    if b.chars().count() > MAX_BIO {
+        return Err(CliError::Usage(format!(
+            "the bio is {} characters; keep it under {MAX_BIO}",
+            b.chars().count()
+        )));
+    }
+    if !allow_digits && b.chars().any(|c| c.is_ascii_digit()) {
+        return Err(CliError::Usage(
+            "Divoom shows digits in a bio as `***` (\"Pixoo 64\" shows as \"Pixoo ***\"); spell numbers out (\"sixty-four\"), or pass --allow-digits to send them anyway".into(),
+        ));
+    }
+    Ok(b)
+}
+
+/// `User/SetUserNewSign`'s fields, as the app's bio editor sends them: the
+/// text alone. `NeedCheck` is in the answer, not the request.
+pub fn bio_body(bio: &str) -> Value {
+    json!({"UserNewSign": bio})
+}
+
+/// The bio in a `GetSomeoneInfoV2` answer; none sent is an empty one.
+pub fn bio_of(v: &Value) -> String {
+    text(&v["UserNewSign"])
+}
+
+/// Set the account's bio, as the `pixoo-community-bio/v1` document. The
+/// profile is read first: a bio that already says `bio` is not sent again.
+/// After sending (not for a dry run), it is read again and `status` says
+/// what Divoom shows: `shown` (the new bio), `in_review` (the answer's
+/// `NeedCheck` is 1, which the app explains as "submitted but need to be
+/// reviewed before they can be displayed"), `unchanged` (still the old
+/// one), `different` (something else, such as digits masked) or `unknown`
+/// (the read failed, `read_error` says why). `me` is the signed-in account.
+pub fn set_bio(
+    me: i64,
+    bio: &str,
+    dry_run: bool,
+    call: impl Fn(&str, Value) -> Result<Value, CliError>,
+) -> Result<Value, CliError> {
+    let previous = bio_of(&call("GetSomeoneInfoV2", profile_request(me))?);
+    let already = previous == bio;
+    let mut doc = json!({
+        "schema": "pixoo-community-bio/v1",
+        "action": "set",
+        "text": bio,
+        "dry_run": dry_run,
+        "command": "User/SetUserNewSign",
+        "request": bio_body(bio),
+        "previous": previous,
+        "sent": false,
+        "in_review": null,
+        "bio": previous,
+        "status": if already { Some("shown") } else { None },
+        "read_error": null,
+    });
+    if dry_run || already {
+        return Ok(doc);
+    }
+    let answer = call("User/SetUserNewSign", bio_body(bio))?;
+    doc["sent"] = json!(true);
+    let in_review = num(&answer["NeedCheck"]).map(|n| n == 1);
+    doc["in_review"] = json!(in_review);
+    let shown = match call("GetSomeoneInfoV2", profile_request(me)) {
+        Ok(v) => bio_of(&v),
+        Err(e) => {
+            doc["bio"] = Value::Null;
+            doc["status"] = json!("unknown");
+            doc["read_error"] = json!(e.message());
+            return Ok(doc);
+        }
+    };
+    let status = if shown == bio {
+        "shown"
+    } else if in_review == Some(true) {
+        "in_review"
+    } else if shown == previous {
+        "unchanged"
+    } else {
+        "different"
+    };
+    doc["bio"] = json!(shown);
+    doc["status"] = json!(status);
+    Ok(doc)
+}
+
+/// A direct-message thread in `Message/GetConversationList`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Thread {
+    /// Who the thread is with.
+    pub user_id: i64,
+    /// Their name, from their profile; none when it could not be read.
+    pub name: Option<String>,
+    /// When the last message was sent.
+    pub date: Option<String>,
+    /// The thread's last message, by either side: the answer does not say
+    /// whose.
+    pub last_message: String,
+}
+
+/// The threads of `Message/GetConversationList`, newest first. Its
+/// `SendTime` is in milliseconds; it carries no names and no unread count.
+pub fn threads(v: &Value) -> Result<Vec<Thread>, CliError> {
+    const C: &str = "Message/GetConversationList";
+    let mut out = list(v, "ConversationList", C)?
+        .iter()
+        .map(|t| {
+            let at = num(&t["SendTime"]).filter(|ms| *ms > 0);
+            Ok((
+                at,
+                Thread {
+                    user_id: id(t, "TargetUserId", C)?,
+                    name: None,
+                    date: at
+                        .and_then(|ms| jiff::Timestamp::from_second(ms / 1000).ok())
+                        .map(|t| t.to_string()),
+                    last_message: text(&t["Message"]),
+                },
+            ))
+        })
+        .collect::<Result<Vec<_>, CliError>>()?;
+    out.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    Ok(out.into_iter().map(|(_, t)| t).collect())
+}
+
+/// Each thread's name, from the profile of whom it is with, as the app
+/// names them. A profile that cannot be read leaves the name out, and its
+/// user id is returned; an expired session fails at once.
+pub fn name_threads(
+    threads: &mut [Thread],
+    profile: impl Fn(i64) -> Result<Value, CliError>,
+) -> Result<Vec<i64>, CliError> {
+    let mut unnamed = Vec::new();
+    for t in threads {
+        match profile(t.user_id) {
+            Ok(v) => t.name = someone(&v).name,
+            Err(e) if e.is_auth() => return Err(e),
+            Err(_) => unnamed.push(t.user_id),
+        }
+    }
+    Ok(unnamed)
+}
+
+/// The `pixoo-community-messages/v1` document: the threads listed, how many
+/// there are, and whether the list was cut at `--limit`.
+pub fn messages_doc(threads: &[Thread], total: usize) -> Value {
+    json!({
+        "schema": "pixoo-community-messages/v1",
+        "threads": threads,
+        "total": total,
+        "truncated": threads.len() < total,
+    })
+}
+
 /// The unread counts `Message/GetUnReadCnt` answers, by kind.
 pub fn unread(v: &Value) -> Value {
     json!({
@@ -732,13 +1120,63 @@ mod tests {
             .all(|f| !f.followed_back && f.name.starts_with("viewer-")));
     }
 
-    /// pixoo-studio's community watcher parses these two documents every
-    /// five minutes: `followers[].user_id`, `name`, `followed_back`,
-    /// `truncated`, and `unanswered[].gallery_id`, `comment_id`, `name`,
-    /// `text`, `post`, `failed_posts`. The social/v1 commands sit beside
-    /// them; these keep their names and types.
+    /// pixoo-studio's community watcher parses these documents:
+    /// `followers[].user_id`, `name`, `followed_back`, `truncated`, and
+    /// `unanswered[].gallery_id`, `comment_id`, `name`, `text`, `post`,
+    /// `failed_posts` every five minutes, and `posts[].gallery_id`,
+    /// `title`, `posted`, `likes`, `comments`, `views` and `follower_count`
+    /// every hour. The social/v1 commands sit beside them, and `totals`
+    /// was added after them; these keep their names, types and order.
     #[test]
     fn the_watchers_fields_keep_their_names_and_types() {
+        let profile = fixture("community-someone-info.json");
+        let mut p = posts(&fixture("community-uploads.json")).unwrap();
+        p[2].posted = None;
+        let doc = posts_doc(&p, &profile, false);
+        let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        assert_eq!(
+            keys(&doc),
+            [
+                "schema",
+                "follower_count",
+                "following_count",
+                "like_count",
+                "posts",
+                "truncated",
+                "totals"
+            ]
+        );
+        assert_eq!(doc["schema"], "pixoo-community-posts/v1");
+        assert!(doc["follower_count"].is_i64(), "{doc}");
+        let rows = doc["posts"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        for row in rows {
+            assert_eq!(
+                keys(row),
+                [
+                    "gallery_id",
+                    "title",
+                    "likes",
+                    "comments",
+                    "views",
+                    "private",
+                    "file_id",
+                    "posted"
+                ],
+                "{row}"
+            );
+            assert!(row["gallery_id"].is_i64(), "{row}");
+            assert!(row["title"].is_string(), "{row}");
+            assert!(
+                row["posted"].is_string() || row["posted"].is_null(),
+                "{row}"
+            );
+            for count in ["likes", "comments", "views"] {
+                assert!(row[count].is_i64(), "{row}");
+            }
+        }
+        assert!(rows[0]["posted"].is_string() && rows[2]["posted"].is_null());
+
         let f = followers(&fixture("community-followers.json")).unwrap();
         let doc = followers_doc(&f, false);
         assert_eq!(doc["schema"], "pixoo-community-followers/v1");
@@ -1013,5 +1451,513 @@ mod tests {
         assert_eq!(one_line("a\t\tb\r\n", 10), "a b");
         assert_eq!(one_line("abcdef", 4), "abc…");
         assert_eq!(one_line("héllo", 5), "héllo");
+    }
+
+    fn ids(posts: &[Post]) -> Vec<i64> {
+        posts.iter().map(|p| p.gallery_id).collect()
+    }
+
+    #[test]
+    fn posts_sort_by_a_count_and_keep_the_newest_first_on_a_tie() {
+        // 900001: 240 views, 12 likes, 6 comments; 900002: private, all 0;
+        // 900003: 5 views, and 20 likes here.
+        let mut base = posts(&fixture("community-uploads.json")).unwrap();
+        base[2].likes = 20;
+        let sorted = |order, public| {
+            let mut p = base.clone();
+            arrange(&mut p, order, public);
+            ids(&p)
+        };
+        assert_eq!(sorted(PostOrder::Newest, false), [900001, 900002, 900003]);
+        assert_eq!(sorted(PostOrder::Views, false), [900001, 900003, 900002]);
+        assert_eq!(sorted(PostOrder::Likes, false), [900003, 900001, 900002]);
+        // 900002 and 900003 both have no comments: newest first, as listed.
+        assert_eq!(sorted(PostOrder::Comments, false), [900001, 900002, 900003]);
+        assert_eq!(sorted(PostOrder::Newest, true), [900001, 900003]);
+        assert_eq!(sorted(PostOrder::Likes, true), [900003, 900001]);
+    }
+
+    #[test]
+    fn the_posts_document_totals_what_it_lists() {
+        let profile = fixture("community-someone-info.json");
+        let mut p = posts(&fixture("community-uploads.json")).unwrap();
+        let doc = posts_doc(&p, &profile, false);
+        assert_eq!(
+            doc["totals"],
+            json!({"posts": 3, "views": 245, "likes": 12, "comments": 6})
+        );
+        arrange(&mut p, PostOrder::Views, true);
+        let doc = posts_doc(&p, &profile, false);
+        assert_eq!(doc["totals"]["posts"], 2);
+        assert_eq!(doc["follower_count"], 14);
+        // No posts: zeros, not nulls.
+        let doc = posts_doc(&[], &profile, false);
+        assert_eq!(
+            doc["totals"],
+            json!({"posts": 0, "views": 0, "likes": 0, "comments": 0})
+        );
+    }
+
+    #[test]
+    fn user_lists_are_read_until_a_short_page() {
+        // 230 users: three pages, the last one short.
+        let page = |req: &Value| {
+            let start = req["StartNum"].as_i64().unwrap();
+            let users: Vec<Value> = (start..=req["EndNum"].as_i64().unwrap().min(230))
+                .map(|u| json!({"UserId": 100000000 + u, "NickName": "viewer-01", "IsFollow": 1}))
+                .collect();
+            json!({"FollowList": users})
+        };
+        let mut asked = Vec::new();
+        let (users, cut) = user_pages(
+            |req| {
+                asked.push((req["StartNum"].clone(), req["EndNum"].clone()));
+                Ok(page(&req))
+            },
+            followers,
+        )
+        .unwrap();
+        assert_eq!((users.len(), cut), (230, false));
+        assert_eq!(
+            asked,
+            [
+                (json!(1), json!(100)),
+                (json!(101), json!(200)),
+                (json!(201), json!(300))
+            ]
+        );
+        // Full pages to the end: ten pages, then cut.
+        let full = |req: Value| -> Result<Value, CliError> {
+            let start = req["StartNum"].as_i64().unwrap();
+            let users: Vec<Value> = (start..start + USER_PAGE)
+                .map(|u| json!({"UserId": u, "NickName": "viewer-01"}))
+                .collect();
+            Ok(json!({"FollowList": users}))
+        };
+        let (users, cut) = user_pages(full, following).unwrap();
+        assert_eq!((users.len(), cut), (1000, true));
+        assert!(user_pages(|_| Err(CliError::Upstream("HTTP 502".into())), followers).is_err());
+    }
+
+    #[test]
+    fn following_says_who_follows_you() {
+        let mut f = following(&fixture("community-following.json")).unwrap();
+        assert_eq!(
+            f.iter().map(|f| f.user_id).collect::<Vec<_>>(),
+            [100000015, 100000017]
+        );
+        assert!(f.iter().all(|f| f.follows_you.is_none()));
+        // 100000015 is a follower; 100000017 is not.
+        let fans = followers(&fixture("community-followers.json")).unwrap();
+        mark_follows_you(&mut f, &fans, false);
+        assert_eq!(
+            f.iter().map(|f| f.follows_you).collect::<Vec<_>>(),
+            [Some(true), Some(false)]
+        );
+        // With the follower list cut short, one not found may be past the cut.
+        mark_follows_you(&mut f, &fans, true);
+        assert_eq!(
+            f.iter().map(|f| f.follows_you).collect::<Vec<_>>(),
+            [Some(true), None]
+        );
+        let doc = following_doc(&f, false);
+        assert_eq!(doc["schema"], "pixoo-community-following/v1");
+        assert_eq!(doc["following"][1]["follows_you"], Value::Null);
+        let mut bad = fixture("community-following.json");
+        bad["FollowList"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("UserId");
+        assert!(following(&bad).is_err());
+    }
+
+    #[test]
+    fn a_profile_says_whether_you_follow_each_other() {
+        let them = someone(&fixture("community-someone-followed.json"));
+        assert_eq!(
+            them,
+            Someone {
+                name: Some("viewer-15".into()),
+                following: Some(true),
+                follows_you: Some(true),
+            }
+        );
+        // The account's own profile: neither.
+        let me = someone(&fixture("community-someone-info.json"));
+        assert_eq!((me.following, me.follows_you), (Some(false), Some(false)));
+        let mut v = fixture("community-someone-followed.json");
+        v["Relation"] = json!(2);
+        v["IsFollow"] = json!("0");
+        let s = someone(&v);
+        assert_eq!((s.following, s.follows_you), (Some(false), Some(true)));
+        v["Relation"] = json!(4);
+        v.as_object_mut().unwrap().remove("IsFollow");
+        let s = someone(&v);
+        assert_eq!((s.following, s.follows_you), (None, None));
+    }
+
+    /// A cloud for the follow tests: the profile of user 100000015 says
+    /// `IsFollow` as `state` holds it, and `FollowExpertV2` sets it.
+    fn follow_cloud<'a>(
+        state: &'a std::cell::Cell<i64>,
+        sent: &'a std::cell::RefCell<Vec<(String, Value)>>,
+        apply: bool,
+    ) -> impl Fn(&str, Value) -> Result<Value, CliError> + 'a {
+        move |command, body| {
+            sent.borrow_mut().push((command.to_string(), body.clone()));
+            match command {
+                "GetSomeoneInfoV2" => {
+                    assert_eq!(body, profile_request(100000015));
+                    let mut v = fixture("community-someone-followed.json");
+                    v["IsFollow"] = json!(state.get());
+                    v["Relation"] = json!(if state.get() == 1 { 3 } else { 2 });
+                    Ok(v)
+                }
+                "FollowExpertV2" => {
+                    if apply {
+                        state.set(body["IsFollow"].as_i64().unwrap());
+                    }
+                    Ok(json!({"ReturnCode": 0, "ReturnMessage": ""}))
+                }
+                c => panic!("unexpected {c}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_follow_is_sent_once_and_confirmed_from_their_profile() {
+        use std::cell::{Cell, RefCell};
+        let (state, sent) = (Cell::new(0), RefCell::new(Vec::new()));
+        let (doc, error) =
+            follow(100000015, true, false, follow_cloud(&state, &sent, true)).unwrap();
+        assert!(error.is_none());
+        assert_eq!(doc["schema"], "pixoo-community-follow/v1");
+        assert_eq!(doc["action"], "follow");
+        assert_eq!(doc["name"], "viewer-15");
+        assert_eq!(
+            (
+                &doc["sent"],
+                &doc["was_following"],
+                &doc["following"],
+                &doc["confirmed"]
+            ),
+            (&json!(true), &json!(false), &json!(true), &json!(true))
+        );
+        assert_eq!(doc["follows_you"], true);
+        let commands: Vec<String> = sent.borrow().iter().map(|(c, _)| c.clone()).collect();
+        assert_eq!(
+            commands,
+            ["GetSomeoneInfoV2", "FollowExpertV2", "GetSomeoneInfoV2"]
+        );
+        assert_eq!(
+            sent.borrow()[1].1,
+            json!({"IsFollow": 1, "SomeOneUserId": 100000015})
+        );
+
+        // Already following: nothing is sent, and that is confirmed.
+        sent.borrow_mut().clear();
+        let (doc, error) =
+            follow(100000015, true, false, follow_cloud(&state, &sent, true)).unwrap();
+        assert!(error.is_none());
+        assert_eq!(
+            (&doc["sent"], &doc["confirmed"]),
+            (&json!(false), &json!(true))
+        );
+        assert_eq!(sent.borrow().len(), 1);
+
+        // --undo unfollows with IsFollow 0.
+        sent.borrow_mut().clear();
+        let (doc, _) = follow(100000015, false, false, follow_cloud(&state, &sent, true)).unwrap();
+        assert_eq!(doc["action"], "unfollow");
+        assert_eq!(
+            sent.borrow()[1].1,
+            json!({"IsFollow": 0, "SomeOneUserId": 100000015})
+        );
+        assert_eq!(
+            (&doc["following"], &doc["confirmed"]),
+            (&json!(false), &json!(true))
+        );
+    }
+
+    #[test]
+    fn a_follow_dry_run_reads_and_sends_nothing() {
+        use std::cell::{Cell, RefCell};
+        let (state, sent) = (Cell::new(0), RefCell::new(Vec::new()));
+        let (doc, error) =
+            follow(100000015, true, true, follow_cloud(&state, &sent, true)).unwrap();
+        assert!(error.is_none());
+        assert_eq!(
+            (&doc["dry_run"], &doc["sent"], &doc["confirmed"]),
+            (&json!(true), &json!(false), &Value::Null)
+        );
+        assert_eq!(
+            doc["request"],
+            json!({"IsFollow": 1, "SomeOneUserId": 100000015})
+        );
+        assert_eq!(doc["command"], "FollowExpertV2");
+        assert!(sent.borrow().iter().all(|(c, _)| c == "GetSomeoneInfoV2"));
+    }
+
+    #[test]
+    fn a_follow_divoom_does_not_show_is_reported_not_claimed() {
+        use std::cell::{Cell, RefCell};
+        // Divoom answers 0, but the profile still shows the old state.
+        let (state, sent) = (Cell::new(0), RefCell::new(Vec::new()));
+        let (doc, error) =
+            follow(100000015, true, false, follow_cloud(&state, &sent, false)).unwrap();
+        assert_eq!(
+            (&doc["sent"], &doc["confirmed"]),
+            (&json!(true), &json!(false))
+        );
+        let e = error.unwrap();
+        assert_eq!(e.exit_code(), 5);
+        assert!(e.message().contains("still shows"), "{}", e.message());
+
+        // The read after the follow fails: sent, and not confirmed either way.
+        let calls = Cell::new(0);
+        let (doc, error) = follow(100000015, true, false, |command, _| {
+            calls.set(calls.get() + 1);
+            match (command, calls.get()) {
+                ("GetSomeoneInfoV2", 1) => Ok(fixture("community-someone-info.json")),
+                ("FollowExpertV2", _) => Ok(json!({"ReturnCode": 0})),
+                _ => Err(CliError::Upstream(
+                    "Divoom's GetSomeoneInfoV2: HTTP 502".into(),
+                )),
+            }
+        })
+        .unwrap();
+        assert!(error.is_none());
+        assert_eq!(
+            (&doc["sent"], &doc["confirmed"]),
+            (&json!(true), &Value::Null)
+        );
+        assert!(doc["confirm_error"].as_str().unwrap().contains("502"));
+
+        // The read after succeeds but carries no IsFollow: not confirmed, and said why.
+        let calls = Cell::new(0);
+        let (doc, error) = follow(100000015, true, false, |command, _| {
+            calls.set(calls.get() + 1);
+            match (command, calls.get()) {
+                ("GetSomeoneInfoV2", 1) => Ok(fixture("community-someone-info.json")),
+                ("FollowExpertV2", _) => Ok(json!({"ReturnCode": 0})),
+                _ => {
+                    let mut v = fixture("community-someone-followed.json");
+                    v.as_object_mut().unwrap().remove("IsFollow");
+                    Ok(v)
+                }
+            }
+        })
+        .unwrap();
+        assert!(error.is_none());
+        assert_eq!(
+            (&doc["sent"], &doc["confirmed"], &doc["following"]),
+            (&json!(true), &Value::Null, &Value::Null)
+        );
+        assert!(doc["confirm_error"]
+            .as_str()
+            .unwrap()
+            .contains("does not say"));
+
+        // A refused follow is the command's error, with nothing to confirm.
+        let r = follow(100000015, true, false, |command, _| match command {
+            "GetSomeoneInfoV2" => Ok(fixture("community-someone-info.json")),
+            _ => Err(CliError::Upstream(
+                "Divoom's FollowExpertV2 answered ReturnCode 1".into(),
+            )),
+        });
+        assert_eq!(r.unwrap_err().exit_code(), 5);
+    }
+
+    #[test]
+    fn a_bio_with_digits_is_refused_unless_allowed() {
+        assert_eq!(
+            check_bio("  Pixel art clocks  ", false).unwrap(),
+            "Pixel art clocks"
+        );
+        let e = check_bio("Pixoo 64 faces", false).unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+        assert!(e.message().contains("***"), "{}", e.message());
+        assert!(e.message().contains("spell numbers out"), "{}", e.message());
+        assert_eq!(check_bio("Pixoo 64 faces", true).unwrap(), "Pixoo 64 faces");
+        // Empty clears it, as the app's box does.
+        assert_eq!(check_bio("   ", false).unwrap(), "");
+        assert!(check_bio(&"x".repeat(MAX_BIO + 1), false).is_err());
+        assert!(check_bio(&"é".repeat(MAX_BIO), false).is_ok());
+        assert_eq!(bio_body("Hi"), json!({"UserNewSign": "Hi"}));
+    }
+
+    /// A cloud for the bio tests: the account's profile shows `shown`, and
+    /// `User/SetUserNewSign` answers the captured answer with `need_check`.
+    fn bio_cloud<'a>(
+        shown: &'a std::cell::RefCell<Vec<String>>,
+        need_check: i64,
+        sent: &'a std::cell::RefCell<Vec<(String, Value)>>,
+    ) -> impl Fn(&str, Value) -> Result<Value, CliError> + 'a {
+        move |command, body| {
+            sent.borrow_mut().push((command.to_string(), body.clone()));
+            match command {
+                "GetSomeoneInfoV2" => {
+                    assert_eq!(body, profile_request(ME));
+                    let mut v = fixture("community-someone-info.json");
+                    let mut s = shown.borrow_mut();
+                    v["UserNewSign"] = json!(if s.len() > 1 {
+                        s.remove(0)
+                    } else {
+                        s[0].clone()
+                    });
+                    Ok(v)
+                }
+                "User/SetUserNewSign" => {
+                    let mut v = fixture("community-set-bio.json");
+                    v["NeedCheck"] = json!(need_check);
+                    Ok(v)
+                }
+                c => panic!("unexpected {c}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_bio_is_read_back_and_reported_as_divoom_shows_it() {
+        use std::cell::RefCell;
+        let run = |reads: &[&str], need_check: i64, dry_run: bool| {
+            let shown = RefCell::new(reads.iter().map(|s| s.to_string()).collect());
+            let sent = RefCell::new(Vec::new());
+            let doc = set_bio(
+                ME,
+                "Pixel art clocks",
+                dry_run,
+                bio_cloud(&shown, need_check, &sent),
+            )
+            .unwrap();
+            let commands: Vec<String> = sent.borrow().iter().map(|(c, _)| c.clone()).collect();
+            (doc, commands, sent.into_inner())
+        };
+        // Shown at once.
+        let (doc, commands, sent) = run(&["Old bio.", "Pixel art clocks"], 0, false);
+        assert_eq!(doc["status"], "shown");
+        assert_eq!(
+            (&doc["previous"], &doc["bio"]),
+            (&json!("Old bio."), &json!("Pixel art clocks"))
+        );
+        assert_eq!(
+            (&doc["sent"], &doc["in_review"]),
+            (&json!(true), &json!(false))
+        );
+        assert_eq!(
+            commands,
+            [
+                "GetSomeoneInfoV2",
+                "User/SetUserNewSign",
+                "GetSomeoneInfoV2"
+            ]
+        );
+        assert_eq!(sent[1].1, json!({"UserNewSign": "Pixel art clocks"}));
+        // Held for review: the old one still shows.
+        let (doc, _, _) = run(&["Old bio.", "Old bio."], 1, false);
+        assert_eq!(
+            (&doc["status"], &doc["in_review"]),
+            (&json!("in_review"), &json!(true))
+        );
+        assert_eq!(doc["bio"], "Old bio.");
+        // Accepted, not held, and still the old one: said, not claimed.
+        let (doc, _, _) = run(&["Old bio.", "Old bio."], 0, false);
+        assert_eq!(doc["status"], "unchanged");
+        // Something else, such as digits masked.
+        let (doc, _, _) = run(&["Old bio.", "Pixel art ***"], 0, false);
+        assert_eq!(
+            (&doc["status"], &doc["bio"]),
+            (&json!("different"), &json!("Pixel art ***"))
+        );
+        // Already says it: nothing sent.
+        let (doc, commands, _) = run(&["Pixel art clocks"], 0, false);
+        assert_eq!(
+            (&doc["status"], &doc["sent"]),
+            (&json!("shown"), &json!(false))
+        );
+        assert_eq!(commands, ["GetSomeoneInfoV2"]);
+        // A dry run reads and sends nothing.
+        let (doc, commands, _) = run(&["Old bio."], 0, true);
+        assert_eq!(
+            (&doc["status"], &doc["sent"], &doc["dry_run"]),
+            (&Value::Null, &json!(false), &json!(true))
+        );
+        assert_eq!(doc["request"], json!({"UserNewSign": "Pixel art clocks"}));
+        assert_eq!(commands, ["GetSomeoneInfoV2"]);
+    }
+
+    #[test]
+    fn a_bio_that_cannot_be_read_back_is_unknown() {
+        use std::cell::Cell;
+        let calls = Cell::new(0);
+        let doc = set_bio(ME, "Pixel art clocks", false, |command, _| {
+            calls.set(calls.get() + 1);
+            match (command, calls.get()) {
+                ("GetSomeoneInfoV2", 1) => Ok(fixture("community-someone-info.json")),
+                ("User/SetUserNewSign", _) => Ok(fixture("community-set-bio.json")),
+                _ => Err(CliError::Upstream(
+                    "Divoom's GetSomeoneInfoV2: HTTP 502".into(),
+                )),
+            }
+        })
+        .unwrap();
+        assert_eq!(
+            (&doc["status"], &doc["bio"], &doc["sent"]),
+            (&json!("unknown"), &Value::Null, &json!(true))
+        );
+        assert!(doc["read_error"].as_str().unwrap().contains("502"));
+        // The profile unreadable before: nothing is sent.
+        let r = set_bio(ME, "x", false, |command, _| match command {
+            "GetSomeoneInfoV2" => Err(CliError::Upstream("HTTP 502".into())),
+            c => panic!("sent {c}"),
+        });
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn message_threads_read_newest_first() {
+        let v = fixture("community-conversations.json");
+        let t = threads(&v).unwrap();
+        assert_eq!(
+            t.iter().map(|t| t.user_id).collect::<Vec<_>>(),
+            [100000015, 100000017]
+        );
+        // SendTime is in milliseconds.
+        assert_eq!(t[0].date.as_deref(), Some("2001-09-09T01:47:40Z"));
+        assert_eq!(t[1].date.as_deref(), Some("2001-09-09T01:46:40Z"));
+        assert!(t
+            .iter()
+            .all(|t| t.name.is_none() && !t.last_message.is_empty()));
+        // Sent oldest first, still listed newest first.
+        let mut rev = v.clone();
+        rev["ConversationList"].as_array_mut().unwrap().reverse();
+        assert_eq!(threads(&rev).unwrap(), t);
+        let mut bad = v.clone();
+        bad["ConversationList"][0]["TargetUserId"] = json!("");
+        assert_eq!(threads(&bad).unwrap_err().exit_code(), 5);
+        assert!(threads(&json!({"ReturnCode": 0})).is_err());
+    }
+
+    #[test]
+    fn threads_are_named_from_profiles_that_can_be_read() {
+        let mut t = threads(&fixture("community-conversations.json")).unwrap();
+        let unnamed = name_threads(&mut t, |user| match user {
+            100000015 => Ok(fixture("community-someone-followed.json")),
+            _ => Err(CliError::Upstream("HTTP 502".into())),
+        })
+        .unwrap();
+        assert_eq!(unnamed, [100000017]);
+        assert_eq!(t[0].name.as_deref(), Some("viewer-15"));
+        assert_eq!(t[1].name, None);
+        // An expired session ends it.
+        let r = name_threads(&mut t, |_| Err(CliError::Auth("expired".into())));
+        assert_eq!(r.unwrap_err().exit_code(), 3);
+        let doc = messages_doc(&t[..1], 2);
+        assert_eq!(doc["schema"], "pixoo-community-messages/v1");
+        assert_eq!(
+            (&doc["total"], &doc["truncated"]),
+            (&json!(2), &json!(true))
+        );
+        assert_eq!(doc["threads"][0]["last_message"], t[0].last_message);
     }
 }

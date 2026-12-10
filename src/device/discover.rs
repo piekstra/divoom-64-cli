@@ -113,6 +113,7 @@ mod tests {
                     "AckUserId",
                     "SomeOneUserId",
                     "AuthorUserId",
+                    "TargetUserId",
                 ] {
                     let id = d[key]
                         .as_u64()

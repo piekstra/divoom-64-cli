@@ -1,0 +1,17 @@
+{
+  "ReturnCode": 0,
+  "ReturnMessage": "",
+  "ConversationList": [
+    {
+      "TargetUserId": 100000015,
+      "Message": "Thanks for the dummy follow!",
+      "SendTime": 1000000060000
+    },
+    {
+      "TargetUserId": 100000017,
+      "Message": "A dummy question about the fireplace",
+      "SendTime": 1000000000000
+    }
+  ],
+  "Command": "Message/GetConversationList"
+}
