@@ -114,7 +114,10 @@ and a `gain` that sets their level against the sections. A playlist in
 A soundtrack's `sections` say where each design's music starts in the loop
 (`start`) and where its bridge to the next starts (`bridge`), in steps from
 the start of the loop. The intro, a bridge into the first design, plays
-once before it.
+once before it. The site's playlist player (`playlists.js`, with
+`timeline.js` turning these into seconds) shows each design from its
+`start` and dissolves into the next over its bridge, timed by
+`Chip.position()`, so the picture changes as the music does.
 
 ```sh
 make soundtracks   # arrange them, set their gains in Chromium, check the file

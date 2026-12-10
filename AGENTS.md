@@ -50,6 +50,18 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `designs/arrangements.json`; a test fails when `site/soundtracks.json` is
   not what it makes, so run `make soundtracks` after changing a playlist,
   an arrangement or a design's tune.
+- `site/`: the design library site, plain ES modules with no build step or
+  dependencies. `site/build.sh OUT` assembles it with
+  `designs/catalogue.json`, `designs/playlists.json` and the gallery, and
+  `.github/workflows/pages.yml` publishes it from main;
+  `tests/site_build.rs` checks that every file the page loads is in it.
+  `app.js` is the library and a design's detail view; `playlists.js` the
+  Playlists section and its player, which holds each design for its part
+  of the soundtrack and dissolves into the next over the bridge
+  (`timeline.js` turns a soundtrack's `sections` into seconds); `player.js`
+  the radio, which plays a design's tune, a track or a playlist's
+  soundtrack and keeps playing after the player closes; `chip.js` the
+  sound chip (`site/TUNES.md`); `music.js` the synthwave piece.
 - `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
   of the tune), the frame and backdrop, and the ffmpeg encode.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),

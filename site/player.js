@@ -1,6 +1,9 @@
 // The radio: the synthwave piece (window.SynthwaveRadio, music.js), chiptune
-// tracks and every design's tune (window.Chip, chip.js and tunes.json).
+// tracks, every design's tune (window.Chip, chip.js and tunes.json) and the
+// playlists' soundtracks (soundtracks.json).
 // It never autoplays: a visitor who left it on last time gets a cue to click.
+
+import { timeline, designAt } from './timeline.js';
 
 const PREF_KEY = 'pixoo-designs.radio';
 const UNLOCK_KEY = 'pixoo-designs.unlocked';
@@ -37,6 +40,7 @@ function writeJSON(key, patch) {
 const noop = () => {};
 const offline = {
   setDesigns: noop, playDesign: async () => {}, playTrack: async () => {}, stop: noop,
+  setPlaylists: noop, playPlaylist: async () => {}, soundtrack: async () => null, position: () => null,
   unlock: () => false, on: () => noop, state: () => ({}),
 };
 
@@ -74,8 +78,11 @@ export function setupRadio() {
   };
   const designsTrack = TRACKS.find((t) => t.id === 'designs');
   let track = TRACKS.find((t) => t.id === pref.track && available(t)) || TRACKS.find(available);
-  let mode = 'track'; // 'track', 'designs' (every design in turn) or 'design' (one, looping)
-  let design = null; // the design whose tune is playing
+  let mode = 'track'; // 'track', 'designs' (every design in turn), 'design' (one, looping) or 'playlist'
+  let design = null; // the design whose tune is playing, or the playlist's design now showing
+  let playlist = null; // in playlist mode: {id, title, soundtrack} (soundtrack: a timeline)
+  let playlists = new Map(); // id -> {id, title, soundtrack id}
+  let follow = 0; // the timer that keeps `design` on the playlist's design
   let designs = []; // [{template, title}] in catalogue order
   let tuneTitles = new Map();
   let on = false;
@@ -107,7 +114,42 @@ export function setupRadio() {
   const designTitle = (template) => designs.find((d) => d.template === template)?.title || template;
 
   function snapshot() {
-    return { playing: on, busy, mode, track: track?.id, design, tune: design ? tuneTitles.get(design) || null : null };
+    return {
+      playing: on, busy, mode, track: track?.id, design,
+      tune: mode === 'playlist' ? playlist?.soundtrack.title || null : (design ? tuneTitles.get(design) || null : null),
+      playlist: mode === 'playlist' ? playlist?.id || null : null,
+    };
+  }
+
+  // A playlist's soundtrack as a timeline, from soundtracks.json (fetched
+  // the first time one is asked for).
+  const timelines = new Map();
+  async function soundtrack(id) {
+    const p = playlists.get(id);
+    if (!p || !hasChip || typeof chip.load !== 'function') return null;
+    if (!timelines.has(p.soundtrack)) {
+      const list = await chip.load('soundtracks.json');
+      for (const t of list) if (!timelines.has(t.id)) timelines.set(t.id, timeline(t));
+    }
+    return timelines.get(p.soundtrack) || null;
+  }
+
+  // Seconds into the playing soundtrack, as heard; null unless one plays.
+  function position() {
+    if (mode !== 'playlist' || !on || busy || !hasChip) return null;
+    const pos = chip.position?.();
+    return pos && pos.id === playlist?.soundtrack.id ? pos.seconds : null;
+  }
+
+  function followPlaylist() {
+    clearInterval(follow);
+    if (mode !== 'playlist' || !playlist) return;
+    follow = setInterval(() => {
+      const t = position();
+      if (t == null) return;
+      const d = designAt(playlist.soundtrack, t);
+      if (d && d !== design) { design = d; render(); }
+    }, 250);
   }
 
   function render() {
@@ -117,14 +159,15 @@ export function setupRadio() {
     glyph.textContent = on ? '❚❚' : '▶';
     verb.textContent = on ? 'Pause ' : 'Play ';
     let now = titleOf(track);
-    if (mode !== 'track' && design) now = `${tuneTitles.get(design) || 'Design tune'} · ${designTitle(design)}`;
+    if (mode === 'playlist' && playlist) now = `${playlist.soundtrack.title} · ${playlist.title}`;
+    else if (mode !== 'track' && design) now = `${tuneTitles.get(design) || 'Design tune'} · ${designTitle(design)}`;
     nowEl.textContent = now;
     trackBtn.setAttribute('aria-label', `Choose a track. Now: ${now}`);
     if (on) cue.hidden = true;
     for (const item of list.querySelectorAll('[data-track]')) {
       const t = TRACKS.find((x) => x.id === item.dataset.track);
       item.hidden = !available(t);
-      const current = mode === 'track' ? t.id === track.id : t.id === 'designs';
+      const current = mode === 'track' ? t.id === track.id : mode !== 'playlist' && t.id === 'designs';
       item.setAttribute('aria-checked', String(current));
       item.querySelector('.rt-title').textContent = titleOf(t);
     }
@@ -144,6 +187,8 @@ export function setupRadio() {
     if (next.track) track = next.track;
     mode = next.mode || 'track';
     design = next.design || null;
+    playlist = next.playlist || null;
+    clearInterval(follow);
     render();
     const engine = mode === 'track' && track.id === 'synthwave' ? 'synth' : 'chip';
     target = engine;
@@ -153,9 +198,13 @@ export function setupRadio() {
         await synth.start();
       } else {
         quiet('chip');
-        const id = mode === 'track' ? track.id : design;
-        if (!id) throw new Error('no design to play yet');
-        await chip.play(id, mode === 'designs' ? { loops: 1 } : {});
+        if (mode === 'playlist') {
+          await chip.play(playlist.soundtrack.id, { from: 'soundtracks.json', at: next.at || 0 });
+        } else {
+          const id = mode === 'track' ? track.id : design;
+          if (!id) throw new Error('no design to play yet');
+          await chip.play(id, mode === 'designs' ? { loops: 1 } : {});
+        }
       }
       if (my !== seq) {
         // Overtaken while starting. A newer start on the same engine replaces
@@ -165,7 +214,10 @@ export function setupRadio() {
       }
       setVolume();
       on = true;
-      writeJSON(PREF_KEY, { on: true, volume, track: mode === 'track' ? track.id : 'designs' });
+      followPlaylist();
+      // A playlist's soundtrack is not resumed on the next visit: the track before it is.
+      const resume = mode === 'design' || mode === 'designs' ? 'designs' : track.id;
+      writeJSON(PREF_KEY, { on: true, volume, track: resume });
     } catch (err) {
       if (my !== seq) return;
       console.warn('The radio could not start:', err);
@@ -178,9 +230,14 @@ export function setupRadio() {
     }
   }
 
+  // Where a stopped soundtrack would pick up again.
+  let resumeAt = 0;
+
   function stop() {
+    if (mode === 'playlist') resumeAt = position() ?? resumeAt;
     seq++;
     target = null;
+    clearInterval(follow);
     quiet();
     on = false;
     busy = false;
@@ -195,12 +252,22 @@ export function setupRadio() {
   }
 
   function play() {
+    if (mode === 'playlist' && playlist) return start({ mode: 'playlist', playlist, design, at: resumeAt });
     if (mode !== 'track' && design) return start({ mode: 'designs', design, track: designsTrack });
     if (track.id === 'designs') return start({ mode: 'designs', design: designs[0]?.template, track });
     return start({ track });
   }
 
   function next() {
+    if (mode === 'playlist' && playlist) {
+      // On to the next design's music.
+      const tl = playlist.soundtrack;
+      const t = position() ?? resumeAt;
+      const at = tl.intro + ((Math.max(t, tl.intro) - tl.intro) % tl.loop);
+      const i = tl.sections.findIndex((s) => s.start > at + 0.5);
+      const to = tl.sections[i < 0 ? 0 : i];
+      return start({ mode: 'playlist', playlist, design: to.design, at: to.start });
+    }
     if (mode !== 'track' || track.id === 'designs') {
       const d = designAfter(design || designs[designs.length - 1]?.template);
       if (d) return start({ mode: 'designs', design: d, track: designsTrack });
@@ -323,6 +390,26 @@ export function setupRadio() {
       designs = all;
       render();
     },
+    // The playlists: [{id, title, soundtrack}], soundtrack a tune id.
+    setPlaylists(all) {
+      playlists = new Map(all.map((p) => [p.id, p]));
+    },
+    soundtrack,
+    // Play a playlist's soundtrack from `at` seconds into it. Starts within
+    // the click when the soundtrack has loaded (browsers let sound start
+    // only there), so load it first with soundtrack(id).
+    playPlaylist(id, { at = 0 } = {}) {
+      const p = playlists.get(id);
+      if (!p) return Promise.resolve();
+      const go = (tl) => {
+        if (!tl) return undefined;
+        resumeAt = at;
+        return start({ mode: 'playlist', playlist: { id, title: p.title, soundtrack: tl }, design: designAt(tl, at), at });
+      };
+      const ready = timelines.get(p.soundtrack);
+      return ready ? go(ready) : soundtrack(id).then(go);
+    },
+    position,
     // Loop one design's tune, from a click in its detail view.
     playDesign(template) {
       return start({ mode: 'design', design: template, track: designsTrack });

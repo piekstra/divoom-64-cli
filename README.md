@@ -175,7 +175,10 @@ America the Beautiful, Around the World, Cozy Nights, Under the Water,
 Golden Hour and After Dark. Each has a soundtrack: its designs' tunes in
 turn, in one key and tempo, joined by short composed bridges
 (`pixoo tune list --kind soundtrack`; `site/TUNES.md` says how they are
-arranged).
+arranged). On the [site](https://piekstra.github.io/divoom-64-cli/#playlists)
+a playlist plays in order on a big panel with its soundtrack: each design
+holds for about half a minute and dissolves into the next while the bridge
+plays.
 
 ## Sharing to the Divoom app
 

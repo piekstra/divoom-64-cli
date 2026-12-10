@@ -1,5 +1,6 @@
 import { setupRadio } from './player.js';
 import { setupEggs } from './eggs.js';
+import { setupPlaylists } from './playlists.js';
 
 const REPO = 'https://github.com/piekstra/divoom-64-cli';
 const SCENES = `${REPO}/blob/main/src/render/scenes/`;
@@ -19,6 +20,10 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // The radio; replaced in main() once the page is ready.
 let radio = { on: () => () => {}, state: () => ({}), playDesign: async () => {}, stop: () => {}, setDesigns: () => {} };
+// The playlists and their player; set up in main().
+let playlists = null;
+// Every picture by template name, faces and art versions: {title, gif, face}.
+const pics = new Map();
 // Each design's tune title, once tunes.json has loaded.
 const tuneTitles = new Map();
 
@@ -89,6 +94,10 @@ async function loadCatalogue() {
   // Display order: collections in catalogue order, designs in catalogue order within each.
   state.designs = state.collections.flatMap((c) => c.designs);
   state.byTemplate = new Map(state.designs.map((d) => [d.template, d]));
+  for (const d of state.designs) {
+    pics.set(d.template, { title: d.title, gif: d.face_gif, face: d.template });
+    if (d.art) pics.set(d.art.template, { title: d.art.title || d.title, gif: d.art.gif, face: d.template });
+  }
 }
 
 /* ---------- Library ---------- */
@@ -109,6 +118,11 @@ const lazy = 'IntersectionObserver' in window
 function setSrc(img, src) {
   if (lazy && !img.hasAttribute('src')) img.dataset.src = src;
   else img.src = src;
+}
+
+function lazyImg(img, src) {
+  setSrc(img, src);
+  lazy?.observe(img);
 }
 
 function cardFor(d) {
@@ -275,7 +289,8 @@ function bindLibrary() {
 
 function freeze(img) {
   if (state.animate || !img.complete || !img.naturalWidth) return;
-  const screen = img.closest('.screen');
+  // The playlist player's panel has two pictures, one over the other.
+  const screen = img.closest('.p-layer') || img.closest('.screen');
   if (!screen) return;
   let canvas = $('canvas', screen);
   if (!canvas) {
@@ -344,7 +359,7 @@ const showcase = {
     document.addEventListener('visibilitychange', () => this.sync());
   },
   show(template, immediate = false) {
-    const d = state.byTemplate.get(template);
+    const d = pics.get(template);
     if (!d) return;
     const imgs = $$('.showcase-img');
     const on = imgs.find((i) => i.classList.contains('is-on')) || imgs[0];
@@ -354,19 +369,19 @@ const showcase = {
       $('.screen canvas', $('.showcase'))?.remove();
       freeze(next);
       $('[data-showcase-title]').textContent = d.title;
-      $('[data-showcase-link]').setAttribute('href', `#${d.template}`);
+      $('[data-showcase-link]').setAttribute('href', `#${d.face}`);
       $('[data-showcase-link]').setAttribute('aria-label', `${d.title}: open the design`);
     };
-    next.alt = `${d.title}, clock face`;
-    if (next.getAttribute('src') === d.face_gif && next.complete) { reveal(); return; }
+    next.alt = d.title;
+    if (next.getAttribute('src') === d.gif && next.complete) { reveal(); return; }
     next.addEventListener('load', reveal, { once: true });
-    next.src = d.face_gif;
+    next.src = d.gif;
   },
   // While the radio plays design tunes, the panel shows the design playing.
   follow(template) {
     if ((this.following || null) === (template || null)) return;
     this.following = template || null;
-    $('.now-label').textContent = template ? 'Now playing' : 'Now showing';
+    $('.showcase .now-label').textContent = template ? 'Now playing' : 'Now showing';
     if (template) this.show(template);
     this.sync();
   },
@@ -469,7 +484,7 @@ function renderTune() {
   if (!window.Chip || !state.current) { row.hidden = true; return; }
   row.hidden = false;
   const s = radio.state();
-  const playing = Boolean(s.playing && s.mode !== 'track' && s.design === state.current);
+  const playing = Boolean(s.playing && (s.mode === 'design' || s.mode === 'designs') && s.design === state.current);
   const btn = D('tune-btn');
   btn.classList.toggle('is-playing', playing);
   D('tune-verb').textContent = playing ? 'Stop its tune' : 'Play its tune';
@@ -536,6 +551,13 @@ function onDialogClose() {
 
 function route({ initial = false } = {}) {
   const template = hashTemplate();
+  const playlist = playlists?.fromHash(template);
+  if (playlist) {
+    if (dialog.open) { state.openedFromPage = false; dialog.close(); }
+    if (!playlists.isOpen()) playlists.open(playlist, { fromPage: !initial });
+    return;
+  }
+  if (playlists?.isOpen()) playlists.close();
   if (state.byTemplate.has(template)) {
     openDetail(template, { fromPage: !initial && !dialog.open ? true : state.openedFromPage });
   } else if (dialog.open) {
@@ -553,7 +575,7 @@ function bindDetail() {
   dialog.addEventListener('close', onDialogClose);
   D('tune-btn').addEventListener('click', () => {
     const s = radio.state();
-    if (s.playing && s.mode !== 'track' && s.design === state.current) radio.stop();
+    if (s.playing && (s.mode === 'design' || s.mode === 'designs') && s.design === state.current) radio.stop();
     else radio.playDesign(state.current);
   });
   dialog.addEventListener('click', (e) => {
@@ -659,6 +681,8 @@ async function main() {
   bindDetail();
   showcase.init();
   bindMotion();
+  playlists = setupPlaylists({ h, pics, radio, lazyImg, announce, plural, baseTitle });
+  await playlists.init();
 
   radio.setDesigns(state.designs.map((d) => ({ template: d.template, title: d.title })));
   radio.on((s) => {
