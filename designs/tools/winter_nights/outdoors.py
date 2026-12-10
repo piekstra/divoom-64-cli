@@ -5,7 +5,9 @@ The sky: the kit's dusk pressed down to a picture's own horizon, a warm glow and
 sun pillar that breathe as a `light` layer, stars that come out one at a time,
 a young crescent moon, the evening planet, thin clouds lit from below. The land:
 the low sun's light and the long shadows it throws toward the viewer, and frost
-glinting where the light falls. Life: birds wheeling in a little flock.
+glinting where the light falls. Life: birds wheeling in a little flock. Lamplight
+and houses: a lantern on a post with its flickering flame and the light it pools
+on the snow, a snowy cottage with lit windows and a chimney, steam from a cup.
 
 Every function takes a winter_kit Version (v) or returns n frames of
 {(x, y): '#rrggbb'} for v.anim().
@@ -17,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import C, N, mix, rgb  # noqa: E402
+from winter_kit import M, C, N, mix, rgb, noise  # noqa: E402
 from night_kit import lum  # noqa: E402
 
 
@@ -245,3 +247,147 @@ def frost_glints(n, lit, area, count=7, seed=19):
         if len(pts) >= count:
             break
     return wk.glints(n, pts, seed=seed, colour='#FFF0D8', on=2)
+
+
+# ---- lamplight and houses
+
+STEAM = ('#F2F4FA', '#C8CEDE', '#9AA2BC', '#6E7694')     # bright .. faint
+
+
+def lantern_post(v, x, base, height, big=False, iron=2.2):
+    """A lamp post on the snow: an iron post and a lantern on top with a snow cap.
+    Returns (glass pixels, (cx, cy) the flame's centre). The glass is left empty: the
+    flame is a light layer (lantern_flames) so it can flicker."""
+    pl = v.base
+    top = base - height
+    glass = []
+    if big:
+        rows = [(top, (0,)), (top + 1, (-1, 0, 1)), (top + 2, (-2, -1, 0, 1, 2))]
+        for y, xs in rows:
+            for dx in xs:
+                pl.put(x + dx, y, M('slate', iron + (1.2 if dx < 0 else 0.4), 0.8))
+        for dx in (-1, 0, 1):
+            pl.put(x + dx, top - 1, M('snow', 8.0, 0.9))
+        for y in range(top + 3, top + 6):
+            pl.put(x - 2, y, M('slate', iron + 0.8, 0.9))
+            pl.put(x + 2, y, M('slate', iron, 0.9))
+            glass += [(x + dx, y) for dx in (-1, 0, 1)]
+        for dx in (-2, -1, 0, 1, 2):
+            pl.put(x + dx, top + 6, M('slate', iron + 0.6, 0.8))
+        for dx in (-1, 0, 1):
+            pl.put(x + dx, top + 7, M('slate', iron, 0.7))
+        post0 = top + 8
+        cy = top + 4
+    else:
+        pl.put(x, top, M('slate', iron + 0.6, 0.8))
+        for dx in (-1, 0, 1):
+            pl.put(x + dx, top + 1, M('slate', iron + (0.8 if dx < 0 else 0.2), 0.8))
+        pl.put(x, top - 1, M('snow', 7.6, 0.9))
+        for y in (top + 2, top + 3):
+            pl.put(x - 1, y, M('slate', iron + 0.6, 0.9))
+            pl.put(x + 1, y, M('slate', iron, 0.9))
+            glass.append((x, y))
+        for dx in (-1, 0, 1):
+            pl.put(x + dx, top + 4, M('slate', iron + 0.3, 0.8))
+        post0 = top + 5
+        cy = top + 2.5
+    for y in range(post0, base + 1):
+        pl.put(x, y, M('slate', iron + 0.4, 0.7))
+    return glass, (x, cy)
+
+
+def lantern_flames(n, glass, fl, centre):
+    """A lantern's glass, lit from inside: brightest at the flame, warming and dimming
+    with the flicker fl(k). Returns n frames (a `light` layer)."""
+    cx, cy = centre
+    out = []
+    for k in range(n):
+        f = fl(k)
+        d = {}
+        for (x, y) in glass:
+            r = math.hypot(x - cx, (y - cy) * 1.2)
+            lv = f - 0.18 * r
+            d[(x, y)] = wk.LAMP[0] if lv > 0.92 else wk.LAMP[1] if lv > 0.8 else wk.LAMP[2] if lv > 0.66 \
+                else wk.LAMP[3]
+        out.append(d)
+    return out
+
+
+def lamplight(v, centre, radius, strength, fl, tint=1.0, squash=1.15):
+    """Light a lantern or a lit window throws on what is near it: ramp steps added
+    (wk.glow) and the lamplight tint, both breathing with fl(k) (None: steady)."""
+    cx, cy = centre
+    v.lights.append(wk.glow(cx, cy, radius, strength, fl, squash))
+    v.tints.append((wk.glow(cx, cy, radius, tint, fl, squash), wk.LAMPLIGHT))
+
+
+def cottage(v, x0, x1, base, wall_h, roof_h, windows=(), door=None, chimney=None, wall='timber', seed=0):
+    """A small cottage seen from the gable end: timber walls, a steep roof deep in snow
+    with icicles at the eaves, lit windows (x0, y0, x1, y1) and an optional door
+    (x, width) and chimney (x). Returns (window centres, chimney top or None)."""
+    pl = v.base
+    wall_top = base - wall_h + 1
+    cx = (x0 + x1) / 2
+    for y in range(wall_top, base + 1):
+        for x in range(x0, x1 + 1):
+            if not v.free(x, y):
+                continue
+            board = 0.5 if (x - x0) % 3 == 0 else 0.0
+            pl.put(x, y, M(wall, 2.6 + board - (0.6 if x > cx + 1 else 0), 0.8))
+    chim = None
+    if chimney is not None:
+        cy0 = wall_top - roof_h - 1
+        for y in range(cy0, wall_top - 1):
+            for x in (chimney, chimney + 1):
+                if v.free(x, y):
+                    pl.put(x, y, M('brick', 3.0 if x == chimney else 2.0, 0.8))
+        if v.free(chimney, cy0 - 1):
+            pl.put(chimney, cy0 - 1, M('snow', 7.6, 0.9))
+            pl.put(chimney + 1, cy0 - 1, M('snow', 6.6, 0.9))
+        chim = (chimney + 0.5, cy0 - 1)
+    half = (x1 - x0) / 2 + 1
+    for i in range(roof_h + 1):
+        y = wall_top - 1 - i
+        w = half * (1 - i / (roof_h + 0.6))
+        for x in range(int(math.floor(cx - w)), int(math.ceil(cx + w)) + 1):
+            if not v.free(x, y):
+                continue
+            edge = abs(x - cx) > w - 1.2
+            lit = x < cx
+            pl.put(x, y, M('snow', (8.6 if lit else 6.6) + (0.8 if edge else 0) - 0.15 * (roof_h - i), 0.9))
+    for x in range(x0 - 1, x1 + 2):
+        if noise(x, base, seed + 3) < 0.4 and v.free(x, wall_top):
+            pl.put(x, wall_top, M('ice', 7.0, 0.9))       # icicles under the eaves
+    centres = []
+    for (wx0, wy0, wx1, wy1) in windows:
+        centres.append(wk.lit_window(v, wx0, wy0, wx1, wy1, mullion=(wx1 - wx0 >= 3)))
+    if door:
+        dx, dw = door
+        for y in range(base - 4, base + 1):
+            for x in range(dx, dx + dw):
+                pl.put(x, y, M('timber', 1.4, 0.6))
+    return centres, chim
+
+
+def steam(n, x, y, height, strands=((0, 0.0, 1.0),), amp=0.8, speed=1, period=8, gap=8, gap_len=2,
+          lean=0.0, palette=STEAM):
+    """Thin wavy strands of steam rising from (x, y): each strand is (dx, phase, share of
+    `height` it reaches). The bends and gaps drift up `speed` rows a frame, so n * speed
+    must be a multiple of `period` and `gap`. Faint where it leaves the cup, brightest a
+    little above, fading out at its top."""
+    travel = n * speed
+    assert travel % period == 0 and travel % gap == 0, 'steam must loop'
+    out = [dict() for _ in range(n)]
+    for (dx, ph, share) in strands:
+        top = max(2, int(round(height * share)))
+        for k in range(n):
+            for h in range(top):
+                u = h - k * speed
+                if math.floor(u + ph * gap) % gap < gap_len:
+                    continue
+                a = amp * (0.3 + 0.7 * h / max(1, height - 1))
+                xx = int(round(x + dx + lean * h + a * math.sin(2 * math.pi * (u / period + ph))))
+                t = h / max(1, top - 1)
+                i = 2 if t < 0.15 else 1 if t < 0.35 else 0 if t < 0.55 else 1 if t < 0.75 else 2 if t < 0.9 else 3
+                out[k][(xx, y - h)] = palette[i]
+    return out
