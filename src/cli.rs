@@ -72,7 +72,7 @@ pub enum Command {
     Export(ExportArgs),
     /// Make a video for Instagram Reels, TikTok and YouTube Shorts: the design playing whole loops with its tune, 1080×1920 (or 1080×1080) MP4. Needs ffmpeg.
     Video(VideoArgs),
-    /// The design library's 8-bit tunes: list them, or render one to a WAV file as the site plays it.
+    /// The design library's 8-bit tunes and its playlists' soundtracks: list them, render one to a WAV file as the site plays it, or arrange the soundtracks.
     #[command(subcommand)]
     Tune(TuneCmd),
     /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
@@ -1110,12 +1110,16 @@ fn preview_time_from(s: &str, now: &jiff::Zoned) -> Result<jiff::Zoned, CliError
 
 #[derive(Subcommand, Debug)]
 pub enum TuneCmd {
-    /// Every tune: its id, title, tempo and loop length.
+    /// Every tune: its id, kind, title, tempo and loop length.
     #[command(visible_alias = "ls")]
-    List,
+    List {
+        /// Only tunes of this kind.
+        #[arg(long, value_enum)]
+        kind: Option<TuneKind>,
+    },
     /// Render a tune to a WAV file (16-bit stereo), as the site plays it.
     Render {
-        /// The tune's id: a design's name (`hearth`), or `radio-…`, `bonus-…`.
+        /// The tune's id: a design's name (`hearth`), `radio-…`, `bonus-…`, or a playlist's `soundtrack-…`.
         id: String,
         /// The WAV to write. Default: a temp file.
         #[arg(short, long)]
@@ -1141,6 +1145,15 @@ pub enum TuneCmd {
         /// The audio clock's time at the song's start, as the page's would be; for comparing renders.
         #[arg(long, hide = true, default_value_t = 0.0)]
         start_at: f64,
+    },
+    /// Arrange each playlist's soundtrack from its designs' tunes, as designs/arrangements.json says, and write site/soundtracks.json. Run in a checkout of the repository, then set the soundtracks' gains with site/dev/check-tunes.cjs (`make soundtracks` does both).
+    Arrange {
+        /// The repository checkout.
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        repo: PathBuf,
+        /// Write nothing; fail when site/soundtracks.json is not what the arrangements make.
+        #[arg(long)]
+        check: bool,
     },
 }
 
@@ -1305,6 +1318,30 @@ pub enum MusicCmd {
         #[arg(long, value_enum, default_value = "auto")]
         mode: ShowMode,
     },
+}
+
+/// What a tune is for.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TuneKind {
+    /// A design's own tune.
+    Design,
+    /// A radio track.
+    Radio,
+    /// A bonus track.
+    Bonus,
+    /// A playlist's soundtrack.
+    Soundtrack,
+}
+
+impl TuneKind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Design => "design",
+            Self::Radio => "radio",
+            Self::Bonus => "bonus",
+            Self::Soundtrack => "soundtrack",
+        }
+    }
 }
 
 /// How the panel's clocks show the hour.
@@ -1606,12 +1643,17 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
 fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     match cmd {
-        TuneCmd::List => {
+        TuneCmd::List { kind } => {
             let mut rows = Vec::new();
             for (id, title) in crate::sound::list() {
+                let k = crate::sound::kind(&id);
+                if kind.is_some_and(|want| want.name() != k) {
+                    continue;
+                }
                 let song = crate::sound::song(&id)?;
                 rows.push(json!({
                     "id": id,
+                    "kind": k,
                     "title": title,
                     "bpm": song.bpm,
                     "intro_seconds": round2(song.intro_seconds()),
@@ -1622,13 +1664,62 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
             emit(json_mode, &v, |v| {
                 for t in v["items"].as_array().into_iter().flatten() {
                     println!(
-                        "{:<28} {:>5.1}s  {}",
+                        "{:<34} {:<10} {:>6.1}s  {}",
                         t["id"].as_str().unwrap_or(""),
+                        t["kind"].as_str().unwrap_or(""),
                         t["loop_seconds"].as_f64().unwrap_or(0.0),
                         t["title"].as_str().unwrap_or("")
                     );
                 }
             });
+            Ok(())
+        }
+        TuneCmd::Arrange { repo, check } => {
+            let (arranged, text) = crate::sound::arrange::arrange_checkout(repo)?;
+            let path = repo.join("site/soundtracks.json");
+            let now = std::fs::read_to_string(&path).unwrap_or_default();
+            let changed = now != text;
+            if !*check && changed {
+                std::fs::write(&path, &text)
+                    .map_err(|e| CliError::Other(format!("writing {}: {e}", path.display())))?;
+            }
+            let v = json!({
+                "schema": "pixoo-soundtracks/v1",
+                "path": path.display().to_string(),
+                "changed": changed,
+                "written": changed && !*check,
+                "items": arranged.iter().map(crate::sound::arrange::summary).collect::<Vec<_>>(),
+            });
+            emit(json_mode, &v, |v| {
+                for t in v["items"].as_array().into_iter().flatten() {
+                    println!(
+                        "{:<34} {:<3} {:>3} bpm {:>3} voices {:>6.1}s  {}",
+                        t["id"].as_str().unwrap_or(""),
+                        t["key"].as_str().unwrap_or(""),
+                        t["bpm"],
+                        t["voices"],
+                        t["loop_seconds"].as_f64().unwrap_or(0.0),
+                        t["title"].as_str().unwrap_or("")
+                    );
+                }
+                let state = match (v["changed"].as_bool(), v["written"].as_bool()) {
+                    (Some(false), _) => Some("up to date"),
+                    (_, Some(true)) => Some("written; set the gains with site/dev/check-tunes.cjs --file site/soundtracks.json --write"),
+                    _ => None,
+                };
+                if let (Some(state), false) = (state, cli.common.quiet) {
+                    eprintln!("{}: {state}", v["path"].as_str().unwrap_or(""));
+                }
+            });
+            // Like `pixoo check` finding an error: the document says what
+            // differs, and the exit code says that it does.
+            if *check && changed {
+                eprintln!(
+                    "{} is not what designs/arrangements.json makes: run `make soundtracks`",
+                    path.display()
+                );
+                std::process::exit(crate::render::check::FAILED_EXIT);
+            }
             Ok(())
         }
         TuneCmd::Render {

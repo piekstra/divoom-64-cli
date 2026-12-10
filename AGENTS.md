@@ -45,7 +45,11 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   Chromium's dynamics compressor. A change to `chip.js` needs the same
   change here: `site/dev/compare-chip.cjs` renders every tune both ways
   and fails when they differ, and a test fails on any change to `chip.js`
-  until its fingerprint in `chip.rs` is updated.
+  until its fingerprint in `chip.rs` is updated. `arrange.rs` arranges the
+  playlists' soundtracks (`pixoo tune arrange`, `make soundtracks`) from
+  `designs/arrangements.json`; a test fails when `site/soundtracks.json` is
+  not what it makes, so run `make soundtracks` after changing a playlist,
+  an arrangement or a design's tune.
 - `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
   of the tune), the frame and backdrop, and the ffmpeg encode.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),
@@ -74,7 +78,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `src/cli.rs`.
 - `designs/`: the design library. `catalogue.json` and `gallery/` are
   written by `designs/tools/export.py`; `playlists.json` is kept by hand:
-  each playlist's title, description and designs in order.
+  each playlist's title, description, soundtrack and designs in order.
+  `arrangements.json` says how each soundtrack is arranged and holds the
+  bridges between designs (`site/TUNES.md`).
   `tests/design_playlists.rs` checks that every name is in the catalogue
   once and that each design leads gently into the next (average colour in
   Oklab), so a reorder that jumps from night to noon fails.

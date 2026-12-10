@@ -1,6 +1,7 @@
 //! site/tunes.json: every design has a tune, and every tune follows the
-//! notation site/chip.js plays (site/TUNES.md). The audio itself is checked
-//! by site/dev/check-tunes.cjs, which needs a browser.
+//! notation site/chip.js plays (site/TUNES.md). site/soundtracks.json: each
+//! is a playlist's, and follows it too. The audio itself is checked by
+//! site/dev/check-tunes.cjs, which needs a browser.
 
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,7 +64,13 @@ fn note(token: &str) -> Result<i32, String> {
     Ok(midi)
 }
 
-fn check_tune(t: &Value) -> Vec<String> {
+/// A design's, radio or bonus tune has at most 6 voices; a soundtrack draws
+/// on many tunes' voices, at most 6 of them in any one pattern.
+const TUNE_VOICES: usize = 6;
+const SOUNDTRACK_VOICES: usize = 96;
+const PLAYING: usize = 6;
+
+fn check_tune(t: &Value, max_voices: usize) -> Vec<String> {
     let id = t["id"].as_str().unwrap_or("?");
     let mut errs = Vec::new();
     let mut err = |m: String| errs.push(format!("{id}: {m}"));
@@ -75,8 +82,8 @@ fn check_tune(t: &Value) -> Vec<String> {
         _ => err("bpm must be 50-240".into()),
     }
     let voices = t["voices"].as_object().cloned().unwrap_or_default();
-    if voices.is_empty() || voices.len() > 6 {
-        err("a tune has 1-6 voices".into());
+    if voices.is_empty() || voices.len() > max_voices {
+        err(format!("a tune has 1-{max_voices} voices"));
     }
     let mut drums = BTreeSet::new();
     for (name, v) in &voices {
@@ -94,7 +101,17 @@ fn check_tune(t: &Value) -> Vec<String> {
                 if a.len() == 4 && a.iter().all(|x| x.as_f64().is_some_and(|n| n >= 0.0)) => {}
             other => err(format!("voice {name}: env {other}")),
         }
-        for (key, max) in [("vol", 1.0), ("vibrato", 1.0), ("echo", 0.6)] {
+        if let Some(g) = v.get("grid") {
+            if ![1, 2, 4].iter().any(|n| g.as_u64() == Some(*n)) {
+                err(format!("voice {name}: grid {g}"));
+            }
+        }
+        for (key, max) in [
+            ("vol", 1.0),
+            ("vibrato", 1.0),
+            ("echo", 0.6),
+            ("swing", 0.5),
+        ] {
             if let Some(x) = v.get(key) {
                 if !x.as_f64().is_some_and(|n| (0.0..=max).contains(&n)) {
                     err(format!("voice {name}: {key} {x}"));
@@ -138,6 +155,12 @@ fn check_tune(t: &Value) -> Vec<String> {
         }
         if lens.values().any(|&n| n == 0) || lens.is_empty() {
             err(format!("pattern {pname} has no steps"));
+        }
+        if lens.len() > PLAYING {
+            err(format!(
+                "pattern {pname} has lines for {} voices",
+                lens.len()
+            ));
         }
     }
     let names = |key: &str| -> Vec<String> {
@@ -193,7 +216,7 @@ fn every_design_has_a_tune_and_every_tune_is_well_formed() {
         if !known {
             problems.push(format!("{id}: not a design, nor radio-… or bonus-…"));
         }
-        problems.extend(check_tune(t));
+        problems.extend(check_tune(t, TUNE_VOICES));
     }
     for d in &designs {
         if !ids.contains(d) {
@@ -215,6 +238,48 @@ fn every_design_has_a_tune_and_every_tune_is_well_formed() {
 }
 
 #[test]
+fn every_soundtrack_is_a_playlists_and_well_formed() {
+    let playlists = read("designs/playlists.json");
+    let named: BTreeSet<&str> = playlists["playlists"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["soundtrack"].as_str())
+        .collect();
+    let mut problems = Vec::new();
+    let mut ids = BTreeSet::new();
+    for t in read("site/soundtracks.json")["tunes"].as_array().unwrap() {
+        let id = t["id"].as_str().unwrap_or("").to_string();
+        if !id.starts_with("soundtrack-") {
+            problems.push(format!("{id}: a soundtrack's id starts with soundtrack-"));
+        }
+        if !named.contains(id.as_str()) {
+            problems.push(format!(
+                "{id}: no playlist in designs/playlists.json names it"
+            ));
+        }
+        if !ids.insert(id.clone()) {
+            problems.push(format!("{id}: twice"));
+        }
+        // `pixoo tune arrange` leaves the gain null when the music changed.
+        if !t["gain"].is_number() {
+            problems.push(format!(
+                "{id}: has no gain measured for its music; run `make soundtracks`"
+            ));
+        }
+        problems.extend(check_tune(t, SOUNDTRACK_VOICES));
+    }
+    for n in named {
+        if !ids.contains(n) {
+            problems.push(format!(
+                "{n}: a playlist names it, but it is not in site/soundtracks.json"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
 fn the_tune_checker_reads_notes_and_refuses_what_is_not_one() {
     assert_eq!(note("C4"), Ok(60));
     assert_eq!(note("A4"), Ok(69));
@@ -230,7 +295,7 @@ fn the_tune_checker_reads_notes_and_refuses_what_is_not_one() {
         "patterns": {"A": {"a": "C4 . . .", "d": "k . z"}},
         "order": ["A", "B"]
     });
-    let errs = check_tune(&bad).join("\n");
+    let errs = check_tune(&bad, TUNE_VOICES).join("\n");
     assert!(errs.contains("`z` is not a drum"), "{errs}");
     assert!(errs.contains("lines of different lengths"), "{errs}");
     assert!(errs.contains("no pattern named B"), "{errs}");
