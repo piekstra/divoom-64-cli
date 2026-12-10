@@ -247,18 +247,38 @@ fn load(p: &Path) -> Result<RgbImage, CliError> {
         .to_rgb8())
 }
 
-/// Open `p` to write, readable by this user alone whether it is new or
-/// written over, in whatever folder it is: what `observe` writes shows the
-/// room the camera looks at.
+/// Open `p` to write as a new file, readable by this user alone, in
+/// whatever folder it is: what `observe` writes shows the room the camera
+/// looks at. A file or link already at the name is removed, not followed
+/// or written through, as the folder may be one others can write to.
 fn private_file(p: &Path) -> std::io::Result<std::fs::File> {
+    if std::fs::symlink_metadata(p).is_ok_and(|m| !m.is_dir()) {
+        std::fs::remove_file(p)?;
+    }
     let mut o = std::fs::OpenOptions::new();
-    o.write(true).create(true).truncate(true);
+    o.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let f = o.open(p)?;
+    o.open(p)
+}
+
+/// Make `frames` (in the output folder) a folder only this user may open,
+/// even one there before: ffmpeg writes the frames with the usual
+/// permissions. A link in its place is refused, not followed.
+fn private_frames_dir(frames: &Path) -> Result<(), CliError> {
+    let err = |e: std::io::Error| CliError::Other(format!("creating {}: {e}", frames.display()));
+    private_dir(frames).map_err(err)?;
+    let meta = std::fs::symlink_metadata(frames).map_err(err)?;
+    if !meta.is_dir() {
+        return Err(CliError::Usage(format!(
+            "{} is not a folder; choose another --out",
+            frames.display()
+        )));
+    }
     #[cfg(unix)]
-    f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    Ok(f)
+    std::fs::set_permissions(frames, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .map_err(err)?;
+    Ok(())
 }
 
 fn save(img: &RgbImage, p: &Path) -> Result<(), CliError> {
@@ -290,16 +310,7 @@ pub fn run(o: &Options) -> Result<Value, CliError> {
                     o.out.display()
                 )));
             }
-            private_dir(&frames_dir)
-                .map_err(|e| CliError::Other(format!("creating {}: {e}", frames_dir.display())))?;
-            // ffmpeg writes the frames with the usual permissions: the
-            // folder holding them is this user's alone, even one there before.
-            #[cfg(unix)]
-            std::fs::set_permissions(
-                &frames_dir,
-                std::os::unix::fs::PermissionsExt::from_mode(0o700),
-            )
-            .map_err(|e| CliError::Other(format!("creating {}: {e}", frames_dir.display())))?;
+            private_frames_dir(&frames_dir)?;
             at = Some(crate::config::now_rfc3339());
             let (secs, fps) = if o.snapshot {
                 (SNAPSHOT_SECONDS, SNAPSHOT_FPS)
@@ -735,6 +746,36 @@ mod tests {
         std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o644)).unwrap();
         save(&RgbImage::new(2, 2), &old).unwrap();
         assert_eq!(mode(&old), 0o600);
+        // A link planted at the name is replaced; what it points at is
+        // neither written nor changed.
+        let target = root.join("someone-elses.txt");
+        std::fs::write(&target, "keep").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let planted = root.join("picture-A.png");
+        std::os::unix::fs::symlink(&target, &planted).unwrap();
+        save(&RgbImage::new(2, 2), &planted).unwrap();
+        assert!(!std::fs::symlink_metadata(&planted)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(mode(&planted), 0o600);
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "keep");
+        assert_eq!(mode(&target), 0o644);
+        // A frames folder there before is made private; a link is refused.
+        let frames = root.join("frames");
+        std::fs::create_dir(&frames).unwrap();
+        std::fs::set_permissions(&frames, std::fs::Permissions::from_mode(0o755)).unwrap();
+        private_frames_dir(&frames).unwrap();
+        assert_eq!(mode(&frames), 0o700);
+        let elsewhere = root.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let linked = root.join("linked");
+        std::fs::create_dir(&linked).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, linked.join("frames")).unwrap();
+        let e = private_frames_dir(&linked.join("frames")).unwrap_err();
+        assert_eq!(e.exit_code(), 2, "{e}");
+        assert_eq!(mode(&elsewhere), 0o755);
         let _ = std::fs::remove_dir_all(&root);
     }
 
