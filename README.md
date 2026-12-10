@@ -285,11 +285,15 @@ pixoo custom sync plan.json [--force]     # the file's "custom_pages"
 ```
 
 Changing a page through Divoom's cloud makes the panel show that page;
-`custom` watches the panel afterwards and puts back what it showed.
+`custom` holds a running daemon off the panel meanwhile, watches the panel
+afterwards and puts back what it showed, and hands the daemon back what it
+had.
 
 Both `sync` commands read one `pixoo-playlists/v1` file and print their
 plan without `--force`. An item is a gallery id or the title of one of
-your posts:
+your posts. A page's `name` is a label: pages are not renamed. Its
+optional `show_time` sets the time overlay, which otherwise stays as it
+is. `about` holds a note for people, at the top or in an entry:
 
 ```json
 {
@@ -306,7 +310,7 @@ your posts:
 ```
 
 Every write asks first (`--force` skips the question) and takes
-`--dry-run`.
+`--dry-run`. `--seconds 0` is `--once`.
 
 **Profile picture.** `pixoo avatar set SRC` posts a picture, GIF or scene
 to the gallery privately, then makes it your profile picture; `--dry-run`

@@ -505,8 +505,11 @@ The CLI counts pages from 1, as the app's names do: Custom 1 is index 0.
   answered the page written last, whatever the `ClockId`.
 - On page 1 (index 0), both answered nothing (no posts, 0 seconds) right
   after posts were added and 10 s set, while the panel played them 10 s
-  each. Page 1 was not written again to find out why. `pixoo custom show`
-  says so when page 1 reads empty, and `pixoo custom sync` then refills it.
+  each. Page 1 was not written again to find out why. So the CLI does not
+  trust an all-empty read of page 1: `pixoo custom show` says so,
+  `pixoo custom sync` fills the page and sets its time whatever the read
+  answered, and `pixoo custom time` asks for `--sound` and `--show-time`
+  rather than keep them from that read.
 - No limit on posts per page turned up in the Wi-Fi app (the Bluetooth
   Pixoo's is 32). After changing a page, the app reads
   `Device/GetStorageStatus` (`Full`), and `pixoo custom` warns when it

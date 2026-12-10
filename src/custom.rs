@@ -203,8 +203,14 @@ pub fn custom_id(v: &Value) -> Result<i64, CliError> {
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum PageStep {
     Clear,
-    Append { gallery_id: i64 },
-    Time { seconds: u32, sound: bool },
+    Append {
+        gallery_id: i64,
+    },
+    Time {
+        seconds: u32,
+        sound: bool,
+        show_time: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -216,32 +222,75 @@ pub struct PagePlan {
     /// `update` or `unchanged`.
     pub status: &'static str,
     pub steps: Vec<PageStep>,
+    /// What the reader of the plan should know: a read that cannot be
+    /// trusted, a name the page does not take.
+    pub notes: Vec<String>,
+}
+
+/// What the file asks of a page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageWant {
+    pub seconds: u32,
+    pub sound: bool,
+    /// The "Display time" overlay; None keeps the page's own.
+    pub show_time: Option<bool>,
+    /// The file's name for the page, a label: pages are not renamed.
+    pub name: Option<String>,
 }
 
 /// What makes page `p` play `want` (gallery ids and their FileIds, in
-/// order) at `seconds` with `sound`: the page is emptied and filled again
-/// when its FileIds differ in any way, order included, since the panel plays
-/// a page in the order its items were added. The "Display time" overlay is
-/// kept as it is.
+/// order) as `w` asks: the page is emptied and filled again when its FileIds
+/// differ in any way, order included, since the panel plays a page in the
+/// order its items were added. The "Display time" overlay stays as read
+/// unless `w` gives it. A read of page 1 that may be blind (`blind_read`)
+/// is not trusted: the page is filled and its time set whatever it answered,
+/// and an overlay the file does not give is set off, which the plan says.
 pub fn plan_page(
     p: &Page,
     have: &[Slot],
     now: &Timing,
     want: &[(i64, String)],
-    seconds: u32,
-    sound: bool,
+    w: &PageWant,
 ) -> PagePlan {
+    let mut notes = Vec::new();
+    let blind = blind_read(p, have.len(), now.seconds);
+    if let Some(why) = blind {
+        notes.push(format!(
+            "{why}, so it is emptied and filled, and its time set, whatever it answered{}",
+            if w.show_time.is_none() {
+                "; the time overlay could not be read, so it is set off (\"show_time\" sets it)"
+            } else {
+                ""
+            }
+        ));
+    }
+    if let Some(label) = w.name.as_deref().filter(|n| n.trim() != p.name.trim()) {
+        notes.push(format!(
+            "the file calls it \"{label}\"; the page keeps its name \"{}\", as sync does not rename pages",
+            p.name
+        ));
+    }
+    let show_time = w.show_time.unwrap_or(blind.is_none() && now.show_time);
     let mut steps = Vec::new();
     let same = have.len() == want.len() && have.iter().zip(want).all(|(h, (_, f))| h.file_id == *f);
-    if !same {
+    if !same || (blind.is_some() && !want.is_empty()) {
         steps.push(PageStep::Clear);
         steps.extend(
             want.iter()
                 .map(|(g, _)| PageStep::Append { gallery_id: *g }),
         );
     }
-    if now.seconds != seconds || now.sound != sound {
-        steps.push(PageStep::Time { seconds, sound });
+    let timing = Timing {
+        seconds: w.seconds,
+        sound: w.sound,
+        show_time,
+    };
+    if blind.is_some() || *now != timing {
+        steps.push(PageStep::Time {
+            seconds: w.seconds,
+            sound: w.sound,
+            show_time,
+        });
     }
     PagePlan {
         page: p.page,
@@ -253,7 +302,14 @@ pub fn plan_page(
             "update"
         },
         steps,
+        notes,
     }
+}
+
+/// Whether page `p`'s time settings, as read, may be blind: all zero on
+/// page 1, which Divoom answered while they were set (`blind_read`).
+pub fn blind_time(p: &Page, t: &Timing) -> bool {
+    p.index == 0 && t.seconds == 0 && !t.sound && !t.show_time
 }
 
 /// The gallery ids of the account's posts by FileId, to name a page's items.
@@ -408,6 +464,15 @@ mod tests {
         );
     }
 
+    fn asks(seconds: u32, sound: bool) -> PageWant {
+        PageWant {
+            seconds,
+            sound,
+            show_time: None,
+            name: None,
+        }
+    }
+
     #[test]
     fn a_page_is_refilled_only_when_its_items_differ() {
         let p = all_pages()[0].clone();
@@ -417,11 +482,12 @@ mod tests {
             (900002, "group1/M00/00/00/dummy-fileid-2".to_string()),
             (900001, "group1/M00/00/00/dummy-fileid".to_string()),
         ];
-        let plan = plan_page(&p, &have, &now, &same, 15, true);
+        let plan = plan_page(&p, &have, &now, &same, &asks(15, true));
         assert_eq!((plan.status, plan.steps.len()), ("unchanged", 0));
+        assert!(plan.notes.is_empty());
         // The same items in another order: the panel plays them in order.
         let swapped = [same[1].clone(), same[0].clone()];
-        let plan = plan_page(&p, &have, &now, &swapped, 30, false);
+        let plan = plan_page(&p, &have, &now, &swapped, &asks(30, false));
         assert_eq!(
             plan.steps,
             vec![
@@ -430,7 +496,8 @@ mod tests {
                 PageStep::Append { gallery_id: 900002 },
                 PageStep::Time {
                     seconds: 30,
-                    sound: false
+                    sound: false,
+                    show_time: false,
                 },
             ]
         );
@@ -439,8 +506,51 @@ mod tests {
             json!({"action": "append", "gallery_id": 900001})
         );
         // Emptying a page.
-        let plan = plan_page(&p, &have, &now, &[], 15, true);
+        let plan = plan_page(&p, &have, &now, &[], &asks(15, true));
         assert_eq!(plan.steps, vec![PageStep::Clear]);
+    }
+
+    #[test]
+    fn a_blind_read_of_page_1_is_not_trusted() {
+        let all = all_pages();
+        let first = find(&all, 1).unwrap();
+        let zero = Timing {
+            seconds: 0,
+            show_time: false,
+            sound: false,
+        };
+        assert!(blind_time(first, &zero));
+        assert!(!blind_time(find(&all, 3).unwrap(), &zero));
+        let want = [(900001, "group1/M00/00/00/dummy-fileid".to_string())];
+        // Asked to play each once with no sound, as the blind read answers:
+        // the page is filled and its time set all the same.
+        let mut w = asks(0, false);
+        w.name = Some("Evening".into());
+        let plan = plan_page(first, &[], &zero, &want, &w);
+        assert_eq!(
+            plan.steps,
+            vec![
+                PageStep::Clear,
+                PageStep::Append { gallery_id: 900001 },
+                PageStep::Time {
+                    seconds: 0,
+                    sound: false,
+                    show_time: false,
+                },
+            ]
+        );
+        assert_eq!(plan.notes.len(), 2);
+        assert!(plan.notes[0].contains("set off"), "{}", plan.notes[0]);
+        assert!(plan.notes[1].contains("\"Evening\""), "{}", plan.notes[1]);
+        // The file's overlay is used as given.
+        w.show_time = Some(true);
+        let plan = plan_page(first, &[], &zero, &want, &w);
+        assert!(plan.steps.contains(&PageStep::Time {
+            seconds: 0,
+            sound: false,
+            show_time: true,
+        }));
+        assert!(!plan.notes[0].contains("set off"));
     }
 
     #[test]

@@ -703,8 +703,8 @@ pub enum PlaylistCmd {
     /// Play a playlist on the panel, yours or anyone's. The panel SHUFFLES it, on and on, until a face or channel is chosen; its status still reports the clock channel meanwhile. Each item shows 30 seconds unless --seconds or --once: the time is set first (`playlist time`) and stays the panel's setting. Asks first unless --force.
     Play {
         play_id: i64,
-        /// Seconds each item shows, 1 to 3600. The app offers 3, 5, 10, 15, 30 and 60.
-        #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u32).range(1..=3600), conflicts_with = "once")]
+        /// Seconds each item shows, up to 3600; 0 plays each once through, as --once. The app offers 3, 5, 10, 15, 30 and 60.
+        #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u32).range(0..=3600), conflicts_with = "once")]
         seconds: u32,
         /// Play each item once through instead (an animation's loop, about 2 s for 16 frames).
         #[arg(long)]
@@ -714,8 +714,8 @@ pub enum PlaylistCmd {
     },
     /// How long the panel shows each item of a playlist it plays: shows the setting, or sets it with --seconds N or --once (each plays once through). It is the panel's setting for the cloud channel too, and stays until changed. Asks first unless --force.
     Time {
-        /// Seconds per item, 1 to 3600. The app offers 3, 5, 10, 15, 30 and 60.
-        #[arg(long, value_parser = clap::value_parser!(u32).range(1..=3600), conflicts_with = "once")]
+        /// Seconds per item, up to 3600; 0 plays each once through, as --once. The app offers 3, 5, 10, 15, 30 and 60.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=3600), conflicts_with = "once")]
         seconds: Option<u32>,
         /// Play each item once through.
         #[arg(long)]
@@ -736,6 +736,9 @@ pub enum PlaylistCmd {
         /// Make the changes, without asking.
         #[arg(long)]
         force: bool,
+        /// Print the plan and change nothing, as without --force.
+        #[arg(long, conflicts_with = "force")]
+        dry_run: bool,
     },
 }
 
@@ -786,8 +789,8 @@ pub enum CustomCmd {
     /// How long each item shows: --seconds N, or --once to play each animation once through. The app offers 3, 5, 10, 15, 30 and 60 seconds. Asks first unless --force.
     Time {
         page: u32,
-        /// Seconds per item, 1 to 3600. The panel finishes the loop under way, so an item can stay a little longer.
-        #[arg(long, value_parser = clap::value_parser!(u32).range(1..=3600), required_unless_present = "once", conflicts_with = "once")]
+        /// Seconds per item, up to 3600; 0 plays each once through, as --once. The panel finishes the loop under way, so an item can stay a little longer.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=3600), required_unless_present = "once", conflicts_with = "once")]
         seconds: Option<u32>,
         /// Play each animation once through.
         #[arg(long)]
@@ -809,11 +812,14 @@ pub enum CustomCmd {
     },
     /// Make your custom pages match a pixoo-playlists/v1 file's "custom_pages": each page named is emptied and filled in order when it differs ("pingpong": true plays the items forward and back), and its seconds and sound set. Its "playlists" are `playlist sync`'s. Prints the plan and changes nothing unless --force.
     Sync {
-        /// The file: {"schema": "pixoo-playlists/v1", "custom_pages": [{"page", "seconds", "sound", "items", "pingpong"}]}.
+        /// The file: {"schema": "pixoo-playlists/v1", "custom_pages": [{"page", "seconds", "sound", "items", "pingpong", "show_time"}]}.
         file: PathBuf,
         /// Make the changes, without asking.
         #[arg(long)]
         force: bool,
+        /// Print the plan and change nothing, as without --force.
+        #[arg(long, conflicts_with = "force")]
+        dry_run: bool,
     },
 }
 
@@ -6080,10 +6086,33 @@ fn playlist_cmd(
                 if timing != before {
                     call("Channel/SetSubscribeGalleryTime", pl::timing_body(&timing))?;
                 }
-                held = daemon::with_hold(&app, Some("playlist"), || {
+                let played = daemon::with_hold(&app, Some("playlist"), || {
                     call("Playlist/SendDevice", pl::play_body(id, device))
-                })?
-                .1;
+                });
+                match played {
+                    Ok((_, h)) => held = h,
+                    Err(e) => {
+                        // The time was set for this play; it did not happen.
+                        if timing != before {
+                            match call(
+                                "Channel/SetSubscribeGalleryTime",
+                                pl::timing_body(&before),
+                            ) {
+                                Ok(_) => eprintln!(
+                                    "note: the panel's time per item is back at {} s",
+                                    before.seconds
+                                ),
+                                Err(r) => eprintln!(
+                                    "warning: the panel's time per item is now {} s, not {} s as before ({})",
+                                    timing.seconds,
+                                    before.seconds,
+                                    r.message()
+                                ),
+                            }
+                        }
+                        return Err(e);
+                    }
+                }
             }
             let mut v = json!({
                 "schema": "pixoo-playlist-play/v1",
@@ -6152,9 +6181,10 @@ fn playlist_cmd(
             };
             let mut panel = Value::Null;
             if setting && !write.dry_run && after != before {
-                let was = panel_was(&app);
-                let done = call("Channel/SetSubscribeGalleryTime", pl::timing_body(&after));
-                panel = keep_panel(&app, was);
+                let (done, watched) = page_write(&app, || {
+                    call("Channel/SetSubscribeGalleryTime", pl::timing_body(&after))
+                });
+                panel = watched;
                 done?;
             }
             let v = json!({
@@ -6191,7 +6221,9 @@ fn playlist_cmd(
                 }
             });
         }
-        PlaylistCmd::Sync { file, prune, force } => {
+        PlaylistCmd::Sync {
+            file, prune, force, ..
+        } => {
             let text = std::fs::read_to_string(file)
                 .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
             let spec = pl::parse_file(&text)?;
@@ -6357,9 +6389,8 @@ fn panel_was(app: &App) -> Option<PanelWas> {
 /// within a second or two of each change and sometimes after the next one
 /// (2026-12-10). This watches the panel after the last change and puts back
 /// the channel and face it showed, each time it moves, until it has stayed
-/// put for 4 seconds (at most 15). A daemon drawing its ambient scene is
-/// asked to draw it again.
-fn keep_panel(app: &App, was: Option<PanelWas>) -> Value {
+/// put for 4 seconds (at most 15).
+fn keep_panel(was: Option<PanelWas>) -> Value {
     const CALM: Duration = Duration::from_secs(4);
     const AT_MOST: Duration = Duration::from_secs(15);
     let Some(was) = was else {
@@ -6376,11 +6407,17 @@ fn keep_panel(app: &App, was: Option<PanelWas>) -> Value {
                 moved += 1;
                 let put_back = if was.index == 0 {
                     was.dev.set_channel(0).and_then(|_| match was.face {
-                        Some(f) => was.dev.set_clock(u32::try_from(f).unwrap_or(0)),
+                        Some(f) => u32::try_from(f)
+                            .map_err(|_| CliError::Other(format!("face {f} is out of range")))
+                            .and_then(|f| was.dev.set_clock(f)),
                         None => Ok(()),
                     })
                 } else {
-                    was.dev.set_channel(u32::try_from(was.index).unwrap_or(0))
+                    u32::try_from(was.index)
+                        .map_err(|_| {
+                            CliError::Other(format!("channel {} is out of range", was.index))
+                        })
+                        .and_then(|i| was.dev.set_channel(i))
                 };
                 if let Err(e) = put_back {
                     error = Some(e.message().to_string());
@@ -6395,29 +6432,59 @@ fn keep_panel(app: &App, was: Option<PanelWas>) -> Value {
             }
         }
     }
-    // A picture the daemon drew can be replaced without the channel
-    // changing, so its ambient scene is drawn again whether or not the
-    // panel was seen to move.
-    let mut redrawn = false;
-    if error.is_none() {
-        if let Some(d) = daemon::status(app) {
-            if d["showing"] == "ambient" {
-                redrawn = daemon::post(app, "/clear", &json!({})).is_ok();
-            }
-        }
-    }
     json!({
         "watched": true,
         "channel": device::channel_name(was.index),
         "clock_id": device::face_showing(was.index, was.face, None),
         "moved": moved > 0,
         "put_back": moved > 0 && error.is_none(),
-        "ambient_redrawn": redrawn,
         // On the custom channel already, a move to another page does not
         // change the channel, so it is not seen.
         "unchecked": (was.index == 3).then_some("the panel was on the custom channel, where a change of page cannot be seen"),
         "error": error,
     })
+}
+
+/// The daemon hold a custom page's change takes.
+const PAGE_HOLD: &str = "custom-page";
+
+/// Runs `write`, cloud changes that can move the panel to a custom page,
+/// with a running daemon held off the panel meanwhile, so it neither draws
+/// over the change nor races the watch. Then puts back what the panel
+/// showed (`keep_panel`), and hands the daemon back what it had: the
+/// panel's own screen it was holding off, or its drawing, which it draws
+/// again. Answers `write`'s result and what happened to the panel.
+fn page_write<T>(
+    app: &App,
+    write: impl FnOnce() -> Result<T, CliError>,
+) -> (Result<T, CliError>, Value) {
+    let was = panel_was(app);
+    let daemon_had = daemon::status(app).and_then(|d| d["showing"].as_str().map(str::to_string));
+    let held = daemon_had
+        .as_ref()
+        .and_then(|_| daemon::hold(app, PAGE_HOLD));
+    let out = write();
+    let mut panel = keep_panel(was);
+    if held.is_some() {
+        let screen = daemon_had.as_deref().and_then(|s| s.strip_prefix("panel:"));
+        let back = match screen {
+            Some(screen) => daemon::post(app, "/hold", &json!({"screen": screen})),
+            None => daemon::post(app, "/resume", &json!({"screen": PAGE_HOLD})),
+        };
+        panel["daemon"] = match (back, screen) {
+            (Ok(_), Some(screen)) => json!(format!("holding off the panel's {screen} again")),
+            (Ok(_), None) => json!("drawing again"),
+            (Err(e), _) => json!(format!(
+                "still held ({}); `pixoo ambient resume` hands the panel back",
+                e.message()
+            )),
+        };
+        // The daemon draws its picture again, so a page change it hid is undone.
+        if screen.is_none() {
+            panel["unchecked"] = Value::Null;
+        }
+    }
+    (out, panel)
 }
 
 fn print_panel(v: &Value) {
@@ -6539,16 +6606,20 @@ fn print_custom_plan(v: &Value) {
                     appends.join(" ")
                 ),
                 Some("time") => println!(
-                    "  time: {}, sound {}",
+                    "  time: {}, sound {}, time overlay {}",
                     match s["seconds"].as_u64() {
                         Some(0) => "each plays once".to_string(),
                         Some(n) => format!("{n} s per item"),
                         None => "?".into(),
                     },
-                    if s["sound"] == true { "on" } else { "off" }
+                    if s["sound"] == true { "on" } else { "off" },
+                    if s["show_time"] == true { "on" } else { "off" }
                 ),
                 _ => {}
             }
+        }
+        for n in p["notes"].as_array().into_iter().flatten() {
+            println!("  note: {}", n.as_str().unwrap_or(""));
         }
     }
     if v["dry_run"] == true {
@@ -6717,8 +6788,7 @@ fn custom_cmd(
             let mut panel = Value::Null;
             let mut storage = None;
             if !write.dry_run {
-                let was = panel_was(&app);
-                let filled = (|| -> Result<(), CliError> {
+                let (filled, watched) = page_write(&app, || -> Result<(), CliError> {
                     if replace {
                         send(
                             &session,
@@ -6736,8 +6806,8 @@ fn custom_cmd(
                         )?)?);
                     }
                     Ok(())
-                })();
-                panel = keep_panel(&app, was);
+                });
+                panel = watched;
                 if let Err(e) = filled {
                     eprintln!(
                         "note: {} of {} item(s) went on page {page} before this",
@@ -6792,14 +6862,15 @@ fn custom_cmd(
             let p = custom::find(&pages, *page)?.clone();
             let mut panel = Value::Null;
             if !write.dry_run {
-                let was = panel_was(&app);
-                let done = send(
-                    &session,
-                    device,
-                    "Channel/CleanCustom",
-                    custom::clean_body(&p),
-                );
-                panel = keep_panel(&app, was);
+                let (done, watched) = page_write(&app, || {
+                    send(
+                        &session,
+                        device,
+                        "Channel/CleanCustom",
+                        custom::clean_body(&p),
+                    )
+                });
+                panel = watched;
                 done?;
             }
             let v = json!({
@@ -6843,6 +6914,13 @@ fn custom_cmd(
                 "Channel/GetCustomGalleryTime",
                 custom::time_request(&p),
             )?)?;
+            if custom::blind_time(&p, &before) && (sound.is_none() || show_time.is_none()) {
+                return Err(CliError::Usage(
+                    "page 1's settings read back all zero, as Divoom has answered while they were set, \
+                     so they are not kept from that read: give --sound and --show-time"
+                        .into(),
+                ));
+            }
             let after = custom::Timing {
                 seconds: secs,
                 sound: sound.as_deref().map_or(before.sound, |s| s == "on"),
@@ -6850,14 +6928,15 @@ fn custom_cmd(
             };
             let mut panel = Value::Null;
             if !write.dry_run {
-                let was = panel_was(&app);
-                let done = send(
-                    &session,
-                    device,
-                    "Channel/SetCustomGalleryTime",
-                    custom::time_body(&p, &after),
-                );
-                panel = keep_panel(&app, was);
+                let (done, watched) = page_write(&app, || {
+                    send(
+                        &session,
+                        device,
+                        "Channel/SetCustomGalleryTime",
+                        custom::time_body(&p, &after),
+                    )
+                });
+                panel = watched;
                 done?;
             }
             let v = json!({
@@ -6928,7 +7007,7 @@ fn custom_cmd(
                 }
             });
         }
-        CustomCmd::Sync { file, force } => {
+        CustomCmd::Sync { file, force, .. } => {
             let text = std::fs::read_to_string(file)
                 .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
             let spec = pl::parse_file(&text)?;
@@ -6940,7 +7019,6 @@ fn custom_cmd(
             };
             let mut plans = Vec::new();
             let mut work = Vec::new();
-            let mut notes = Vec::new();
             for (i, s) in spec.custom_pages.iter().enumerate() {
                 let at = format!("custom_pages[{i}] (page {})", s.page);
                 let p = custom::find(&pages, s.page)
@@ -6970,16 +7048,14 @@ fn custom_cmd(
                     .zip(&pics)
                     .map(|(g, pic)| (*g, pic.file_id.clone()))
                     .collect();
-                if let Some(n) = custom::blind_read(&p, have.len(), now.seconds) {
-                    notes.push(format!(
-                        "page {}: {n}, so it is emptied and filled again",
-                        p.page
-                    ));
-                }
-                plans.push(custom::plan_page(
-                    &p, &have, &now, &want, s.seconds, s.sound,
-                ));
-                work.push((p, pics, now));
+                let asks = custom::PageWant {
+                    seconds: s.seconds,
+                    sound: s.sound,
+                    show_time: s.show_time,
+                    name: s.name.clone(),
+                };
+                plans.push(custom::plan_page(&p, &have, &now, &want, &asks));
+                work.push((p, pics));
             }
             let changes: usize = plans.iter().map(|p| p.steps.len()).sum();
             let mut v = json!({
@@ -6989,13 +7065,7 @@ fn custom_cmd(
                 "changes": changes,
                 "applied": 0,
                 "pages": plans,
-                "notes": notes,
             });
-            if !json_mode && !cli.common.quiet {
-                for n in &notes {
-                    eprintln!("note: {n}");
-                }
-            }
             if !*force {
                 emit(json_mode, &v, print_custom_plan);
                 return Ok(());
@@ -7006,10 +7076,9 @@ fn custom_cmd(
                 print_custom_plan(&preview);
                 println!("making the changes…");
             }
-            let was = if changes > 0 { panel_was(&app) } else { None };
             let mut applied = 0;
-            let outcome = (|| -> Result<(), CliError> {
-                for (plan, (p, pics, now)) in plans.iter().zip(&work) {
+            let apply = || -> Result<(), CliError> {
+                for (plan, (p, pics)) in plans.iter().zip(&work) {
                     let mut next = 0;
                     for step in &plan.steps {
                         match step {
@@ -7030,11 +7099,15 @@ fn custom_cmd(
                                 )?)?;
                                 next += 1;
                             }
-                            custom::PageStep::Time { seconds, sound } => {
+                            custom::PageStep::Time {
+                                seconds,
+                                sound,
+                                show_time,
+                            } => {
                                 let t = custom::Timing {
                                     seconds: *seconds,
                                     sound: *sound,
-                                    show_time: now.show_time,
+                                    show_time: *show_time,
                                 };
                                 send(
                                     &session,
@@ -7048,13 +7121,15 @@ fn custom_cmd(
                     }
                 }
                 Ok(())
-            })();
-            v["applied"] = json!(applied);
-            v["panel"] = if changes > 0 {
-                keep_panel(&app, was)
-            } else {
-                Value::Null
             };
+            let outcome = if changes > 0 {
+                let (outcome, watched) = page_write(&app, apply);
+                v["panel"] = watched;
+                outcome
+            } else {
+                Ok(())
+            };
+            v["applied"] = json!(applied);
             if changes > 0 {
                 v["storage_full"] = json!(storage_full(&session, device));
             }

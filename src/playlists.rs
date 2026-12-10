@@ -238,6 +238,8 @@ pub struct PageSpec {
     /// Seconds per item; 0 plays each animation once through.
     pub seconds: u32,
     pub sound: bool,
+    /// The "Display time" overlay; when absent, sync keeps the page's own.
+    pub show_time: Option<bool>,
     /// Play the items forward, then back without repeating the two ends
     /// (`custom::pingpong`), so the loop never cuts from the last to the first.
     pub pingpong: bool,
@@ -315,7 +317,7 @@ pub fn parse_file(text: &str) -> Result<SyncFile, CliError> {
     keys(
         &v,
         "the file",
-        &["schema", "playlists", "custom_pages"],
+        &["schema", "playlists", "custom_pages", "about"],
         &["schema"],
     )?;
     if v["schema"] != FILE_SCHEMA {
@@ -372,7 +374,14 @@ pub fn parse_file(text: &str) -> Result<SyncFile, CliError> {
             p,
             &at,
             &[
-                "page", "name", "seconds", "sound", "pingpong", "items", "about",
+                "page",
+                "name",
+                "seconds",
+                "sound",
+                "show_time",
+                "pingpong",
+                "items",
+                "about",
             ],
             &["page", "seconds", "sound", "items"],
         )?;
@@ -408,11 +417,16 @@ pub fn parse_file(text: &str) -> Result<SyncFile, CliError> {
             Value::Null => false,
             b => boolean(b, &format!("{at}.pingpong"))?,
         };
+        let show_time = match &p["show_time"] {
+            Value::Null => None,
+            b => Some(boolean(b, &format!("{at}.show_time"))?),
+        };
         file.custom_pages.push(PageSpec {
             page,
             name,
             seconds,
             sound: boolean(&p["sound"], &format!("{at}.sound"))?,
+            show_time,
             pingpong,
             items: item_refs(&p["items"], &format!("{at}.items"))?,
         });
@@ -994,6 +1008,13 @@ mod tests {
             (
                 ok(
                     json!([]),
+                    json!([{"page": 1, "seconds": 3, "sound": false, "show_time": "on", "items": []}]),
+                ),
+                "custom_pages[0].show_time",
+            ),
+            (
+                ok(
+                    json!([]),
                     json!([{"page": 2, "seconds": 3, "sound": false, "items": []},
                            {"page": 2, "seconds": 5, "sound": true, "items": []}]),
                 ),
@@ -1012,6 +1033,19 @@ mod tests {
         ))
         .unwrap();
         assert!(!f.custom_pages[0].pingpong);
+        assert_eq!(f.custom_pages[0].show_time, None);
+        // A note for the reader may sit at the top of the file, and a page
+        // may say its overlay.
+        let f = parse_file(
+            &json!({
+                "schema": FILE_SCHEMA,
+                "about": "a note",
+                "custom_pages": [{"page": 2, "seconds": 5, "sound": false, "show_time": true, "items": []}],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(f.custom_pages[0].show_time, Some(true));
     }
 
     #[test]

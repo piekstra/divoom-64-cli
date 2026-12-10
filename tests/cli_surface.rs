@@ -603,7 +603,7 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["playlist", "add", "7", "5", "5", "--force"],
         &["playlist", "cover", "7", "not-an-id", "--force"],
         &["playlist", "describe", "7", &"x".repeat(201), "--force"],
-        &["playlist", "play", "7", "--seconds", "0"],
+        &["playlist", "play", "7", "--seconds", "3601"],
         &["playlist", "play", "7", "--seconds", "30", "--once"],
         &["playlist", "time", "--seconds", "5", "--once"],
         &["playlist", "--device-id", "0", "list"],
@@ -614,7 +614,8 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["custom", "set", "3"],
         &["custom", "set", "3", "abc", "--force"],
         &["custom", "time", "3"],
-        &["custom", "time", "3", "--seconds", "0"],
+        &["custom", "time", "3", "--seconds", "3601"],
+        &["playlist", "sync", sync, "--force", "--dry-run"],
         &["custom", "time", "3", "--once", "--sound", "loud"],
         &["custom", "clear", "0", "--force"],
         &["custom", "sync", not_a_plan],
@@ -634,6 +635,8 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["playlist", "delete", "7"],
         &["playlist", "play", "7"],
         &["playlist", "time", "--once"],
+        &["playlist", "play", "7", "--seconds", "0"],
+        &["custom", "time", "3", "--seconds", "0"],
         &["custom", "set", "3", "5", "--pingpong"],
         &["custom", "add", "3", "5"],
         &["custom", "clear", "3"],
@@ -649,6 +652,7 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["playlist", "sync", sync],
         &["custom", "pages", "--json"],
         &["custom", "sync", sync],
+        &["custom", "sync", sync, "--dry-run"],
     ] {
         let out = pixoo().args(args).assert().failure();
         let code = out.get_output().status.code();
