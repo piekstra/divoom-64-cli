@@ -56,7 +56,8 @@ First release.
   frames or set with `--crop` or config `observe.crop`; config
   `observe.camera` picks the camera. Needs ffmpeg. On macOS, when the app
   running it may not use the camera, the capture runs in Terminal, which
-  may.
+  may. Its folders are the user's alone (0700), and runs in the default
+  folder are removed after 7 days.
 - `tune list` and `tune render`: the site's tunes as WAV, rendered by a
   port of the site's sound chip that matches Chromium's playback
   (`site/dev/compare-chip.cjs` checks it).

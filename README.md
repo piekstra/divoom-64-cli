@@ -544,8 +544,8 @@ pixoo observe --from ~/.cache/pixoo/observe/20261210-153000 --threshold 20
 pixoo observe --list-cameras
 ```
 
-It writes a new folder under `~/.cache/pixoo/observe/` (or `--out DIR`)
-holding:
+It writes a new folder under `~/.cache/pixoo/observe/` (or `--out DIR`,
+also `-o`), holding:
 
 - `frames/`: the camera's frames, as JPEG;
 - `strip.png`: a contact strip, with the timeline as a coloured bar and
@@ -557,10 +557,19 @@ holding:
 - `observe.json`: the same document as `--json`.
 
 It prints the timeline, such as `A 2.0s · B 2.0s · C 2.5s · A 2.0s`, then
-the strip's path and each picture's. `--json` (`pixoo-observe/v1`) has the
-`segments` (start, seconds, picture, and `partial` for the first and last,
-which the capture's start and end cut short) and the `pictures` (frames,
-seconds, showings, path).
+the strip's path and each picture's. `--json` is `pixoo-observe/v1`, in one
+of two shapes told apart by `snapshot`:
+
+- `"snapshot": false`, a watch: `timeline`, the `segments` (start, seconds,
+  picture, and `partial` for the first and last, which the capture's start
+  and end cut short), the `pictures` (frames, seconds, showings, path),
+  `strip`, `crop`, `analysis` (median change, threshold), and `match` on
+  each picture and segment with `--match`;
+- `"snapshot": true`, one frame: `picture` (the panel's crop), `frame`,
+  `crop`, and `match` with `--match`.
+
+`--list-cameras --json` is `pixoo-observe-cameras/v1`: `cameras`, each an
+`index` and a `name`.
 
 The panel is found as the biggest region coloured unlike the room around
 it (`crop.png` shows where): a lit LED is coloured even where a design is
@@ -586,7 +595,8 @@ PNG of an animated design matches only the moments it shows.
 path of the panel's crop, `snapshot.png`; with `--match` it names the
 design. `--from DIR` analyses frames already taken, an earlier run's folder
 (with its rate and crop) or any folder of JPEG or PNG frames, without the
-camera.
+camera. On an earlier run's folder the new analysis replaces the old one
+there (the frames stay, so it can be made again); `--out` puts it elsewhere.
 
 It needs `ffmpeg`. On macOS the camera is read through AVFoundation, and
 macOS asks once whether the app running `pixoo` may use the camera. An app
@@ -597,8 +607,13 @@ permission (System Settings > Privacy & Security > Camera); the first time,
 macOS asks on the Mac, and `pixoo` says so once if no frame has come after
 20 seconds. It waits up to the capture's length plus a minute, then stops
 ffmpeg: with no frame by then it is an error, otherwise it analyses the
-frames that came. On Linux it reads `/dev/videoN` through v4l2. Frames stay
-in the folder until you delete them.
+frames that came. On Linux it reads `/dev/videoN` through v4l2.
+
+The frames show the room the camera looks at. The folders `observe` makes
+are opened by your user alone (mode 0700), and runs under
+`~/.cache/pixoo/observe/` older than 7 days are removed when a new one
+starts there. Nothing is sent anywhere. A run elsewhere (`--out`) stays
+until you delete it.
 
 ## Use with Claude
 

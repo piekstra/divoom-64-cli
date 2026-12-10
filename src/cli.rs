@@ -365,8 +365,8 @@ pub struct ObserveArgs {
     /// The camera: its index, or its name from --list-cameras (default: config `observe.camera`, else 0).
     #[arg(long, value_name = "INDEX|NAME", conflicts_with = "from")]
     pub camera: Option<String>,
-    /// The folder for the frames, strip and pictures (default: a new one under ~/.cache/pixoo/observe/).
-    #[arg(long, value_name = "DIR")]
+    /// The folder for the frames, strip and pictures (default: a new one under ~/.cache/pixoo/observe/, where runs older than 7 days are removed). With --from an earlier run's folder, the new analysis replaces the old one there unless this is given.
+    #[arg(long, short = 'o', visible_alias = "output", value_name = "DIR")]
     pub out: Option<PathBuf>,
     /// The panel in the camera's 1280×720 frame: x,y,w,h in pixels, or auto to find it as the region coloured unlike the room (default: config `observe.crop`, else auto).
     #[arg(long, value_name = "X,Y,W,H|auto")]

@@ -2157,11 +2157,14 @@ fn observe_reads_a_timeline_from_frames_already_taken() {
     assert!(run.join("picture-A.png").exists());
     assert!(!run.join("picture-B.png").exists());
 
-    // A snapshot of the last frame.
+    // A snapshot of the last frame, written elsewhere with -o.
+    let snap = dir.join("snap");
     let v = json_of(
         &pixoo_in(&dir)
             .args(["observe", "--snapshot", "--from"])
             .arg(&run)
+            .arg("-o")
+            .arg(&snap)
             .arg("--match")
             .arg(&a)
             .arg(&b)
@@ -2172,8 +2175,14 @@ fn observe_reads_a_timeline_from_frames_already_taken() {
     assert_eq!(v["snapshot"], true);
     assert!(v["frame"].as_str().unwrap().ends_with("frame-0015.png"));
     assert_eq!(v["match"]["design"], "ember");
-    let png = image::open(v["picture"].as_str().unwrap()).unwrap();
+    let picture = PathBuf::from(v["picture"].as_str().unwrap());
+    assert!(picture.starts_with(&snap), "{picture:?}");
+    let png = image::open(&picture).unwrap();
     assert_eq!((png.width(), png.height()), (120, 120));
+    // The run's own analysis is left as it was.
+    let kept: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(run.join("observe.json")).unwrap()).unwrap();
+    assert_eq!(kept["snapshot"], false);
 
     // Text: the timeline, then the strip.
     let out = pixoo_in(&dir)

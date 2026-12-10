@@ -125,8 +125,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - The camera raises macOS's permission prompt the first time: run
   `observe` once and wait for it. It says when it is probably waiting on
   the prompt; do not run it in a loop or start another while one waits.
-- Frames show the owner's room. They stay in `~/.cache/pixoo/observe/` and
-  never go into the repo or anywhere else; test frames are synthetic.
+- Frames show the owner's room. They stay in `~/.cache/pixoo/observe/`
+  (runs there are removed after 7 days) and never go into the repo or
+  anywhere else; test frames are synthetic.
 
 ## Safety
 

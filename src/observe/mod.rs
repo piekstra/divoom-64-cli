@@ -107,8 +107,13 @@ pub fn earlier(dir: &Path) -> Earlier {
     }
 }
 
+/// Runs in the default folder are kept this many days; older ones are
+/// removed when a new one is named.
+pub const KEEP_DAYS: i64 = 7;
+
 /// A new folder under `$XDG_CACHE_HOME` (else `~/.cache`)
-/// `/pixoo/observe/`, named for now.
+/// `/pixoo/observe/`, named for now. Runs there older than `KEEP_DAYS` are
+/// removed first: the frames show the room the camera looks at.
 pub fn default_dir() -> Result<PathBuf, CliError> {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .filter(|v| !v.is_empty())
@@ -118,7 +123,11 @@ pub fn default_dir() -> Result<PathBuf, CliError> {
             CliError::Usage("no home folder to keep the frames in; pass --out".into())
         })?;
     let root = base.join("pixoo").join("observe");
-    let stamp = jiff::Zoned::now().strftime("%Y%m%d-%H%M%S").to_string();
+    let now = jiff::Zoned::now();
+    if let Ok(cutoff) = now.checked_sub(jiff::Span::new().days(KEEP_DAYS)) {
+        prune(&root, &cutoff.strftime(STAMP).to_string());
+    }
+    let stamp = now.strftime(STAMP).to_string();
     let mut dir = root.join(&stamp);
     let mut k = 2;
     while dir.exists() {
@@ -126,6 +135,60 @@ pub fn default_dir() -> Result<PathBuf, CliError> {
         k += 1;
     }
     Ok(dir)
+}
+
+/// How a run's folder is named: the time it started.
+const STAMP: &str = "%Y%m%d-%H%M%S";
+
+/// Remove the run folders in `root` named for a time before `cutoff` (a
+/// `STAMP`). Anything else there, a symbolic link included, is left alone.
+fn prune(root: &Path, cutoff: &str) {
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+        if is_dir && is_stamp(&name) && name[..15] < *cutoff {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+/// Whether `name` is a run folder's: `YYYYmmdd-HHMMSS`, perhaps with `-N`.
+fn is_stamp(name: &str) -> bool {
+    let b = name.as_bytes();
+    let digits = |r: &[u8]| !r.is_empty() && r.iter().all(u8::is_ascii_digit);
+    b.len() >= 15
+        && digits(&b[..8])
+        && b[8] == b'-'
+        && digits(&b[9..15])
+        && (b.len() == 15 || (b[15] == b'-' && digits(&b[16..])))
+}
+
+/// Make `dir` and the folders above it that are missing, each new one
+/// opened by this user alone: the frames show the room the camera looks
+/// at. Folders already there keep their permissions.
+pub fn private_dir(dir: &Path) -> std::io::Result<()> {
+    let mut missing = Vec::new();
+    let mut p = dir;
+    while std::fs::symlink_metadata(p).is_err() {
+        missing.push(p);
+        match p.parent() {
+            Some(q) if !q.as_os_str().is_empty() => p = q,
+            _ => break,
+        }
+    }
+    for d in missing.into_iter().rev() {
+        let mut b = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+        match b.create(d) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// The frame images in `dir` (in its `frames` folder when it has one): JPEG
@@ -209,7 +272,7 @@ pub fn run(o: &Options) -> Result<Value, CliError> {
                     o.out.display()
                 )));
             }
-            std::fs::create_dir_all(&frames_dir)
+            private_dir(&frames_dir)
                 .map_err(|e| CliError::Other(format!("creating {}: {e}", frames_dir.display())))?;
             at = Some(crate::config::now_rfc3339());
             let (secs, fps) = if o.snapshot {
@@ -251,14 +314,15 @@ pub fn run(o: &Options) -> Result<Value, CliError> {
         }
         Source::Frames(dir) => (frames_in(dir)?, None, None),
     };
-    std::fs::create_dir_all(&o.out)
+    private_dir(&o.out)
         .map_err(|e| CliError::Other(format!("creating {}: {e}", o.out.display())))?;
     let mut v = analyse_frames(o, &files)?;
     v["at"] = json!(at);
     v["source"] = json!(if camera.is_some() { "camera" } else { "frames" });
     v["camera"] = json!(camera);
     v["route"] = json!(route);
-    let text = serde_json::to_string_pretty(&v).expect("json");
+    let text = serde_json::to_string_pretty(&v)
+        .map_err(|e| CliError::Other(format!("writing observe.json: {e}")))?;
     let doc = o.out.join("observe.json");
     std::fs::write(&doc, text + "\n")
         .map_err(|e| CliError::Other(format!("writing {}: {e}", doc.display())))?;
@@ -571,6 +635,58 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&kept[2]).unwrap(), "5");
         assert_eq!(capture::frame_files(&dir), kept);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_runs_are_removed_and_nothing_else() {
+        let root = std::env::temp_dir().join(format!("pixoo-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in [
+            "20261201-090000",
+            "20261201-090000-2",
+            "20261209-120000",
+            "20261201-notes",
+            "kept",
+        ] {
+            std::fs::create_dir_all(root.join(d).join("frames")).unwrap();
+        }
+        std::fs::write(root.join("20261101-000000"), "a file").unwrap();
+        prune(&root, "20261203-000000");
+        let mut left: Vec<String> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "20261101-000000",
+                "20261201-notes",
+                "20261209-120000",
+                "kept"
+            ]
+        );
+        assert!(is_stamp("20261210-111337") && is_stamp("20261210-111337-12"));
+        assert!(!is_stamp("20261210-111337-") && !is_stamp("2026121-111337"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn folders_made_for_frames_are_this_users_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("pixoo-private-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755)).unwrap();
+        private_dir(&root.join("run").join("frames")).unwrap();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&root.join("run")), 0o700);
+        assert_eq!(mode(&root.join("run").join("frames")), 0o700);
+        // A folder already there keeps its permissions.
+        assert_eq!(mode(&root), 0o755);
+        private_dir(&root.join("run")).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

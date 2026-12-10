@@ -181,20 +181,26 @@ pub fn capture(r: &Request, quiet: bool) -> Result<Route, CliError> {
                 Outcome::Done => Ok(Route::Terminal),
                 Outcome::Refused(why) => Err(refused_in_terminal(&why)),
                 Outcome::Failed(why) => Err(failed(&why)),
-                Outcome::TimedOut => timed_out(r, limit, Route::Terminal),
+                Outcome::TimedOut => timed_out(r, limit, Route::Terminal, quiet),
             }
         }
         Outcome::Refused(why) => Err(CliError::Other(format!(
             "ffmpeg may not read the camera: {why}"
         ))),
         Outcome::Failed(why) => Err(failed(&why)),
-        Outcome::TimedOut => timed_out(r, limit, Route::Direct),
+        Outcome::TimedOut => timed_out(r, limit, Route::Direct, quiet),
     }
 }
 
-/// The time ran out: frames that came are used, with a note; none is an error.
-fn timed_out(r: &Request, limit: Duration, route: Route) -> Result<Route, CliError> {
-    if frame_files(&r.frames_dir).is_empty() {
+/// The time ran out and ffmpeg was stopped: frames that came are used, with
+/// a note; none is an error. The newest is dropped, as ffmpeg may have been
+/// stopped writing it.
+fn timed_out(r: &Request, limit: Duration, route: Route, quiet: bool) -> Result<Route, CliError> {
+    let mut frames = frame_files(&r.frames_dir);
+    if let Some(newest) = frames.pop() {
+        let _ = std::fs::remove_file(newest);
+    }
+    if frames.is_empty() {
         let who = match route {
             Route::Terminal => "Terminal",
             Route::Direct => "the app this runs in",
@@ -207,10 +213,13 @@ fn timed_out(r: &Request, limit: Duration, route: Route) -> Result<Route, CliErr
         )),
         );
     }
-    eprintln!(
-        "the camera ran past {} s and was stopped; using the frames it gave",
-        limit.as_secs()
-    );
+    if !quiet {
+        eprintln!(
+            "the camera ran past {} s and was stopped; using the {} frames it gave",
+            limit.as_secs(),
+            frames.len()
+        );
+    }
     Ok(route)
 }
 
@@ -319,7 +328,7 @@ fn direct(r: &Request, limit: Duration) -> Result<Outcome, CliError> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| no_ffmpeg(format!("cannot run {}: {e}", r.ffmpeg.display())))?;
-    let mut stderr = child.stderr.take().expect("piped");
+    let mut stderr = child.stderr.take().expect("stderr is piped at the spawn");
     let drain = std::thread::spawn(move || {
         let mut s = String::new();
         let _ = stderr.read_to_string(&mut s);
@@ -357,9 +366,10 @@ fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// The script Terminal runs: ffmpeg in the background so its process id
-/// can be kept, then its exit status written to `done` (through a rename,
-/// so `done` is never read half-written).
+/// The script Terminal runs: nothing when `pixoo` has given up waiting
+/// (`cancel`), else ffmpeg in the background so its process id can be kept,
+/// then its exit status written to `done` (through a rename, so `done` is
+/// never read half-written).
 fn script(r: &Request, ctl: &Path) -> String {
     let q = |p: &Path| sh_quote(&p.display().to_string());
     let mut cmd = vec![q(&r.ffmpeg)];
@@ -367,10 +377,12 @@ fn script(r: &Request, ctl: &Path) -> String {
     format!(
         "#!/bin/sh\n\
          # Written by `pixoo observe`: reads the camera from Terminal, which may use it.\n\
+         [ -e {} ] && exit 0\n\
          {} 2> {} &\n\
          echo $! > {}\n\
          wait $!\n\
          echo \"exit=$?\" > {} && mv {} {}\n",
+        q(&ctl.join("cancel")),
         cmd.join(" "),
         q(&ctl.join("ffmpeg.log")),
         q(&ctl.join("pid")),
@@ -380,20 +392,41 @@ fn script(r: &Request, ctl: &Path) -> String {
     )
 }
 
+/// A new, empty `dir` that only this user may open, in place of anything
+/// there before (a symbolic link is removed, not followed).
+fn fresh_private_dir(dir: &Path) -> std::io::Result<()> {
+    match std::fs::symlink_metadata(dir) {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(dir)?,
+        Ok(_) => std::fs::remove_file(dir)?,
+        Err(_) => {}
+    }
+    let mut b = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(dir)
+}
+
+/// Write `text` to `path`, a file that must not exist yet, runnable by
+/// this user alone.
+fn write_new_script(path: &Path, text: &str) -> std::io::Result<()> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o700);
+    std::io::Write::write_all(&mut o.open(path)?, text.as_bytes())
+}
+
+/// How long to wait for the script to finish after stopping ffmpeg.
+const STOP_GRACE: Duration = Duration::from_secs(5);
+
 fn via_terminal(r: &Request, limit: Duration) -> Result<Outcome, CliError> {
+    // Terminal runs the script as this user: it goes into a folder made new
+    // for it, that no one else may write to, as a new file.
     let ctl = r.work_dir.join(".capture");
     let io = |e: std::io::Error| CliError::Other(format!("writing {}: {e}", ctl.display()));
-    std::fs::create_dir_all(&ctl).map_err(io)?;
-    for f in ["done", "done.part", "pid", "ffmpeg.log"] {
-        let _ = std::fs::remove_file(ctl.join(f));
-    }
+    fresh_private_dir(&ctl).map_err(io)?;
     let path = ctl.join("capture.command");
-    std::fs::write(&path, script(r, &ctl)).map_err(io)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).map_err(io)?;
-    }
+    write_new_script(&path, &script(r, &ctl)).map_err(io)?;
     let opened = Command::new("open")
         .args(["-g", "-a", "Terminal"])
         .arg(&path)
@@ -419,9 +452,7 @@ fn via_terminal(r: &Request, limit: Duration) -> Result<Outcome, CliError> {
             break;
         }
         if note.start.elapsed() >= limit {
-            if let Ok(pid) = std::fs::read_to_string(ctl.join("pid")) {
-                let _ = Command::new("kill").arg(pid.trim()).status();
-            }
+            stop_script(&ctl);
             return Ok(Outcome::TimedOut);
         }
         note.check(&r.frames_dir);
@@ -446,6 +477,28 @@ fn via_terminal(r: &Request, limit: Duration) -> Result<Outcome, CliError> {
             code.map_or("unknown".into(), |c| c.to_string()),
             ctl.join("ffmpeg.log").display()
         )))
+    }
+}
+
+/// Stop the Terminal capture: tell a script yet to start not to, stop
+/// ffmpeg once its process id is known, and wait a little for the script
+/// to finish, so no frame is still being written.
+fn stop_script(ctl: &Path) {
+    let _ = std::fs::write(ctl.join("cancel"), "");
+    let start = Instant::now();
+    let mut stopped = false;
+    while start.elapsed() < STOP_GRACE && !ctl.join("done").is_file() {
+        if !stopped {
+            let pid = std::fs::read_to_string(ctl.join("pid")).ok();
+            if let Some(pid) = pid
+                .and_then(|p| p.trim().parse::<u32>().ok())
+                .filter(|&p| p > 1)
+            {
+                let _ = Command::new("kill").arg(pid.to_string()).status();
+                stopped = true;
+            }
+        }
+        std::thread::sleep(POLL);
     }
 }
 
@@ -557,6 +610,56 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn the_terminal_script_is_written_new_into_a_private_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("pixoo-ctl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let elsewhere = root.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        // Someone's link in place of the folder is removed, not followed.
+        let ctl = root.join(".capture");
+        std::os::unix::fs::symlink(&elsewhere, &ctl).unwrap();
+        fresh_private_dir(&ctl).unwrap();
+        let meta = std::fs::symlink_metadata(&ctl).unwrap();
+        assert!(meta.is_dir() && !meta.file_type().is_symlink());
+        assert_eq!(meta.permissions().mode() & 0o777, 0o700);
+        assert!(elsewhere.is_dir());
+        let script = ctl.join("capture.command");
+        write_new_script(&script, "#!/bin/sh\n").unwrap();
+        let mode = std::fs::metadata(&script).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        // A file already there is not written over.
+        assert!(write_new_script(&script, "other").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_capture_stopped_at_the_limit_drops_its_newest_frame() {
+        let root = std::env::temp_dir().join(format!("pixoo-stopped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let frames = root.join("frames");
+        std::fs::create_dir_all(&frames).unwrap();
+        let r = Request {
+            frames_dir: frames.clone(),
+            work_dir: root.clone(),
+            ..request()
+        };
+        for i in 1..=3 {
+            std::fs::write(frames.join(format!("frame-{i:04}.jpg")), "x").unwrap();
+        }
+        let limit = Duration::from_secs(70);
+        assert!(timed_out(&r, limit, Route::Direct, true).is_ok());
+        assert_eq!(frame_files(&frames).len(), 2);
+        // One frame, perhaps half-written, is as good as none.
+        clear_frames(&frames);
+        std::fs::write(frames.join("frame-0001.jpg"), "x").unwrap();
+        let e = timed_out(&r, limit, Route::Terminal, true).unwrap_err();
+        assert!(e.to_string().contains("no frame"), "{e}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn the_camera_list_is_read_from_ffmpeg() {
         let text = include_str!("../../tests/fixtures/ffmpeg-avfoundation-list-devices.txt");
@@ -623,6 +726,10 @@ mod tests {
         let r = request();
         let s = script(&r, &r.work_dir.join(".capture"));
         assert!(s.starts_with("#!/bin/sh\n"));
+        // A script Terminal starts after `pixoo` gave up does nothing.
+        assert!(
+            s.contains("[ -e '/tmp/obs dir/.capture/cancel' ] && exit 0\n'/opt/ffmpeg/bin/ffmpeg'")
+        );
         assert!(s.contains("'/opt/ffmpeg/bin/ffmpeg' '-hide_banner'"));
         assert!(s.contains(
             "'/tmp/obs dir/frames/frame-%04d.jpg' 2> '/tmp/obs dir/.capture/ffmpeg.log' &"

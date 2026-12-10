@@ -321,7 +321,10 @@ pub fn timeline(grids: &[Vec<f32>], fps: f64, threshold: Option<f32>) -> Timelin
     }
     let mut pictures: Vec<Vec<usize>> = vec![Vec::new(); order.len()];
     for r in &mut runs {
-        r.picture = order.iter().position(|&p| p == r.picture).expect("seen");
+        r.picture = order
+            .iter()
+            .position(|&p| p == r.picture)
+            .expect("every run's picture is in the order");
         pictures[r.picture].extend(r.first..=r.last);
     }
     Timeline {
@@ -354,7 +357,7 @@ pub fn label(i: usize) -> String {
         n = n / 26 - 1;
     }
     s.reverse();
-    String::from_utf8(s).expect("ascii")
+    String::from_utf8(s).expect("A to Z are ASCII")
 }
 
 // ---------------------------------------------------------------------------

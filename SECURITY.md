@@ -15,6 +15,13 @@
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:
   in the keychain item `mcp-http-token`, or in `PIXOO_MCP_TOKEN`, with a copy
   in your connector Worker. `pixoo auth logout --forget` deletes the item.
+- **Camera frames**, from `pixoo observe`: pictures of the room the
+  camera looks at, with the strip, pictures and `observe.json` made from
+  them, in `~/.cache/pixoo/observe/<time>/` (or the folder given with
+  `--out`). The folders it makes are opened by your user alone (0700), as
+  is the script it hands Terminal on macOS. Runs in the default folder
+  older than 7 days are removed when a new run starts; delete a folder to
+  remove a run sooner. Frames never leave the machine.
 - **The panel's address**, in `~/.config/pixoo/config.json`, with the other
   non-secret settings and any feeds. Feed commands run as you: treat the
   config file as code.
