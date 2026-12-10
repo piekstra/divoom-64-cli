@@ -1,0 +1,12 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "ClockId": 1065,
+ "ParentItemId": 0,
+ "ParentClockId": 0,
+ "SingleGalleyTime": 15,
+ "GalleryShowTimeFlag": 0,
+ "SoundOnOff": 1,
+ "DeviceId": 100000001,
+ "Command": "Channel/GetCustomGalleryTime"
+}

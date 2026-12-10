@@ -1,0 +1,29 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "CustomList": [
+  {
+   "CustomId": 300001,
+   "Type": 2,
+   "UpdateTime": 1000000000,
+   "IsDel": 0,
+   "FileId": "group1/M00/00/00/dummy-fileid-2"
+  },
+  {
+   "CustomId": 300002,
+   "Type": 2,
+   "UpdateTime": 1000000000,
+   "IsDel": 0,
+   "FileId": "group1/M00/00/00/dummy-fileid"
+  },
+  {
+   "CustomId": 300003,
+   "Type": 2,
+   "UpdateTime": 1000000000,
+   "IsDel": 1,
+   "FileId": "group1/M00/00/00/dummy-removed"
+  }
+ ],
+ "DeviceId": 100000001,
+ "Command": "Channel/GetCustomList"
+}

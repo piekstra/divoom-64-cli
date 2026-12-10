@@ -639,12 +639,11 @@ impl Toolset for PixooTools {
                     tool_state = Some(state);
                     daemon_held = daemon_held.or(held);
                 }
-                let (b, clock) = dev.clock_info()?;
-                let idx = dev.index()?;
+                let shown = dev.showing(a.clock_id)?;
                 ToolOutput::new(&SettingsOut {
-                    brightness: b,
-                    channel: crate::device::channel_name(idx),
-                    clock_id: clock,
+                    brightness: shown.brightness,
+                    channel: crate::device::channel_name(shown.index),
+                    clock_id: shown.clock_id,
                     screen_on: a.screen_on,
                     hours,
                     panel_text,

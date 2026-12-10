@@ -1,0 +1,36 @@
+{
+ "schema": "pixoo-playlists/v1",
+ "playlists": [
+  {
+   "name": "Winter Nights",
+   "description": "Snow and firelight",
+   "hidden": false,
+   "items": [
+    900001,
+    "Dummy Lake",
+    900003
+   ]
+  },
+  {
+   "name": "Drafts",
+   "description": "",
+   "hidden": true,
+   "items": []
+  }
+ ],
+ "custom_pages": [
+  {
+   "page": 1,
+   "name": "Dawn to Dark",
+   "seconds": 30,
+   "sound": false,
+   "pingpong": true,
+   "about": "A note for people; the commands ignore it.",
+   "items": [
+    900001,
+    900002,
+    "Dummy Lake"
+   ]
+  }
+ ]
+}

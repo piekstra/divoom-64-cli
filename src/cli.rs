@@ -89,6 +89,10 @@ pub enum Command {
     },
     /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`auth login` first). `pixoo clock <id>` shows one.
     Face(FaceArgs),
+    /// Playlists on your Divoom account: list and show them, make and change them, play one on the panel, or make them match a file (`auth login` first). The panel plays a playlist shuffled, each item once through.
+    Playlist(PlaylistArgs),
+    /// Custom pages: picture lists the panel plays in order, kept on your Divoom account (`auth login` first). PAGE is counted from 1: Custom 1 is page 1.
+    Custom(CustomArgs),
     /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`auth login` first).
     #[command(subcommand)]
     Avatar(AvatarCmd),
@@ -590,6 +594,231 @@ pub enum FaceCmd {
         force: bool,
         /// Show what would be sent, without sending it.
         #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+/// `--force` and `--dry-run`, as every write of `playlist` and `custom` takes them.
+#[derive(Args, Debug, Clone, Copy)]
+pub struct WriteArgs {
+    /// Make the change without asking.
+    #[arg(long)]
+    pub force: bool,
+    /// Show what would be sent, without sending it.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct PlaylistArgs {
+    /// The panel's id on Divoom's cloud (`DeviceId`), for `play` on an account with several panels when the configured address does not pick one.
+    #[arg(long, global = true)]
+    pub device_id: Option<i64>,
+    #[command(subcommand)]
+    pub cmd: PlaylistCmd,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PlaylistCmd {
+    /// Your playlists: id, how many items Divoom counts, hidden or on your profile, name.
+    List,
+    /// A playlist's items. Divoom lists them by gallery id, not in the order they were added.
+    Show {
+        /// The playlist's id (`playlist list`).
+        play_id: i64,
+    },
+    /// Make a playlist. Others see it on your profile unless --hidden. Asks first unless --force.
+    Create {
+        /// Its name, at most 32 characters.
+        name: String,
+        /// Hide it from others.
+        #[arg(long)]
+        hidden: bool,
+        /// The text shown with it, at most 200 characters.
+        #[arg(long, value_name = "TEXT")]
+        description: Option<String>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Add gallery posts, yours or anyone's, in the order given. A playlist without a cover gets the first one's picture, as in the app. Asks first unless --force.
+    Add {
+        play_id: i64,
+        /// Gallery ids (`community posts`, or a post's id in the app).
+        #[arg(required = true)]
+        gallery_ids: Vec<i64>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Take posts out of a playlist. Asks first unless --force.
+    Remove {
+        play_id: i64,
+        #[arg(required = true)]
+        gallery_ids: Vec<i64>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Rename a playlist. Asks first unless --force.
+    Rename {
+        play_id: i64,
+        /// The new name, at most 32 characters.
+        name: String,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Change a playlist's description; an empty one clears it. Asks first unless --force.
+    Describe {
+        play_id: i64,
+        /// At most 200 characters.
+        text: String,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Make a post's picture the playlist's cover. Asks first unless --force.
+    Cover {
+        play_id: i64,
+        /// A gallery id, or a FileId (group1/M00/…).
+        #[arg(value_name = "GALLERY_ID|FILE_ID")]
+        item: String,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Hide a playlist from others. Asks first unless --force.
+    Hide {
+        play_id: i64,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Show a playlist to others on your profile. Asks first unless --force.
+    Unhide {
+        play_id: i64,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Delete a playlist. The posts stay in the gallery. Asks first unless --force.
+    Delete {
+        play_id: i64,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Play a playlist on the panel, yours or anyone's. The panel SHUFFLES it, on and on, until a face or channel is chosen; its status still reports the clock channel meanwhile. Each item shows 30 seconds unless --seconds or --once: the time is set first (`playlist time`) and stays the panel's setting. Asks first unless --force.
+    Play {
+        play_id: i64,
+        /// Seconds each item shows, up to 3600; 0 plays each once through, as --once. The app offers 3, 5, 10, 15, 30 and 60.
+        #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u32).range(0..=3600), conflicts_with = "once")]
+        seconds: u32,
+        /// Play each item once through instead (an animation's loop, about 2 s for 16 frames).
+        #[arg(long)]
+        once: bool,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// How long the panel shows each item of a playlist it plays: shows the setting, or sets it with --seconds N or --once (each plays once through). It is the panel's setting for the cloud channel too, and stays until changed. Asks first unless --force.
+    Time {
+        /// Seconds per item, up to 3600; 0 plays each once through, as --once. The app offers 3, 5, 10, 15, 30 and 60.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=3600), conflicts_with = "once")]
+        seconds: Option<u32>,
+        /// Play each item once through.
+        #[arg(long)]
+        once: bool,
+        /// The "Display time" overlay.
+        #[arg(long, value_parser = ["on", "off"])]
+        show_time: Option<String>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Make your playlists match a pixoo-playlists/v1 file: make the missing ones, add and remove posts, change descriptions and hidden. Posts are added in the file's order, though the panel shuffles. Its "custom_pages" are `custom sync`'s. Prints the plan and changes nothing unless --force.
+    Sync {
+        /// The file: {"schema": "pixoo-playlists/v1", "playlists": [{"name", "description", "hidden", "items": [gallery id or title of your post, …]}]}.
+        file: PathBuf,
+        /// Also delete your playlists the file does not name.
+        #[arg(long)]
+        prune: bool,
+        /// Make the changes, without asking.
+        #[arg(long)]
+        force: bool,
+        /// Print the plan and change nothing, as without --force.
+        #[arg(long, conflicts_with = "force")]
+        dry_run: bool,
+    },
+}
+
+#[derive(Args, Debug)]
+pub struct CustomArgs {
+    /// The panel's id on Divoom's cloud (`DeviceId`), for an account with several panels when the configured address does not pick one.
+    #[arg(long, global = true)]
+    pub device_id: Option<i64>,
+    #[command(subcommand)]
+    pub cmd: CustomCmd,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum CustomCmd {
+    /// Your custom pages: the page number the other commands take (Custom 1 is page 1), its face id and name.
+    Pages,
+    /// A page's items in the order it plays them, and its time per item.
+    Show {
+        /// The page, counted from 1 (`custom pages`).
+        page: u32,
+    },
+    /// Replace a page's items with these, in this order: the page is emptied, then filled. Changing a page makes the panel show it; the command then puts back what the panel showed. Asks first unless --force.
+    Set {
+        page: u32,
+        /// Gallery ids or FileIds (group1/M00/…), in the order to play them.
+        #[arg(required = true, value_name = "GALLERY_ID|FILE_ID")]
+        items: Vec<String>,
+        /// Play them forward, then back without repeating the two ends (a b c d becomes a b c d c b), so the loop never cuts from the last to the first.
+        #[arg(long)]
+        pingpong: bool,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Add items to the end of a page. The panel shows the page while it changes, then goes back. Asks first unless --force.
+    Add {
+        page: u32,
+        #[arg(required = true, value_name = "GALLERY_ID|FILE_ID")]
+        items: Vec<String>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Empty a page. Asks first unless --force.
+    Clear {
+        page: u32,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// How long each item shows: --seconds N, or --once to play each animation once through. The app offers 3, 5, 10, 15, 30 and 60 seconds. Asks first unless --force.
+    Time {
+        page: u32,
+        /// Seconds per item, up to 3600; 0 plays each once through, as --once. The panel finishes the loop under way, so an item can stay a little longer.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=3600), required_unless_present = "once", conflicts_with = "once")]
+        seconds: Option<u32>,
+        /// Play each animation once through.
+        #[arg(long)]
+        once: bool,
+        /// The items' sound.
+        #[arg(long, value_parser = ["on", "off"])]
+        sound: Option<String>,
+        /// The "Display time" overlay.
+        #[arg(long, value_parser = ["on", "off"])]
+        show_time: Option<String>,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Show a page on the panel: selects its face, as `pixoo clock <face id>` does. Asks first unless --force.
+    Play {
+        page: u32,
+        #[command(flatten)]
+        write: WriteArgs,
+    },
+    /// Make your custom pages match a pixoo-playlists/v1 file's "custom_pages": each page named is emptied and filled in order when it differs ("pingpong": true plays the items forward and back), and its seconds and sound set. Its "playlists" are `playlist sync`'s. Prints the plan and changes nothing unless --force.
+    Sync {
+        /// The file: {"schema": "pixoo-playlists/v1", "custom_pages": [{"page", "seconds", "sound", "items", "pingpong", "show_time"}]}.
+        file: PathBuf,
+        /// Make the changes, without asking.
+        #[arg(long)]
+        force: bool,
+        /// Print the plan and change nothing, as without --force.
+        #[arg(long, conflicts_with = "force")]
         dry_run: bool,
     },
 }
@@ -1704,6 +1933,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Publish(a) => publish(cli, a, load),
         Command::PublishQueue(cmd) => publish_queue_cmd(cli, cmd, load),
         Command::Face(a) => face_cmd(cli, &a.cmd, a.device_id, load),
+        Command::Playlist(a) => playlist_cmd(cli, a, load),
+        Command::Custom(a) => custom_cmd(cli, a, load),
         Command::Avatar(cmd) => avatar_cmd(cli, cmd, load),
         Command::Community(cmd) => community_cmd(cli, cmd),
         Command::Unpublish { gallery_id, force } => {
@@ -1942,18 +2173,36 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         Command::Clock { id } => {
             let app = load()?;
             let dev = app.device()?;
-            let (clock, held) = daemon::with_hold(&app, Some("clock"), || {
+            let (shown, held) = daemon::with_hold(&app, Some("clock"), || {
                 dev.set_channel(0)?;
                 if let Some(id) = id {
                     dev.set_clock(*id)?;
                 }
-                Ok(dev.clock_info()?.1)
+                dev.showing(*id)
             })?;
-            let mut v = json!({"schema": "pixoo-clock/v1", "clock_id": clock});
+            let mut v = json!({
+                "schema": "pixoo-clock/v1",
+                "clock_id": shown.clock_id,
+                "channel": device::channel_name(shown.index),
+            });
             if let Some(h) = held {
                 v["daemon_held"] = json!(h);
             }
-            emit(json_mode, &v, |v| println!("clock face {}", v["clock_id"]));
+            if let (Some(id), Some(now)) = (id, shown.clock_id) {
+                if now != u64::from(*id) && !cli.common.quiet {
+                    eprintln!("note: the panel shows face {now}, not {id}");
+                }
+            }
+            emit(json_mode, &v, |v| {
+                match (v["clock_id"].as_u64(), v["channel"].as_str()) {
+                    (Some(f), Some("clock")) => println!("clock face {f}"),
+                    (Some(f), c) => println!("face {f} (the {} channel)", c.unwrap_or("unknown")),
+                    (None, c) => println!(
+                        "the {} channel; the panel does not say which face",
+                        c.unwrap_or("unknown")
+                    ),
+                }
+            });
             Ok(())
         }
         Command::Visualizer { style } => tool_cmd(
@@ -2188,6 +2437,8 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "publish-queue",
                     "unpublish",
                     "face",
+                    "playlist",
+                    "custom",
                     "avatar",
                     "community",
                     "brightness",
@@ -2330,12 +2581,18 @@ pub fn status(app: &App) -> Result<Value, CliError> {
             v["reachable"] = json!(true);
             v["api"] = json!(dev.revision);
             v["transport"] = json!(dev.transport_name());
-            if let Ok(i) = dev.index() {
+            let index = dev.index().ok();
+            if let Some(i) = index {
                 v["channel"] = json!(device::channel_name(i));
             }
             if let Ok((b, c)) = dev.clock_info() {
                 v["brightness"] = json!(b);
-                v["clock_id"] = json!(c);
+                // The panel answers the clock channel's face on every
+                // channel; off it, which face shows is not known.
+                v["clock_id"] = json!(index.and_then(|i| device::face_showing(i, c, None)));
+                if index != Some(0) {
+                    v["clock_channel_face"] = json!(c);
+                }
             }
             if let Ok(on) = dev.screen_on() {
                 v["screen_on"] = json!(on);
@@ -5222,6 +5479,1671 @@ fn face_cmd(
                     }
                 },
             );
+        }
+    }
+    Ok(())
+}
+
+// --- Playlists and custom pages ---------------------------------------------
+
+/// The account's playlists, every page of them, and whether 1000 cut them short.
+fn my_playlists(
+    session: &crate::gallery::Session,
+) -> Result<(Vec<crate::playlists::Playlist>, bool), CliError> {
+    use crate::{gallery, playlists as pl};
+    let (entries, cut) = pl::read_all(
+        |s, e| gallery::call(session, "Playlist/GetMyList", &pl::list_request(s, e)),
+        "PlayList",
+        "Playlist/GetMyList",
+    )?;
+    Ok((pl::playlists(&entries)?, cut))
+}
+
+/// A playlist's posts, and whether 1000 cut them short.
+fn playlist_items(
+    session: &crate::gallery::Session,
+    play_id: i64,
+) -> Result<(Vec<crate::playlists::Item>, bool), CliError> {
+    use crate::{gallery, playlists as pl};
+    let (entries, cut) = pl::read_all(
+        |s, e| {
+            gallery::call(
+                session,
+                "Playlist/GetMyImageList",
+                &pl::items_request(play_id, session.user_id, s, e),
+            )
+        },
+        "FileList",
+        "Playlist/GetMyImageList",
+    )?;
+    Ok((pl::items(&entries, session.user_id)?, cut))
+}
+
+/// The account's posts, for titles: every page, at most 1000.
+fn my_posts(session: &crate::gallery::Session) -> Result<Vec<crate::community::Post>, CliError> {
+    use crate::{community, gallery};
+    let (pages, cut) =
+        community::upload_pages(|f| gallery::call(session, "GetMyUploadListV3", &f), None)?;
+    if cut && !QUIET.load(std::sync::atomic::Ordering::Relaxed) {
+        eprintln!("note: only your latest 1000 posts are searched for titles");
+    }
+    let mut posts = Vec::new();
+    for p in &pages {
+        posts.extend(community::posts(p)?);
+    }
+    Ok(posts)
+}
+
+/// A post's picture for a cover or a page: a gallery post's FileId and
+/// title from `Cloud/GalleryInfo`, or a FileId as given.
+fn picture(
+    session: &crate::gallery::Session,
+    source: &crate::playlists::Source,
+) -> Result<crate::custom::Picture, CliError> {
+    use crate::{gallery, playlists::Source};
+    match source {
+        Source::Gallery(g) => {
+            let info = gallery::call(session, "Cloud/GalleryInfo", &json!({"GalleryId": g}))
+                .map_err(|e| {
+                    if e.exit_code() == 5 {
+                        CliError::Upstream(format!(
+                            "gallery post {g} could not be read: {}",
+                            e.message()
+                        ))
+                    } else {
+                        e
+                    }
+                })?;
+            Ok(crate::custom::Picture {
+                gallery_id: Some(*g),
+                file_id: gallery::file_id(&info)?,
+                title: info["FileName"].as_str().unwrap_or("").to_string(),
+            })
+        }
+        Source::File(f) => Ok(crate::custom::Picture {
+            gallery_id: None,
+            file_id: f.clone(),
+            title: String::new(),
+        }),
+    }
+}
+
+/// Pictures for these sources, each post read once however often it appears.
+fn pictures(
+    session: &crate::gallery::Session,
+    sources: &[crate::playlists::Source],
+) -> Result<Vec<crate::custom::Picture>, CliError> {
+    let mut seen: HashMap<String, crate::custom::Picture> = HashMap::new();
+    sources
+        .iter()
+        .map(|s| {
+            let key = format!("{s:?}");
+            if let Some(p) = seen.get(&key) {
+                return Ok(p.clone());
+            }
+            let p = picture(session, s)?;
+            seen.insert(key, p.clone());
+            Ok(p)
+        })
+        .collect()
+}
+
+fn playlist_line(p: &Value) -> String {
+    format!(
+        "{:>8}  {:>4}  {:<6}  {}",
+        p["play_id"],
+        shown(&p["count"]),
+        if p["hidden"] == true {
+            "hidden"
+        } else {
+            "shown"
+        },
+        crate::community::one_line(p["name"].as_str().unwrap_or(""), 60)
+    )
+}
+
+fn print_playlist_plan(v: &Value) {
+    for p in v["playlists"].as_array().into_iter().flatten() {
+        let id = p["play_id"]
+            .as_i64()
+            .map_or_else(|| "new".to_string(), |i| i.to_string());
+        println!(
+            "{} \"{}\" ({id})",
+            p["status"].as_str().unwrap_or(""),
+            p["name"].as_str().unwrap_or("")
+        );
+        for s in p["steps"].as_array().into_iter().flatten() {
+            let what = match s["action"].as_str().unwrap_or("") {
+                "describe" => format!(
+                    "describe: \"{}\"",
+                    crate::community::one_line(s["description"].as_str().unwrap_or(""), 60)
+                ),
+                "add" | "remove" | "cover" => {
+                    format!("{} {}", s["action"].as_str().unwrap_or(""), s["gallery_id"])
+                }
+                other => other.to_string(),
+            };
+            println!("  {what}");
+        }
+    }
+    let verb = if v["dry_run"] == true {
+        "would make"
+    } else {
+        "made"
+    };
+    let n = if v["dry_run"] == true {
+        &v["changes"]
+    } else {
+        &v["applied"]
+    };
+    println!("{verb} {n} change(s)");
+}
+
+/// `playlist`: the account's playlists, read and changed through Divoom's
+/// cloud, and `play`, which starts one on the panel.
+fn playlist_cmd(
+    cli: &Cli,
+    a: &PlaylistArgs,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::{gallery, playlists as pl};
+    let json_mode = cli.common.json;
+    if a.device_id.is_some_and(|d| d <= 0) {
+        return Err(CliError::Usage("--device-id is a positive number".into()));
+    }
+    // Arguments are checked, and writes asked about, before the keychain is read.
+    let gate = |w: &WriteArgs, question: String| -> Result<(), CliError> {
+        if w.dry_run {
+            return Ok(());
+        }
+        pk_cli_core::confirm::gate(&cli.common, w.force, &question)
+    };
+    let change = |action: &str, play_id: Value, w: &WriteArgs| json!({"schema": "pixoo-playlist-change/v1", "action": action, "play_id": play_id, "dry_run": w.dry_run});
+    let would = |w: &WriteArgs, done: &str, will: &str| -> String {
+        if w.dry_run {
+            format!("would {will}")
+        } else {
+            done.to_string()
+        }
+    };
+    match &a.cmd {
+        PlaylistCmd::List => {
+            let session = need_session()?;
+            let (lists, cut) = my_playlists(&session)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-playlist-list/v1", "playlists": lists, "truncated": cut}),
+                |v| {
+                    for p in v["playlists"].as_array().into_iter().flatten() {
+                        println!("{}", playlist_line(p));
+                    }
+                    if v["truncated"] == true {
+                        eprintln!("note: only the first 1000 are listed");
+                    }
+                },
+            );
+        }
+        PlaylistCmd::Show { play_id } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let p = pl::find(&lists, id)?.clone();
+            let (items, cut) = playlist_items(&session, id)?;
+            let mut v = serde_json::to_value(&p).expect("playlist");
+            v["schema"] = json!("pixoo-playlist/v1");
+            v["items"] = json!(items);
+            v["truncated"] = json!(cut);
+            emit(json_mode, &v, |v| {
+                println!("{}", playlist_line(v));
+                for i in v["items"].as_array().into_iter().flatten() {
+                    let by = if i["own"] == true {
+                        String::new()
+                    } else {
+                        format!(
+                            "  (by {})",
+                            crate::community::one_line(i["author"].as_str().unwrap_or(""), 30)
+                        )
+                    };
+                    println!(
+                        "  {:>9}  {}{by}",
+                        i["gallery_id"],
+                        crate::community::one_line(i["title"].as_str().unwrap_or(""), 60)
+                    );
+                }
+                if v["truncated"] == true {
+                    eprintln!("note: only the first 1000 are listed");
+                }
+            });
+        }
+        PlaylistCmd::Create {
+            name,
+            hidden,
+            description,
+            write,
+        } => {
+            let name = pl::check_name(name)?;
+            let description = description
+                .as_deref()
+                .map(pl::check_description)
+                .transpose()?
+                .unwrap_or("");
+            let seen = if *hidden {
+                "hidden from others"
+            } else {
+                "which others see on your profile"
+            };
+            gate(write, format!("Make the playlist \"{name}\", {seen}?"))?;
+            let session = need_session()?;
+            let mut play_id = None;
+            if !write.dry_run {
+                let id = pl::new_id(&gallery::call(
+                    &session,
+                    "Playlist/NewList",
+                    &pl::new_body(name),
+                )?)?;
+                play_id = Some(id);
+                let rest = || -> Result<(), CliError> {
+                    if *hidden {
+                        gallery::call(&session, "Playlist/Hide", &pl::hide_body(id, true))?;
+                    }
+                    if !description.is_empty() {
+                        gallery::call(
+                            &session,
+                            "Playlist/SetDescribe",
+                            &pl::describe_body(id, description),
+                        )?;
+                    }
+                    Ok(())
+                };
+                rest().inspect_err(|_| {
+                    eprintln!("note: playlist {id} was made; `pixoo playlist hide` and `describe` finish it")
+                })?;
+            }
+            let mut v = change("create", json!(play_id), write);
+            v["name"] = json!(name);
+            v["hidden"] = json!(hidden);
+            v["description"] = json!(description);
+            emit(json_mode, &v, |v| {
+                let id = v["play_id"]
+                    .as_i64()
+                    .map(|i| format!(" ({i})"))
+                    .unwrap_or_default();
+                println!("{} \"{name}\"{id}, {seen}", would(write, "made", "make"));
+            });
+        }
+        PlaylistCmd::Add {
+            play_id,
+            gallery_ids,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            for g in gallery_ids {
+                pl::check_id(*g, "a gallery id")?;
+            }
+            let (ids, twice) = pl::dedupe(gallery_ids);
+            if !twice.is_empty() {
+                return Err(CliError::Usage(format!(
+                    "{} is given twice; a playlist holds a post once",
+                    twice[0]
+                )));
+            }
+            gate(
+                write,
+                format!("Add {} post(s) to playlist {id}?", ids.len()),
+            )?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let p = pl::find(&lists, id)?.clone();
+            let (items, _) = playlist_items(&session, id)?;
+            let mut added = Vec::new();
+            let mut already = Vec::new();
+            for g in &ids {
+                let new = !items.iter().any(|i| i.gallery_id == *g)
+                    && (write.dry_run
+                        || pl::added(&gallery::call(
+                            &session,
+                            "Playlist/AddImageToList",
+                            &pl::add_body(id, *g),
+                        )?)?);
+                if new {
+                    added.push(*g);
+                } else {
+                    already.push(*g);
+                }
+            }
+            // As the app does: a playlist without a cover takes the first
+            // post added.
+            let cover = match (p.cover_file_id.is_none(), added.first()) {
+                (true, Some(first)) => Some(*first),
+                _ => None,
+            };
+            if let (Some(g), false) = (cover, write.dry_run) {
+                let f = gallery_file_id(&session, g)?;
+                gallery::call(&session, "Playlist/SetCover", &pl::cover_body(id, &f))?;
+            }
+            let mut v = change("add", json!(id), write);
+            v["name"] = json!(p.name);
+            v["added"] = json!(added);
+            v["already"] = json!(already);
+            v["cover_from"] = json!(cover);
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} {} post(s) to \"{}\"",
+                    would(write, "added", "add"),
+                    added.len(),
+                    v["name"].as_str().unwrap_or("")
+                );
+                if !already.is_empty() {
+                    println!(
+                        "already in it: {}",
+                        already
+                            .iter()
+                            .map(i64::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    );
+                }
+                if let Some(g) = cover {
+                    println!("{} {g}'s picture its cover", would(write, "made", "make"));
+                }
+            });
+        }
+        PlaylistCmd::Remove {
+            play_id,
+            gallery_ids,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            for g in gallery_ids {
+                pl::check_id(*g, "a gallery id")?;
+            }
+            let (ids, _) = pl::dedupe(gallery_ids);
+            gate(
+                write,
+                format!("Take {} post(s) out of playlist {id}?", ids.len()),
+            )?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let p = pl::find(&lists, id)?.clone();
+            let (items, _) = playlist_items(&session, id)?;
+            let (removed, absent): (Vec<i64>, Vec<i64>) = ids
+                .iter()
+                .partition(|g| items.iter().any(|i| i.gallery_id == **g));
+            if !write.dry_run {
+                for g in &removed {
+                    gallery::call(&session, "Playlist/RemoveImage", &pl::remove_body(id, *g))?;
+                }
+            }
+            let mut v = change("remove", json!(id), write);
+            v["name"] = json!(p.name);
+            v["removed"] = json!(removed);
+            v["absent"] = json!(absent);
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} {} post(s) from \"{}\"",
+                    would(write, "removed", "remove"),
+                    removed.len(),
+                    v["name"].as_str().unwrap_or("")
+                );
+                if !absent.is_empty() {
+                    println!(
+                        "not in it: {}",
+                        absent
+                            .iter()
+                            .map(i64::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    );
+                }
+            });
+        }
+        PlaylistCmd::Rename {
+            play_id,
+            name,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            let name = pl::check_name(name)?;
+            gate(write, format!("Rename playlist {id} to \"{name}\"?"))?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let before = pl::find(&lists, id)?.name.clone();
+            if !write.dry_run {
+                gallery::call(&session, "Playlist/Rename", &pl::rename_body(id, name))?;
+            }
+            let mut v = change("rename", json!(id), write);
+            v["name_before"] = json!(before);
+            v["name"] = json!(name);
+            emit(json_mode, &v, |_| {
+                println!(
+                    "{} \"{before}\" to \"{name}\"",
+                    would(write, "renamed", "rename")
+                )
+            });
+        }
+        PlaylistCmd::Describe {
+            play_id,
+            text,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            let text = pl::check_description(text)?;
+            gate(write, format!("Change playlist {id}'s description?"))?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let before = pl::find(&lists, id)?.description.clone();
+            if !write.dry_run {
+                gallery::call(
+                    &session,
+                    "Playlist/SetDescribe",
+                    &pl::describe_body(id, text),
+                )?;
+            }
+            let mut v = change("describe", json!(id), write);
+            v["description_before"] = json!(before);
+            v["description"] = json!(text);
+            emit(json_mode, &v, |_| {
+                println!(
+                    "{} the description of playlist {id}",
+                    would(write, "changed", "change")
+                )
+            });
+        }
+        PlaylistCmd::Cover {
+            play_id,
+            item,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            let source = pl::parse_source(item)?;
+            gate(write, format!("Change playlist {id}'s cover?"))?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            pl::find(&lists, id)?;
+            let pic = picture(&session, &source)?;
+            if !write.dry_run {
+                gallery::call(
+                    &session,
+                    "Playlist/SetCover",
+                    &pl::cover_body(id, &pic.file_id),
+                )?;
+            }
+            let mut v = change("cover", json!(id), write);
+            v["gallery_id"] = json!(pic.gallery_id);
+            v["cover_file_id"] = json!(pic.file_id);
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} the cover of playlist {id}: {}",
+                    would(write, "changed", "change"),
+                    v["cover_file_id"].as_str().unwrap_or("")
+                )
+            });
+        }
+        PlaylistCmd::Hide { play_id, write } | PlaylistCmd::Unhide { play_id, write } => {
+            let hide = matches!(a.cmd, PlaylistCmd::Hide { .. });
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            gate(
+                write,
+                if hide {
+                    format!("Hide playlist {id} from others?")
+                } else {
+                    format!("Show playlist {id} to others on your profile?")
+                },
+            )?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let p = pl::find(&lists, id)?.clone();
+            let changed = p.hidden != hide;
+            if changed && !write.dry_run {
+                gallery::call(&session, "Playlist/Hide", &pl::hide_body(id, hide))?;
+            }
+            let mut v = change(if hide { "hide" } else { "unhide" }, json!(id), write);
+            v["name"] = json!(p.name);
+            v["hidden"] = json!(hide);
+            v["changed"] = json!(changed);
+            emit(json_mode, &v, |_| {
+                let state = if hide { "hidden" } else { "shown" };
+                if changed {
+                    println!(
+                        "\"{}\" {} {state}",
+                        p.name,
+                        if write.dry_run { "would be" } else { "is now" }
+                    );
+                } else {
+                    println!("\"{}\" was already {state}", p.name);
+                }
+            });
+        }
+        PlaylistCmd::Delete { play_id, write } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            gate(
+                write,
+                format!(
+                    "Delete playlist {id}? It cannot be undone; its posts stay in the gallery."
+                ),
+            )?;
+            let session = need_session()?;
+            let (lists, _) = my_playlists(&session)?;
+            let p = pl::find(&lists, id)?.clone();
+            if !write.dry_run {
+                gallery::call(&session, "Playlist/DeleteList", &pl::delete_body(id))?;
+            }
+            let mut v = change("delete", json!(id), write);
+            v["name"] = json!(p.name);
+            v["count"] = json!(p.count);
+            emit(json_mode, &v, |_| {
+                println!(
+                    "{} \"{}\" ({id})",
+                    would(write, "deleted", "delete"),
+                    p.name
+                )
+            });
+        }
+        PlaylistCmd::Play {
+            play_id,
+            seconds,
+            once,
+            write,
+        } => {
+            let id = pl::check_id(*play_id, "a playlist id")?;
+            let secs = if *once { 0 } else { *seconds };
+            let pace = |s: u32| {
+                if s == 0 {
+                    "each item once through".to_string()
+                } else {
+                    format!("each item {s} s")
+                }
+            };
+            gate(
+                write,
+                format!(
+                    "Play playlist {id} on your panel, shuffled, {}, until a face or channel is chosen?",
+                    pace(secs)
+                ),
+            )?;
+            let app = load()?;
+            let session = need_session()?;
+            let device = face_device(cli, &app, &session, a.device_id)?;
+            let call = |command: &str, mut f: Value| {
+                f["DeviceId"] = json!(device);
+                gallery::call(&session, command, &f)
+            };
+            // Anyone's playlist plays; only the account's own have a name here.
+            let name = my_playlists(&session)
+                .ok()
+                .and_then(|(l, _)| l.into_iter().find(|p| p.play_id == id))
+                .map(|p| p.name);
+            let before = pl::play_timing(&call(
+                "Channel/GetSubscribeGalleryTime",
+                pl::timing_request(),
+            )?)?;
+            let timing = pl::PlayTiming {
+                seconds: secs,
+                ..before
+            };
+            let mut held = None;
+            if !write.dry_run {
+                if timing != before {
+                    call("Channel/SetSubscribeGalleryTime", pl::timing_body(&timing))?;
+                }
+                let played = daemon::with_hold(&app, Some("playlist"), || {
+                    call("Playlist/SendDevice", pl::play_body(id, device))
+                });
+                match played {
+                    Ok((_, h)) => held = h,
+                    Err(e) => {
+                        // The time was set for this play; it did not happen.
+                        if timing != before {
+                            match call(
+                                "Channel/SetSubscribeGalleryTime",
+                                pl::timing_body(&before),
+                            ) {
+                                Ok(_) => eprintln!(
+                                    "note: the panel's time per item is back at {} s",
+                                    before.seconds
+                                ),
+                                Err(r) => eprintln!(
+                                    "warning: the panel's time per item is now {} s, not {} s as before ({})",
+                                    timing.seconds,
+                                    before.seconds,
+                                    r.message()
+                                ),
+                            }
+                        }
+                        return Err(e);
+                    }
+                }
+            }
+            let mut v = json!({
+                "schema": "pixoo-playlist-play/v1",
+                "play_id": id,
+                "name": name,
+                "dry_run": write.dry_run,
+                "order": "shuffled",
+                "timing_before": before,
+                "timing": timing,
+            });
+            if let Some(h) = held {
+                v["daemon_held"] = json!(h);
+            }
+            emit(json_mode, &v, |v| {
+                let name = v["name"]
+                    .as_str()
+                    .map(|n| format!("\"{n}\" ({id})"))
+                    .unwrap_or_else(|| format!("playlist {id}"));
+                println!(
+                    "{} {name}, shuffled, {}, until a face or channel is chosen",
+                    would(write, "playing", "play"),
+                    pace(timing.seconds)
+                );
+                if timing != before {
+                    println!(
+                        "{} the panel's time per item from {} to {} s; it stays so (`pixoo playlist time`)",
+                        would(write, "changed", "change"),
+                        before.seconds,
+                        timing.seconds
+                    );
+                }
+            });
+        }
+        PlaylistCmd::Time {
+            seconds,
+            once,
+            show_time,
+            write,
+        } => {
+            let setting = *once || seconds.is_some() || show_time.is_some();
+            if setting {
+                gate(
+                    write,
+                    "Change how long your panel shows each item of a playlist (and of its cloud channel)?"
+                        .into(),
+                )?;
+            }
+            let app = load()?;
+            let session = need_session()?;
+            let device = face_device(cli, &app, &session, a.device_id)?;
+            let call = |command: &str, mut f: Value| {
+                f["DeviceId"] = json!(device);
+                gallery::call(&session, command, &f)
+            };
+            let before = pl::play_timing(&call(
+                "Channel/GetSubscribeGalleryTime",
+                pl::timing_request(),
+            )?)?;
+            let after = pl::PlayTiming {
+                seconds: if *once {
+                    0
+                } else {
+                    seconds.unwrap_or(before.seconds)
+                },
+                show_time: show_time.as_deref().map_or(before.show_time, |s| s == "on"),
+            };
+            let mut panel = Value::Null;
+            if setting && !write.dry_run && after != before {
+                let (done, watched) = page_write(&app, || {
+                    call("Channel/SetSubscribeGalleryTime", pl::timing_body(&after))
+                });
+                panel = watched;
+                done?;
+            }
+            let v = json!({
+                "schema": "pixoo-playlist-time/v1",
+                "dry_run": setting && write.dry_run,
+                "changed": setting && after != before,
+                "timing_before": before,
+                "timing": if setting { after } else { before },
+                "panel": panel,
+            });
+            emit(json_mode, &v, |v| {
+                let t = &v["timing"];
+                let each = match t["seconds"].as_u64() {
+                    Some(0) => "each item plays once through".to_string(),
+                    Some(s) => format!("each item shows {s} s"),
+                    None => "unknown".into(),
+                };
+                let verb = if v["dry_run"] == true {
+                    "would be"
+                } else {
+                    "is"
+                };
+                println!(
+                    "playlist time {verb}: {each}, time overlay {}",
+                    if t["show_time"] == true { "on" } else { "off" }
+                );
+                if let Some(s) = t["seconds"].as_u64().filter(|s| *s != 0) {
+                    if !crate::custom::app_offers(s as u32) {
+                        eprintln!("note: the app offers 3, 5, 10, 15, 30 and 60 seconds");
+                    }
+                }
+                if v["panel"].is_object() {
+                    print_panel(v);
+                }
+            });
+        }
+        PlaylistCmd::Sync {
+            file, prune, force, ..
+        } => {
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
+            let spec = pl::parse_file(&text)?;
+            let session = need_session()?;
+            let posts = if spec.playlists.iter().any(|p| pl::has_titles(&p.items)) {
+                my_posts(&session)?
+            } else {
+                Vec::new()
+            };
+            let mut wanted = Vec::new();
+            for (i, p) in spec.playlists.iter().enumerate() {
+                let at = format!("playlists[{i}] \"{}\"", p.name);
+                let ids = pl::resolve(&p.items, &posts, &at)?;
+                let (_, twice) = pl::dedupe(&ids);
+                if let Some(g) = twice.first() {
+                    return Err(CliError::Usage(format!(
+                        "{at}: post {g} is listed twice (by id and by title)"
+                    )));
+                }
+                wanted.push((p.clone(), ids));
+            }
+            let (lists, cut) = my_playlists(&session)?;
+            if cut {
+                return Err(CliError::Upstream(
+                    "the account has more than 1000 playlists; sync cannot see them all".into(),
+                ));
+            }
+            let named: std::collections::HashSet<&str> =
+                spec.playlists.iter().map(|p| p.name.as_str()).collect();
+            let mut current = Vec::new();
+            for l in &lists {
+                let items = if named.contains(l.name.trim()) {
+                    let (items, cut) = playlist_items(&session, l.play_id)?;
+                    if cut {
+                        return Err(CliError::Upstream(format!(
+                            "playlist \"{}\" has more than 1000 posts; sync cannot see them all",
+                            l.name
+                        )));
+                    }
+                    items
+                        .into_iter()
+                        .map(|i| (i.gallery_id, i.file_id))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                current.push(pl::Current {
+                    list: l.clone(),
+                    items,
+                });
+            }
+            let mut plan = pl::plan(&wanted, &current, *prune)?;
+            let mut v = json!({
+                "schema": "pixoo-playlist-sync/v1",
+                "file": file.display().to_string(),
+                "dry_run": !force,
+                "prune": prune,
+                "changes": pl::changes(&plan),
+                "applied": 0,
+                "playlists": plan,
+            });
+            if !*force {
+                emit(json_mode, &v, print_playlist_plan);
+                return Ok(());
+            }
+            if !json_mode && !cli.common.quiet {
+                let mut preview = v.clone();
+                preview["dry_run"] = json!(true);
+                print_playlist_plan(&preview);
+                println!("making the changes…");
+            }
+            let mut applied = 0;
+            let outcome = (|| -> Result<(), CliError> {
+                for p in plan.iter_mut() {
+                    for step in p.steps.clone() {
+                        let id = p.play_id.unwrap_or(0);
+                        match &step {
+                            pl::Step::Create { name } => {
+                                p.play_id = Some(pl::new_id(&gallery::call(
+                                    &session,
+                                    "Playlist/NewList",
+                                    &pl::new_body(name),
+                                )?)?);
+                            }
+                            pl::Step::Hide | pl::Step::Unhide => {
+                                let hide = step == pl::Step::Hide;
+                                gallery::call(&session, "Playlist/Hide", &pl::hide_body(id, hide))?;
+                            }
+                            pl::Step::Describe { description } => {
+                                gallery::call(
+                                    &session,
+                                    "Playlist/SetDescribe",
+                                    &pl::describe_body(id, description),
+                                )?;
+                            }
+                            pl::Step::Remove { gallery_id } => {
+                                gallery::call(
+                                    &session,
+                                    "Playlist/RemoveImage",
+                                    &pl::remove_body(id, *gallery_id),
+                                )?;
+                            }
+                            pl::Step::Add { gallery_id } => {
+                                // AddFlag 0 (already there) is the state wanted.
+                                gallery::call(
+                                    &session,
+                                    "Playlist/AddImageToList",
+                                    &pl::add_body(id, *gallery_id),
+                                )?;
+                            }
+                            pl::Step::Cover { gallery_id } => {
+                                let f = gallery_file_id(&session, *gallery_id)?;
+                                gallery::call(
+                                    &session,
+                                    "Playlist/SetCover",
+                                    &pl::cover_body(id, &f),
+                                )?;
+                            }
+                            pl::Step::Delete => {
+                                gallery::call(
+                                    &session,
+                                    "Playlist/DeleteList",
+                                    &pl::delete_body(id),
+                                )?;
+                            }
+                        }
+                        applied += 1;
+                    }
+                }
+                Ok(())
+            })();
+            v["applied"] = json!(applied);
+            v["playlists"] = json!(plan);
+            if let Err(e) = outcome {
+                v["error"] = json!(e.message());
+                emit(json_mode, &v, print_playlist_plan);
+                exit_after_document(&e);
+            }
+            emit(json_mode, &v, |v| {
+                println!("made {} change(s)", v["applied"]);
+            });
+        }
+    }
+    Ok(())
+}
+
+/// What the panel showed before a write to a custom page, which can move it.
+struct PanelWas {
+    dev: device::Device,
+    index: u64,
+    face: Option<u64>,
+}
+
+/// The panel's channel and face now, when it answers on this network.
+fn panel_was(app: &App) -> Option<PanelWas> {
+    let dev = app.device().ok()?;
+    let index = dev.index().ok()?;
+    let face = dev.clock_info().ok().and_then(|(_, f)| f);
+    Some(PanelWas { dev, index, face })
+}
+
+/// Changing a custom page through the cloud makes the panel show that page,
+/// within a second or two of each change and sometimes after the next one
+/// (2026-12-10). This watches the panel after the last change and puts back
+/// the channel and face it showed, each time it moves, until it has stayed
+/// put for 4 seconds (at most 15).
+fn keep_panel(was: Option<PanelWas>) -> Value {
+    const CALM: Duration = Duration::from_secs(4);
+    const AT_MOST: Duration = Duration::from_secs(15);
+    let Some(was) = was else {
+        return json!({"watched": false, "why": "the panel did not answer on this network, so what it shows was not checked"});
+    };
+    let start = std::time::Instant::now();
+    let mut calm_since = std::time::Instant::now();
+    let mut moved = 0;
+    let mut error = None;
+    while start.elapsed() < AT_MOST && calm_since.elapsed() < CALM {
+        std::thread::sleep(Duration::from_millis(500));
+        match was.dev.index() {
+            Ok(i) if i != was.index => {
+                moved += 1;
+                let put_back = if was.index == 0 {
+                    was.dev.set_channel(0).and_then(|_| match was.face {
+                        Some(f) => u32::try_from(f)
+                            .map_err(|_| CliError::Other(format!("face {f} is out of range")))
+                            .and_then(|f| was.dev.set_clock(f)),
+                        None => Ok(()),
+                    })
+                } else {
+                    u32::try_from(was.index)
+                        .map_err(|_| {
+                            CliError::Other(format!("channel {} is out of range", was.index))
+                        })
+                        .and_then(|i| was.dev.set_channel(i))
+                };
+                if let Err(e) = put_back {
+                    error = Some(e.message().to_string());
+                    break;
+                }
+                calm_since = std::time::Instant::now();
+            }
+            Ok(_) => {}
+            Err(e) => {
+                error = Some(e.message().to_string());
+                break;
+            }
+        }
+    }
+    json!({
+        "watched": true,
+        "channel": device::channel_name(was.index),
+        "clock_id": device::face_showing(was.index, was.face, None),
+        "moved": moved > 0,
+        "put_back": moved > 0 && error.is_none(),
+        // On the custom channel already, a move to another page does not
+        // change the channel, so it is not seen.
+        "unchecked": (was.index == 3).then_some("the panel was on the custom channel, where a change of page cannot be seen"),
+        "error": error,
+    })
+}
+
+/// The daemon hold a custom page's change takes.
+const PAGE_HOLD: &str = "custom-page";
+
+/// Runs `write`, cloud changes that can move the panel to a custom page,
+/// with a running daemon held off the panel meanwhile, so it neither draws
+/// over the change nor races the watch. Then puts back what the panel
+/// showed (`keep_panel`), and hands the daemon back what it had: the
+/// panel's own screen it was holding off, or its drawing, which it draws
+/// again. Answers `write`'s result and what happened to the panel.
+fn page_write<T>(
+    app: &App,
+    write: impl FnOnce() -> Result<T, CliError>,
+) -> (Result<T, CliError>, Value) {
+    let was = panel_was(app);
+    let daemon_had = daemon::status(app).and_then(|d| d["showing"].as_str().map(str::to_string));
+    let held = daemon_had
+        .as_ref()
+        .and_then(|_| daemon::hold(app, PAGE_HOLD));
+    let out = write();
+    let mut panel = keep_panel(was);
+    if held.is_some() {
+        let screen = daemon_had.as_deref().and_then(|s| s.strip_prefix("panel:"));
+        let back = match screen {
+            Some(screen) => daemon::post(app, "/hold", &json!({"screen": screen})),
+            None => daemon::post(app, "/resume", &json!({"screen": PAGE_HOLD})),
+        };
+        panel["daemon"] = match (back, screen) {
+            (Ok(_), Some(screen)) => json!(format!("holding off the panel's {screen} again")),
+            (Ok(_), None) => json!("drawing again"),
+            (Err(e), _) => json!(format!(
+                "still held ({}); `pixoo ambient resume` hands the panel back",
+                e.message()
+            )),
+        };
+        // The daemon draws its picture again, so a page change it hid is undone.
+        if screen.is_none() {
+            panel["unchecked"] = Value::Null;
+        }
+    }
+    (out, panel)
+}
+
+fn print_panel(v: &Value) {
+    let p = &v["panel"];
+    if p["watched"] == false {
+        eprintln!("note: {}", p["why"].as_str().unwrap_or(""));
+    } else if let Some(e) = p["error"].as_str() {
+        eprintln!("warning: the panel moved to the page and could not be put back: {e}");
+    } else if p["put_back"] == true {
+        let face = p["clock_id"]
+            .as_u64()
+            .map(|f| format!(" face {f}"))
+            .unwrap_or_default();
+        println!(
+            "the panel showed the page and was put back on the {} channel{face}",
+            p["channel"].as_str().unwrap_or("")
+        );
+    }
+    if let Some(u) = p["unchecked"].as_str() {
+        eprintln!("note: {u}; it may now show the page changed");
+    }
+    if v["storage_full"] == true {
+        eprintln!(
+            "warning: the panel says its storage is full; items past what it holds may not play"
+        );
+    }
+}
+
+/// The panel's storage, as the app checks it after changing a page
+/// (`Device/GetStorageStatus`, `Full`); None when it does not say.
+fn storage_full(session: &crate::gallery::Session, device: i64) -> Option<bool> {
+    crate::gallery::call(
+        session,
+        "Device/GetStorageStatus",
+        &json!({"DeviceId": device}),
+    )
+    .ok()
+    .and_then(|v| crate::community::num(&v["Full"]))
+    .map(|f| f == 1)
+}
+
+/// The account's custom page `page`: from My Faces, or else from the face
+/// store's first category, where the app finds Custom 1 to 3. With `page`
+/// None, every page.
+fn custom_pages(
+    session: &crate::gallery::Session,
+    device: i64,
+    page: Option<u32>,
+) -> Result<Vec<crate::custom::Page>, CliError> {
+    use crate::{custom, gallery, playlists as pl};
+    let call = |command: &str, mut f: Value| {
+        f["DeviceId"] = json!(device);
+        gallery::call(session, command, &f)
+    };
+    let (mine, _) = pl::read_all(
+        |s, e| {
+            call(
+                "Channel/MyClockGetList",
+                json!({"Flag": 0, "StartNum": s, "EndNum": e, "Language": "en"}),
+            )
+        },
+        "ClockList",
+        "Channel/MyClockGetList",
+    )?;
+    let found = custom::pages(&mine, &[]);
+    if let Some(p) = page {
+        if found.iter().any(|f| f.page == p) {
+            return Ok(found);
+        }
+    }
+    let cats = call("Channel/StoreClockGetClassify", json!({"Language": "en"}))?;
+    let store = match cats["ClassifyList"][0]["ClassifyId"].as_i64() {
+        Some(c) => call(
+            "Channel/StoreClockGetList",
+            json!({"ClassifyId": c, "Flag": 0, "StartNum": 1, "EndNum": 100, "Language": "en"}),
+        )?["ClockList"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default(),
+        None => Vec::new(),
+    };
+    Ok(custom::pages(&mine, &store))
+}
+
+fn timing_text(t: &Value) -> String {
+    let each = match t["seconds"].as_u64() {
+        Some(0) => "each item plays once".to_string(),
+        Some(s) => format!("{s} s per item"),
+        None => "time unknown".to_string(),
+    };
+    format!(
+        "{each}, sound {}, time overlay {}",
+        if t["sound"] == true { "on" } else { "off" },
+        if t["show_time"] == true { "on" } else { "off" }
+    )
+}
+
+fn print_custom_plan(v: &Value) {
+    for p in v["pages"].as_array().into_iter().flatten() {
+        println!(
+            "{} page {} \"{}\" (face {})",
+            p["status"].as_str().unwrap_or(""),
+            p["page"],
+            p["name"].as_str().unwrap_or(""),
+            p["face_id"]
+        );
+        let appends: Vec<String> = p["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| s["action"] == "append")
+            .map(|s| s["gallery_id"].to_string())
+            .collect();
+        for s in p["steps"].as_array().into_iter().flatten() {
+            match s["action"].as_str() {
+                Some("clear") => println!(
+                    "  empty it, then add {}: {}",
+                    appends.len(),
+                    appends.join(" ")
+                ),
+                Some("time") => println!(
+                    "  time: {}, sound {}, time overlay {}",
+                    match s["seconds"].as_u64() {
+                        Some(0) => "each plays once".to_string(),
+                        Some(n) => format!("{n} s per item"),
+                        None => "?".into(),
+                    },
+                    if s["sound"] == true { "on" } else { "off" },
+                    if s["show_time"] == true { "on" } else { "off" }
+                ),
+                _ => {}
+            }
+        }
+        for n in p["notes"].as_array().into_iter().flatten() {
+            println!("  note: {}", n.as_str().unwrap_or(""));
+        }
+    }
+    if v["dry_run"] == true {
+        println!("would make {} change(s)", v["changes"]);
+    }
+}
+
+/// `custom`: the account's custom pages, read and changed through Divoom's
+/// cloud, and `play`, which shows one on the panel.
+fn custom_cmd(
+    cli: &Cli,
+    a: &CustomArgs,
+    load: impl Fn() -> Result<App, CliError>,
+) -> Result<(), CliError> {
+    use crate::{custom, gallery, playlists as pl};
+    let json_mode = cli.common.json;
+    if a.device_id.is_some_and(|d| d <= 0) {
+        return Err(CliError::Usage("--device-id is a positive number".into()));
+    }
+    let gate = |w: &WriteArgs, question: String| -> Result<(), CliError> {
+        if w.dry_run {
+            return Ok(());
+        }
+        pk_cli_core::confirm::gate(&cli.common, w.force, &question)
+    };
+    // The account, its panel and, for a page, that page.
+    let open = |page: Option<u32>| -> Result<(App, crate::gallery::Session, i64, Vec<custom::Page>), CliError> {
+        let app = load()?;
+        let session = need_session()?;
+        let device = face_device(cli, &app, &session, a.device_id)?;
+        let pages = custom_pages(&session, device, page)?;
+        Ok((app, session, device, pages))
+    };
+    let send = |session: &crate::gallery::Session, device: i64, command: &str, mut f: Value| {
+        f["DeviceId"] = json!(device);
+        gallery::call(session, command, &f)
+    };
+    let would = |w: &WriteArgs, done: &str, will: &str| -> String {
+        if w.dry_run {
+            format!("would {will}")
+        } else {
+            done.to_string()
+        }
+    };
+    match &a.cmd {
+        CustomCmd::Pages => {
+            let (_, _, _, pages) = open(None)?;
+            emit(
+                json_mode,
+                &json!({"schema": "pixoo-custom-pages/v1", "pages": pages}),
+                |v| {
+                    for p in v["pages"].as_array().into_iter().flatten() {
+                        println!(
+                            "{:>3}  face {:<6}  {}{}",
+                            p["page"],
+                            p["face_id"],
+                            p["name"].as_str().unwrap_or(""),
+                            if p["in_my_faces"] == true {
+                                ""
+                            } else {
+                                "  (not in My Faces)"
+                            }
+                        );
+                    }
+                },
+            );
+        }
+        CustomCmd::Show { page } => {
+            custom::page_index(*page)?;
+            let (_, session, device, pages) = open(Some(*page))?;
+            let p = custom::find(&pages, *page)?.clone();
+            let slots = custom::slots(&send(
+                &session,
+                device,
+                "Channel/GetCustomList",
+                custom::list_request(&p),
+            )?)?;
+            let timing = custom::timing(&send(
+                &session,
+                device,
+                "Channel/GetCustomGalleryTime",
+                custom::time_request(&p),
+            )?)?;
+            let posts = if slots.is_empty() {
+                Vec::new()
+            } else {
+                my_posts(&session)?
+            };
+            let items: Vec<Value> = slots
+                .iter()
+                .zip(custom::titled(&slots, &posts))
+                .map(|(s, post)| {
+                    json!({
+                        "custom_id": s.custom_id,
+                        "file_id": s.file_id,
+                        "gallery_id": post.map(|p| p.gallery_id),
+                        "title": post.map(|p| p.title.clone()),
+                    })
+                })
+                .collect();
+            let mut v = serde_json::to_value(&p).expect("page");
+            v["schema"] = json!("pixoo-custom/v1");
+            v["timing"] = json!(timing);
+            v["items"] = json!(items);
+            v["note"] = json!(custom::blind_read(&p, slots.len(), timing.seconds));
+            emit(json_mode, &v, |v| {
+                println!(
+                    "page {} \"{}\" (face {}): {}",
+                    v["page"],
+                    v["name"].as_str().unwrap_or(""),
+                    v["face_id"],
+                    timing_text(&v["timing"])
+                );
+                let items = v["items"].as_array().cloned().unwrap_or_default();
+                if items.is_empty() {
+                    println!("  no items");
+                }
+                if let Some(n) = v["note"].as_str() {
+                    eprintln!("note: {n}");
+                }
+                for (n, i) in items.iter().enumerate() {
+                    let what = match (i["gallery_id"].as_i64(), i["title"].as_str()) {
+                        (Some(g), Some(t)) => {
+                            format!("{g:>9}  {}", crate::community::one_line(t, 60))
+                        }
+                        _ => format!("{:>9}  {}", "-", i["file_id"].as_str().unwrap_or("")),
+                    };
+                    println!("  {:>3}. {what}", n + 1);
+                }
+            });
+        }
+        CustomCmd::Set {
+            page, items, write, ..
+        }
+        | CustomCmd::Add { page, items, write } => {
+            let (replace, pingpong) = match &a.cmd {
+                CustomCmd::Set { pingpong, .. } => (true, *pingpong),
+                _ => (false, false),
+            };
+            custom::page_index(*page)?;
+            let mut sources = items
+                .iter()
+                .map(|i| pl::parse_source(i))
+                .collect::<Result<Vec<_>, _>>()?;
+            if pingpong {
+                sources = custom::pingpong(&sources);
+            }
+            gate(
+                write,
+                if replace {
+                    format!(
+                        "Replace the items on custom page {page} with these {}? The panel shows the page while it changes.",
+                        sources.len()
+                    )
+                } else {
+                    format!(
+                        "Add {} item(s) to custom page {page}? The panel shows the page while it changes.",
+                        sources.len()
+                    )
+                },
+            )?;
+            let (app, session, device, pages) = open(Some(*page))?;
+            let p = custom::find(&pages, *page)?.clone();
+            let pics = pictures(&session, &sources)?;
+            let mut ids = Vec::new();
+            let mut panel = Value::Null;
+            let mut storage = None;
+            if !write.dry_run {
+                let (filled, watched) = page_write(&app, || -> Result<(), CliError> {
+                    if replace {
+                        send(
+                            &session,
+                            device,
+                            "Channel/CleanCustom",
+                            custom::clean_body(&p),
+                        )?;
+                    }
+                    for pic in &pics {
+                        ids.push(custom::custom_id(&send(
+                            &session,
+                            device,
+                            "Channel/SetCustom",
+                            custom::set_body(&p, 0, pic),
+                        )?)?);
+                    }
+                    Ok(())
+                });
+                panel = watched;
+                if let Err(e) = filled {
+                    eprintln!(
+                        "note: {} of {} item(s) went on page {page} before this",
+                        ids.len(),
+                        pics.len()
+                    );
+                    return Err(e);
+                }
+                storage = storage_full(&session, device);
+            }
+            let listed: Vec<Value> = pics
+                .iter()
+                .enumerate()
+                .map(|(n, pic)| {
+                    let mut v = serde_json::to_value(pic).expect("picture");
+                    v["custom_id"] = json!(ids.get(n));
+                    v
+                })
+                .collect();
+            let v = json!({
+                "schema": "pixoo-custom-change/v1",
+                "action": if replace { "set" } else { "add" },
+                "page": p.page,
+                "face_id": p.face_id,
+                "name": p.name,
+                "dry_run": write.dry_run,
+                "pingpong": pingpong,
+                "items": listed,
+                "panel": panel,
+                "storage_full": storage,
+            });
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} page {} \"{}\" {} {} item(s)",
+                    if replace {
+                        would(write, "filled", "fill")
+                    } else {
+                        would(write, "added to", "add to")
+                    },
+                    v["page"],
+                    v["name"].as_str().unwrap_or(""),
+                    if replace { "with" } else { "" },
+                    pics.len()
+                );
+                print_panel(v);
+            });
+        }
+        CustomCmd::Clear { page, write } => {
+            custom::page_index(*page)?;
+            gate(write, format!("Empty custom page {page}?"))?;
+            let (app, session, device, pages) = open(Some(*page))?;
+            let p = custom::find(&pages, *page)?.clone();
+            let mut panel = Value::Null;
+            if !write.dry_run {
+                let (done, watched) = page_write(&app, || {
+                    send(
+                        &session,
+                        device,
+                        "Channel/CleanCustom",
+                        custom::clean_body(&p),
+                    )
+                });
+                panel = watched;
+                done?;
+            }
+            let v = json!({
+                "schema": "pixoo-custom-change/v1",
+                "action": "clear",
+                "page": p.page,
+                "face_id": p.face_id,
+                "name": p.name,
+                "dry_run": write.dry_run,
+                "panel": panel,
+            });
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} page {} \"{}\"",
+                    would(write, "emptied", "empty"),
+                    v["page"],
+                    v["name"].as_str().unwrap_or("")
+                );
+                print_panel(v);
+            });
+        }
+        CustomCmd::Time {
+            page,
+            seconds,
+            once,
+            sound,
+            show_time,
+            write,
+        } => {
+            custom::page_index(*page)?;
+            let secs = if *once { 0 } else { seconds.unwrap_or(0) };
+            if !*once && seconds.is_none() {
+                return Err(CliError::Usage("give --seconds N or --once".into()));
+            }
+            gate(write, format!("Change how custom page {page} plays?"))?;
+            let (app, session, device, pages) = open(Some(*page))?;
+            let p = custom::find(&pages, *page)?.clone();
+            let before = custom::timing(&send(
+                &session,
+                device,
+                "Channel/GetCustomGalleryTime",
+                custom::time_request(&p),
+            )?)?;
+            if custom::blind_time(&p, &before) && (sound.is_none() || show_time.is_none()) {
+                return Err(CliError::Usage(
+                    "page 1's settings read back all zero, as Divoom has answered while they were set, \
+                     so they are not kept from that read: give --sound and --show-time"
+                        .into(),
+                ));
+            }
+            let after = custom::Timing {
+                seconds: secs,
+                sound: sound.as_deref().map_or(before.sound, |s| s == "on"),
+                show_time: show_time.as_deref().map_or(before.show_time, |s| s == "on"),
+            };
+            let mut panel = Value::Null;
+            if !write.dry_run {
+                let (done, watched) = page_write(&app, || {
+                    send(
+                        &session,
+                        device,
+                        "Channel/SetCustomGalleryTime",
+                        custom::time_body(&p, &after),
+                    )
+                });
+                panel = watched;
+                done?;
+            }
+            let v = json!({
+                "schema": "pixoo-custom-change/v1",
+                "action": "time",
+                "page": p.page,
+                "face_id": p.face_id,
+                "name": p.name,
+                "dry_run": write.dry_run,
+                "timing_before": before,
+                "timing": after,
+                "panel": panel,
+            });
+            emit(json_mode, &v, |v| {
+                println!(
+                    "page {} \"{}\": {} {}",
+                    v["page"],
+                    v["name"].as_str().unwrap_or(""),
+                    if write.dry_run { "would play" } else { "plays" },
+                    timing_text(&v["timing"])
+                );
+                if secs != 0 && !custom::app_offers(secs) {
+                    eprintln!("note: the app offers 3, 5, 10, 15, 30 and 60 seconds; it may show {secs} as one of those");
+                }
+                print_panel(v);
+            });
+        }
+        CustomCmd::Play { page, write } => {
+            custom::page_index(*page)?;
+            gate(write, format!("Show custom page {page} on your panel?"))?;
+            let (app, _, _, pages) = open(Some(*page))?;
+            let p = custom::find(&pages, *page)?.clone();
+            let face = u32::try_from(p.face_id).map_err(|_| {
+                CliError::Upstream(format!("face id {} is out of range", p.face_id))
+            })?;
+            let mut v = json!({
+                "schema": "pixoo-custom-play/v1",
+                "page": p.page,
+                "face_id": p.face_id,
+                "name": p.name,
+                "dry_run": write.dry_run,
+            });
+            if !write.dry_run {
+                let dev = app.device()?;
+                // As `pixoo clock <face id>` does, which showed a page on
+                // 2026-12-10.
+                let (shown, held) = daemon::with_hold(&app, Some("custom"), || {
+                    dev.set_channel(0)?;
+                    dev.set_clock(face)?;
+                    dev.showing(Some(face))
+                })?;
+                v["clock_id"] = json!(shown.clock_id);
+                v["channel"] = json!(device::channel_name(shown.index));
+                if let Some(h) = held {
+                    v["daemon_held"] = json!(h);
+                }
+            }
+            emit(json_mode, &v, |v| {
+                println!(
+                    "{} page {} \"{}\" (face {})",
+                    would(write, "showing", "show"),
+                    v["page"],
+                    v["name"].as_str().unwrap_or(""),
+                    v["face_id"]
+                );
+                if let Some(c) = v["channel"].as_str().filter(|c| *c != "custom") {
+                    eprintln!("note: the panel reports the {c} channel");
+                }
+            });
+        }
+        CustomCmd::Sync { file, force, .. } => {
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
+            let spec = pl::parse_file(&text)?;
+            let (app, session, device, pages) = open(None)?;
+            let posts = if spec.custom_pages.iter().any(|p| pl::has_titles(&p.items)) {
+                my_posts(&session)?
+            } else {
+                Vec::new()
+            };
+            let mut plans = Vec::new();
+            let mut work = Vec::new();
+            for (i, s) in spec.custom_pages.iter().enumerate() {
+                let at = format!("custom_pages[{i}] (page {})", s.page);
+                let p = custom::find(&pages, s.page)
+                    .map_err(|e| CliError::NotFound(format!("{at}: {}", e.message())))?
+                    .clone();
+                let mut ids = pl::resolve(&s.items, &posts, &at)?;
+                if s.pingpong {
+                    ids = custom::pingpong(&ids);
+                }
+                let sources: Vec<pl::Source> =
+                    ids.iter().map(|g| pl::Source::Gallery(*g)).collect();
+                let pics = pictures(&session, &sources)?;
+                let have = custom::slots(&send(
+                    &session,
+                    device,
+                    "Channel/GetCustomList",
+                    custom::list_request(&p),
+                )?)?;
+                let now = custom::timing(&send(
+                    &session,
+                    device,
+                    "Channel/GetCustomGalleryTime",
+                    custom::time_request(&p),
+                )?)?;
+                let want: Vec<(i64, String)> = ids
+                    .iter()
+                    .zip(&pics)
+                    .map(|(g, pic)| (*g, pic.file_id.clone()))
+                    .collect();
+                let asks = custom::PageWant {
+                    seconds: s.seconds,
+                    sound: s.sound,
+                    show_time: s.show_time,
+                    name: s.name.clone(),
+                };
+                plans.push(custom::plan_page(&p, &have, &now, &want, &asks));
+                work.push((p, pics));
+            }
+            let changes: usize = plans.iter().map(|p| p.steps.len()).sum();
+            let mut v = json!({
+                "schema": "pixoo-custom-sync/v1",
+                "file": file.display().to_string(),
+                "dry_run": !force,
+                "changes": changes,
+                "applied": 0,
+                "pages": plans,
+            });
+            if !*force {
+                emit(json_mode, &v, print_custom_plan);
+                return Ok(());
+            }
+            if !json_mode && !cli.common.quiet {
+                let mut preview = v.clone();
+                preview["dry_run"] = json!(true);
+                print_custom_plan(&preview);
+                println!("making the changes…");
+            }
+            let mut applied = 0;
+            let apply = || -> Result<(), CliError> {
+                for (plan, (p, pics)) in plans.iter().zip(&work) {
+                    let mut next = 0;
+                    for step in &plan.steps {
+                        match step {
+                            custom::PageStep::Clear => {
+                                send(
+                                    &session,
+                                    device,
+                                    "Channel/CleanCustom",
+                                    custom::clean_body(p),
+                                )?;
+                            }
+                            custom::PageStep::Append { .. } => {
+                                custom::custom_id(&send(
+                                    &session,
+                                    device,
+                                    "Channel/SetCustom",
+                                    custom::set_body(p, 0, &pics[next]),
+                                )?)?;
+                                next += 1;
+                            }
+                            custom::PageStep::Time {
+                                seconds,
+                                sound,
+                                show_time,
+                            } => {
+                                let t = custom::Timing {
+                                    seconds: *seconds,
+                                    sound: *sound,
+                                    show_time: *show_time,
+                                };
+                                send(
+                                    &session,
+                                    device,
+                                    "Channel/SetCustomGalleryTime",
+                                    custom::time_body(p, &t),
+                                )?;
+                            }
+                        }
+                        applied += 1;
+                    }
+                }
+                Ok(())
+            };
+            let outcome = if changes > 0 {
+                let (outcome, watched) = page_write(&app, apply);
+                v["panel"] = watched;
+                outcome
+            } else {
+                Ok(())
+            };
+            v["applied"] = json!(applied);
+            if changes > 0 {
+                v["storage_full"] = json!(storage_full(&session, device));
+            }
+            if let Err(e) = outcome {
+                v["error"] = json!(e.message());
+                emit(json_mode, &v, print_custom_plan);
+                exit_after_document(&e);
+            }
+            emit(json_mode, &v, |v| {
+                println!("made {} change(s)", v["applied"]);
+                if v["panel"].is_object() {
+                    print_panel(v);
+                }
+            });
         }
     }
     Ok(())

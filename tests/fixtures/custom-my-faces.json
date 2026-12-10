@@ -1,0 +1,22 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "ClockList": [
+  {
+   "ClockId": 1000,
+   "ClockName": "Dummy Clock",
+   "ClockType": 0,
+   "ImagePixelId": "group1/M00/00/00/dummy-face",
+   "Position": 1
+  },
+  {
+   "ClockId": 1061,
+   "ClockName": "Custom 1",
+   "ClockType": 3,
+   "ImagePixelId": "group1/M00/00/00/dummy-custom-1",
+   "Position": 2
+  }
+ ],
+ "DeviceId": 100000001,
+ "Command": "Channel/MyClockGetList"
+}

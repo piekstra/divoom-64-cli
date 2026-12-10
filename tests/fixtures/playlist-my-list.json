@@ -1,0 +1,25 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "PlayList": [
+  {
+   "PlayId": 200001,
+   "Name": "Dummy Playlist",
+   "Describe": "A dummy description",
+   "CoverFileId": "group1/M00/00/00/dummy-fileid",
+   "Count": 3,
+   "HideFlag": 1,
+   "AddFlag": 0
+  },
+  {
+   "PlayId": 200002,
+   "Name": "Second Dummy",
+   "Describe": "",
+   "CoverFileId": "",
+   "Count": 0,
+   "HideFlag": 0,
+   "AddFlag": 0
+  }
+ ],
+ "Command": "Playlist/GetMyList"
+}

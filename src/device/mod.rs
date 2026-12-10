@@ -64,6 +64,30 @@ pub fn channel_name(i: u64) -> String {
         .unwrap_or_else(|| format!("channel-{i}"))
 }
 
+/// The face on screen. `Channel/GetClockInfo` answers the clock channel's
+/// face on every channel: with a custom page showing it answered the clock
+/// face chosen before (2026-12-10). So its answer is the face on screen
+/// only on the clock channel (0); elsewhere the face is the one just
+/// `selected`, or unknown.
+pub fn face_showing(index: u64, reported: Option<u64>, selected: Option<u32>) -> Option<u64> {
+    if index == 0 {
+        reported
+    } else {
+        selected.map(u64::from)
+    }
+}
+
+/// The panel's channel, and the face on screen when that is known.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Showing {
+    pub index: u64,
+    pub brightness: Option<u64>,
+    /// See [`face_showing`].
+    pub clock_id: Option<u64>,
+    /// What `Channel/GetClockInfo` answered: the clock channel's face.
+    pub clock_channel_face: Option<u64>,
+}
+
 impl Device {
     /// `revision` None probes current then legacy.
     pub fn connect(
@@ -149,6 +173,28 @@ impl Device {
     pub fn clock_info(&self) -> Result<(Option<u64>, Option<u64>), CliError> {
         let v = self.call(json!({"Command": "Channel/GetClockInfo"}))?;
         Ok((v["Brightness"].as_u64(), v["ClockId"].as_u64()))
+    }
+
+    /// The channel and face after `selected` was chosen, if one was. While
+    /// the clock channel still answers another face, it is read again for
+    /// about a second, as the panel may still be switching.
+    pub fn showing(&self, selected: Option<u32>) -> Result<Showing, CliError> {
+        let mut tries = 0;
+        loop {
+            let index = self.index()?;
+            let (brightness, reported) = self.clock_info()?;
+            let settled = index != 0 || selected.is_none_or(|s| reported == Some(u64::from(s)));
+            if settled || tries >= 3 {
+                return Ok(Showing {
+                    index,
+                    brightness,
+                    clock_id: face_showing(index, reported, selected),
+                    clock_channel_face: reported,
+                });
+            }
+            tries += 1;
+            std::thread::sleep(Duration::from_millis(300));
+        }
     }
 
     pub fn set_brightness(&self, b: u8) -> Result<(), CliError> {
@@ -383,6 +429,17 @@ fn check_reply(cmd: &str, v: Value) -> Result<Value, CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_face_is_known_on_the_clock_channel_or_when_just_chosen() {
+        // The clock channel's face is what shows there.
+        assert_eq!(face_showing(0, Some(1000), None), Some(1000));
+        assert_eq!(face_showing(0, Some(1000), Some(1061)), Some(1000));
+        // On a custom page the panel still answers the clock channel's face.
+        assert_eq!(face_showing(3, Some(1000), None), None);
+        assert_eq!(face_showing(3, Some(1000), Some(1061)), Some(1061));
+        assert_eq!(face_showing(2, None, None), None);
+    }
 
     #[test]
     fn hosts_are_checked_before_any_request() {

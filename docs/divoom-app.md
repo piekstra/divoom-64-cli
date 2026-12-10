@@ -129,7 +129,7 @@ id and gets its settings from the cloud.
 | My Faces | `Channel/MyClockGetList` | `DeviceId`, `Flag` 0, `StartNum`, `EndNum` |
 | A face's settings | `Channel/GetClockConfig` | `DeviceId`, `ClockId`; answers `ItemList[]` and `ItemList2[]` |
 | Change them | `Channel/SetClockConfig` | `ClockId` and both lists, each split where `GetClockConfig` split it |
-| The face on the panel | `Channel/GetClockInfo` | `DeviceId`; answers `ClockId`, `Brightness` |
+| The face on the panel | `Channel/GetClockInfo` | `DeviceId`; answers `ClockId`, `Brightness`. Off the clock channel `ClockId` is still the clock channel's face, not what shows |
 | Show a face | `Channel/SetClockSelectId` | `ClockId`; one of the 50 commands the app sends to a 5G panel directly |
 | Add to or remove from My Faces | `Channel/MyClockAdd`, `Channel/MyClockRemove` | `ClockId` |
 | Make your own | `Channel/NewPixelClock` | `ClockType` 1 cloud channel, 2 visualizer, 3 custom; answers a new `ClockId` |
@@ -398,10 +398,10 @@ bitmask: 1 16×16, 2 32×32, 4 64×64, 16 128×128) and `Classify`.
 | One upload | `Cloud/GalleryInfo` with `GalleryId` |
 | Like | `GalleryLikeV2` with `GalleryId`, `IsLike` |
 | Make an upload private or public | `Cloud/SetGalleryPrivate` with `GalleryId`, `PrivateFlag` |
-| Playlists | `Playlist/GetMyList`, `Playlist/NewList`, `Playlist/AddImageToList`, `Playlist/SendDevice` (plays one on the panel) |
+| Playlists | `Playlist/*`: [Playlists](#playlists) below |
 | Have the cloud channel follow an album, playlist or artists | `Channel/SetSubscribe` |
 | Show a `FileId` now, through the cloud | `Draw/SendRemote` |
-| Keep a `FileId` on a custom page | `Channel/SetCustom` with `ClockId`, `CustomPageIndex`, `CustomId`, `FileId`; read with `Channel/GetCustomList` |
+| Keep a `FileId` on a custom page | `Channel/SetCustom`: [Custom pages](#custom-pages) below |
 
 `Cloud/GalleryInfo` answers an upload's `FileId` and its counts (tried
 2026-12-08), and its author's `UserId` and avatar (`UserHeaderId`): the
@@ -420,3 +420,100 @@ The app sends a drawing to a 5G panel over the LAN as one multipart
 `Draw/PixelLocalHttp`, and the drawing in a part named `image-<UserId>-<ms>`,
 in a format the app encodes natively. That is one request for the whole
 animation, where the CLI sends one `Draw/SendHttpGif` per frame.
+
+Neither a playlist nor a custom page takes a clock face: both hold gallery
+posts (`FileId`s). The app's Planner (`TimePlan/*`), which changes channel
+on a schedule, is not covered by the CLI.
+
+### Playlists
+
+`pixoo playlist` sends these. Each answered `ReturnCode` 0 and did what is
+written here (tried 2026-12-10).
+
+| Need | Command | Fields and answer |
+| --- | --- | --- |
+| The account's playlists | `Playlist/GetMyList` | `StartNum`, `EndNum`, `GalleryId` 0; answers `PlayList[{PlayId, Name, Describe, HideFlag, Count, CoverFileId}]` |
+| A playlist's posts | `Playlist/GetMyImageList` | `PlayId`, `TargetUserId` (the account's own), `StartNum`, `EndNum` and the gallery list's fields, `Version` among them; answers `FileList[]` |
+| Make one | `Playlist/NewList` | `Name`; answers its `PlayId` |
+| Hide it from others, or show it | `Playlist/Hide` | `PlayId`, `Hide` 1 or 0; `GetMyList` then answers `HideFlag` 1 or 0 |
+| Add a post | `Playlist/AddImageToList` | `PlayId`, `GalleryId`; `AddFlag` 1 added, 0 already in it. Other users' posts can be added |
+| Take one out | `Playlist/RemoveImage` | `PlayId`, `GalleryId` |
+| Rename, describe, set the cover | `Playlist/Rename`, `Playlist/SetDescribe`, `Playlist/SetCover` | `PlayId` and `Name`, `Describe` or `CoverFileId` |
+| Delete it | `Playlist/DeleteList` | `PlayId`; the posts stay in the gallery |
+| Play it on the panel | `Playlist/SendDevice` | `PlayId`, `DeviceId`; anyone's playlist plays |
+| How long each item shows | `Channel/GetSubscribeGalleryTime`, `Channel/SetSubscribeGalleryTime` | `DeviceId`, `SingleGalleyTime` (sic), `GalleryShowTimeFlag` |
+
+**Reading the posts.** `Playlist/GetMyImageList` answered no posts until
+the request carried a `Version` field. The app sends `Version` 19,
+`FileSize` 127, `FileSort` 1, `FileType` 5, `Classify` 0 and
+`RefreshIndex` 0. With `Version` present it answered the posts; without
+it, it answered none with `FileSize` 0, 2, 4 or 31, and with `FileSize` 0
+it answered none either way. It lists the posts by ascending gallery id,
+not in the order they were added. No command reorders a playlist.
+`Playlist/GetSomeOneImageList` takes the same request for another user's
+playlist.
+
+**`Count` lags.** After a post was taken out and added again,
+`GetMyList` answered `Count` 2 while `GetMyImageList` listed 3.
+
+**The panel shuffles.** Sent through the cloud, `Playlist/SendDevice`
+played a 16-frame playlist in no fixed order: 36 plays in 75 s, never the
+same post twice in a row, each played once through (16 frames × 140 ms,
+2.24 s). Meanwhile `Channel/GetIndex` and `Channel/GetClockInfo` still
+answered the clock channel and the face it showed before.
+
+**Time per item.** `Channel/SetSubscribeGalleryTime` with `DeviceId`,
+`SingleGalleyTime` 15 and `GalleryShowTimeFlag` 0, sent before
+`Playlist/SendDevice`, made the panel hold each post about 15 s, still
+shuffled, after a Divoom "HOT" splash of about 2 s. With 0, each post
+plays once through, about 2 s for the 16-frame posts tried. The app
+offers 0 ("once"), 3, 5, 10, 15, 30 and 60. It is the cloud channel's
+setting, so it stays until changed; `Channel/GetSubscribeGalleryTime`
+with `DeviceId` reads it. `pixoo playlist play` sets 30 s before playing
+unless given `--seconds` or `--once`, and `pixoo playlist time` reads or
+sets it.
+
+### Custom pages
+
+A custom page is a face. The app numbers pages 0 to 9 and maps
+`ClockType` 3 to 12 onto them (page index = `ClockType` − 3). My Faces
+listed Custom 1, `ClockType` 3; the app finds Custom 1 to 3 in the face
+store's first category (`StoreClockGetList`), and so does `pixoo custom`.
+The CLI counts pages from 1, as the app's names do: Custom 1 is index 0.
+
+| Need | Command | Fields and answer |
+| --- | --- | --- |
+| Add a post to a page | `Channel/SetCustom` | `DeviceId`, `ClockId`, `CustomPageIndex`, `CustomId` 0, `FileId`, `GalleryId`, `ImageName`, `SoundFileId` ""; appends and answers the new `CustomId`. An existing `CustomId` replaces that slot |
+| Empty a page | `Channel/CleanCustom` | `DeviceId`, `ClockId`, `CustomPageIndex` |
+| A page's posts | `Channel/GetCustomList` | `DeviceId`, `ClockId`, `CustomPageIndex`, `ParentClockId` 0, `ParentItemId` "", `Language`; answers `CustomList[{CustomId, FileId, IsDel}]` |
+| How long each post shows | `Channel/SetCustomGalleryTime` | `DeviceId`, `ClockId`, `CustomId` = the page index, `SingleGalleyTime` (0 once through, N seconds), `GalleryShowTimeFlag` (the app's "Display time"), `SoundOnOff` |
+| Read it | `Channel/GetCustomGalleryTime` | `DeviceId`, `ClockId`, `CustomId` = the page index |
+
+**Tried on 2026-12-10:**
+
+- Showing the page's face (`pixoo clock <id>`) played its posts in the
+  order added, looping. With 10 s set, each showed 11.5 s: the panel
+  finished the 2.24 s loop under way, five loops in all.
+- `SetCustom`, `CleanCustom` and `SetCustomGalleryTime` each moved the
+  panel to the custom channel, showing that page, within a second or two.
+  Once the move came after the next command, overtaking a `pixoo clock`
+  sent to undo the first. `pixoo custom` watches the panel after its last
+  change and puts back the channel and face it showed.
+- On page 3 (index 2), `GetCustomList` with `CustomPageIndex` 2 answered
+  the posts written, and `GetCustomGalleryTime` with `CustomId` 2 answered
+  15 after 15 was set. Without `CustomPageIndex`, `GetCustomList`
+  answered the page written last, whatever the `ClockId`.
+- On page 1 (index 0), both answered nothing (no posts, 0 seconds) right
+  after posts were added and 10 s set, while the panel played them 10 s
+  each. Page 1 was not written again to find out why. So the CLI does not
+  trust an all-empty read of page 1: `pixoo custom show` says so,
+  `pixoo custom sync` fills the page and sets its time whatever the read
+  answered, and `pixoo custom time` asks for `--sound` and `--show-time`
+  rather than keep them from that read.
+- No limit on posts per page turned up in the Wi-Fi app (the Bluetooth
+  Pixoo's is 32). After changing a page, the app reads
+  `Device/GetStorageStatus` (`Full`), and `pixoo custom` warns when it
+  answers 1.
+- `Channel/RenamePixelClock` with `DeviceId`, `ClockId` and `Name`
+  answered 0 (without `DeviceId`, 3), but My Faces still showed the old
+  name. `pixoo custom sync` does not rename pages.

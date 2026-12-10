@@ -24,6 +24,14 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `community-someone-followed.json` | `GetSomeoneInfoV2` on an account the signed-in one follows and that follows it back (`IsFollow` 1, `Relation` 3), its medals cut to two |
 | `community-conversations.json` | `Message/GetConversationList`, two threads, newest first; `SendTime` is in milliseconds |
 | `community-set-bio.json` | `User/SetUserNewSign`'s answer, from `pixoo api --cloud` |
+| `playlist-my-list.json` | `Playlist/GetMyList`, two playlists: one hidden with a description and cover, one with neither |
+| `playlist-items.json` | `Playlist/GetMyImageList` with `Version` 19: two of the account's posts and one by `viewer-12` |
+| `playlist-time.json` | `Channel/GetSubscribeGalleryTime`, each item once through (0) |
+| `playlists-sync.json` | Not captured: a `pixoo-playlists/v1` sync file in the shape the owner's plan uses, with a title item and a pingpong page |
+| `custom-my-faces.json` | `Channel/MyClockGetList`, cut to a face and Custom 1 (`ClockType` 3) |
+| `custom-store-pages.json` | `Channel/StoreClockGetList` on the store's first category, cut to the cloud channel, visualizer and Custom 1 to 3 |
+| `custom-list.json` | `Channel/GetCustomList` with `CustomPageIndex`: two items and a deleted one (`IsDel` 1) |
+| `custom-time.json` | `Channel/GetCustomGalleryTime`: 15 s per item, sound on |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:
