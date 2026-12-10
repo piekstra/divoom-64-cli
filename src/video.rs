@@ -468,7 +468,8 @@ pub struct Timing {
     pub phrase: Option<&'static str>,
     /// The video ends where the music's phrase does, and the music's last
     /// notes ring on over its start: played on a loop, as the platforms
-    /// play it, it has no seam.
+    /// play it, the only break is the AAC encoder's 21 ms of priming
+    /// silence at the seam, which `SEAM_FADE` fades into and out of.
     pub seamless: bool,
 }
 
@@ -670,12 +671,7 @@ pub fn music(song: &Song, timing: &Timing, volume: f64, gain: Gain) -> (Audio, f
         }
         ch.resize(len, 0.0);
         if timing.seamless {
-            let fade = ((SEAM_FADE * SAMPLE_RATE as f64) as usize).min(len / 2);
-            for k in 0..fade {
-                let w = 0.5 - 0.5 * (std::f64::consts::PI * k as f64 / fade as f64).cos();
-                ch[k] *= w as f32;
-                ch[len - 1 - k] *= w as f32;
-            }
+            fade_seam(ch);
         }
         if !timing.seamless {
             let fade = ((FADE * SAMPLE_RATE as f64) as usize).min(len);
@@ -700,6 +696,18 @@ pub fn music(song: &Song, timing: &Timing, volume: f64, gain: Gain) -> (Audio, f
         *v = (*v * k).clamp(-1.0, 1.0);
     }
     (audio, (db * 100.0).round() / 100.0)
+}
+
+/// Fade a seamless loop's music in at its start and out at its end over
+/// `SEAM_FADE`, a raised cosine each way.
+fn fade_seam(ch: &mut [f32]) {
+    let len = ch.len();
+    let fade = ((SEAM_FADE * SAMPLE_RATE as f64) as usize).min(len / 2);
+    for k in 0..fade {
+        let w = (0.5 - 0.5 * (std::f64::consts::PI * k as f64 / fade as f64).cos()) as f32;
+        ch[k] *= w;
+        ch[len - 1 - k] *= w;
+    }
 }
 
 /// Silence for a video without a tune.
@@ -1070,19 +1078,55 @@ mod tests {
     }
 
     #[test]
-    fn a_seamless_loops_music_fades_at_the_seam_and_nowhere_else() {
+    fn the_seam_fade_is_a_raised_cosine_at_each_end_and_nothing_between() {
+        let fade = (SEAM_FADE * SAMPLE_RATE as f64) as usize;
+        let mut ch = vec![1.0f32; 10_000];
+        fade_seam(&mut ch);
+        let n = ch.len();
+        for k in 0..fade {
+            let w = 0.5 - 0.5 * (std::f32::consts::PI * k as f32 / fade as f32).cos();
+            assert!((ch[k] - w).abs() < 1e-6, "in at {k}: {}", ch[k]);
+            assert!((ch[n - 1 - k] - w).abs() < 1e-6, "out at {k}");
+        }
+        assert_eq!((ch[0], ch[n - 1]), (0.0, 0.0));
+        assert!((ch[fade / 2] - 0.5).abs() < 0.01);
+        assert!(ch[fade..n - fade].iter().all(|&v| v == 1.0));
+    }
+
+    #[test]
+    fn only_a_seamless_loops_music_is_faded_at_the_seam() {
         let song = crate::sound::song("hearth").unwrap();
         let t = timing(2.24, false, Some(&song), TARGET_SECONDS);
         assert!(t.seamless, "{t:?}");
+        let fade = (SEAM_FADE * SAMPLE_RATE as f64) as usize;
         let (a, _) = music(&song, &t, 0.35, Gain::Db(0.0));
         let n = a.left.len();
-        let fade = (SEAM_FADE * SAMPLE_RATE as f64) as usize;
         for ch in [&a.left, &a.right] {
             assert_eq!((ch[0], ch[n - 1]), (0.0, 0.0));
-            let peak = |s: &[f32]| s.iter().fold(0f32, |m, v| m.max(v.abs()));
-            // Sounding at the seam, so the fade is doing something.
-            assert!(peak(&ch[fade..2 * fade]) > 0.01);
-            assert!(peak(&ch[..fade / 8]) < peak(&ch[fade..2 * fade]) / 10.0);
+        }
+        // Music that stops and fades out starts as the chip plays it.
+        let stops = Timing {
+            seamless: false,
+            ..t.clone()
+        };
+        let (b, _) = music(&song, &stops, 0.35, Gain::Db(0.0));
+        let raw = chip::render(
+            &song,
+            &RenderOpts {
+                sample_rate: SAMPLE_RATE,
+                music_end: t.music_end.unwrap(),
+                total: t.seconds,
+                volume: 0.35,
+                fade_out: 0.0,
+                noise_offset: None,
+                start_at: 0.0,
+            },
+        );
+        for (ch, raw) in [(&b.left, &raw.left), (&b.right, &raw.right)] {
+            assert!(
+                ch[..2 * fade] == raw[..2 * fade],
+                "music that stops was faded in"
+            );
         }
     }
 

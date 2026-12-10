@@ -41,9 +41,10 @@ First release.
   1080×1920 (or 1080×1080) at 30 fps: the panel enlarged with square
   pixels on a backdrop drawn from the design, playing whole loops with its
   tune for about 15 seconds, ending where a phrase of the tune ends, and
-  looping without a seam. Optional title and site address. Made to
-  Instagram's and Threads' upload rules: AAC at 128 kbps, no edit lists,
-  BT.709 colour tags, the index at the front. Needs ffmpeg.
+  looping with only a 21 ms pause at the seam, faded so it does not
+  click. Optional title and site address. Made to Instagram's and
+  Threads' upload rules: AAC at 128 kbps, no edit lists, BT.709 colour
+  tags, the index at the front. Needs ffmpeg.
 - `tune list` and `tune render`: the site's tunes as WAV, rendered by a
   port of the site's sound chip that matches Chromium's playback
   (`site/dev/compare-chip.cjs` checks it).
