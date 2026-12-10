@@ -18,6 +18,8 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `community-comments.json` | `Comment/GetCommentListV3` for one post, its comments and replies rebuilt from the captured shapes into four cases: answered, unanswered, a follow-up after the owner's reply, the owner's own comment |
 | `community-inbox-comments.json`, `community-inbox-likes.json`, `community-inbox-followers.json` | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList`, two entries each |
 | `community-followers.json` | `GetFansListV2` |
+| `community-someone-info.json` | `GetSomeoneInfoV2` on the signed-in account (its `WebUrl` keeps the captured address's form, with the fixture's user id) |
+| `community-gallery-info.json` | `Cloud/GalleryInfo` on the first post of `community-uploads.json`: the upload list's fields without `GalleryId`, with `ShareCnt` 2 |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:

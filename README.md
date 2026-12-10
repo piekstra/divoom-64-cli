@@ -280,6 +280,30 @@ fails, the reply is still posted, and its id is printed before the
 non-zero exit. Reading `inbox` marks its entries read, as opening the
 app's messages does.
 
+The same reads and replies also come in the family's `social/v1` shapes
+(cli-common's DESIGN.md §1.8), the ones the Instagram, Facebook, Threads,
+TikTok and YouTube CLIs emit, so one reader takes every platform:
+
+```sh
+pixoo community accounts list             # account-list/v1: you, with followers, following and posts
+pixoo community posts list --limit 20     # post-list/v1, newest first; --since/--until by day
+pixoo community posts get <gallery-id>    # post/v1
+pixoo community comments list <gallery-id>   # comment-list/v1: each comment says whether you answered it
+pixoo community comments unanswered       # comment-unanswered/v1
+pixoo community comments reply <gallery-id> <comment-id> "Thanks!" --like   # comment-reply/v1
+```
+
+Ids are strings there, and a count Divoom does not send is `null` (`-` in
+the text output), never 0: Divoom reports views, likes, comments and
+shares, and no saves. A
+comment by someone else is `answered` when a reply of yours comes after it
+in its thread, with `our_reply` naming the first; in a thread Divoom sent
+only part of, `answered` is left out. `comments reply` takes the same
+checks as `reply`, also as `reply <comment-id> "Thanks!" --post
+<gallery-id>`, and `--dry-run` reads the thread so it says what would
+happen. `info` lists `social/v1` under `profiles`. The older commands and
+their documents stay as they are.
+
 **Or export a GIF:** `pixoo export SRC -o hearth.gif` writes a 64×64 GIF89a
 with one palette, the shape the Divoom app imports. AirDrop it (or
 otherwise copy it) to your phone's photos, import it in the app, and share
@@ -442,6 +466,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
+| `community accounts list`, `posts list\|get ID`, `comments list ID\|unanswered\|reply ID COMMENT TEXT` | The same in the `social/v1` shapes every social platform's CLI emits |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |
 | `overlay text\|clear` | Panel-drawn text over the current picture |

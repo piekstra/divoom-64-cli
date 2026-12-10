@@ -631,6 +631,122 @@ fn community_checks_its_arguments_and_asks_before_replying() {
 }
 
 #[test]
+fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
+    let long = "x".repeat(501);
+    for args in [
+        &["community", "comments", "list", "0"][..],
+        &["community", "comments", "list", "abc"],
+        &["community", "posts", "get", "-3"],
+        &["community", "posts", "list", "--since", "2026-13-01"],
+        &[
+            "community",
+            "posts",
+            "list",
+            "--since",
+            "2026-12-09",
+            "--until",
+            "2026-12-01",
+        ],
+        &[
+            "community",
+            "comments",
+            "reply",
+            "0",
+            "5",
+            "Thanks!",
+            "--force",
+        ],
+        &[
+            "community",
+            "comments",
+            "reply",
+            "7",
+            "x",
+            "Thanks!",
+            "--force",
+        ],
+        &["community", "comments", "reply", "7", "5", "   ", "--force"],
+        &["community", "comments", "reply", "7", "5", &long, "--force"],
+        &["community", "comments", "reply", "7"],
+        // --post takes the place of the first id: three words beside it is one too many.
+        &[
+            "community",
+            "comments",
+            "reply",
+            "7",
+            "5",
+            "Thanks!",
+            "--post",
+            "7",
+            "--force",
+        ],
+        &[
+            "community",
+            "comments",
+            "reply",
+            "5",
+            "--post",
+            "7",
+            "--force",
+        ],
+        &["community", "comments"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // A reply asks first, in either form; with no terminal to answer, exit 6.
+    for args in [
+        &["community", "comments", "reply", "7", "5", "Thanks!"][..],
+        &[
+            "community",
+            "comments",
+            "reply",
+            "5",
+            "Thanks!",
+            "--post",
+            "7",
+            "--like",
+        ],
+    ] {
+        pixoo().args(args).assert().code(6);
+    }
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["community", "posts", "list", "--json"][..],
+        &["community", "posts", "get", "7", "--json"],
+        &["community", "accounts", "list", "--json"],
+        &["community", "comments", "list", "7", "--json"],
+        &["community", "comments", "unanswered", "--json"],
+        &[
+            "community",
+            "comments",
+            "reply",
+            "7",
+            "5",
+            "Thanks!",
+            "--dry-run",
+            "--json",
+        ],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
+fn info_declares_the_social_profile() {
+    let v = json_of(&pixoo().args(["info", "--json"]).assert().success());
+    assert!(
+        v["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "social/v1"),
+        "{v}"
+    );
+}
+
+#[test]
 fn avatar_checks_its_arguments_and_asks_before_signing_in() {
     let v = json_of(
         &pixoo()

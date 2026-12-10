@@ -23,12 +23,12 @@ pub fn num(v: &Value) -> Option<i64> {
         .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
 }
 
-fn text(v: &Value) -> String {
+pub(crate) fn text(v: &Value) -> String {
     v.as_str().unwrap_or("").to_string()
 }
 
 /// Seconds since 1970 as an RFC 3339 time, or none for a missing or zero date.
-fn date(v: &Value) -> Option<String> {
+pub(crate) fn date(v: &Value) -> Option<String> {
     num(v)
         .filter(|s| *s > 0)
         .and_then(|s| jiff::Timestamp::from_second(s).ok())
@@ -55,13 +55,13 @@ pub fn one_line(s: &str, max: usize) -> String {
 /// A required id; an entry without one is an answer this build cannot
 /// read, never one to skip: a skipped reply of the account's would make a
 /// comment look unanswered.
-fn id(e: &Value, key: &str, command: &str) -> Result<i64, CliError> {
+pub(crate) fn id(e: &Value, key: &str, command: &str) -> Result<i64, CliError> {
     num(&e[key]).ok_or_else(|| {
         CliError::Upstream(format!("Divoom's {command} sent an entry without a {key}"))
     })
 }
 
-fn list<'a>(v: &'a Value, key: &str, command: &str) -> Result<&'a Vec<Value>, CliError> {
+pub(crate) fn list<'a>(v: &'a Value, key: &str, command: &str) -> Result<&'a Vec<Value>, CliError> {
     v[key]
         .as_array()
         .ok_or_else(|| CliError::Upstream(format!("Divoom's {command} answered no {key}")))
@@ -341,6 +341,78 @@ pub fn reply_plan(
     Ok((root, to))
 }
 
+/// What a reply did: where it went (the thread's first comment, and the
+/// person answered, 0 for that comment itself), the new comment's id, and
+/// the like asked for with it.
+#[derive(Debug)]
+pub struct ReplySent {
+    pub root: i64,
+    pub to: i64,
+    pub reply_id: Option<i64>,
+    pub liked: bool,
+    pub like_error: Option<CliError>,
+}
+
+/// Reply to `comment_id` in `comments` (the post's thread, read just
+/// before) once `reply_plan` allows it, then like the comment when asked.
+/// `send` sends a cloud command: `ReportCommentV2`, then `CommentLikeV2`.
+/// A dry run sends nothing. A like that fails is kept in `like_error`
+/// rather than returned, since the reply is already posted.
+pub fn send_reply(
+    comments: &[Comment],
+    gallery_id: i64,
+    comment_id: i64,
+    reply: &str,
+    like: bool,
+    dry_run: bool,
+    mut send: impl FnMut(&str, &Value) -> Result<Value, CliError>,
+) -> Result<ReplySent, CliError> {
+    let (root, to) = reply_plan(comments, gallery_id, comment_id, reply)?;
+    let mut sent = ReplySent {
+        root,
+        to,
+        reply_id: None,
+        liked: false,
+        like_error: None,
+    };
+    if dry_run {
+        return Ok(sent);
+    }
+    let out = send("ReportCommentV2", &reply_body(gallery_id, root, to, reply))?;
+    sent.reply_id = num(&out["CommentId"]);
+    if like {
+        match send(
+            "CommentLikeV2",
+            &json!({"CommentId": comment_id, "IsLike": 1}),
+        ) {
+            Ok(_) => sent.liked = true,
+            Err(e) => sent.like_error = Some(e),
+        }
+    }
+    Ok(sent)
+}
+
+/// The account's upload list, 100 posts a page, at most 1000 posts, and
+/// whether that cut it short. `fetch` sends `GetMyUploadListV3` with the
+/// page's request. With `enough`, it stops once that many are read.
+pub fn upload_pages(
+    mut fetch: impl FnMut(Value) -> Result<Value, CliError>,
+    enough: Option<usize>,
+) -> Result<(Vec<Value>, bool), CliError> {
+    let mut pages = Vec::new();
+    let mut read = 0;
+    for page in 0..10 {
+        let v = fetch(uploads_request(page * 100 + 1, (page + 1) * 100))?;
+        let n = list(&v, "FileList", "GetMyUploadListV3")?.len();
+        pages.push(v);
+        read += n;
+        if n < 100 || enough.is_some_and(|e| read >= e) {
+            return Ok((pages, false));
+        }
+    }
+    Ok((pages, true))
+}
+
 /// What waits for an answer across the posts, as the
 /// `pixoo-community-unanswered/v1` document. A post whose comments cannot
 /// be read is listed in `failed_posts` and the others are still checked;
@@ -485,6 +557,13 @@ pub fn followers(v: &Value) -> Result<Vec<Follower>, CliError> {
             })
         })
         .collect()
+}
+
+/// The `pixoo-community-followers/v1` document. pixoo-studio's community
+/// watcher reads `followers[].user_id`, `name`, `followed_back` and
+/// `truncated`, so they keep their names and types.
+pub fn followers_doc(followers: &[Follower], truncated: bool) -> Value {
+    json!({"schema": "pixoo-community-followers/v1", "followers": followers, "truncated": truncated})
 }
 
 /// The unread counts `Message/GetUnReadCnt` answers, by kind.
@@ -651,6 +730,132 @@ mod tests {
         assert!(f
             .iter()
             .all(|f| !f.followed_back && f.name.starts_with("viewer-")));
+    }
+
+    /// pixoo-studio's community watcher parses these two documents every
+    /// five minutes: `followers[].user_id`, `name`, `followed_back`,
+    /// `truncated`, and `unanswered[].gallery_id`, `comment_id`, `name`,
+    /// `text`, `post`, `failed_posts`. The social/v1 commands sit beside
+    /// them; these keep their names and types.
+    #[test]
+    fn the_watchers_fields_keep_their_names_and_types() {
+        let f = followers(&fixture("community-followers.json")).unwrap();
+        let doc = followers_doc(&f, false);
+        assert_eq!(doc["schema"], "pixoo-community-followers/v1");
+        assert_eq!(doc["truncated"], false);
+        for row in doc["followers"].as_array().unwrap() {
+            assert!(row["user_id"].is_i64(), "{row}");
+            assert!(row["name"].is_string(), "{row}");
+            assert!(row["followed_back"].is_boolean(), "{row}");
+        }
+        let comments = thread(&fixture("community-comments.json"), ME).unwrap();
+        let (doc, _) = unanswered_report(&some_posts(), false, |g| match g {
+            900001 => Ok((comments.clone(), false)),
+            _ => Err(CliError::Upstream("HTTP 502".into())),
+        })
+        .unwrap();
+        assert_eq!(doc["schema"], "pixoo-community-unanswered/v1");
+        let rows = doc["unanswered"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        for row in rows {
+            assert!(row["gallery_id"].is_i64(), "{row}");
+            assert!(row["comment_id"].is_i64(), "{row}");
+            assert!(row["name"].is_string(), "{row}");
+            assert!(row["text"].is_string(), "{row}");
+            assert!(row["post"].is_string(), "{row}");
+        }
+        let failed = doc["failed_posts"].as_array().unwrap();
+        assert!(failed
+            .iter()
+            .all(|f| f["gallery_id"].is_i64() && f["error"].is_string()));
+    }
+
+    /// A full page of `n` posts, numbered from `first`.
+    fn upload_page(first: i64, n: i64) -> Value {
+        let posts: Vec<Value> = (first..first + n)
+            .map(|g| json!({"GalleryId": g, "FileName": "Dummy Scene"}))
+            .collect();
+        json!({"FileList": posts})
+    }
+
+    #[test]
+    fn the_upload_list_is_read_until_a_short_page_or_enough() {
+        // 250 posts: three pages, the last one short.
+        let mut asked = Vec::new();
+        let (pages, cut) = upload_pages(
+            |req| {
+                asked.push(req["StartNum"].as_i64().unwrap());
+                let start = req["StartNum"].as_i64().unwrap();
+                Ok(upload_page(start, (251 - start).min(100)))
+            },
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            (pages.len(), cut, asked.clone()),
+            (3, false, vec![1, 101, 201])
+        );
+        // --limit 20 needs one page.
+        let mut calls = 0;
+        let (pages, cut) = upload_pages(
+            |req| {
+                calls += 1;
+                Ok(upload_page(req["StartNum"].as_i64().unwrap(), 100))
+            },
+            Some(20),
+        )
+        .unwrap();
+        assert_eq!((pages.len(), cut, calls), (1, false, 1));
+        // An account with more than 1000 posts: ten pages, then cut.
+        let (pages, cut) = upload_pages(
+            |req| Ok(upload_page(req["StartNum"].as_i64().unwrap(), 100)),
+            None,
+        )
+        .unwrap();
+        assert_eq!((pages.len(), cut), (10, true));
+        // A page that fails fails the read.
+        assert!(upload_pages(|_| Err(CliError::Upstream("HTTP 502".into())), None).is_err());
+    }
+
+    #[test]
+    fn a_reply_sends_only_what_it_should() {
+        let t = thread(&fixture("community-comments.json"), ME).unwrap();
+        let never = |c: &str, _: &Value| -> Result<Value, CliError> {
+            panic!("a dry run or a refused reply sent {c}")
+        };
+        // A dry run plans the reply and sends nothing, the like included.
+        let sent = send_reply(&t, 900001, 202, "Thanks!", true, true, never).unwrap();
+        assert_eq!(
+            (sent.root, sent.to, sent.reply_id, sent.liked),
+            (202, 0, None, false)
+        );
+        // A reply already there, and a comment that is not, send nothing.
+        assert_eq!(
+            send_reply(&t, 900001, 201, "Thank you", false, false, never)
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
+        assert_eq!(
+            send_reply(&t, 900001, 999, "Thanks!", false, false, never)
+                .unwrap_err()
+                .exit_code(),
+            4
+        );
+        // The reply, then the like; a failed like keeps the reply.
+        let mut sent_cmds = Vec::new();
+        let sent = send_reply(&t, 900001, 202, "Thanks!", true, false, |c, body| {
+            sent_cmds.push((c.to_string(), body.clone()));
+            match c {
+                "ReportCommentV2" => Ok(json!({"CommentId": 299})),
+                _ => Err(CliError::Upstream("HTTP 502".into())),
+            }
+        })
+        .unwrap();
+        assert_eq!(sent.reply_id, Some(299));
+        assert!(!sent.liked && sent.like_error.is_some());
+        assert_eq!(sent_cmds[0].1, reply_body(900001, 202, 0, "Thanks!"));
+        assert_eq!(sent_cmds[1].1, json!({"CommentId": 202, "IsLike": 1}));
     }
 
     #[test]

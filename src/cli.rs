@@ -542,16 +542,26 @@ pub enum FaceCmd {
 
 #[derive(Subcommand, Debug)]
 pub enum CommunityCmd {
-    /// Your gallery posts with their likes, comments and views, and your follower count.
-    Posts,
+    /// Your gallery posts with their likes, comments and views, and your follower count. `posts list` and `posts get` give the social/v1 shapes.
+    Posts {
+        #[command(subcommand)]
+        cmd: Option<PostsCmd>,
+    },
+    /// The account you are signed in as, with its followers (social/v1).
+    #[command(subcommand)]
+    Accounts(AccountsCmd),
     /// Lately: comments on your posts, likes, new followers, and how many are unread. Reading them marks them read, as opening the app's messages does.
     Inbox,
     /// Who follows you.
     Followers,
-    /// A post's comments, with the replies under each.
+    /// A post's comments, with the replies under each: `comments <GALLERY_ID>`. `comments list`, `unanswered` and `reply` give the social/v1 shapes.
+    #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Comments {
+        #[command(subcommand)]
+        cmd: Option<CommentsCmd>,
         /// The post's gallery id (`community posts`).
-        gallery_id: i64,
+        #[arg(required = true)]
+        gallery_id: Option<i64>,
     },
     /// Comments on your posts waiting for an answer: by someone else, with no reply of yours after them.
     /// Each line gives the post and comment ids `community reply` takes, then who wrote it and what.
@@ -574,6 +584,86 @@ pub enum CommunityCmd {
         #[arg(long)]
         dry_run: bool,
     },
+}
+
+/// `community posts`: the social/v1 profile's post reads.
+#[derive(Subcommand, Debug)]
+pub enum PostsCmd {
+    /// Your gallery posts, newest first, with their views, likes, comments and shares (post-list/v1).
+    #[command(visible_alias = "ls")]
+    List(#[command(flatten)] pk_cli_core::RangeArgs),
+    /// One of your gallery posts with its counts (post/v1).
+    Get {
+        /// The post's gallery id.
+        id: String,
+    },
+}
+
+/// `community accounts`: the social/v1 profile's account read.
+#[derive(Subcommand, Debug)]
+pub enum AccountsCmd {
+    /// The account you are signed in as: followers, following, posts (account-list/v1).
+    #[command(visible_alias = "ls")]
+    List,
+}
+
+/// `community comments`: the social/v1 profile's comment reads and replies.
+#[derive(Subcommand, Debug)]
+pub enum CommentsCmd {
+    /// A post's comments, each with its replies oldest first and whether you answered it (comment-list/v1).
+    #[command(visible_alias = "ls")]
+    List {
+        /// The post's gallery id.
+        post_id: String,
+    },
+    /// Comments on your posts waiting for an answer: per thread, the last comment by someone else after your last reply (comment-unanswered/v1).
+    Unanswered,
+    /// Reply to a comment on your post, as your account: `reply <POST_ID> <COMMENT_ID> <TEXT>`, or `reply <COMMENT_ID> <TEXT> --post <POST_ID>` (comment-reply/v1). Asks first unless --force.
+    Reply(CommentReplyArgs),
+}
+
+#[derive(Args, Debug)]
+pub struct CommentReplyArgs {
+    /// <POST_ID> <COMMENT_ID> <TEXT>, or <COMMENT_ID> <TEXT> with --post.
+    #[arg(num_args = 2..=3, required = true, value_name = "ARGS")]
+    words: Vec<String>,
+    /// The post's gallery id, when the arguments start at the comment.
+    #[arg(long, value_name = "POST_ID")]
+    post: Option<String>,
+    /// Like the comment too.
+    #[arg(long)]
+    like: bool,
+    /// Reply without asking.
+    #[arg(long)]
+    force: bool,
+    /// Read the thread and show what would be sent, without sending it.
+    #[arg(long)]
+    dry_run: bool,
+}
+
+impl CommentReplyArgs {
+    /// The post, the comment and the reply, from either form.
+    fn target(&self) -> Result<(i64, i64, &str), CliError> {
+        let (post, comment, text) = match (&self.post, self.words.as_slice()) {
+            (Some(p), [c, t]) => (p.as_str(), c.as_str(), t.as_str()),
+            (None, [p, c, t]) => (p.as_str(), c.as_str(), t.as_str()),
+            (Some(_), _) => {
+                return Err(CliError::Usage(
+                    "with --post, give the comment id and the reply: `reply <COMMENT_ID> <TEXT> --post <POST_ID>`".into(),
+                ))
+            }
+            (None, _) => {
+                return Err(CliError::Usage(
+                    "give the post id, the comment id and the reply: `reply <POST_ID> <COMMENT_ID> <TEXT>`".into(),
+                ))
+            }
+        };
+        Ok((
+            crate::social::gallery_id(post, "post")?,
+            crate::social::gallery_id(comment, "comment")?,
+            text,
+        ))
+    }
 }
 
 #[derive(Subcommand, Debug)]
@@ -1671,6 +1761,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "mcp",
                 ],
             )
+            .with_profiles(&[pk_cli_social::PROFILE])
             .with_build(pk_cli_core::build_info!());
             output::json(&serde_json::to_value(&info).expect("CliInfo serializes"));
             Ok(())
@@ -3372,6 +3463,30 @@ fn exit_after_document(e: &CliError) -> ! {
     std::process::exit(e.exit_code())
 }
 
+/// A social/v1 list for people: `text` prints the items; each warning goes
+/// to stderr, `--quiet` or not, since it says the list may be short.
+fn emit_list<T: serde::Serialize>(
+    json_mode: bool,
+    page: &pk_cli_social::Paged<T>,
+    text: impl FnOnce(&Value),
+) {
+    let v = serde_json::to_value(page).unwrap_or(Value::Null);
+    if !json_mode {
+        for w in &page.warnings {
+            eprintln!("warning: {}", w.message);
+        }
+    }
+    emit(json_mode, &v, text);
+}
+
+/// A count in the text output: the number, or `-` when the platform does
+/// not report it (`null` in JSON).
+fn shown(count: &Value) -> String {
+    count
+        .as_u64()
+        .map_or_else(|| "-".to_string(), |n| n.to_string())
+}
+
 /// The community commands: reads of the account's posts and messages, and
 /// replies to comments.
 fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
@@ -3380,8 +3495,42 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     // Arguments are checked, and a reply asked about, before the keychain is read.
     match cmd {
-        CommunityCmd::Comments { gallery_id } if *gallery_id <= 0 => {
+        CommunityCmd::Comments {
+            cmd: None,
+            gallery_id: Some(gallery_id),
+        } if *gallery_id <= 0 => {
             return Err(CliError::Usage("a gallery id is a positive number".into()));
+        }
+        CommunityCmd::Comments {
+            cmd: Some(CommentsCmd::List { post_id }),
+            ..
+        } => {
+            crate::social::gallery_id(post_id, "post")?;
+        }
+        CommunityCmd::Posts {
+            cmd: Some(PostsCmd::Get { id }),
+        } => {
+            crate::social::gallery_id(id, "post")?;
+        }
+        CommunityCmd::Posts {
+            cmd: Some(PostsCmd::List(range)),
+        } => range.validate()?,
+        CommunityCmd::Comments {
+            cmd: Some(CommentsCmd::Reply(a)),
+            ..
+        } => {
+            let (gallery_id, comment_id, text) = a.target()?;
+            let reply = cm::check_reply(text)?;
+            if !a.dry_run {
+                pk_cli_core::confirm::gate(
+                    &cli.common,
+                    a.force,
+                    &format!(
+                        "Reply to comment {comment_id} on gallery post {gallery_id}, as your Divoom account: \"{}\"?",
+                        cm::one_line(reply, 120)
+                    ),
+                )?;
+            }
         }
         CommunityCmd::Reply {
             gallery_id,
@@ -3413,26 +3562,61 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
     let session = need_session()?;
     let me = session.user_id;
     let call = |command: &str, fields: Value| gallery::call(&session, command, &fields);
-    // Every post, 100 at a time, at most 1000; and whether that cut it short.
+    let upload_pages =
+        |enough: Option<usize>| cm::upload_pages(|req| call("GetMyUploadListV3", req), enough);
+    // Every post, and whether the list was cut short.
     let all_posts = || -> Result<(Vec<cm::Post>, bool), CliError> {
+        let (pages, cut) = upload_pages(None)?;
         let mut out = Vec::new();
-        for page in 0..10 {
-            let got = cm::posts(&call(
-                "GetMyUploadListV3",
-                cm::uploads_request(page * 100 + 1, (page + 1) * 100),
-            )?)?;
-            let n = got.len();
-            out.extend(got);
-            if n < 100 {
-                return Ok((out, false));
-            }
+        for v in &pages {
+            out.extend(cm::posts(v)?);
         }
-        Ok((out, true))
+        Ok((out, cut))
     };
+    // The same posts as the social/v1 profile reads them.
+    let social_posts =
+        |enough: Option<usize>| -> Result<(Vec<pk_cli_social::Post>, bool), CliError> {
+            let (pages, cut) = upload_pages(enough)?;
+            let mut out = Vec::new();
+            for v in &pages {
+                out.extend(crate::social::posts(v)?);
+            }
+            Ok((out, cut))
+        };
     let thread = |gallery_id: i64| -> Result<(Vec<cm::Comment>, bool), CliError> {
         let v = call("Comment/GetCommentListV3", cm::thread_request(gallery_id))?;
         let cut = num(&v["CurListNum"]).is_some_and(|n| n >= cm::THREAD_PAGE);
         Ok((cm::thread(&v, me)?, cut))
+    };
+    let social_thread = |gallery_id: i64| -> Result<(Vec<pk_cli_social::Comment>, bool), CliError> {
+        let v = call("Comment/GetCommentListV3", cm::thread_request(gallery_id))?;
+        let cut = num(&v["CurListNum"]).is_some_and(|n| n >= cm::THREAD_PAGE);
+        Ok((crate::social::thread(&v, me, gallery_id)?, cut))
+    };
+    // A reply, once it is safe to send: the thread is read first, even for a
+    // dry run, so the dry run says what would happen. `look` is the command
+    // that shows the thread, for when the send's answer is lost.
+    let send_reply = |gallery_id: i64,
+                      comment_id: i64,
+                      reply: &str,
+                      like: bool,
+                      dry_run: bool,
+                      look: &str|
+     -> Result<cm::ReplySent, CliError> {
+        let (comments, _) = thread(gallery_id)?;
+        cm::send_reply(
+            &comments,
+            gallery_id,
+            comment_id,
+            reply,
+            like,
+            dry_run,
+            |command, body| match command {
+                // Sent once: a retry after a lost answer could post it twice.
+                "ReportCommentV2" => gallery::call_once(&session, command, body, look),
+                _ => call(command, body.clone()),
+            },
+        )
     };
     let quiet = cli.common.quiet;
     let note = |what: &str| {
@@ -3441,7 +3625,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
     };
     match cmd {
-        CommunityCmd::Posts => {
+        CommunityCmd::Posts { cmd: None } => {
             let (posts, cut) = all_posts()?;
             if cut {
                 note("only the first 1000 posts are listed");
@@ -3479,6 +3663,264 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     );
                 }
             });
+        }
+        CommunityCmd::Posts {
+            cmd: Some(PostsCmd::List(range)),
+        } => {
+            let (posts, cut) = social_posts(crate::social::posts_needed(range))?;
+            let page = crate::social::post_page(posts, cut, range);
+            emit_list(json_mode, &page, |v| {
+                for p in v["items"].as_array().into_iter().flatten() {
+                    println!(
+                        "{:>9}  {:>4} likes  {:>3} comments  {:>5} views  {}{}",
+                        p["id"].as_str().unwrap_or(""),
+                        shown(&p["likes"]),
+                        shown(&p["comments"]),
+                        shown(&p["views"]),
+                        cm::one_line(p["title"].as_str().unwrap_or(""), 60),
+                        if p["visibility"] == "private" {
+                            " (private)"
+                        } else {
+                            ""
+                        }
+                    );
+                }
+            });
+        }
+        CommunityCmd::Posts {
+            cmd: Some(PostsCmd::Get { id }),
+        } => {
+            let gallery_id = crate::social::gallery_id(id, "post")?;
+            let not_yours = || {
+                CliError::NotFound(format!(
+                    "post {gallery_id} is not one of your gallery posts"
+                ))
+                .with_remedy("`pixoo community posts list` lists them".to_string())
+            };
+            // One read of the post. Divoom answers "Failed" for a post it
+            // does not have, and for one made seconds before, so a failed
+            // read falls back to the upload list.
+            let post = match call("Cloud/GalleryInfo", json!({"GalleryId": gallery_id})) {
+                Ok(v) => crate::social::gallery_post(&v, me, gallery_id)?.ok_or_else(not_yours)?,
+                Err(e) if e.is_auth() => return Err(e),
+                Err(_) => {
+                    let (posts, cut) = social_posts(None)?;
+                    let gallery = gallery_id.to_string();
+                    posts.into_iter().find(|p| p.id == gallery).ok_or_else(|| {
+                        if cut {
+                            CliError::NotFound(format!(
+                                "post {gallery_id} could not be read, and is not among your first 1000 gallery posts"
+                            ))
+                        } else {
+                            not_yours()
+                        }
+                    })?
+                }
+            };
+            let doc = pk_cli_social::Document::new(pk_cli_social::schema::POST, post);
+            emit(
+                json_mode,
+                &serde_json::to_value(&doc).unwrap_or(Value::Null),
+                |v| {
+                    println!(
+                        "{}  {} likes  {} comments  {} views  {} shares  {}",
+                        v["id"].as_str().unwrap_or(""),
+                        shown(&v["likes"]),
+                        shown(&v["comments"]),
+                        shown(&v["views"]),
+                        shown(&v["shares"]),
+                        cm::one_line(v["title"].as_str().unwrap_or(""), 60)
+                    );
+                },
+            );
+        }
+        CommunityCmd::Accounts(AccountsCmd::List) => {
+            use pk_cli_social::Paged;
+            let info = call(
+                "GetSomeoneInfoV2",
+                json!({"SomeOneUserId": me, "Language": "en"}),
+            )?;
+            let (pages, cut) = upload_pages(None)?;
+            let mut posts = 0u64;
+            for v in &pages {
+                posts += cm::list(v, "FileList", "GetMyUploadListV3")?.len() as u64;
+            }
+            let account = crate::social::account(me, &info, (!cut).then_some(posts));
+            let mut page = Paged::new("account", vec![account]);
+            if cut {
+                page.warn(
+                    "short-read",
+                    "the account has more than 1000 posts, so `posts` is not counted",
+                );
+            }
+            emit_list(json_mode, &page, |v| {
+                for a in v["items"].as_array().into_iter().flatten() {
+                    println!(
+                        "{}  {} followers, {} following, {} posts",
+                        cm::one_line(a["name"].as_str().unwrap_or(""), 30),
+                        shown(&a["followers"]),
+                        shown(&a["following"]),
+                        shown(&a["posts"])
+                    );
+                }
+            });
+        }
+        CommunityCmd::Comments {
+            cmd: Some(CommentsCmd::List { post_id }),
+            ..
+        } => {
+            use pk_cli_social::Paged;
+            let gallery_id = crate::social::gallery_id(post_id, "post")?;
+            let (items, cut) = social_thread(gallery_id)?;
+            let mut page = Paged::new("comment", items);
+            if cut {
+                page.warn(
+                    "short-read",
+                    format!("only the first {} comments are listed", cm::THREAD_PAGE),
+                );
+            }
+            emit_list(json_mode, &page, |v| {
+                // Names and comments are other people's words: one line
+                // each, never part of a command.
+                let line = |c: &Value, indent: &str| {
+                    let state = match (c["yours"] == true, c["answered"].as_bool()) {
+                        (true, _) => "  (yours)",
+                        (false, Some(true)) => "  (answered)",
+                        (false, Some(false)) => "  (waiting)",
+                        (false, None) => "",
+                    };
+                    println!(
+                        "{:>9}  {indent}{}: {}{state}",
+                        c["comment_id"].as_str().unwrap_or(""),
+                        cm::one_line(c["author"].as_str().unwrap_or(""), 30),
+                        cm::one_line(c["text"].as_str().unwrap_or(""), 120),
+                    );
+                };
+                for c in v["items"].as_array().into_iter().flatten() {
+                    line(c, "");
+                    for r in c["replies"].as_array().into_iter().flatten() {
+                        line(r, "  ");
+                    }
+                }
+            });
+        }
+        CommunityCmd::Comments {
+            cmd: Some(CommentsCmd::Unanswered),
+            ..
+        } => {
+            let (posts, posts_cut) = social_posts(None)?;
+            let (doc, error) = crate::social::unanswered_report(&posts, posts_cut, social_thread)?;
+            if posts_cut {
+                note("only the first 1000 posts are checked");
+            }
+            for g in &doc.cut_posts {
+                note(&format!(
+                    "post {g} has more than {} comments; only the first {} are checked",
+                    cm::THREAD_PAGE,
+                    cm::THREAD_PAGE
+                ));
+            }
+            let v = serde_json::to_value(&doc).unwrap_or(Value::Null);
+            emit(json_mode, &v, |v| {
+                let rows = v["unanswered"].as_array().cloned().unwrap_or_default();
+                if rows.is_empty() {
+                    println!(
+                        "nothing waits for an answer ({} posts with comments checked)",
+                        v["posts_checked"]
+                    );
+                }
+                for r in rows {
+                    println!(
+                        "post {} comment {}  {} on {}: {}",
+                        r["post_id"].as_str().unwrap_or(""),
+                        r["comment_id"].as_str().unwrap_or(""),
+                        cm::one_line(r["author"].as_str().unwrap_or(""), 30),
+                        cm::one_line(r["post"].as_str().unwrap_or(""), 40),
+                        cm::one_line(r["text"].as_str().unwrap_or(""), 80)
+                    );
+                }
+            });
+            if let Some(e) = error {
+                for f in &doc.failed_posts {
+                    eprintln!("post {} could not be read: {}", f.post_id, f.error);
+                }
+                exit_after_document(&e);
+            }
+        }
+        CommunityCmd::Comments {
+            cmd: Some(CommentsCmd::Reply(a)),
+            ..
+        } => {
+            let (gallery_id, comment_id, text) = a.target()?;
+            let reply = cm::check_reply(text)?;
+            let sent = send_reply(
+                gallery_id,
+                comment_id,
+                reply,
+                a.like,
+                a.dry_run,
+                &format!("Look with `pixoo community comments list {gallery_id}`"),
+            )?;
+            let mut doc = pk_cli_social::CommentReply::new(
+                crate::social::PLATFORM,
+                gallery_id.to_string(),
+                comment_id.to_string(),
+                reply,
+                a.dry_run,
+            );
+            doc.reply_id = sent.reply_id.map(|i| i.to_string());
+            doc.liked = a.like.then_some(a.dry_run || sent.liked);
+            if let Some(e) = &sent.like_error {
+                doc.extra.insert("like_error".into(), json!(e.message()));
+            }
+            emit(
+                json_mode,
+                &serde_json::to_value(&doc).unwrap_or(Value::Null),
+                |v| {
+                    if v["dry_run"] == true {
+                        println!(
+                            "would reply to comment {} on post {}{}: {}",
+                            v["comment_id"].as_str().unwrap_or(""),
+                            v["post_id"].as_str().unwrap_or(""),
+                            if v["liked"] == true {
+                                ", and like it"
+                            } else {
+                                ""
+                            },
+                            cm::one_line(v["text"].as_str().unwrap_or(""), 120)
+                        );
+                    } else {
+                        println!(
+                            "replied to comment {} on post {} (comment {}){}",
+                            v["comment_id"].as_str().unwrap_or(""),
+                            v["post_id"].as_str().unwrap_or(""),
+                            v["reply_id"].as_str().unwrap_or(""),
+                            if v["liked"] == true {
+                                ", and liked it"
+                            } else {
+                                ""
+                            }
+                        );
+                    }
+                },
+            );
+            // The reply is posted; only the like failed. Retrying the
+            // command would be refused as the same reply.
+            if let Some(e) = sent.like_error {
+                eprintln!(
+                    "the reply is posted (comment {}); only liking the comment failed",
+                    doc.reply_id.as_deref().unwrap_or("")
+                );
+                exit_after_document(&e);
+            }
+        }
+        CommunityCmd::Comments {
+            cmd: None,
+            gallery_id: None,
+        } => {
+            return Err(CliError::Usage(
+                "give a post's gallery id, or `list`, `unanswered` or `reply`".into(),
+            ));
         }
         CommunityCmd::Inbox => {
             let (v, error) = cm::inbox(call)?;
@@ -3566,26 +4008,25 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             if cut {
                 note("only the first 1000 followers are listed");
             }
-            emit(
-                json_mode,
-                &json!({"schema": "pixoo-community-followers/v1", "followers": out, "truncated": cut}),
-                |v| {
-                    for f in v["followers"].as_array().into_iter().flatten() {
-                        println!(
-                            "{:>10}  {}{}",
-                            f["user_id"],
-                            cm::one_line(f["name"].as_str().unwrap_or(""), 30),
-                            if f["followed_back"] == true {
-                                " (you follow them)"
-                            } else {
-                                ""
-                            }
-                        );
-                    }
-                },
-            );
+            emit(json_mode, &cm::followers_doc(&out, cut), |v| {
+                for f in v["followers"].as_array().into_iter().flatten() {
+                    println!(
+                        "{:>10}  {}{}",
+                        f["user_id"],
+                        cm::one_line(f["name"].as_str().unwrap_or(""), 30),
+                        if f["followed_back"] == true {
+                            " (you follow them)"
+                        } else {
+                            ""
+                        }
+                    );
+                }
+            });
         }
-        CommunityCmd::Comments { gallery_id } => {
+        CommunityCmd::Comments {
+            cmd: None,
+            gallery_id: Some(gallery_id),
+        } => {
             let (comments, cut) = thread(*gallery_id)?;
             if cut {
                 note("only the first 100 comments are listed");
@@ -3672,43 +4113,27 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             ..
         } => {
             let reply = cm::check_reply(text)?;
-            let (comments, _) = thread(*gallery_id)?;
-            let (root, to) = cm::reply_plan(&comments, *gallery_id, *comment_id, reply)?;
-            let body = cm::reply_body(*gallery_id, root, to, reply);
-            let mut v = json!({
+            let sent = send_reply(
+                *gallery_id,
+                *comment_id,
+                reply,
+                *like,
+                *dry_run,
+                &format!("Look with `pixoo community comments {gallery_id}`"),
+            )?;
+            let v = json!({
                 "schema": "pixoo-community-reply/v1",
                 "gallery_id": gallery_id,
                 "comment_id": comment_id,
-                "thread": root,
-                "to_user_id": to,
+                "thread": sent.root,
+                "to_user_id": sent.to,
                 "text": reply,
                 "dry_run": dry_run,
-                "reply_id": null,
-                "liked": false,
-                "like_error": null,
+                "reply_id": sent.reply_id,
+                "liked": sent.liked,
+                "like_error": sent.like_error.as_ref().map(|e| e.message()),
             });
-            let mut like_error = None;
-            if !*dry_run {
-                let out = gallery::call_once(
-                    &session,
-                    "ReportCommentV2",
-                    &body,
-                    &format!("Look with `pixoo community comments {gallery_id}`"),
-                )?;
-                v["reply_id"] = json!(num(&out["CommentId"]));
-                if *like {
-                    match call(
-                        "CommentLikeV2",
-                        json!({"CommentId": comment_id, "IsLike": 1}),
-                    ) {
-                        Ok(_) => v["liked"] = json!(true),
-                        Err(e) => {
-                            v["like_error"] = json!(e.message());
-                            like_error = Some(e);
-                        }
-                    }
-                }
-            }
+            let like_error = sent.like_error;
             emit(json_mode, &v, |v| {
                 if v["dry_run"] == true {
                     println!(
@@ -4318,6 +4743,120 @@ fn logout_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What `pixoo community ARGS…` parses to.
+    fn community(args: &[&str]) -> Result<CommunityCmd, clap::Error> {
+        let cli = Cli::try_parse_from(["pixoo", "community"].iter().chain(args))?;
+        match cli.command {
+            Command::Community(c) => Ok(c),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_older_community_commands_parse_as_before() {
+        // pixoo-studio's watcher and scripts run these spellings.
+        assert!(matches!(
+            community(&["comments", "900001"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: None,
+                gallery_id: Some(900001)
+            }
+        ));
+        assert!(matches!(
+            community(&["posts"]).unwrap(),
+            CommunityCmd::Posts { cmd: None }
+        ));
+        assert!(matches!(
+            community(&["unanswered"]).unwrap(),
+            CommunityCmd::Unanswered
+        ));
+        assert!(matches!(
+            community(&["reply", "7", "5", "Thanks!", "--like"]).unwrap(),
+            CommunityCmd::Reply {
+                gallery_id: 7,
+                comment_id: 5,
+                like: true,
+                ..
+            }
+        ));
+        assert!(community(&["comments"]).is_err(), "no id and no subcommand");
+    }
+
+    #[test]
+    fn the_social_profile_commands_parse_to_their_subcommands() {
+        assert!(matches!(
+            community(&["comments", "list", "900001"]).unwrap(),
+            CommunityCmd::Comments { cmd: Some(CommentsCmd::List { post_id }), gallery_id: None } if post_id == "900001"
+        ));
+        assert!(matches!(
+            community(&["comments", "ls", "900001"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::List { .. }),
+                ..
+            }
+        ));
+        assert!(matches!(
+            community(&["comments", "unanswered"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::Unanswered),
+                ..
+            }
+        ));
+        assert!(matches!(
+            community(&["posts", "list", "--limit", "5"]).unwrap(),
+            CommunityCmd::Posts { cmd: Some(PostsCmd::List(r)) } if r.limit == Some(5)
+        ));
+        assert!(matches!(
+            community(&["posts", "get", "900001"]).unwrap(),
+            CommunityCmd::Posts { cmd: Some(PostsCmd::Get { id }) } if id == "900001"
+        ));
+        assert!(matches!(
+            community(&["accounts", "list"]).unwrap(),
+            CommunityCmd::Accounts(AccountsCmd::List)
+        ));
+        // A subcommand and a gallery id together are refused.
+        assert!(community(&["comments", "900001", "list", "900001"]).is_err());
+    }
+
+    #[test]
+    fn a_comment_reply_takes_either_form() {
+        let target = |args: &[&str]| match community(args).unwrap() {
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::Reply(a)),
+                ..
+            } => a.target().map(|(g, c, t)| (g, c, t.to_string())),
+            other => panic!("{other:?}"),
+        };
+        let want = (7, 5, "Thanks!".to_string());
+        assert_eq!(
+            target(&["comments", "reply", "7", "5", "Thanks!"]).unwrap(),
+            want
+        );
+        assert_eq!(
+            target(&["comments", "reply", "5", "Thanks!", "--post", "7"]).unwrap(),
+            want
+        );
+        for args in [
+            &["comments", "reply", "7", "5", "Thanks!", "--post", "7"][..],
+            &["comments", "reply", "5", "Thanks!"],
+            &["comments", "reply", "0", "5", "Thanks!"],
+            &["comments", "reply", "7", "x", "Thanks!"],
+            &["comments", "reply", "5", "Thanks!", "--post", "0"],
+        ] {
+            assert_eq!(target(args).unwrap_err().exit_code(), 2, "{args:?}");
+        }
+        // One word, or four, is clap's to refuse.
+        assert!(community(&["comments", "reply", "7"]).is_err());
+        assert!(community(&["comments", "reply", "7", "5", "a", "b"]).is_err());
+    }
+
+    #[test]
+    fn a_missing_count_reads_as_a_dash() {
+        assert_eq!(shown(&serde_json::json!(12)), "12");
+        assert_eq!(shown(&serde_json::json!(0)), "0");
+        assert_eq!(shown(&Value::Null), "-");
+    }
 
     #[test]
     fn preview_at_reads_a_time_today_or_a_date_and_time() {
