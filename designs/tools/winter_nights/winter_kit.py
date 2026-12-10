@@ -7,7 +7,7 @@ Every picture is lit the same way: a deep indigo sky, snow that takes the
 sky's blue in shadow, and warm gold light from windows, lanterns and candles
 that flickers a little and falls on the snow around it.
 
-Pictures are painted in materials, as the Hearth and the Coffee Bar are: a
+Pictures are painted in materials (paint_kit.py), as the Hearth and the Coffee Bar are: a
 pixel names a ramp (a material's colours from shadow to full light), the step
 it sits at in the night's own dim light, and how squarely it faces the light.
 Two kinds of light act on it: a light (a lit window, a lantern, a candle)
@@ -38,19 +38,21 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'landscape'))
 from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, contrast  # noqa: E402,F401
 from landkit import noise, DESIGNS  # noqa: E402,F401
-
-N = 64
-CALM = (12, 4, 52, 24)
+import paint_kit  # noqa: E402
+from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
+                       in_calm, near_calm, emit, spaced)
 
 # Clock in frost white, date in candle gold: the same on every design in the series.
 TEXT = ('#F4F7FF', '#FFC870')
 
 # ---- ramps: shadow .. full light
 
-RAMPS = {
+RAMPS = paint_kit.RAMPS
+RAMPS.update({
     # snow: the sky's blue in shadow up to moonlit white
     'snow':     ['#141A34', '#1C2444', '#252F56', '#303C68', '#3E4C7C', '#505F90', '#6474A4', '#7C8CB8',
                  '#98A8CC', '#B6C4DE', '#D2DEEE', '#EAF1FA', '#FAFCFF'],
@@ -88,7 +90,7 @@ RAMPS = {
                  '#C29C7E'],
     'fur':      ['#120C08', '#1E140C', '#2C1E12', '#3C2818', '#4E341E', '#624226', '#78522E', '#906438',
                  '#A87842', '#C08E50'],
-}
+})
 
 # Fixed colours that give light rather than take it.
 LAMP = ['#FFF6D8', '#FFE7A8', '#FFD27A', '#FFB656', '#F0953C', '#C8702C', '#8E4C22']   # bright .. dim
@@ -104,198 +106,11 @@ SKY_DUSK = SKY_TOP + [(34, '#30306A'), (42, '#6A3E70'), (50, '#B8566A'), (58, '#
 SKY_DAWN = SKY_TOP + [(34, '#283C78'), (42, '#5A5C92'), (50, '#C07C8E'), (57, '#F8A878'), (63, '#FFD88C')]
 
 
-def M(ramp, base, recv=1.0):
-    """A material pixel: ramp name, its step in the night's dim light, how squarely it faces the light (0..1)."""
-    return ('m', ramp, base, recv)
-
-
-def C(hexcol):
-    """A fixed colour: it gives light rather than takes it (sky, flame, a lit window, the moon)."""
-    return ('c', hexcol.upper())
-
-
-def ramp_colour(ramp, step):
-    r = RAMPS[ramp]
-    return r[max(0, min(len(r) - 1, int(math.floor(step + 0.5))))]
-
-
-def stops_colour(stops, y):
-    """The colour at row y of a list of (row, colour) stops, mixed between them."""
-    if y <= stops[0][0]:
-        return stops[0][1]
-    for (y0, c0), (y1, c1) in zip(stops, stops[1:]):
-        if y0 <= y <= y1:
-            return mix(c0, c1, (y - y0) / max(1, y1 - y0))
-    return stops[-1][1]
-
-
-class Plane:
-    """A painting of pixels (materials or fixed colours); a later put covers an earlier one."""
-
-    def __init__(self):
-        self.px = {}
-
-    def put(self, x, y, p):
-        x, y = int(round(x)), int(round(y))
-        if 0 <= x < N and 0 <= y < N and p is not None:
-            self.px[(x, y)] = p
-
-    def get(self, x, y):
-        return self.px.get((x, y))
-
-    def remove(self, x, y):
-        self.px.pop((x, y), None)
-
-
-# ---- light
-
-def glow(x0, y0, radius, strength, flicker=None, squash=1.15):
-    """A warm light (a lit window, a lantern, a candle): strength at (x0, y0), gone at `radius`.
-    flicker(k) scales it per frame (None: steady)."""
-    def f(x, y, k):
-        d = math.hypot(x - x0, (y - y0) * squash)
-        if d >= radius:
-            return 0.0
-        s = strength * (1 - d / radius) ** 1.4
-        if flicker is not None and k is not None:
-            s *= flicker(k)
-        return s
-    return f
-
-
-def flicker(n, seed=3, depth=1.0):
-    """A flame's or lantern's brightness per frame: a slow breath with a quicker waver, looping in n.
-    depth scales how much it moves (1: a candle; 0.4: a lamp behind glass)."""
-    def f(k):
-        u = k / n
-        w = 0.08 * math.sin(2 * math.pi * (u + 0.1)) + 0.06 * math.sin(2 * math.pi * (3 * u + seed * 0.37))
-        return 0.86 + depth * w
-    return f
-
-
-# ---- a version of a picture (the face or the art version) and its layers
-
-class Version:
-    """One version of a picture: a backdrop plane that may fill the clock's space,
-    the painted base, its light sources and tints, and its moving things (each a
-    list of n frames {(x, y): '#rrggbb'})."""
-
-    def __init__(self, art, n=16):
-        self.art = art
-        self.n = n
-        self.back = Plane()
-        self.base = Plane()
-        self.lights = []      # fn(x, y, k) -> ramp steps added
-        self.tints = []       # (fn(x, y, k) -> 0..1, '#rrggbb'): colour added on top
-        self.anims = []
-
-    def free(self, x, y):
-        """May the base paint here? Everything but the clock's space on the face."""
-        return self.art or not in_calm(x, y)
-
-    def light(self, x, y, k):
-        return sum(f(x, y, k) for f in self.lights)
-
-    def colour(self, p, x, y, k):
-        if p[0] == 'c':
-            return p[1]
-        _, ramp, base, recv = p
-        if not self.art and near_calm(x, y):
-            k = 0     # nothing changes beside the clock and date
-        c = ramp_colour(ramp, base + self.light(x, y, k) * recv)
-        return self.tinted(c, x, y, k, recv)
-
-    def tinted(self, c, x, y, k, recv=1.0):
-        """A colour with the tints added where they fall."""
-        for f, t in self.tints:
-            a = f(x, y, k) * (0.55 + 0.45 * recv)
-            if a > 0:
-                r0, r1 = rgb(c), rgb(t)
-                c = hexc([r0[i] + r1[i] * min(1.0, a) for i in range(3)])
-        return c
-
-    def compose(self, plane, k):
-        return {(x, y): self.colour(p, x, y, k) for (x, y), p in plane.px.items()}
-
-    def anim(self, name, frames, role='anim', lit=True):
-        """A moving thing: n frames of {(x, y): colour}; lit: the tints warm it where they fall."""
-        assert len(frames) == self.n, (name, len(frames), self.n)
-        if lit and self.tints:
-            frames = [{(x, y): self.tinted(c, x, y, k) for (x, y), c in f.items()} for k, f in enumerate(frames)]
-        self.anims.append((name, frames, role))
-
-    def layers(self):
-        """[(name, role, frames, sky)]: the backdrop, the still picture, the light's flicker,
-        then the moving things."""
-        out = []
-        glow_frames = [dict() for _ in range(self.n)]
-        for name, plane, sky in (('backdrop', self.back, True), ('scene', self.base, False)):
-            if not plane.px:
-                continue
-            fr = [self.compose(plane, k) for k in range(self.n)]
-            still = {}
-            for p in fr[0]:
-                cs = [f[p] for f in fr]
-                # a backdrop pixel the scene covers keeps still: the light layer draws above the scene
-                if all(c == cs[0] for c in cs) or (plane is self.back and p in self.base.px):
-                    still[p] = cs[0]
-                else:
-                    for k in range(self.n):
-                        glow_frames[k][p] = cs[k]
-            out.append((name, 'bg', [still] * self.n, sky))
-        if any(glow_frames):
-            out.append(('glow', 'light', glow_frames, False))
-        out += [(nm, r, f, False) for (nm, f, r) in self.anims]
-        return out
-
-
-def in_calm(x, y):
-    return CALM[0] <= x <= CALM[2] and CALM[1] <= y <= CALM[3] + 1
-
-
-def near_calm(x, y):
-    return CALM[0] - 2 <= x <= CALM[2] + 2 and y <= CALM[3] + 3
-
-
-def _layer(frames):
-    if all(f == frames[0] for f in frames):
-        return color_sprite(frames[0])
-    return color_sprite(frames)
-
-
-def emit(b, face, art, max_colours=240, keep=()):
-    """Add both versions' layers to the builder: a layer the same in both is shared;
-    one that differs goes in as a face layer and an art layer."""
-    fl = [l for l in face.layers() if any(l[2])]
-    al = [l for l in art.layers() if any(l[2])]
-    dicts = [d for (_, _, fr, _) in fl + al for d in fr]
-    fit_palette(dicts, max_colours, keep=set(keep))
-    names = []
-    for n, _, _, _ in fl + al:
-        if n not in names:
-            names.append(n)
-    F = {n: (r, f, s) for n, r, f, s in fl}
-    A = {n: (r, f, s) for n, r, f, s in al}
-    for n in names:
-        if n in F and n in A and F[n][1] == A[n][1]:
-            b.add(_layer(F[n][1]), F[n][0], sky=F[n][2])
-            continue
-        if n in F:
-            b.add(_layer(F[n][1]), F[n][0], sky=F[n][2], only='face')
-        if n in A:
-            b.art(_layer(A[n][1]), A[n][0])
-
-
 def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, keep=()):
     """Paint the face and the art version with paint(version), then write and check both.
     background: the scene's own background under everything (default: the sky's top)."""
-    face, art = Version(False, n), Version(True, n)
-    paint(face)
-    paint(art)
-    b = NightBuilder(slug)
-    emit(b, face, art, keep=keep)
     bg = background or {"gradient": [SKY_TOP[0][1], SKY_TOP[-1][1]]}
-    return b.finish(bg, text, meta, speed_ms=speed_ms, frames=n, zoom=(0, n // 2))
+    return paint_kit.build(slug, paint, meta, text, bg, n=n, speed_ms=speed_ms, keep=keep)
 
 
 # ---- the sky
@@ -504,15 +319,4 @@ def glints(n, points, seed=9, colour='#FFFFFF', on=2):
         start = rnd.randrange(n)
         for j in range(on):
             out[(start + j) % n][(x, y)] = colour
-    return out
-
-
-def spaced(frames, avoid):
-    """Drop pixels of frames that touch (8-neighbour) any pixel of `avoid` in the same frame:
-    avoid is a list of frame dicts (or one set used for every frame)."""
-    out = []
-    for k, f in enumerate(frames):
-        a = avoid if isinstance(avoid, (set, frozenset)) else set().union(*(af[k] for af in avoid))
-        near = {(x + dx, y + dy) for (x, y) in a for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-        out.append({p: c for p, c in f.items() if p not in near})
     return out
