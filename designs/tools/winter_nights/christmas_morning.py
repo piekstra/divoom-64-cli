@@ -1,6 +1,7 @@
 """christmas-morning: Christmas morning in the living room. The low sun slants in
-through a tall frosted window and lies in gold across the mantel, the rug and the
-presents, dust turning in it; the tree's lights are still on in the corner. In the
+through a tall frosted window, warms the wall round it and throws the window's panes in
+gold down the mantel front, into the cold firebox and across the box and the rug, dust
+turning in the beam; the tree's lights are still on in the corner, soft in the daylight. In the
 middle of it all a gift box stands with its lid pushed half off, and a beagle puppy
 pops its head up out of it, ducks back down, wags, and pops up again. The art
 version adds a pine garland across the top of the wall and a wreath over the mantel."""
@@ -25,9 +26,9 @@ META = {"title": "Christmas Morning", "category": "holidays",
 FLOOR_Y = 47                      # the first row of floor
 WIN_X = (-1, 5, 11)               # the window's left jamb (off the panel), mullion and right jamb
 WIN_Y = (3, 16, 29, 42)           # its head, its glazing bars and its bottom rail
-MANTEL = (12, 48, 28)             # the mantel shelf: x0, x1 and its top row
-PILLARS = ((13, 15), (45, 47))
-FIREBOX = (16, 44, 35)            # the opening: x0, x1 and its top row
+MANTEL = (16, 44, 28)             # the mantel shelf: x0, x1 and its top row
+PILLARS = ((17, 19), (41, 43))
+FIREBOX = (20, 40, 35)            # the opening: x0, x1 and its top row
 TREE_X, TREE_TOP, TREE_BASE = 59, 3, 52
 BOX = (14, 38, 52, 62)            # the puppy's box: front x0, x1, the front rim row, the bottom row
 PUP_X, PUP_Y = 16, 38             # the puppy's sprite, top-left, all the way up
@@ -37,7 +38,20 @@ PUP_X, PUP_Y = 16, 38             # the puppy's sprite, top-left, all the way up
 SUN_ROWS = ((23, 28), (30, 41))
 SLOPE = 0.6
 SUNLIGHT = '#7A5214'
-DAYLIGHT = '#28303C'               # the snow's bright daylight, thrown in round the window
+DAYLIGHT = '#28303C'              # the snow's bright daylight, thrown in round the window
+WARMTH = '#3C2A10'                # the low sun's warmth on everything on the window's side
+# Where the sun lands: the window's panes and bars thrown as a skewed patch of gold down
+# the mantel front, across the firebox, the box and the rug: its top row, bottom row, left
+# edge on the top row, width, and how far right it leans each row down.
+PATCH = (30, 63, 21, 14, 0.35)
+PATCH_BARS = (11, 22)             # rows down the patch where the glazing bars fall
+PATCH_MULLION = 6                 # the column across it where the mullion falls
+PATCHLIGHT = '#6A4410'
+# The wall behind the clock stays deep; out from it the morning wall goes from a cool
+# blue-grey to warm cream toward the window and the floor.
+DEEP = (10, 0, 54, 26)
+COOL_WALL, WARM_WALL = '#46506C', '#AE9474'
+SHADE = '#34507E'                 # what the shadow side of a thing turns toward
 
 wk.RAMPS['navy'] = ['#0C1020', '#11162A', '#161C34', '#1B2340', '#212A4A', '#273254', '#2F3B60', '#38466C',
                     '#43527A', '#505F88']
@@ -69,16 +83,63 @@ def sunlit(x, y):
     return best
 
 
+def in_patch(x, y):
+    top, bottom, x0, w, lean = PATCH
+    c = x - (x0 + lean * (y - top))
+    return top <= y <= bottom and -0.5 <= c <= w - 0.5
+
+
+def patch(x, y):
+    """The window's shape where the sun lands: 1 in a pane, 0.5 at the patch's edge, 0 in the
+    shadow of a bar or outside it."""
+    top, bottom, x0, w, lean = PATCH
+    if not in_patch(x, y):
+        return 0.0
+    r = y - top
+    c = x - (x0 + lean * r)
+    if r in PATCH_BARS or PATCH_MULLION - 0.25 <= c < PATCH_MULLION + 0.75:
+        return 0.0
+    return 0.5 if c < 0.5 or c > w - 1.5 or r == bottom - top else 1.0
+
+
 # ---- the room
 
+def deep(x, y):
+    """How far (x, y) is from the deep wall behind the clock, in pixels (0 inside it)."""
+    x0, y0, x1, y1 = DEEP
+    dx = max(x0 - x, 0, x - x1)
+    dy = max(y0 - y, 0, y - y1)
+    return math.hypot(dx, dy)
+
+
 def wall(v):
-    """A deep blue wall still in the morning's shade, the skirting board along its foot."""
+    """A deep blue wall in the morning's shade behind the clock, the skirting board along its
+    foot. morning_wall() lights the rest of it once the light is known."""
     for y in range(FLOOR_Y):
         for x in range(wk.N):
             if y >= FLOOR_Y - 2:
                 v.back.put(x, y, M('cream', 6.0 if y == FLOOR_Y - 2 else 4.2, 0.8))
             else:
                 v.back.put(x, y, M('navy', 3.0 + 1.6 * y / FLOOR_Y, 0.6))
+
+
+def morning_wall(v):
+    """Out from the deep band behind the clock the wall warms: a cool blue-grey, then warm
+    cream toward the window and the floor, with the light that falls on it."""
+    for (x, y), p in list(v.back.px.items()):
+        if y >= FLOOR_Y - 2 or p[0] != 'm':
+            continue
+        t = min(1.0, deep(x, y) / 9.0) * max(0.0, min(1.0, (y - 12) / 12))
+        if t <= 0:
+            continue
+        warm = max(0.0, min(1.0, 0.7 * (1 - (x - 12) / 34) + 0.45 * (y - 26) / 20))
+        c = wk.mix(wk.ramp_colour(p[1], p[2]), wk.mix(COOL_WALL, WARM_WALL, warm), t)
+        v.back.px[(x, y)] = C(v.tinted(c, x, y, 0, 0.6))
+
+
+def shade(ramp, st, amount=0.42):
+    """The shadow side of a thing, away from the window: its colour gone cool."""
+    return C(wk.mix(wk.ramp_colour(ramp, st), SHADE, amount))
 
 
 def floor(v):
@@ -188,11 +249,13 @@ def fireplace(v):
     for (a, b) in PILLARS:
         for y in range(my + 2, FLOOR_Y):
             for x in range(a, b + 1):
-                st = 8.0 if x == a else 5.6 if x == b else 7.2
-                put(v, x, y, M('cream', st, 0.7))
+                if x == b:
+                    put(v, x, y, shade('cream', 6.0))
+                else:
+                    put(v, x, y, M('cream', 8.4 if x == a else 7.2, 0.7))
     for y in range(my + 2, fy):
         for x in range(PILLARS[0][1] + 1, PILLARS[1][0]):
-            put(v, x, y, M('cream', 7.0 if y > my + 2 else 5.4, 0.7))
+            put(v, x, y, M('cream', 6.2 if y > my + 2 else 5.0, 0.7))
     for x in range(fx0, fx1 + 1):
         put(v, x, fy, M('cream', 4.6, 0.6))
     for y in range(fy + 1, FLOOR_Y + 1):
@@ -201,20 +264,20 @@ def fireplace(v):
             brick = (y - fy) % 3 == 0 or (x + 3 * ((y - fy) // 3)) % 6 == 0
             put(v, x, y, M('brick', 0.6 + 0.4 * min(depth, 3) + (0 if brick else 0.7), 0.4))
     # two logs on the grate, cold
-    for (x0, x1, y) in ((22, 36, 43), (19, 31, 45)):
+    for (x0, x1, y) in ((24, 37, 43), (21, 32, 45)):
         for x in range(x0, x1 + 1):
             for dy in (0, 1):
                 st = (4.0 if dy == 0 else 2.6) + (0.6 if noise(x, y, 81) > 0.7 else 0)
                 put(v, x, y + dy, M('timber', st, 0.5))
         put(v, x0, y, M('tan', 5.6, 0.5))
         put(v, x0, y + 1, M('tan', 4.4, 0.5))
-    for x in range(20, 38, 3):
+    for x in range(23, 39, 3):
         put(v, x, FLOOR_Y, M('stone', 2.0, 0.4))
     for x in range(mx0, mx1 + 1):
-        put(v, x, my, M('cream', 9.6 if x < mx1 - 1 else 8.0, 0.8))
-        put(v, x, my + 1, M('cream', 6.0, 0.6))
+        put(v, x, my, M('cream', 9.6, 0.8) if x < mx1 - 1 else shade('cream', 8.0))
+        put(v, x, my + 1, M('cream', 6.4, 0.6) if x < mx1 else shade('cream', 6.0))
     for x in range(mx0 + 1, mx1):
-        put(v, x, my + 2, M('cream', 4.4, 0.5))
+        put(v, x, my + 2, shade('cream', 5.0, 0.3 + 0.3 * (x - mx0) / (mx1 - mx0)))
 
 
 STOCKING = ["WWWW..",
@@ -225,7 +288,7 @@ STOCKING = ["WWWW..",
             ".RSRR.",
             ".RRRRR",
             "..RRRR"]
-STOCKINGS = ((11, 'red', 'cream', True), (35, 'green', 'cream', False), (41, 'red', 'green', False))
+STOCKINGS = ((17, 'red', 'cream', True), (33, 'green', 'cream', False), (38, 'red', 'green', False))
 
 
 def stockings(v):
@@ -302,7 +365,9 @@ def present(v, x0, x1, y0, y1, paper, ribbon, lid=2):
             elif x == mid:
                 p = M(ribbon, 7.0 if y < y1 else 5.6, 0.9)
             else:
-                p = M(paper, (5.8 if x < x1 else 4.2) - 0.08 * (y - y0), 0.9)
+                p = M(paper, 5.8 - 0.08 * (y - y0), 0.9)
+            if x == x1:
+                p = shade(p[1], p[2])
             put(v, x, y, p)
 
 
@@ -325,7 +390,7 @@ def puppy_box(v):
             elif (x - x0 + 2 * ((y - rim) // 3)) % 5 == 2 and (y - rim) % 3 == 2:
                 p = M('cream', 8.6 if x < mid else 7.4, 0.9)
             else:
-                p = M('red', 6.0 - 0.08 * (y - rim) - (1.4 if x == x1 else 0), 0.9)
+                p = M('red', 6.0 - 0.08 * (y - rim), 0.9) if x < x1 else shade('red', 5.4)
             put(v, x, y, p)
     for x in range(x0 + 1, x1 + 2):
         put(v, x, rim - 2, M('red', 6.4, 0.9))           # the back rim
@@ -336,7 +401,7 @@ def puppy_box(v):
     put(v, mid, rim, M('brass', 8.4, 0.9))
     put(v, mid + 1, rim, M('brass', 7.0, 0.9))
     for y in range(rim - 1, bottom):
-        put(v, x1 + 1, y + 1, M('red', 3.0, 0.5))       # its right side, in shade
+        put(v, x1 + 1, y + 1, shade('red', 3.6, 0.5))    # its right side, in shade
 
 
 LID = (33, 47, 48)                # the lid, slid off to the right: x0, x1 and its top row
@@ -361,7 +426,7 @@ def lid(v):
         put(v, x, y, M('brass' if rib else 'red', 8.6 if rib else 8.2, 0.9))
         for dy in (1, 2, 3):
             st = (7.0 - dy * 0.6) if rib else (6.6 - dy * 0.8)
-            p = M('brass' if rib else 'red', st - (1.2 if x == x1 else 0), 0.9)
+            p = M('brass' if rib else 'red', st, 0.9) if x < x1 else shade('red', st)
             if dy == 2 and not rib and (x - x0) % 5 == 2:
                 p = M('cream', 8.0, 0.9)
             put(v, x, y + dy, p)
@@ -448,6 +513,7 @@ EAR_COL = ('tan', 5.8)
 
 
 def puppy_frames(v):
+    v.soft_sun = True       # it is lit, but not so hard that its face washes out
     rim = BOX[2]
     out = []
     for k in range(N):
@@ -496,6 +562,7 @@ def puppy_frames(v):
         if k in LONG_TONGUE:
             d[(PUP_X + 9, y0 + 11)] = '#E86478'
         out.append(d)
+    v.soft_sun = False
     return out
 
 
@@ -525,8 +592,8 @@ def motes(area, avoid, count=10, seed=4):
             if any((x + dx, y + dy) in out[k] for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                 continue
             b = 0.5 + 0.5 * math.cos(2 * math.pi * (k / N + tw))
-            if b > 0.2:
-                out[k][(x, y)] = '#FFF4CC' if b > 0.7 else '#F0CE88'
+            if b > 0.15:
+                out[k][(x, y)] = '#FFFDEE' if b > 0.6 else '#FFE4A4'
     return out
 
 
@@ -548,7 +615,7 @@ def tree_lights(pts):
         c = LIGHTS[i % len(LIGHTS)]
         for k in range(N):
             b = 0.5 + 0.5 * math.cos(2 * math.pi * (k + ph) / N)
-            out[k][(x, y)] = c if b > 0.45 else wk.mix(c, '#24402A', 0.5)
+            out[k][(x, y)] = wk.mix(c, '#2E5034', 0.3 if b > 0.45 else 0.62)
     return out
 
 
@@ -647,19 +714,36 @@ def paint(v):
         garland(v)
         wreath(v)
 
-    def sun(x, y, k):
-        """Full on the floor, warm on what stands on it, a haze in the air before the wall."""
-        s = sunlit(x, y)
-        if not s:
-            return 0.0
-        if (x, y) in things:
-            return 0.6 * s
-        if v.base.px.get((x, y)) is ground.get((x, y), 0):
-            return s
-        return 0.5 * s
+    v.soft_sun = False
+    daylight = wk.glow(8, 34, 26, 0.9, squash=0.9)
+    warmth = wk.glow(2, 40, 44, 0.5, squash=0.8)
 
-    v.tints.append((sun, SUNLIGHT))
-    v.tints.append((wk.glow(8, 34, 26, 0.9, squash=0.9), DAYLIGHT))
+    def beam(x, y, k):
+        """The shaft: a haze in the air before the wall, less on what it lands on."""
+        s = sunlit(x, y)
+        if not s or deep(x, y) == 0 or in_patch(x, y):
+            return 0.0
+        if v.soft_sun:
+            return 0.25 * s
+        if (x, y) in things or v.base.px.get((x, y)) is ground.get((x, y), 0):
+            return 0.25 * s
+        fx0, fx1, fy = FIREBOX
+        if fx0 <= x <= fx1 and fy < y <= FLOOR_Y:
+            return 0.3 * s       # the cold firebox: keep it dark round the patch of sun
+        return 0.7 * s
+
+    def landing(x, y, k):
+        s = patch(x, y)
+        return s * (0.35 if v.soft_sun else 0.8 if (x, y) in things else 1.0)
+
+    def lit_side(x, y, k):
+        return 0.0 if deep(x, y) == 0 else warmth(x, y, k)
+
+    def day(x, y, k):
+        return 0.0 if deep(x, y) == 0 else daylight(x, y, k)
+
+    v.tints += [(beam, SUNLIGHT), (landing, PATCHLIGHT), (lit_side, WARMTH), (day, DAYLIGHT)]
+    morning_wall(v)
     # The kit puts a flickering backdrop pixel in the light layer even where the scene
     # covers it; hold those still so nothing shows through.
     for (x, y), p in list(v.back.px.items()):
@@ -669,7 +753,7 @@ def paint(v):
     v.anim('puppy', pup, lit=False)
     v.anim('tree lights', tree_lights(pts), role='light', lit=False)
     v.anim('star', star_frames(), lit=False)
-    v.anim('motes', motes((13, 28, 46, 62), pup, count=13), lit=False)
+    v.anim('motes', motes((13, 28, 50, 62), pup, count=16), lit=False)
     if v.art:
         v.anim('garland lights', garland_lights(), role='light', lit=False)
 
