@@ -90,6 +90,32 @@ pub fn params(name: &str) -> Option<&'static [&'static str]> {
         .or_else(|| SCENES.iter().any(|(n, _)| *n == name).then_some(&[][..]))
 }
 
+/// What the catalogue says about one design: its title (an art version's
+/// own) and the colours its face draws the panel's clock and date in.
+pub struct Catalogued {
+    pub title: String,
+    pub clock: Option<color::Rgb>,
+    pub date: Option<color::Rgb>,
+}
+
+/// The catalogue's entry for a built-in design, by its template name: a
+/// face (`hearth`) or its art version (`hearth-art`).
+pub fn catalogued(template: &str) -> Option<Catalogued> {
+    let catalogue: Value = serde_json::from_str(CATALOGUE).ok()?;
+    let designs = catalogue["designs"].as_array()?;
+    let d = designs.iter().find(|d| {
+        d["template"].as_str() == Some(template) || d["art"]["template"].as_str() == Some(template)
+    })?;
+    let art = d["art"]["template"].as_str() == Some(template);
+    let title = if art { &d["art"]["title"] } else { &d["title"] };
+    let colour = |k: &str| d[k].as_str().and_then(|c| color::parse(c).ok());
+    Some(Catalogued {
+        title: title.as_str()?.to_string(),
+        clock: colour("clock"),
+        date: colour("date"),
+    })
+}
+
 /// One line of `pixoo scene templates`.
 pub struct Listed {
     pub name: &'static str,

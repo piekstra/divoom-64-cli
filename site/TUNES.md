@@ -97,3 +97,23 @@ under -29 dB as quiet.
 
 The repository's tests also read `tunes.json`: every design has a tune, and
 every line parses.
+
+## The CLI's copy of the chip
+
+`pixoo video` and `pixoo tune render` play the tunes without a browser,
+through a port of `chip.js` in `src/sound/chip.rs`. It copies what
+Chromium does, not only what the Web Audio spec says, so a change to how
+`chip.js` plays a note needs the same change there. `compare-chip.cjs`
+renders every tune in Chromium and with `pixoo tune render`, and fails
+when their loudness, measured every 50 ms, differs by more than half a
+decibel in the median:
+
+```sh
+cargo build --release
+NODE_PATH=/tmp/pw/node_modules node site/dev/compare-chip.cjs             # every tune, 12 s
+NODE_PATH=/tmp/pw/node_modules node site/dev/compare-chip.cjs --seconds 15 --wav-dir /tmp/cmp hearth
+```
+
+`--file` compares the tunes in another file, and `--wav-dir` keeps both
+renders. The difference between the two, as a level against full scale,
+should stay under about -45 dB for every tune.

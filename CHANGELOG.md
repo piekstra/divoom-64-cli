@@ -37,6 +37,14 @@ First release.
   a GIF preview is stored as only what changes from frame to frame.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.
 - `export`: a 64×64 global-palette GIF89a to import in the Divoom app.
+- `video`: an MP4 for Instagram Reels, TikTok and YouTube Shorts,
+  1080×1920 (or 1080×1080) at 30 fps: the panel enlarged with square
+  pixels on a backdrop drawn from the design, playing whole loops with its
+  tune for about 15 seconds, ending where a phrase of the tune ends, and
+  looping without a seam. Optional title and site address. Needs ffmpeg.
+- `tune list` and `tune render`: the site's tunes as WAV, rendered by a
+  port of the site's sound chip that matches Chromium's playback
+  (`site/dev/compare-chip.cjs` checks it).
 - `api --cloud COMMAND`: send any Divoom cloud command as the signed-in
   account, such as the panel's settings (`Sys/GetConf`) or clock faces
   (`Channel/MyClockGetList`). One that may change something asks first

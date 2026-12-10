@@ -39,6 +39,14 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   layer-by-layer trace; `effects.rs` the procedural effects; `font.rs` the
   bitmap fonts; `templates.rs` the built-in scenes; `preview.rs` PNG/GIF
   output.
+- `src/sound/`: the site's tunes in Rust. `chip.rs` is a port of
+  `site/chip.js` that renders a tune offline as Chromium's Web Audio plays
+  it, down to where each event lands on a frame; `compressor.rs` is
+  Chromium's dynamics compressor. A change to `chip.js` needs the same
+  change here: `site/dev/compare-chip.cjs` renders every tune both ways
+  and fails when they differ.
+- `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
+  of the tune), the frame and backdrop, and the ffmpeg encode.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),
   feeds (`feeds.rs`), music (`music.rs`, AppleScript + GIPHY),
   notifications (`notify.rs`), launchd/systemd install (`service.rs`).
