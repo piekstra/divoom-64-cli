@@ -39,6 +39,12 @@ const TAIL: f64 = 4.0;
 const FADE: f64 = 0.5;
 /// The quietest the music's end leaves before the video ends, then.
 const RING: f64 = 0.75;
+/// Seconds a seamless loop's music fades in and out over at the seam.
+/// MP4s for Instagram carry no edit list, so every player plays the AAC
+/// encoder's 21 ms of priming silence before the music: on a loop the
+/// music stops for that long at the seam, and a fade this short keeps the
+/// stop from clicking.
+const SEAM_FADE: f64 = 0.005;
 /// `--gain auto`: the music's RMS level, held under the peak ceiling.
 pub const AUTO_RMS_DB: f64 = -16.0;
 pub const PEAK_CEILING_DB: f64 = -1.0;
@@ -663,6 +669,14 @@ pub fn music(song: &Song, timing: &Timing, volume: f64, gain: Gain) -> (Audio, f
             }
         }
         ch.resize(len, 0.0);
+        if timing.seamless {
+            let fade = ((SEAM_FADE * SAMPLE_RATE as f64) as usize).min(len / 2);
+            for k in 0..fade {
+                let w = 0.5 - 0.5 * (std::f64::consts::PI * k as f64 / fade as f64).cos();
+                ch[k] *= w as f32;
+                ch[len - 1 - k] *= w as f32;
+            }
+        }
         if !timing.seamless {
             let fade = ((FADE * SAMPLE_RATE as f64) as usize).min(len);
             for (k, v) in ch[len - fade..].iter_mut().enumerate() {
@@ -837,19 +851,28 @@ fn encode_to(
         .args(["-f", "f32le", "-ar", &rate, "-ac", "2", "-i"])
         .arg(sound)
         .args(["-map", "0:v:0", "-map", "1:a:0"])
-        // RGB to the BT.709 YUV every phone expects, labelled as such.
+        // RGB to the BT.709 YUV every phone expects, labelled as such on
+        // the frames: ffmpeg's -color_primaries and -color_trc output
+        // options leave both "unknown" in the stream.
         .args([
             "-vf",
-            "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+            "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,\
+             setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
         ])
-        .args(["-colorspace", "bt709", "-color_primaries", "bt709"])
-        .args(["-color_trc", "bt709", "-color_range", "tv"])
         .args(ff.video_args())
-        .args(["-g", "60", "-r", &fps])
-        .args(["-c:a", "aac", "-b:a", "192k", "-ar", &rate, "-ac", "2"])
-        // The index at the front, so a phone starts playing before the
-        // whole file is in; Instagram asks for it.
-        .args(["-movflags", "+faststart", "-f", "mp4"])
+        // No B-frames, so each frame shows when it is decoded and the
+        // file needs no reordering offsets; at this quality they saved
+        // nothing (597 against 644 kbps, the same PSNR).
+        .args(["-bf", "0", "-g", "60", "-r", &fps])
+        // Instagram and Threads ask for AAC at 128 kbps.
+        .args(["-c:a", "aac", "-b:a", "128k", "-ar", &rate, "-ac", "2"])
+        // Instagram and Threads also ask for no edit lists and the index
+        // at the front (+faststart, which also lets a phone start playing
+        // before the whole file is in). Without an edit list the AAC
+        // encoder's 1,024 priming samples play before the tune, and the
+        // muxer holds the first frame that much (21 ms) longer, so the
+        // picture and the tune stay together.
+        .args(["-use_editlist", "0", "-movflags", "+faststart", "-f", "mp4"])
         .arg(part)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -1044,6 +1067,23 @@ mod tests {
         let (same, none) = music(&song, &t, 0.35, Gain::Db(0.0));
         assert_eq!(none, 0.0);
         assert!(crate::sound::levels(&same).0 < rms);
+    }
+
+    #[test]
+    fn a_seamless_loops_music_fades_at_the_seam_and_nowhere_else() {
+        let song = crate::sound::song("hearth").unwrap();
+        let t = timing(2.24, false, Some(&song), TARGET_SECONDS);
+        assert!(t.seamless, "{t:?}");
+        let (a, _) = music(&song, &t, 0.35, Gain::Db(0.0));
+        let n = a.left.len();
+        let fade = (SEAM_FADE * SAMPLE_RATE as f64) as usize;
+        for ch in [&a.left, &a.right] {
+            assert_eq!((ch[0], ch[n - 1]), (0.0, 0.0));
+            let peak = |s: &[f32]| s.iter().fold(0f32, |m, v| m.max(v.abs()));
+            // Sounding at the seam, so the fade is doing something.
+            assert!(peak(&ch[fade..2 * fade]) > 0.01);
+            assert!(peak(&ch[..fade / 8]) < peak(&ch[fade..2 * fade]) / 10.0);
+        }
     }
 
     #[test]
