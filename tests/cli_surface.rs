@@ -1048,6 +1048,53 @@ fn video_checks_its_arguments_before_any_work() {
     assert!(!dir.join("v.mp4").exists());
 }
 
+/// Every box in an MP4 with its path (`/moov/trak/mdia/mdhd`) and its
+/// contents after the header, looking inside the boxes that hold others.
+fn mp4_boxes(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    fn walk(b: &[u8], path: &str, out: &mut Vec<(String, Vec<u8>)>) {
+        let mut i = 0;
+        while i + 8 <= b.len() {
+            let mut size = u32::from_be_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+            let tag = String::from_utf8_lossy(&b[i + 4..i + 8]).into_owned();
+            let mut head = 8;
+            if size == 1 {
+                size = u64::from_be_bytes(b[i + 8..i + 16].try_into().unwrap()) as usize;
+                head = 16;
+            } else if size == 0 {
+                size = b.len() - i;
+            }
+            let body = &b[i + head..(i + size).min(b.len())];
+            let here = format!("{path}/{tag}");
+            out.push((here.clone(), body.to_vec()));
+            // Containers, and the sample entries under stsd (whose own
+            // fields come before their boxes).
+            let inner = match tag.as_str() {
+                "moov" | "trak" | "edts" | "mdia" | "minf" | "stbl" => Some(0),
+                "stsd" => Some(8),
+                "avc1" => Some(78),
+                "mp4a" => Some(28),
+                _ => None,
+            };
+            if let Some(skip) = inner.filter(|&k| k <= body.len()) {
+                walk(&body[skip..], &here, out);
+            }
+            i += size.max(8);
+        }
+    }
+    let mut out = Vec::new();
+    walk(bytes, "", &mut out);
+    out
+}
+
+/// The contents of the boxes whose path ends with `tag` (`"/elst"`).
+fn mp4_named<'a>(boxes: &'a [(String, Vec<u8>)], tag: &str) -> Vec<&'a [u8]> {
+    boxes
+        .iter()
+        .filter(|(p, _)| p.ends_with(tag))
+        .map(|(_, b)| b.as_slice())
+        .collect()
+}
+
 /// Nothing half-written is left beside the output.
 fn assert_no_part_files(dir: &std::path::Path) {
     for e in std::fs::read_dir(dir).unwrap() {
@@ -1137,6 +1184,35 @@ fn video_writes_an_mp4_with_its_tune() {
     assert!(at(b"moov") < at(b"mdat"));
     assert_eq!(v["bytes"].as_u64(), Some(bytes.len() as u64));
     assert_no_part_files(&dir);
+    // What Instagram and Threads ask of an upload beyond the codecs.
+    let boxes = mp4_boxes(&bytes);
+    assert_eq!(mp4_named(&boxes, "/elst").len(), 0, "no edit lists");
+    assert_eq!(
+        mp4_named(&boxes, "/ctts").len(),
+        0,
+        "no frames out of order"
+    );
+    let colr = mp4_named(&boxes, "/colr");
+    assert_eq!(
+        &colr[0][..10],
+        b"nclx\0\x01\0\x01\0\x01",
+        "BT.709 throughout"
+    );
+    // The sound track's bytes over its length: AAC at 128 kbps.
+    let sound = mp4_named(&boxes, "/trak")
+        .into_iter()
+        .map(mp4_boxes)
+        .find(|t| mp4_named(t, "/hdlr").iter().any(|h| &h[8..12] == b"soun"))
+        .expect("a sound track");
+    let be32 = |b: &[u8], at: usize| u32::from_be_bytes(b[at..at + 4].try_into().unwrap());
+    let mdhd = mp4_named(&sound, "/mdhd")[0];
+    let seconds = f64::from(be32(mdhd, 16)) / f64::from(be32(mdhd, 12));
+    let stsz = mp4_named(&sound, "/stsz")[0];
+    let size: u64 = (0..be32(stsz, 8) as usize)
+        .map(|i| u64::from(be32(stsz, 12 + 4 * i)))
+        .sum();
+    let kbps = size as f64 * 8.0 / seconds / 1000.0;
+    assert!((100.0..=136.0).contains(&kbps), "{kbps:.1} kbps");
 
     // A square one with no tune.
     let v = json_of(

@@ -1288,7 +1288,9 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
         match v["tune"].as_object() {
             Some(t) => {
                 let end = match (t["seamless"].as_bool(), t["phrase"].as_str()) {
-                    (Some(true), Some(p)) => format!("ends with a {p} and loops without a seam"),
+                    (Some(true), Some(p)) => {
+                        format!("ends with a {p} and loops with only a 21 ms pause at the seam")
+                    }
                     (_, Some(p)) => format!("stops after a {p} at {} s and fades", t["music_end"]),
                     _ => "fades at the end".to_string(),
                 };

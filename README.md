@@ -317,6 +317,8 @@ the same names as `preview`, plus `bytes`.
 for Instagram Reels, TikTok and YouTube Shorts: 1080×1920 at 30 frames a
 second, H.264 and AAC, with the panel enlarged ten times, its pixels kept
 square, in the area every platform's buttons and captions leave clear.
+The file is made as Instagram and Threads ask: BT.709 colour, AAC at
+128 kbps, no edit lists, and its index at the front.
 The backdrop is a dark shade of the design's own sky and ground, lit by
 its glow, or `--backdrop COLOR[,COLOR]`. A built-in design plays its own
 tune (an art version its face's), rendered by a port of the site's sound
@@ -327,8 +329,10 @@ The video is whole loops of the design, about 15 seconds (`--length`;
 never under 0.8 or over 4/3 of it), ending where a phrase of the tune
 ends. When a phrase ends within 8% of a loop's end, the design plays that
 much faster or slower so the two end together, and the tune's last notes
-ring on over the start: played on a loop, as the platforms play it, it
-has no seam. The tune is mixed as the site's volume slider mixes it
+ring on over the start, so played on a loop, as the platforms play it,
+the only break is a 21 ms pause at the seam: an MP4 without edit lists
+plays the AAC encoder's priming silence first. The tune fades out and in
+around it over 5 ms, so it does not click. The tune is mixed as the site's volume slider mixes it
 (`--volume`, the site's 0.35 by default), then raised to -16 dBFS RMS with
 peaks under -1 dBFS (`--gain auto`; `--gain 0` keeps the site's level).
 `--title` puts the design's title over the panel (or `--title=TEXT`),
