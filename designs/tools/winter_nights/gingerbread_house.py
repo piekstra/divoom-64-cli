@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, noise  # noqa: E402
+from winter_kit import M, C, noise, put  # noqa: E402
 
 SLUG = 'gingerbread-house'
 N = 16
@@ -86,11 +86,6 @@ def gable_x(y):
     """The gable triangle's columns on row y (inside its icing edges)."""
     hw = y - RIDGE_Y - 2
     return PEAK_X - hw, PEAK_X + hw
-
-
-def put(v, x, y, p):
-    if v.free(x, y):
-        v.base.put(x, y, p)
 
 
 # ---- the room
@@ -756,11 +751,6 @@ def paint(v):
         v.tints.append((wk.glow((x0 + x1) / 2, y1 + 4, 6, 0.6, TEALIGHT, squash=1.6), wk.LAMPLIGHT))
     spots = gumdrop_spots()
     v.tints.extend(gumdrop_tints(spots))
-    # The kit's light layer draws above the scene, so a flickering wall pixel hidden
-    # behind the house would paint over it: hold the hidden wall still.
-    for (x, y), p in list(v.back.px.items()):
-        if (x, y) in v.base.px and p[0] == 'm':
-            v.back.px[(x, y)] = C(v.colour(p, x, y, 0))
     v.anim('panes', pane_frames(), role='light', lit=False)
     v.anim('gumdrops', gumdrop_frames(spots), role='light', lit=False)
     flame = flame_frames()

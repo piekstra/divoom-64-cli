@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, noise  # noqa: E402
+from winter_kit import M, C, noise, put  # noqa: E402
 
 SLUG = 'christmas-morning'
 N = 20
@@ -61,11 +61,6 @@ wk.register_ramps({'tan': ['#1C0E06', '#2C160A', '#40200E', '#562C12', '#6E3A16'
                            '#D2843A', '#E4A052', '#F2BC74']})
 wk.register_ramps({'blue': ['#080E22', '#0E1834', '#142448', '#1C325E', '#244276', '#2E548E', '#3A68A6', '#4C80BE',
                             '#6698D0', '#88B4E0']})
-
-
-def put(v, x, y, p):
-    if v.free(x, y) and 0 <= x < wk.N and 0 <= y < wk.N:
-        v.base.put(x, y, p)
 
 
 def sunlit(x, y):
@@ -744,11 +739,6 @@ def paint(v):
 
     v.tints += [(beam, SUNLIGHT), (landing, PATCHLIGHT), (lit_side, WARMTH), (day, DAYLIGHT)]
     morning_wall(v)
-    # The kit puts a flickering backdrop pixel in the light layer even where the scene
-    # covers it; hold those still so nothing shows through.
-    for (x, y), p in list(v.back.px.items()):
-        if (x, y) in v.base.px and p[0] == 'm':
-            v.back.px[(x, y)] = C(v.colour(p, x, y, 0))
     pup = puppy_frames(v)
     v.anim('puppy', pup, lit=False)
     v.anim('tree lights', tree_lights(pts), role='light', lit=False)

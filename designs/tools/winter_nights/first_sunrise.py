@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, noise  # noqa: E402
+from winter_kit import M, C, noise, put  # noqa: E402
 
 SLUG = 'first-sunrise'
 N = 20
@@ -32,11 +32,6 @@ SIL = '#1C1628'                   # the watchers against the light
 RIM = '#F6A858'                   # the sun along their edges
 RIM_TOP = '#7E4450'                # the sky's light along their tops
 SUNRISE = '#5A2C14'               # the tint the low sun lays on the snow
-
-
-def put(v, x, y, p, plane=None):
-    if v.free(x, y) and 0 <= x < wk.N and 0 <= y < wk.N:
-        (plane or v.base).put(x, y, p)
 
 
 def ledge_edge(y):
@@ -477,9 +472,6 @@ def paint(v):
     clifftop(v)
     watchers(v)
     v.tints.append((wk.glow(SUN[0], HORIZON, 46, 0.9, squash=0.9),  SUNRISE))
-    for (x, y), p in list(v.back.px.items()):
-        if (x, y) in v.base.px and p[0] == 'm':
-            v.back.px[(x, y)] = C(v.colour(p, x, y, 0))
     v.anim('glitter', glitter(), role='light', lit=False)
     v.anim('swells', wave_glints(), role='light', lit=False)
     v.anim('lighthouse', beam_frames(lamp), role='light', lit=False)
