@@ -42,6 +42,7 @@
     </a>
     <ul class="topnav">
       <li><a href="#library">Library</a></li>
+      <li hidden><a href="#playlists" data-playlists-link>Playlists</a></li>
       <li><a href="#start">Install</a></li>
       <li><a class="gh" href="https://github.com/piekstra/divoom-64-cli">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
@@ -128,6 +129,15 @@
   </div>
 </header>
 
+<section class="playlists" id="playlists" aria-labelledby="pl-head" hidden>
+  <div class="wrap">
+    <div class="collection-head pl-head">
+      <h2 id="pl-head">Playlists</h2>
+      <p>Designs in turn, each held about half a minute and dissolving into the next, with a soundtrack made of their tunes.</p>
+    </div>
+    <ul class="pl-grid"></ul>
+  </div>
+</section>
 <main id="library" tabindex="-1">
   <div class="toolbar" role="region" aria-label="Filter designs">
     <div class="toolbar-inner wrap">
@@ -235,6 +245,52 @@
   </div>
 </dialog>
 
+<dialog class="player" aria-labelledby="p-title">
+  <div class="p-inner">
+    <div class="d-head p-head">
+      <p class="d-kicker">Playlist<span class="d-pos" data-p="pos"></span></p>
+      <div class="d-ctrl">
+        <button type="button" class="d-icon d-close" data-p-close aria-label="Close" title="Close (Esc)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="p-stage">
+      <div class="bezel bezel-big p-bezel">
+        <div class="screen led p-screen">
+          <div class="p-layer"><img alt="" width="256" height="256" decoding="async"></div>
+          <div class="p-layer"><img alt="" width="256" height="256" decoding="async"></div>
+        </div>
+      </div>
+      <div class="p-side">
+        <h2 id="p-title" data-p="title"></h2>
+        <p class="d-desc" data-p="desc"></p>
+        <p class="p-now"><span class="now-label">Now showing</span> <a data-p="design" href="#"></a></p>
+        <div class="p-progress" aria-hidden="true"><div class="p-bar" data-p="bar"></div></div>
+        <div class="p-controls">
+          <button type="button" class="d-icon" data-p-step="-1" aria-label="Previous design" title="Previous (←)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="btn p-play" data-p-play><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.2v11.6a.6.6 0 0 0 .9.5l9.3-5.8a.6.6 0 0 0 0-1L6.9 3.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.4" height="12" rx="1" fill="currentColor"/><rect x="11.6" y="4" width="3.4" height="12" rx="1" fill="currentColor"/></svg><span class="p-verb">Play</span></button>
+          <button type="button" class="d-icon" data-p-step="1" aria-label="Next design" title="Next (→)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="d-icon p-sound" data-p-sound aria-pressed="true" aria-label="Sound on" title="Sound on">
+            <svg class="p-sound-on" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="currentColor"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <svg class="p-sound-off" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="currentColor"/><path d="m13 8 4 4m0-4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="p-track"><span class="tune-glyph" aria-hidden="true">♪</span> <span data-p="track"></span> <span class="p-time" data-p="time"></span></p>
+        <p class="d-label">Put it on your panel</p>
+        <div class="cmd">
+          <code data-p="cmd"></code>
+          <button type="button" class="copy-btn" data-copy-from="[data-p=cmd]" data-copy-label="the command"><span class="copy-text">Copy</span></button>
+        </div>
+      </div>
+    </div>
+    <ol class="p-strip" aria-label="Designs in this playlist"></ol>
+  </div>
+</dialog>
 <div class="radio" hidden>
   <div class="radio-cue" hidden>
     <button type="button" class="radio-cue-play">Click to resume music</button>

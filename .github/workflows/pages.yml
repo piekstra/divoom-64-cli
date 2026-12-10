@@ -1,19 +1,21 @@
 name: Pages
 
-# The design library site: site/ plus designs/catalogue.json and the
-# gallery GIFs. Built on pull requests that touch them; deployed from main.
+# The design library site: site/ plus designs/catalogue.json,
+# designs/playlists.json and the gallery GIFs. Built on pull requests that touch them; deployed from main.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
       - "designs/catalogue.json"
+      - "designs/playlists.json"
       - "designs/gallery/**"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "site/**"
       - "designs/catalogue.json"
+      - "designs/playlists.json"
       - "designs/gallery/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

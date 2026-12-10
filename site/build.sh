@@ -1,10 +1,10 @@
 #!/bin/sh
 # Assemble the deployable site: site/build.sh OUT_DIR
 #
-# Copies the site's files, designs/catalogue.json and designs/gallery/ into
-# OUT_DIR. OUT_DIR may be missing, empty, or an earlier output of this
-# script, which is cleared first; anything else is refused, so a mistyped
-# path cannot be emptied.
+# Copies the site's files, designs/catalogue.json, designs/playlists.json and
+# designs/gallery/ into OUT_DIR. OUT_DIR may be missing, empty, or an earlier
+# output of this script, which is cleared first; anything else is refused, so
+# a mistyped path cannot be emptied.
 set -eu
 
 if [ "$#" -ne 1 ] || [ -z "$1" ]; then
@@ -16,7 +16,7 @@ site=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH="" cd -- "$site/.." && pwd -P)
 marker=.pixoo-site-build
 
-for f in "$root/designs/catalogue.json" "$site/index.html"; do
+for f in "$root/designs/catalogue.json" "$root/designs/playlists.json" "$site/index.html" "$site/soundtracks.json"; do
   if [ ! -f "$f" ]; then
     echo "build.sh: missing $f" >&2
     exit 1
@@ -55,6 +55,7 @@ rm -f -- "$out/build.sh" "$out/TUNES.md"
 rm -rf -- "$out/dev"
 find "$out" -name .DS_Store -exec rm -f -- {} +
 cp -- "$root/designs/catalogue.json" "$out/catalogue.json"
+cp -- "$root/designs/playlists.json" "$out/playlists.json"
 cp -R -- "$root/designs/gallery" "$out/gallery"
 : > "$out/$marker"
 

@@ -33,6 +33,11 @@ First release.
   The tunes are notes in `site/tunes.json` (`site/TUNES.md`), played by a
   small Web Audio chip in the browser; a test checks that every design has
   one. A few secrets are hidden on the site.
+- The design library has playlists (`designs/playlists.json`), and the
+  site a Playlists section: each plays its designs in order with its
+  soundtrack, each design held for its part of the music and the next
+  dissolving in over the bridge into its tune. Closed with sound on, the
+  radio plays the soundtrack on and the header follows its designs.
 - `preview --at HH:MM` draws the panel's clock and date at a given time;
   a GIF preview is stored as only what changes from frame to frame.
 - Frames made of 2×2 or 4×4 blocks are sent at 32 or 16 px.
