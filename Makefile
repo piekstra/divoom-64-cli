@@ -5,7 +5,7 @@
 BIN := pixoo
 CARGO := cargo
 
-.PHONY: all build release test lint fmt fmt-check clean install deps smoke verify dev soundtracks
+.PHONY: all build release test lint fmt fmt-check clean install deps smoke verify dev soundtracks designs-venv
 
 all: verify
 
@@ -79,3 +79,8 @@ if [ -x "$$HOME/Dev/cli-common/scripts/dev-sign.sh" ]; then \
 	"$$HOME/Dev/cli-common/scripts/dev-sign.sh" "$(SIGN_TARGET)"; \
 else echo "cli-common/scripts/dev-sign.sh not found — $(SIGN_TARGET) left ad-hoc signed"; fi
 endef
+
+# The Python the design generators run on (designs/tools/README.md).
+designs-venv:
+	python3 -m venv .venv
+	.venv/bin/pip install -r designs/tools/requirements.txt

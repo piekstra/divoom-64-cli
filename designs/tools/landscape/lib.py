@@ -194,7 +194,7 @@ def verify(scene, roles, text_margin=2, calm=(12, 4, 52, 24)):
     for i, r in enumerate(roles):
         if r in ('deco', 'anim'):
             masks[i] = layer_masks(scene, i)
-    nf = max(len(m) for m in masks.values())
+    nf = max((len(m) for m in masks.values()), default=1)   # a scene may have no deco or anim layer
     tm = text_mask(scene)
     problems = []
     x0, y0, x1, y1 = calm
