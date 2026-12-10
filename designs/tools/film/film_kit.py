@@ -67,8 +67,7 @@ TEXT = ('#EEF0F6', '#FF7A8A')
 
 # ---- ramps: shadow .. full light, 11 steps; a night's dim light sits at about step 2-3
 
-RAMPS = paint_kit.RAMPS
-RAMPS.update({
+paint_kit.register_ramps({
     # walls and rooms
     'plaster':   ['#0A0A10', '#131219', '#1C1A22', '#24212A', '#2C2832', '#423A40',
                   '#564B4E', '#6A5C5C', '#8B7C76', '#AA9B90', '#C8B8A8'],
@@ -119,6 +118,7 @@ RAMPS.update({
     'skin':      ['#100A0A', '#1B1111', '#261717', '#301E1E', '#3A2424', '#563832',
                   '#714A3F', '#8A5C4C', '#AC7C66', '#CC9B80', '#ECB898'],
 })
+RAMPS = paint_kit.RAMPS
 
 # ---- lights: fixed colours that give light rather than take it
 
