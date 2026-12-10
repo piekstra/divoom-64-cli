@@ -261,6 +261,12 @@ fn every_soundtrack_is_a_playlists_and_well_formed() {
         if !ids.insert(id.clone()) {
             problems.push(format!("{id}: twice"));
         }
+        // `pixoo tune arrange` leaves the gain null when the music changed.
+        if !t["gain"].is_number() {
+            problems.push(format!(
+                "{id}: has no gain measured for its music; run `make soundtracks`"
+            ));
+        }
         problems.extend(check_tune(t, SOUNDTRACK_VOICES));
     }
     for n in named {

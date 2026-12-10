@@ -124,7 +124,10 @@ pixoo tune arrange --json   # each soundtrack's key, tempo and sections
 `make soundtracks` runs `pixoo tune arrange`, which writes
 `soundtracks.json` from the arrangements, the playlists and `tunes.json`,
 then `check-tunes.cjs --file site/soundtracks.json --write`, which sets
-their gains. The tests fail when `soundtracks.json` is not what the
+their gains. The arranger keeps a soundtrack's gain while its music is
+unchanged and writes `"gain": null` when the music changed, which the
+tests refuse until the gain is measured again. `pixoo tune arrange --check`
+exits 1 when the file is not what the arrangements make. The tests fail when `soundtracks.json` is not what the
 arrangements make, so run it after changing a playlist, an arrangement or
 a design's tune.
 

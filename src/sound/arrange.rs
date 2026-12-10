@@ -141,14 +141,18 @@ pub fn arrange_all(src: &Sources) -> Result<Vec<Arranged>, CliError> {
             .flatten()
             .filter_map(|d| d.as_str().map(str::to_string))
             .collect();
-        let gain = src
-            .previous
-            .iter()
-            .find(|t| t["id"].as_str() == Some(id))
-            .and_then(|t| t["gain"].as_f64());
-        out.push(arrange(
-            id, spec, playlist, &designs, src.tunes, bridges, gain,
-        )?);
+        // The gain check-tunes.cjs measured holds while the music it was
+        // measured on is unchanged; otherwise it is left unset (null), which
+        // the tests refuse until `make soundtracks` measures it again.
+        let fresh = arrange(id, spec, playlist, &designs, src.tunes, bridges, None)?;
+        let previous = src.previous.iter().find(|t| t["id"].as_str() == Some(id));
+        let kept = previous
+            .filter(|p| without_gain(p) == without_gain(&fresh.tune))
+            .and_then(|p| p["gain"].as_f64());
+        out.push(match kept {
+            Some(gain) => arrange(id, spec, playlist, &designs, src.tunes, bridges, Some(gain))?,
+            None => fresh,
+        });
     }
     if let Some(extra) = specs.keys().find(|k| !used.contains(*k)) {
         return Err(usage(
@@ -157,6 +161,14 @@ pub fn arrange_all(src: &Sources) -> Result<Vec<Arranged>, CliError> {
         ));
     }
     Ok(out)
+}
+
+fn without_gain(tune: &Value) -> Value {
+    let mut t = tune.clone();
+    if let Some(o) = t.as_object_mut() {
+        o.remove("gain");
+    }
+    t
 }
 
 /// The tempo that suits the tunes best: each played one, two or four steps
@@ -531,7 +543,7 @@ pub fn arrange(
     tune.insert("id".into(), json!(id));
     tune.insert("title".into(), json!(title));
     tune.insert("bpm".into(), number(bpm));
-    tune.insert("gain".into(), number(gain.unwrap_or(1.0)));
+    tune.insert("gain".into(), gain.map_or(Value::Null, number));
     tune.insert("playlist".into(), json!(playlist));
     tune.insert("sections".into(), Value::Array(marks));
     tune.insert("voices".into(), Value::Object(voices));
@@ -818,8 +830,14 @@ pub fn format_tunes(tunes: &[Value]) -> String {
 }
 
 fn read_json(path: &std::path::Path) -> Result<Value, CliError> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| CliError::Usage(format!("reading {}: {e}", path.display())))?;
+    let text = std::fs::read_to_string(path).map_err(|e| {
+        let what = format!("reading {}: {e}", path.display());
+        if e.kind() == std::io::ErrorKind::NotFound {
+            CliError::NotFound(what)
+        } else {
+            CliError::Other(what)
+        }
+    })?;
     serde_json::from_str(&text)
         .map_err(|e| CliError::Usage(format!("{}: not JSON: {e}", path.display())))
 }
@@ -876,6 +894,7 @@ pub fn summary(a: &Arranged) -> Value {
         "intro_seconds": secs(a.intro_steps),
         "loop_seconds": secs(a.loop_steps),
         "voices": a.tune["voices"].as_object().map_or(0, |v| v.len()),
+        "gain": a.tune["gain"],
         "sections": a.sections.iter().map(|s| json!({
             "design": s.design,
             "tune": s.tune,
@@ -930,6 +949,50 @@ mod tests {
                 assert!(next > s.bridge, "{} {}: no bridge", a.id, s.design);
             }
         }
+    }
+
+    #[test]
+    fn a_soundtrack_keeps_its_gain_only_while_its_music_is_unchanged() {
+        let parse = |s: &str| -> Value { serde_json::from_str(s).unwrap() };
+        let arrangements = parse(include_str!("../../designs/arrangements.json"));
+        let playlists = parse(include_str!("../../designs/playlists.json"));
+        let mut previous = crate::sound::soundtracks();
+        let gains: Vec<f64> = previous
+            .iter()
+            .map(|t| t["gain"].as_f64().unwrap())
+            .collect();
+        // A change to one soundtrack's music since its gain was measured.
+        previous[1]["patterns"]
+            .as_object_mut()
+            .unwrap()
+            .insert("stale".into(), json!({}));
+        let arranged = arrange_all(&Sources {
+            arrangements: &arrangements,
+            playlists: &playlists,
+            tunes: &crate::sound::design_tunes(),
+            previous: &previous,
+        })
+        .unwrap();
+        assert_eq!(arranged.len(), gains.len());
+        for (i, (a, gain)) in arranged.iter().zip(&gains).enumerate() {
+            if i == 1 {
+                assert!(a.tune["gain"].is_null(), "{}: kept a stale gain", a.id);
+            } else {
+                assert_eq!(a.tune["gain"].as_f64(), Some(*gain), "{}", a.id);
+            }
+        }
+        // Null keeps the gain's place, so check-tunes.cjs sets it in place.
+        let keys: Vec<&String> = arranged[1].tune.as_object().unwrap().keys().collect();
+        assert_eq!(keys[3], "gain");
+        // With nothing to go on, every gain is left to measure.
+        let fresh = arrange_all(&Sources {
+            arrangements: &arrangements,
+            playlists: &playlists,
+            tunes: &crate::sound::design_tunes(),
+            previous: &[],
+        })
+        .unwrap();
+        assert!(fresh.iter().all(|a| a.tune["gain"].is_null()));
     }
 
     #[test]

@@ -1,8 +1,9 @@
 /*
  * Chip: the site's 8-bit sound chip, synthesized live with the Web Audio API.
  * Voices after the NES and Game Boy: pulse waves, a triangle, a saw, and
- * noise drums. No samples; the only thing fetched is tunes.json, from this
- * site, the first time a tune plays.
+ * noise drums. No samples; the only files fetched are tunes.json, the first
+ * time a tune plays, and any other file of this site's tunes that load()
+ * names (soundtracks.json, the first time a playlist plays).
  *
  *   window.Chip = {
  *     tunes()            -> Promise<tune[]>, every tune in tunes.json

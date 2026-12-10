@@ -1671,12 +1671,6 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
             let path = repo.join("site/soundtracks.json");
             let now = std::fs::read_to_string(&path).unwrap_or_default();
             let changed = now != text;
-            if *check && changed {
-                return Err(CliError::Usage(format!(
-                    "{} is not what designs/arrangements.json makes: run `make soundtracks`",
-                    path.display()
-                )));
-            }
             if !*check && changed {
                 std::fs::write(&path, &text)
                     .map_err(|e| CliError::Other(format!("writing {}: {e}", path.display())))?;
@@ -1700,18 +1694,24 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
                         t["title"].as_str().unwrap_or("")
                     );
                 }
-                if !cli.common.quiet {
-                    eprintln!(
-                        "{}: {}",
-                        v["path"].as_str().unwrap_or(""),
-                        match (v["changed"].as_bool(), v["written"].as_bool()) {
-                            (Some(false), _) => "up to date",
-                            (_, Some(true)) => "written; set the gains with site/dev/check-tunes.cjs --file site/soundtracks.json --write",
-                            _ => "differs",
-                        }
-                    );
+                let state = match (v["changed"].as_bool(), v["written"].as_bool()) {
+                    (Some(false), _) => Some("up to date"),
+                    (_, Some(true)) => Some("written; set the gains with site/dev/check-tunes.cjs --file site/soundtracks.json --write"),
+                    _ => None,
+                };
+                if let (Some(state), false) = (state, cli.common.quiet) {
+                    eprintln!("{}: {state}", v["path"].as_str().unwrap_or(""));
                 }
             });
+            // Like `pixoo check` finding an error: the document says what
+            // differs, and the exit code says that it does.
+            if *check && changed {
+                eprintln!(
+                    "{} is not what designs/arrangements.json makes: run `make soundtracks`",
+                    path.display()
+                );
+                std::process::exit(crate::render::check::FAILED_EXIT);
+            }
             Ok(())
         }
         TuneCmd::Render {
