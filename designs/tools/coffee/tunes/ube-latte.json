@@ -1,0 +1,36 @@
+{"tunes": [
+ {"id": "ube-latte", "title": "Purple Ribbons", "bpm": 75, "swing": 0.12,
+  "voices": {
+   "lead": {"wave": "sine", "env": [0.025, 0.7, 0.55, 0.6], "vol": 0.5, "vibrato": 0.18, "echo": 0.45, "pan": 0.2},
+   "ribbon": {"wave": "triangle", "env": [0.03, 0.6, 0.45, 0.5], "vol": 0.3, "vibrato": 0.1, "echo": 0.3, "pan": -0.2},
+   "guitar": {"wave": "sine", "env": [0.003, 0.6, 0.2, 0.4], "vol": 0.28, "arp": 20, "pan": -0.35},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.28},
+   "perc": {"wave": "noise", "vol": 0.2},
+   "shaker": {"wave": "noise", "vol": 0.4, "pan": 0.35}
+  },
+  "patterns": {
+   "I": {"guitar": "Db3:maj7 . . Db3:maj7 . . Db3:maj7 . . . Db3:maj7 . . Db3:maj7 . .",
+        "bass": "Db2 . . . . . Ab1 . Ab1 . . . . . . .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h"},
+   "A": {"lead": "F5 . . . Ab5 . . . C6 . . . Ab5 . . . | Db6 . . . . . Bb5 . F5 . . . Ab5 . . . | Bb5 . . . Db6 . . . F6 . . . Db6 . . . | Eb6 . . . . . Db6 . . . . . - . . .",
+        "guitar": "Db3:maj7 . . Db3:maj7 . . Db3:maj7 . . . Db3:maj7 . . Db3:maj7 . . | Bb2:min7 . . Bb2:min7 . . Bb2:min7 . . . Bb2:min7 . . Bb2:min7 . . | Gb2:maj7 . . Gb2:maj7 . . Gb2:maj7 . . . Gb2:maj7 . . Gb2:maj7 . . | Ab2:sus4 . . Ab2:sus4 . . Ab2:sus4 . . . Ab2:sus4 . . Ab2:sus4 . .",
+        "bass": "Db2 . . . . . Ab1 . Ab1 . . . . . . . | Bb2 . . . . . F2 . F2 . . . . . . . | Gb2 . . . . . Db2 . Db2 . . . . . . . | Ab2 . . . . . Eb2 . Eb2 . . . . . . .",
+        "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+        "ribbon": ". . . . F4 . . . Ab4 . . . C5 . . . | Ab4 . . . Db5 . . . . . Bb4 . F4 . . . | Ab4 . . . Bb4 . . . Db5 . . . F5 . . . | Db5 . . . Eb5 . . . . . Db5 . . . . ."},
+   "A2": {"lead": "Ab5 . . . F5 . . . C5 . . . Eb5 . F5 . | Db5 . . . F5 . . . Ab5 . . . Bb5 . . . | C6 . . . Bb5 . . . F5 . . . Gb5 . Ab5 . | Ab5 . . . . . . . . . . . - . . .",
+         "guitar": "Db3:maj7 . . Db3:maj7 . . Db3:maj7 . . . Db3:maj7 . . Db3:maj7 . . | Bb2:min7 . . Bb2:min7 . . Bb2:min7 . . . Bb2:min7 . . Bb2:min7 . . | Gb2:maj7 . . Gb2:maj7 . . Gb2:maj7 . . . Gb2:maj7 . . Gb2:maj7 . . | Ab2:7 . . Ab2:7 . . Ab2:7 . . . Ab2:7 . . Ab2:7 . .",
+         "bass": "Db2 . . . . . Ab1 . Ab1 . . . . . . . | Bb2 . . . . . F2 . F2 . . . . . . . | Gb2 . . . . . Db2 . Db2 . . . . . . . | Ab2 . . . . . Eb2 . Eb2 . . . . . . .",
+         "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+         "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+         "ribbon": ". . . . Ab4 . . . F4 . . . C4 . . . | Eb4 . F4 . Db4 . . . F4 . . . Ab4 . . . | Bb4 . . . C5 . . . Bb4 . . . F4 . . . | Gb4 . Ab4 . Ab4 . . . . . . . . . . ."},
+   "B": {"lead": "Ab5 . . . C6 . . . Eb6 . . . C6 . . . | Db6 . . . Bb5 . . . F5 . . . Db5 . . . | Gb5 . . . Bb5 . . . Db6 . . . Eb6 . . . | C6 . . . . . Bb5 . Ab5 . . . - . . .",
+        "guitar": "F2:min7 . . F2:min7 . . F2:min7 . . . F2:min7 . . F2:min7 . . | Bb2:min7 . . Bb2:min7 . . Bb2:min7 . . . Bb2:min7 . . Bb2:min7 . . | Eb3:min7 . . Eb3:min7 . . Eb3:min7 . . . Eb3:min7 . . Eb3:min7 . . | Ab2:7 . . Ab2:7 . . Ab2:7 . . . Ab2:7 . . Ab2:7 . .",
+        "bass": "F2 . . . . . C2 . C2 . . . . . . . | Bb2 . . . . . F2 . F2 . . . . . . . | Eb2 . . . . . Bb1 . Bb1 . . . . . . . | Ab2 . . . . . Eb2 . Eb2 . . . . . . .",
+        "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+        "ribbon": ". . . . Ab4 . . . C5 . . . Eb5 . . . | C5 . . . Db5 . . . Bb4 . . . F4 . . . | Db4 . . . Gb4 . . . Bb4 . . . Db5 . . . | Eb5 . . . C5 . . . . . Bb4 . Ab4 . . ."}
+  },
+  "intro": ["I"],
+  "order": ["A", "A2", "B", "A2"]}
+]}
