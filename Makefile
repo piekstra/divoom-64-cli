@@ -5,7 +5,7 @@
 BIN := pixoo
 CARGO := cargo
 
-.PHONY: all build release test lint fmt fmt-check clean install deps smoke verify dev
+.PHONY: all build release test lint fmt fmt-check clean install deps smoke verify dev soundtracks
 
 all: verify
 
@@ -57,6 +57,15 @@ smoke: release
 	./target/release/$(BIN) preview @fireplace -o target/smoke-fireplace.png -q
 
 verify: fmt-check lint test smoke
+
+# The playlists' soundtracks: arrange them from designs/arrangements.json,
+# set their gains in Chromium (Playwright, as site/TUNES.md says), then
+# check the file is what the arrangements make.
+PLAYWRIGHT_MODULES ?= /tmp/pw/node_modules
+soundtracks:
+	$(CARGO) run --quiet -- tune arrange
+	NODE_PATH=$(PLAYWRIGHT_MODULES) node site/dev/check-tunes.cjs --file site/soundtracks.json --write
+	$(CARGO) run --quiet -- tune arrange --check
 
 dev: SIGN_TARGET = target/debug/$(BIN)
 dev:

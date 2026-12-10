@@ -49,6 +49,16 @@ const WAVES: &[&str] = &[
 ];
 const DRUMS: &str = "ksSoOhcCtTxb";
 
+/// A soundtrack (site/TUNES.md) draws on many tunes' voices, but no more
+/// than `MAX_PLAYING` have a line in any one pattern.
+pub const MAX_VOICES: usize = 96;
+pub const MAX_PLAYING: usize = 6;
+
+/// A chord's notes, in semitones above its root.
+pub fn chord_tones(name: &str) -> Option<&'static [i32]> {
+    CHORDS.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
+}
+
 /// Frames in a Web Audio render quantum.
 const QUANTUM: usize = 128;
 
@@ -91,6 +101,11 @@ pub struct Voice {
     pub echo: f64,
     pub pan: f64,
     pub arp: f64,
+    /// How much its off-beat sixteenths are delayed, and how many steps
+    /// make one of its sixteenths (a soundtrack plays a slow tune's notes
+    /// two or four steps apart).
+    pub swing: f64,
+    pub grid: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -133,7 +148,6 @@ pub struct Song {
     pub bpm: f64,
     /// Seconds per step (a sixteenth note).
     pub step: f64,
-    pub swing: f64,
     pub gain: f64,
     pub voices: Vec<Voice>,
     pub intro: Part,
@@ -229,7 +243,7 @@ fn drum_token(t: &str) -> Option<Hit> {
 
 /// `[!?]?~?[A-G][#b]?-?[0-8](:[a-z0-9]+)?`, as chip.js's NOTE_RE: the
 /// note, and the chord's name when it has one.
-fn note_token(t: &str) -> Option<(Option<char>, bool, i32, Option<&str>)> {
+pub fn note_token(t: &str) -> Option<(Option<char>, bool, i32, Option<&str>)> {
     let b = t.as_bytes();
     let mut i = 0;
     let acc = match b.first() {
@@ -345,8 +359,8 @@ pub fn parse(tune: &Value) -> Result<Song, Vec<String>> {
 
     let empty = serde_json::Map::new();
     let voices_in = tune["voices"].as_object().unwrap_or(&empty);
-    if voices_in.is_empty() || voices_in.len() > 6 {
-        err("a tune has 1-6 voices".into());
+    if voices_in.is_empty() || voices_in.len() > MAX_VOICES {
+        err(format!("a tune has 1-{MAX_VOICES} voices"));
     }
     let mut voices = Vec::new();
     for (name, v) in voices_in {
@@ -411,6 +425,19 @@ pub fn parse(tune: &Value) -> Result<Song, Vec<String>> {
         if arp.is_none() {
             err(format!("voice {name}: arp must be 4-60 notes a second"));
         }
+        let vswing = field("swing", swing, 0.0, 0.5);
+        if vswing.is_none() {
+            err(format!("voice {name}: swing must be 0-0.5"));
+        }
+        let grid = match &v["grid"] {
+            Value::Null => Some(1),
+            g => g
+                .as_f64()
+                .and_then(|g| [1, 2, 4].into_iter().find(|n| *n as f64 == g)),
+        };
+        if grid.is_none() {
+            err(format!("voice {name}: grid must be 1, 2 or 4"));
+        }
         voices.push(Voice {
             name: name.clone(),
             wave: wave.unwrap_or(Wave::Pulse50),
@@ -420,6 +447,8 @@ pub fn parse(tune: &Value) -> Result<Song, Vec<String>> {
             echo: echo.unwrap_or(0.0),
             pan: pan.unwrap_or(0.0),
             arp: arp.unwrap_or(24.0),
+            swing: vswing.unwrap_or(0.0),
+            grid: grid.unwrap_or(1),
         });
     }
 
@@ -523,6 +552,12 @@ pub fn parse(tune: &Value) -> Result<Song, Vec<String>> {
         if len == 0 {
             err(format!("pattern {pname} has no steps"));
         }
+        if lines.len() > MAX_PLAYING {
+            err(format!(
+                "pattern {pname} has lines for {} voices; at most {MAX_PLAYING} play at once",
+                lines.len()
+            ));
+        }
         parsed.insert(pname.clone(), Pattern { len, lines });
     }
     for n in intro.iter().chain(order.iter()) {
@@ -592,7 +627,6 @@ pub fn parse(tune: &Value) -> Result<Song, Vec<String>> {
         title: title.to_string(),
         bpm,
         step: 60.0 / bpm / 4.0,
-        swing,
         gain,
         intro: lay(&intro),
         looped: lay(&order),
@@ -1046,9 +1080,11 @@ fn lay_part<'a>(
     out: &mut Vec<Placed<'a>>,
 ) {
     for (vi, events) in part.events.iter().enumerate() {
+        let v = &song.voices[vi];
         for e in events {
-            let swing = if e.step % 2 == 1 {
-                song.swing * song.step
+            // Swing delays the off-beat sixteenths, a voice's `grid` steps each.
+            let swing = if e.step % v.grid == 0 && (e.step / v.grid) % 2 == 1 {
+                v.swing * v.grid as f64 * song.step
             } else {
                 0.0
             };
@@ -1538,7 +1574,7 @@ mod tests {
     /// FNV-1a of the `site/chip.js` this file is a port of. When chip.js
     /// changes, make the same change here, run `site/dev/compare-chip.cjs`
     /// until it passes, then update this to the new value the test prints.
-    const CHIP_JS: u64 = 0x687f_4df5_c0cc_7847;
+    const CHIP_JS: u64 = 0x492a_9d5c_7c28_cd23;
 
     #[test]
     fn the_port_follows_this_chip_js() {
@@ -1576,6 +1612,59 @@ mod tests {
         ] {
             assert!(all.contains(needle), "{needle} not in {all}");
         }
+    }
+
+    #[test]
+    fn a_voice_swings_its_own_off_beats_on_its_own_grid() {
+        let song = parse(&json!({"id": "t", "title": "T", "bpm": 120, "swing": 0.1,
+            "voices": {"a": {"wave": "sine"}, "b": {"wave": "sine", "swing": 0.2, "grid": 2}},
+            "patterns": {"A": {"a": "C4 C4 C4 C4 C4 C4 C4 C4", "b": "C4 C4 C4 C4 C4 C4 C4 C4"}},
+            "order": ["A"]}))
+        .unwrap();
+        let step = song.step;
+        let starts = |voice: usize| -> Vec<f64> {
+            schedule(&song, 0.0, 8.0 * step)
+                .iter()
+                .filter(|p| p.voice == voice)
+                .map(|p| ((p.at / step) * 1000.0).round() / 1000.0)
+                .collect()
+        };
+        // `a` takes the tune's swing on every odd step.
+        assert_eq!(starts(0), [0.0, 1.1, 2.0, 3.1, 4.0, 5.1, 6.0, 7.1]);
+        // `b` swings the second of each pair of two-step sixteenths: steps
+        // 2 and 6, by 0.2 of its two steps.
+        assert_eq!(starts(1), [0.0, 1.0, 2.4, 3.0, 4.0, 5.0, 6.4, 7.0]);
+    }
+
+    #[test]
+    fn a_soundtrack_has_many_voices_but_six_play_at_once() {
+        let voices: serde_json::Map<String, Value> = (0..MAX_VOICES)
+            .map(|i| (format!("v{i}"), json!({"wave": "sine"})))
+            .collect();
+        let six: serde_json::Map<String, Value> =
+            (0..6).map(|i| (format!("v{i}"), json!("C4 ."))).collect();
+        let seven: serde_json::Map<String, Value> =
+            (0..7).map(|i| (format!("v{i}"), json!("C4 ."))).collect();
+        assert!(parse(&tune(json!(voices), json!({"A": six}), json!(["A"]))).is_ok());
+        let errs = parse(&tune(json!(voices), json!({"A": seven}), json!(["A"])))
+            .unwrap_err()
+            .join("\n");
+        assert!(errs.contains("at most 6 play at once"), "{errs}");
+        let mut more = voices.clone();
+        more.insert("extra".into(), json!({"wave": "sine"}));
+        let errs = parse(&tune(json!(more), json!({"A": {"v0": "C4"}}), json!(["A"])))
+            .unwrap_err()
+            .join("\n");
+        assert!(errs.contains("a tune has 1-96 voices"), "{errs}");
+        let errs = parse(&tune(
+            json!({"v": {"wave": "sine", "grid": 3, "swing": 0.7}}),
+            json!({"A": {"v": "C4"}}),
+            json!(["A"]),
+        ))
+        .unwrap_err()
+        .join("\n");
+        assert!(errs.contains("grid must be 1, 2 or 4"), "{errs}");
+        assert!(errs.contains("swing must be 0-0.5"), "{errs}");
     }
 
     #[test]

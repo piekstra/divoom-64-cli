@@ -6,11 +6,20 @@
  *
  *   window.Chip = {
  *     tunes()            -> Promise<tune[]>, every tune in tunes.json
+ *     load(file)         -> Promise<tune[]>, the tunes in another file of this
+ *                           site in tunes.json's shape (soundtracks.json),
+ *                           fetched once; play() then knows them too.
  *     play(id, opts)     -> Promise. Call from a click. opts.loops: how many
  *                           times to play the loop before ending (default:
- *                           until stopped). Replaces whatever was playing.
+ *                           until stopped). opts.from: the file the tune is
+ *                           in (default tunes.json). opts.at: start this many
+ *                           seconds into the tune, intro included.
+ *                           Replaces whatever was playing.
  *     stop()             -> fades out over 0.4 s
  *     isPlaying(), current() -> the playing tune's id, or null
+ *     position()         -> {id, seconds, intro, loop} while a tune plays:
+ *                           seconds into it as heard (intro included), and
+ *                           the intro's and the loop's length; else null.
  *     setVolume(v)       0..1, the same curve as the synthwave radio
  *     onState(cb)        cb({playing, id, title, ended}) on start, stop and
  *                        a natural end. Returns a function that unsubscribes.
@@ -59,6 +68,10 @@
   var NOTE_RE = /^([!?]?)(~?)([A-G])([#b]?)(-?[0-8])(?::([a-z0-9]+))?$/;
   var DRUM_RE = /^([!?]?)([ksoOhcCtTxbS])$/;
   var LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  // A soundtrack (TUNES.md) draws on many tunes' voices, but no more than
+  // MAX_PLAYING have a line in any one pattern.
+  var MAX_VOICES = 96;
+  var MAX_PLAYING = 6;
 
   function volumeToGain(v) {
     return v <= 0 ? 0 : 0.8 * Math.pow(v, 0.9);
@@ -93,7 +106,7 @@
 
     var voices = tune.voices && typeof tune.voices === 'object' ? tune.voices : {};
     var names = Object.keys(voices);
-    if (names.length < 1 || names.length > 6) err('a tune has 1-6 voices');
+    if (names.length < 1 || names.length > MAX_VOICES) err('a tune has 1-' + MAX_VOICES + ' voices');
     var vs = {};
     names.forEach(function (name) {
       var v = voices[name] || {};
@@ -110,7 +123,11 @@
       if (typeof pan !== 'number' || pan < -1 || pan > 1) err('voice ' + name + ': pan must be -1 to 1');
       var arp = v.arp == null ? 24 : v.arp;
       if (typeof arp !== 'number' || arp < 4 || arp > 60) err('voice ' + name + ': arp must be 4-60 notes a second');
-      vs[name] = { wave: v.wave, env: env || ENVS.pluck, vol: vol, vibrato: vib, echo: echo, pan: pan, arp: arp };
+      var vswing = v.swing == null ? swing : v.swing;
+      if (typeof vswing !== 'number' || vswing < 0 || vswing > 0.5) err('voice ' + name + ': swing must be 0-0.5');
+      var grid = v.grid == null ? 1 : v.grid;
+      if (grid !== 1 && grid !== 2 && grid !== 4) err('voice ' + name + ': grid must be 1, 2 or 4');
+      vs[name] = { wave: v.wave, env: env || ENVS.pluck, vol: vol, vibrato: vib, echo: echo, pan: pan, arp: arp, swing: vswing, grid: grid };
     });
 
     var patterns = tune.patterns && typeof tune.patterns === 'object' ? tune.patterns : {};
@@ -149,6 +166,8 @@
         });
       });
       if (len <= 0) err('pattern ' + pname + ' has no steps');
+      var playing = Object.keys(lines).length;
+      if (playing > MAX_PLAYING) err('pattern ' + pname + ' has lines for ' + playing + ' voices; at most ' + MAX_PLAYING + ' play at once');
       parsed[pname] = { len: len, lines: lines };
     });
     intro.concat(order).forEach(function (n) {
@@ -393,8 +412,11 @@
       var song = this.song;
       var self = this;
       Object.keys(part.events).forEach(function (name) {
+        var v = song.voices[name];
         part.events[name].forEach(function (e) {
-          var swing = e.step % 2 === 1 ? song.swing * song.step : 0;
+          // Swing delays the off-beat sixteenths, a voice's `grid` steps each.
+          var off = e.step % v.grid === 0 && (e.step / v.grid) % 2 === 1;
+          var swing = off ? v.swing * v.grid * song.step : 0;
           var at = e.step * song.step + swing;
           if (at < from || at >= to) return;
           self.note(name, e, origin + at, Math.max(0.03, e.len * song.step - swing * 0.5));
@@ -460,7 +482,7 @@
 
   var state = {
     ctx: null, engine: null, master: null, post: null, volume: DEFAULT_VOLUME,
-    playing: null, timer: null, tunes: null, songs: {}, raw: {}, listeners: []
+    playing: null, timer: null, files: {}, songs: {}, raw: {}, listeners: []
   };
 
   function emit(info) {
@@ -469,11 +491,11 @@
     });
   }
 
-  function tunes() {
-    if (!state.tunes) {
-      state.tunes = fetch('tunes.json', { cache: 'force-cache' })
+  function load(file) {
+    if (!state.files[file]) {
+      state.files[file] = fetch(file, { cache: 'force-cache' })
         .then(function (r) {
-          if (!r.ok) throw new Error('tunes.json: HTTP ' + r.status);
+          if (!r.ok) throw new Error(file + ': HTTP ' + r.status);
           return r.json();
         })
         .then(function (doc) {
@@ -483,11 +505,15 @@
           return list;
         })
         .catch(function (e) {
-          state.tunes = null;
+          delete state.files[file];
           throw e;
         });
     }
-    return state.tunes;
+    return state.files[file];
+  }
+
+  function tunes() {
+    return load('tunes.json');
   }
 
   function ensureContext() {
@@ -563,7 +589,7 @@
     try { ctx = ensureContext(); } catch (e) { return Promise.reject(e); }
     // Resume inside the click, before any await, as browsers require.
     var resumed = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
-    return Promise.all([tunes(), resumed]).then(function () {
+    return Promise.all([load(opts.from || 'tunes.json'), resumed]).then(function () {
       var song = songFor(id);
       if (state.playing) finish(state.playing);
       var bus = ctx.createGain();
@@ -574,7 +600,9 @@
       state.master.gain.cancelScheduledValues(ctx.currentTime);
       state.master.gain.setTargetAtTime(levelFor(song), ctx.currentTime, 0.02);
       var loops = opts.loops > 0 ? opts.loops : Infinity;
-      var playback = state.engine.playback(song, t, loops, bus);
+      var at = opts.at > 0 ? opts.at : 0;
+      var playback = state.engine.playback(song, t - at, loops, bus);
+      playback.until = t; // nothing before now
       state.playing = { song: song, bus: bus, playback: playback };
       playback.scheduleTo(ctx.currentTime + LOOKAHEAD);
       clearInterval(state.timer);
@@ -610,11 +638,27 @@
     }, (p.song.loopSeconds + 1.5) * 1000);
   }
 
+  function position() {
+    var p = state.playing;
+    if (!p) return null;
+    var ctx = state.ctx;
+    // What is heard now left the graph this long ago.
+    var latency = (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+    return {
+      id: p.song.id,
+      seconds: Math.max(0, ctx.currentTime - latency - p.playback.start),
+      intro: p.song.introSeconds,
+      loop: p.song.loopSeconds
+    };
+  }
+
   window.Chip = {
     tunes: tunes,
+    load: load,
     sfx: sfx,
     play: play,
     stop: stop,
+    position: position,
     isPlaying: function () { return Boolean(state.playing); },
     current: function () { return state.playing ? state.playing.song.id : null; },
     setVolume: function (v) {

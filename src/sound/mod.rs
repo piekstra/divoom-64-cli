@@ -1,6 +1,8 @@
-//! Sound: the site's 8-bit tunes (site/tunes.json), rendered offline by a
-//! port of its sound chip, and written as WAV.
+//! Sound: the site's 8-bit tunes (site/tunes.json) and its playlists'
+//! soundtracks (site/soundtracks.json), rendered offline by a port of its
+//! sound chip, and written as WAV.
 
+pub mod arrange;
 pub mod chip;
 pub mod compressor;
 
@@ -12,12 +14,35 @@ use serde_json::Value;
 
 pub use chip::{Audio, RenderOpts, Song};
 
-/// The site's tunes, built in.
+/// The site's tunes and soundtracks, built in.
 const TUNES: &str = include_str!("../../site/tunes.json");
+const SOUNDTRACKS: &str = include_str!("../../site/soundtracks.json");
 
-fn tunes() -> Vec<Value> {
+/// The designs', radio's and bonus tunes: site/tunes.json.
+pub fn design_tunes() -> Vec<Value> {
     let doc: Value = serde_json::from_str(TUNES).expect("site/tunes.json is JSON");
     doc["tunes"].as_array().cloned().unwrap_or_default()
+}
+
+/// The playlists' soundtracks: site/soundtracks.json.
+pub fn soundtracks() -> Vec<Value> {
+    let doc: Value = serde_json::from_str(SOUNDTRACKS).expect("site/soundtracks.json is JSON");
+    doc["tunes"].as_array().cloned().unwrap_or_default()
+}
+
+fn tunes() -> Vec<Value> {
+    let mut all = design_tunes();
+    all.extend(soundtracks());
+    all
+}
+
+/// What a tune is, from its id: a playlist's `soundtrack`, a `radio` or
+/// `bonus` track, or a `design`'s own.
+pub fn kind(id: &str) -> &'static str {
+    ["soundtrack", "radio", "bonus"]
+        .into_iter()
+        .find(|k| id.strip_prefix(k).is_some_and(|rest| rest.starts_with('-')))
+        .unwrap_or("design")
 }
 
 fn find(tunes: Vec<Value>, id: &str, place: &str) -> Result<Song, CliError> {

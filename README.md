@@ -172,7 +172,10 @@ change one or make your own.
 **Playlists:** `designs/playlists.json` puts designs in an order that moves
 gently from one to the next in brightness and colour: The Year Around,
 America the Beautiful, Around the World, Cozy Nights, Under the Water,
-Golden Hour and After Dark.
+Golden Hour and After Dark. Each has a soundtrack: its designs' tunes in
+turn, in one key and tempo, joined by short composed bridges
+(`pixoo tune list --kind soundtrack`; `site/TUNES.md` says how they are
+arranged).
 
 ## Sharing to the Divoom app
 
@@ -441,7 +444,8 @@ by default.
 (or VideoToolbox on a Mac); `PIXOO_FFMPEG` names one elsewhere, for
 reading video sources too. `--json`
 reports the length, loops, speed, the phrase it ends on and the
-loudness. `pixoo tune render ID -o tune.wav` writes a tune alone.
+loudness. `pixoo tune render ID -o tune.wav` writes a tune alone, a
+playlist's soundtrack (`soundtrack-cozy-nights`) included.
 
 ## Live: the daemon
 
@@ -592,7 +596,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `video SRC -o FILE.mp4` | A video for Reels, TikTok and Shorts: the design playing whole loops with its tune (needs ffmpeg) |
-| `tune list`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes; render one as the site plays it |
+| `tune list [--kind K]`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes and its playlists' soundtracks; render one as the site plays it |
+| `tune arrange [--check]` | In a checkout of this repository: arrange the playlists' soundtracks into `site/soundtracks.json` (`make soundtracks` also sets their gains) |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |

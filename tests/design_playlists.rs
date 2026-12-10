@@ -1,7 +1,9 @@
 //! designs/playlists.json: the design library's playlists. Every design is
-//! one the catalogue has, none comes twice in a playlist, and each step
-//! from one design to the next (and from the last back to the first, as
-//! the site loops) keeps close to the brightness and colour it leaves.
+//! one the catalogue has, none comes twice in a playlist, each step from
+//! one design to the next (and from the last back to the first, as the site
+//! loops) keeps close to the brightness and colour it leaves, and a
+//! playlist's soundtrack in site/soundtracks.json has a section for each of
+//! its designs, in order.
 
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,8 +45,23 @@ fn slug(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
-/// Every problem with a playlists document, given the catalogue's names.
-fn check(doc: &Value, designs: &BTreeMap<String, String>) -> Vec<String> {
+/// The soundtracks in site/soundtracks.json, by id.
+fn soundtracks() -> BTreeMap<String, Value> {
+    read("site/soundtracks.json")["tunes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| (t["id"].as_str().unwrap().to_string(), t.clone()))
+        .collect()
+}
+
+/// Every problem with a playlists document, given the catalogue's names and
+/// the soundtracks.
+fn check(
+    doc: &Value,
+    designs: &BTreeMap<String, String>,
+    soundtracks: &BTreeMap<String, Value>,
+) -> Vec<String> {
     let mut errs = Vec::new();
     if doc["schema"] != "pixoo-design-playlists/v1" {
         errs.push(format!(
@@ -56,7 +73,7 @@ fn check(doc: &Value, designs: &BTreeMap<String, String>) -> Vec<String> {
         errs.push("no playlists".into());
         return errs;
     };
-    let known = ["id", "title", "description", "designs"];
+    let known = ["id", "title", "description", "soundtrack", "designs"];
     let mut ids = BTreeSet::new();
     for p in list {
         let id = p["id"].as_str().unwrap_or("");
@@ -95,13 +112,39 @@ fn check(doc: &Value, designs: &BTreeMap<String, String>) -> Vec<String> {
                 None => err(format!("{n} is not a design name")),
             }
         }
+        match p.get("soundtrack").map(|s| (s, s.as_str())) {
+            None => {}
+            Some((s, None)) => err(format!("soundtrack {s} is not a tune id")),
+            Some((_, Some(s))) => match soundtracks.get(s) {
+                None => err(format!(
+                    "its soundtrack {s} is not in site/soundtracks.json"
+                )),
+                Some(t) => {
+                    let sections: Vec<&Value> = t["sections"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|m| &m["design"])
+                        .collect();
+                    if t["playlist"] != id || sections != names.iter().collect::<Vec<_>>() {
+                        err(format!(
+                            "its soundtrack {s} is not arranged from its designs in order: run `make soundtracks`"
+                        ));
+                    }
+                }
+            },
+        }
     }
     errs
 }
 
 #[test]
 fn every_playlist_names_designs_in_the_catalogue_once_each() {
-    let errs = check(&read("designs/playlists.json"), &catalogue());
+    let errs = check(
+        &read("designs/playlists.json"),
+        &catalogue(),
+        &soundtracks(),
+    );
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
@@ -111,15 +154,25 @@ fn the_check_finds_each_kind_of_mistake() {
         .iter()
         .map(|n| (n.to_string(), format!("gallery/{n}.gif")))
         .collect();
+    let soundtracks: BTreeMap<String, Value> = [(
+        "soundtrack-c".to_string(),
+        serde_json::json!({"id": "soundtrack-c", "playlist": "c",
+            "sections": [{"design": "winter"}, {"design": "hearth"}]}),
+    )]
+    .into_iter()
+    .collect();
     let doc = serde_json::json!({
         "schema": "pixoo-design-playlists/v1",
         "playlists": [
             {"id": "a", "title": "A", "description": "x", "designs": ["hearth", "nope", "hearth"]},
             {"id": "a", "title": " ", "description": "x", "designs": ["winter"], "extra": 1},
-            {"id": "Bad Id", "title": "B", "description": "x", "designs": ["hearth-art", "winter"]}
+            {"id": "Bad Id", "title": "B", "description": "x", "designs": ["hearth-art", "winter"],
+             "soundtrack": "soundtrack-gone"},
+            {"id": "c", "title": "C", "description": "x", "designs": ["hearth", "winter"],
+             "soundtrack": "soundtrack-c"}
         ]
     });
-    let errs = check(&doc, &designs).join("\n");
+    let errs = check(&doc, &designs, &soundtracks).join("\n");
     for want in [
         "a: nope is not a design",
         "a: hearth is in it twice",
@@ -128,10 +181,12 @@ fn the_check_finds_each_kind_of_mistake() {
         "a: unknown field `extra`",
         "a: a playlist has at least two designs",
         "Bad Id: id must be lowercase",
+        "Bad Id: its soundtrack soundtrack-gone is not in site/soundtracks.json",
+        "c: its soundtrack soundtrack-c is not arranged from its designs in order",
     ] {
         assert!(errs.contains(want), "missing `{want}` in:\n{errs}");
     }
-    assert!(check(&serde_json::json!({"schema": "x"}), &designs).len() == 2);
+    assert!(check(&serde_json::json!({"schema": "x"}), &designs, &soundtracks).len() == 2);
 }
 
 // ---------------------------------------------------------------------------

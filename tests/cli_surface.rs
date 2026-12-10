@@ -1123,6 +1123,30 @@ fn tunes_list_and_render_offline() {
     assert!(tunes
         .iter()
         .all(|t| t["loop_seconds"].as_f64().unwrap() > 0.0));
+    assert!(tunes
+        .iter()
+        .any(|t| t["id"] == "soundtrack-cozy-nights" && t["kind"] == "soundtrack"));
+
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["tune", "list", "--kind", "soundtrack", "--json"])
+            .assert()
+            .success(),
+    );
+    let soundtracks = v["items"].as_array().unwrap();
+    assert!(!soundtracks.is_empty());
+    assert!(soundtracks.iter().all(|t| t["kind"] == "soundtrack"));
+
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["tune", "arrange", "--check", "--json", "--repo"])
+            .arg(env!("CARGO_MANIFEST_DIR"))
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-soundtracks/v1");
+    assert_eq!(v["changed"], false);
+    assert_eq!(v["items"].as_array().unwrap().len(), soundtracks.len());
 
     let out = dir.join("hearth.wav");
     let v = json_of(
@@ -1142,6 +1166,11 @@ fn tunes_list_and_render_offline() {
         (vec!["tune", "render", "hearth", "-o", "x.mp3"], 2),
         (vec!["tune", "render", "hearth", "--volume", "2"], 2),
         (vec!["tune", "render", "hearth", "--loops", "0"], 2),
+        (vec!["tune", "list", "--kind", "jingle"], 2),
+        (
+            vec!["tune", "arrange", "--repo", "/nonexistent", "--check"],
+            2,
+        ),
     ] {
         pixoo_in(&dir).args(&args).assert().code(code);
     }

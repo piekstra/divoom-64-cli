@@ -10,9 +10,9 @@
  * It fails when:
  *   - a tune does not parse;
  *   - a design in designs/catalogue.json has no tune, or a tune's id is
- *     neither a design nor `radio-…` or `bonus-…`;
+ *     neither a design nor `radio-…`, `bonus-…` or `soundtrack-…`;
  *   - a design's loop is shorter than 16 s or longer than 90 s, or a radio
- *     or bonus track's is shorter than 60 s;
+ *     or bonus track's or a soundtrack's is shorter than 60 s;
  *   - a render is silent, has a NaN, or would clip at full volume.
  *
  * --voices renders each voice alone and prints its level while it sounds
@@ -65,8 +65,8 @@ if (dupes.length) problems.push(`duplicate tune ids: ${[...new Set(dupes)].join(
 const partial = path.basename(TUNES) !== 'tunes.json' || path.dirname(TUNES) !== path.join(ROOT, 'site');
 if (!partial) for (const d of designs) if (!ids.includes(d)) problems.push(`${d}: no tune`);
 for (const id of ids) {
-  if (!designs.includes(id) && !/^(radio|bonus)-[a-z0-9-]+$/.test(id)) {
-    problems.push(`${id}: not a design, nor radio-… or bonus-…`);
+  if (!designs.includes(id) && !/^(radio|bonus|soundtrack)-[a-z0-9-]+$/.test(id)) {
+    problems.push(`${id}: not a design, nor radio-…, bonus-… or soundtrack-…`);
   }
 }
 
@@ -138,7 +138,7 @@ for (const id of ids) {
       if (r.nan) problems.push(`${tune.id}: NaN in the render`);
       if (r.rms < 1e-4) problems.push(`${tune.id}: silent`);
       if (kind === 'design' && (r.loop < 16 || r.loop > 90)) problems.push(`${tune.id}: loop is ${r.loop.toFixed(1)} s; a design's is 16-90 s`);
-      if (kind !== 'design' && r.loop < 60) problems.push(`${tune.id}: loop is ${r.loop.toFixed(1)} s; a radio or bonus track's is at least 60 s`);
+      if (kind !== 'design' && r.loop < 60) problems.push(`${tune.id}: loop is ${r.loop.toFixed(1)} s; a radio or bonus track's or a soundtrack's is at least 60 s`);
       // Gain for the target RMS, held down so the peak stays under the limit.
       const want = Math.pow(10, (TARGET_DB - db(r.rms)) / 20);
       const room = Math.pow(10, (PEAK_LIMIT_DB - db(r.peak)) / 20);

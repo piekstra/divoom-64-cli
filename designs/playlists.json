@@ -5,6 +5,7 @@
    "id": "the-year-around",
    "title": "The Year Around",
    "description": "Holidays and seasons from Valentine's Day to New Year's Eve, as animated pixel scenes.",
+   "soundtrack": "soundtrack-the-year-around",
    "designs": [
     "valentines-art",
     "valentines",
@@ -35,6 +36,7 @@
    "id": "america-the-beautiful",
    "title": "America the Beautiful",
    "description": "Canyons, coasts, redwoods and bayous of the United States in animated pixel art.",
+   "soundtrack": "soundtrack-america-the-beautiful",
    "designs": [
     "grand-canyon-art",
     "monument-valley-art",
@@ -54,6 +56,7 @@
    "id": "around-the-world",
    "title": "Around the World",
    "description": "Pixel postcards from Mount Fuji to the Cliffs of Moher.",
+   "soundtrack": "soundtrack-around-the-world",
    "designs": [
     "mount-fuji-art",
     "volcano-island-art",
@@ -77,6 +80,7 @@
    "id": "cozy-nights",
    "title": "Cozy Nights",
    "description": "Crackling hearths, frosted windows and warm tables.",
+   "soundtrack": "soundtrack-cozy-nights",
    "designs": [
     "hearth-art",
     "thanksgiving-art",
@@ -91,6 +95,7 @@
    "id": "under-the-water",
    "title": "Under the Water",
    "description": "Reefs, kelp, tide pools and koi.",
+   "soundtrack": "soundtrack-under-the-water",
    "designs": [
     "coral-reef-art",
     "tide-pools-art",
@@ -103,6 +108,7 @@
    "id": "golden-hour",
    "title": "Golden Hour",
    "description": "Sunrises and sunsets, from the desert to the sea.",
+   "soundtrack": "soundtrack-golden-hour",
    "designs": [
     "marsh-sunrise-art",
     "rolling-hills-art",
@@ -125,6 +131,7 @@
    "id": "after-dark",
    "title": "After Dark",
    "description": "Moons, stars, fireflies and the northern lights.",
+   "soundtrack": "soundtrack-after-dark",
    "designs": [
     "bayou-evening-art",
     "firefly-meadow-art",
