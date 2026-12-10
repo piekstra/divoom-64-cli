@@ -23,15 +23,15 @@ SLUG = 'new-year-countdown'
 FRAMES = 20
 SPEED = 200
 STROKE = 7            # the frame midnight strikes
-META = {"title": "Countdown", "category": "holidays",
+META = {"title": "Countdown", "category": "holiday",
         "description": "The clock tower in a snowy town square strikes midnight and fireworks bloom over the "
                        "crowd as the new year begins. #newyear #fireworks #pixelart"}
 SKY = wk.SKY_NIGHT
 GROUND = 52           # the square's snow begins
 
 # The lit clock dial: ivory glass lit from behind.
-wk.RAMPS.setdefault('dial', ['#2A2014', '#41321E', '#5E4A2C', '#806640', '#A48656', '#C4A670', '#DEC48E',
-                             '#F0DCAE', '#FCEECC', '#FFF8E6'])
+wk.register_ramps({'dial': ['#2A2014', '#41321E', '#5E4A2C', '#806640', '#A48656', '#C4A670', '#DEC48E',
+                            '#F0DCAE', '#FCEECC', '#FFF8E6']})
 HAND = '#160F0C'
 
 # Fireworks: each colour bright .. dying, and the tint its light casts.

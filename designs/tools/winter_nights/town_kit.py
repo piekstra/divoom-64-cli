@@ -18,16 +18,16 @@ import winter_kit as wk
 from winter_kit import M, C, FLAME, LAMPLIGHT, N, glow, flicker, noise
 
 # Window glass lit from inside: dim amber in a dark room up to lamplight white.
-wk.RAMPS.setdefault('pane', ['#2A1608', '#3E2010', '#5A3014', '#7A4418', '#9C5A1E', '#BE7426', '#DC8E34',
-                             '#F2A846', '#FFC060', '#FFD682', '#FFE6A8', '#FFF2CE'])
+wk.register_ramps({'pane': ['#2A1608', '#3E2010', '#5A3014', '#7A4418', '#9C5A1E', '#BE7426', '#DC8E34',
+                            '#F2A846', '#FFC060', '#FFD682', '#FFE6A8', '#FFF2CE']})
 # A flame or a gas mantle: deep orange to white-hot.
-wk.RAMPS.setdefault('flame', list(reversed(FLAME)) + ['#FFFFFF'])
+wk.register_ramps({'flame': list(reversed(FLAME)) + ['#FFFFFF']})
 # Painted plaster fronts the kit lacks: a faded ochre and a cold blue-grey.
-wk.RAMPS.setdefault('ochre', ['#140E08', '#1E150C', '#2A1D10', '#372614', '#453019', '#553B1E', '#664824',
-                              '#7A572C', '#906834', '#A87A3E'])
-wk.RAMPS.setdefault('bluewash', ['#0C0F1C', '#121728', '#192034', '#212A42', '#2A3550', '#344160', '#404E70',
-                                 '#4E5E82', '#5E6E94'])
-wk.RAMPS.setdefault('iron', ['#06070C', '#0C0E16', '#141722', '#1E2230', '#2A2F40', '#3A4054', '#4E566C'])
+wk.register_ramps({'ochre': ['#140E08', '#1E150C', '#2A1D10', '#372614', '#453019', '#553B1E', '#664824',
+                             '#7A572C', '#906834', '#A87A3E']})
+wk.register_ramps({'bluewash': ['#0C0F1C', '#121728', '#192034', '#212A42', '#2A3550', '#344160', '#404E70',
+                                '#4E5E82', '#5E6E94']})
+wk.register_ramps({'iron': ['#06070C', '#0C0E16', '#141722', '#1E2230', '#2A2F40', '#3A4054', '#4E566C']})
 
 
 class Light:
@@ -419,14 +419,14 @@ def string_lights(points, n, seed=6, colours=BULBS, period=2):
 # ---- side-gabled stone houses (the eaves to the street), as in old French towns
 
 # Painted tin roofs and weathered copper the kit lacks.
-wk.RAMPS.setdefault('tinred', ['#1A0606', '#280A0A', '#3A0E0E', '#4E1412', '#641A16', '#7A221A', '#922C20',
-                               '#AA3826', '#C2462E', '#D85838'])
-wk.RAMPS.setdefault('tingreen', ['#061410', '#0A1E17', '#0E2A20', '#13362A', '#194434', '#20523E', '#286248',
-                                 '#327254', '#3E8462', '#4C9670'])
-wk.RAMPS.setdefault('copper', ['#081816', '#0C221F', '#112E2A', '#173B35', '#1E4942', '#26584F', '#30695E',
-                               '#3C7B6E', '#4A8E7F', '#5AA290', '#6CB6A2'])
-wk.RAMPS.setdefault('fieldstone', ['#110F12', '#19161A', '#221E22', '#2C272B', '#373135', '#433C3F', '#51494A',
-                                   '#605657', '#716665', '#847876', '#9A8D89'])
+wk.register_ramps({'tinred': ['#1A0606', '#280A0A', '#3A0E0E', '#4E1412', '#641A16', '#7A221A', '#922C20',
+                              '#AA3826', '#C2462E', '#D85838']})
+wk.register_ramps({'tingreen': ['#061410', '#0A1E17', '#0E2A20', '#13362A', '#194434', '#20523E', '#286248',
+                                '#327254', '#3E8462', '#4C9670']})
+wk.register_ramps({'copper': ['#081816', '#0C221F', '#112E2A', '#173B35', '#1E4942', '#26584F', '#30695E',
+                              '#3C7B6E', '#4A8E7F', '#5AA290', '#6CB6A2']})
+wk.register_ramps({'fieldstone': ['#110F12', '#19161A', '#221E22', '#2C272B', '#373135', '#433C3F', '#51494A',
+                                  '#605657', '#716665', '#847876', '#9A8D89']})
 
 
 def stone_wall(v, x0, x1, y0, y1, ramp='fieldstone', step=3.0, seed=0, plane=None, edge=True):

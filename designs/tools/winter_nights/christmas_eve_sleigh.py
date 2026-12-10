@@ -23,7 +23,7 @@ SLUG = 'christmas-eve-sleigh'
 FRAMES = 20
 SPEED = 150
 STEP = 4             # px the sleigh moves a frame
-META = {"title": "Christmas Eve", "category": "holidays",
+META = {"title": "Christmas Eve", "category": "holiday",
         "description": "A sleigh and its reindeer cross the full moon over the snowy rooftops of an old town "
                        "on Christmas Eve. #christmas #christmaseve #pixelart"}
 

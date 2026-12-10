@@ -21,7 +21,7 @@ SLUG = 'quebec-winter'
 FRAMES = 20
 SPEED = 180
 STEP = 4              # px the sleigh moves a frame
-META = {"title": "Old Québec", "category": "seasons",
+META = {"title": "Old Québec", "category": "nature",
         "description": "A horse-drawn sleigh passes snowy stone houses in Old Québec's Lower Town, the château "
                        "lit on the cliff above. #quebec #winter #pixelart"}
 
