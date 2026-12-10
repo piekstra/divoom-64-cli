@@ -200,6 +200,7 @@ fn average(gif: &Path) -> [f64; 3] {
         }
         n += c as f64;
     }
+    assert!(n > 0.0, "{}: no pixels to average", gif.display());
     sum.map(|s| s / n)
 }
 
@@ -248,6 +249,7 @@ fn each_design_leads_gently_into_the_next() {
         for (i, a) in names.iter().enumerate() {
             let b = names[(i + 1) % names.len()];
             let d = distance(looks[a], looks[b]);
+            assert!(d.is_finite(), "{id}: no distance from {a} to {b}");
             total += d;
             if d > MAX_STEP {
                 problems.push(format!(

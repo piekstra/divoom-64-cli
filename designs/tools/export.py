@@ -165,9 +165,11 @@ def playlists(catalogue):
         if "art" in d:
             gifs[d["art"]["template"]], titles[d["art"]["template"]] = d["art"]["gif"], d["art"]["title"]
     out = [PLAYLISTS_HEAD]
-    for p in json.loads(PLAYLISTS.read_text())["playlists"]:
-        names = [n for n in p["designs"] if n in gifs]
-        pics = " ".join(f'<img src="{gifs[n]}" width="48" alt="{titles[n]}" title="{titles[n]}">' for n in names)
+    for p in json.loads(PLAYLISTS.read_text(encoding="utf-8"))["playlists"]:
+        missing = [n for n in p["designs"] if n not in gifs]
+        if missing:
+            raise SystemExit(f"designs/playlists.json: {p['id']} names designs not in the catalogue: {', '.join(missing)}")
+        pics = " ".join(f'<img src="{gifs[n]}" width="48" alt="{titles[n]}" title="{titles[n]}">' for n in p["designs"])
         out.append(f'### {p["title"]}\n\n{p["description"]}\n\n{pics}\n')
     return out
 
