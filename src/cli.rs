@@ -126,7 +126,7 @@ pub enum Command {
     },
     /// Switch channel: clock, cloud, visualizer, custom (or a number).
     Channel { channel: String },
-    /// Switch to the clock channel, optionally choosing a clock face by id. A face goes over this network, or through Divoom's cloud as the signed-in account when the panel does not answer here; `route` in the JSON says which.
+    /// Switch to the clock channel, optionally choosing a clock face by id. A face goes over this network, or through Divoom's cloud as the signed-in account when the panel does not answer here; `route` in the JSON says which (`lan` or `cloud`). Through the cloud the panel is not read back: `clock_id` is the face sent, `channel` is null and `lan_error` says why.
     Clock {
         id: Option<u32>,
         /// The panel's id on Divoom's cloud (`DeviceId`), for the cloud route on an account with several panels when the configured address does not pick one.
@@ -904,7 +904,7 @@ pub enum CustomCmd {
         #[command(flatten)]
         write: WriteArgs,
     },
-    /// Show a page on the panel: selects its face, as `pixoo clock <face id>` does. Asks first unless --force.
+    /// Show a page on the panel: selects its face, as `pixoo clock <face id>` does, through Divoom's cloud when the panel does not answer on this network (`route`, `clock_id` and `channel` as `clock` reports them). --dry-run asks the panel for its channel and gives the route the send would take, or null when it cannot tell. Asks first unless --force.
     Play {
         page: u32,
         #[command(flatten)]
@@ -5894,13 +5894,19 @@ fn show_face(
 fn route_text(v: &Value) -> &'static str {
     match v["route"].as_str() {
         Some("cloud") => "through Divoom's cloud",
-        _ => "over the local network",
+        Some("lan") => "over the local network",
+        _ => "route unknown",
     }
 }
 
 fn print_lan_error(v: &Value, quiet: bool) {
-    if let Some(e) = v["lan_error"].as_str().filter(|_| !quiet) {
+    let Some(e) = v["lan_error"].as_str().filter(|_| !quiet) else {
+        return;
+    };
+    if v["route"] == "cloud" {
         eprintln!("note: the panel does not answer on this network ({e})");
+    } else {
+        eprintln!("note: the panel could not be checked on this network: {e}");
     }
 }
 
@@ -7760,14 +7766,13 @@ fn custom_cmd(
             });
             if write.dry_run {
                 // The route the send would take: the panel is asked over
-                // this network for its channel, which changes nothing.
-                let ask = || app.device().and_then(|d| d.index()).map(|_| ());
-                match device::lan_or_cloud(ask, || Ok(()))? {
-                    device::Routed::Lan(()) => v["route"] = json!(device::Route::Lan),
-                    device::Routed::Cloud(why) => {
-                        v["route"] = json!(device::Route::Cloud);
-                        v["lan_error"] = json!(why.message());
-                    }
+                // this network for its channel, which changes nothing. A
+                // check that fails otherwise leaves the route null, and
+                // the dry run still previews.
+                let (route, why) = device::would_route(app.device().and_then(|d| d.index()));
+                v["route"] = json!(route);
+                if let Some(e) = why {
+                    v["lan_error"] = json!(e.message());
                 }
             } else {
                 // As `pixoo clock <face id>` does, which showed a page on

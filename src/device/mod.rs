@@ -133,6 +133,19 @@ pub fn lan_or_cloud<T>(
     }
 }
 
+/// The route [`lan_or_cloud`] would take, from `check`, a read over this
+/// network that changes nothing: the LAN when the panel answered, the
+/// cloud when it could not be reached. When the check failed otherwise
+/// (no panel configured, an answer that is not the panel's), the route is
+/// not known. The error comes back for any route but the LAN.
+pub fn would_route<T>(check: Result<T, CliError>) -> (Option<Route>, Option<CliError>) {
+    match check {
+        Ok(_) => (Some(Route::Lan), None),
+        Err(e) if e.reason() == Some(UNREACHABLE) => (Some(Route::Cloud), Some(e)),
+        Err(e) => (None, Some(e)),
+    }
+}
+
 fn both_failed(lan: &CliError, cloud: CliError) -> CliError {
     let message = format!(
         "the panel did not answer on this network ({}), and Divoom's cloud failed too: {}",
@@ -606,6 +619,22 @@ mod tests {
             Routed::Lan(_) => panic!("went over the LAN"),
         }
         assert_eq!(sent.get(), 1);
+    }
+
+    #[test]
+    fn a_dry_run_names_the_route_it_would_take_or_none() {
+        assert_eq!(would_route(Ok(3)).0, Some(Route::Lan));
+        let (route, why) = would_route::<u64>(Err(unreachable_err()));
+        assert_eq!(route, Some(Route::Cloud));
+        assert!(why.unwrap().message().contains("could not reach"));
+        // No panel to ask, or an answer that is not the panel's: neither
+        // route is known, and the dry run still previews.
+        let none = CliError::Usage("no panel configured".into());
+        let (route, why) = would_route::<u64>(Err(none));
+        assert_eq!(route, None);
+        assert!(why.is_some());
+        let odd = CliError::Upstream("answered HTTP 404".into());
+        assert_eq!(would_route::<u64>(Err(odd)).0, None);
     }
 
     #[test]

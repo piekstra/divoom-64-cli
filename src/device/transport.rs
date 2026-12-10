@@ -116,7 +116,11 @@ impl Transport {
                 }
             })?;
         let status = resp.status();
-        let text = resp.text().map_err(|e| Native::Other(failed(url, &e)))?;
+        // The panel has answered: a failure reading the rest, a timeout
+        // included, is not one that never reached it.
+        let text = resp
+            .text()
+            .map_err(|e| Native::Other(unreachable(url, &e.to_string())))?;
         if !status.is_success() {
             return Err(Native::Other(CliError::Upstream(format!(
                 "{url} answered HTTP {status}"
@@ -135,9 +139,9 @@ fn unreachable(url: &str, detail: &str) -> CliError {
     CliError::Upstream(format!("could not reach the panel at {url}: {detail}"))
 }
 
-/// A request that failed. One that could not connect, or timed out, is
-/// marked [`super::UNREACHABLE`]; any other failure may have reached the
-/// panel.
+/// A request that failed before any answer. One that could not connect,
+/// or timed out before the panel answered, is marked
+/// [`super::UNREACHABLE`]; any other failure may have reached the panel.
 fn failed(url: &str, e: &reqwest::Error) -> CliError {
     let err = unreachable(url, &e.to_string());
     if e.is_connect() || e.is_timeout() {
@@ -151,6 +155,23 @@ fn failed(url: &str, e: &reqwest::Error) -> CliError {
 /// could not make (7) and a timeout (28).
 fn curl_unreachable(code: Option<i32>) -> bool {
     matches!(code, Some(6 | 7 | 28))
+}
+
+/// The line `--write-out` adds to curl's stderr: the HTTP status, `000`
+/// when no answer came.
+const CURL_STATUS: &str = "pixoo-http-status=";
+
+/// curl's error without the status line, and whether the panel answered.
+fn curl_failure(stderr: &str) -> (String, bool) {
+    let mut answered = false;
+    let mut lines = Vec::new();
+    for line in stderr.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match line.strip_prefix(CURL_STATUS) {
+            Some(code) => answered = code != "000",
+            None => lines.push(line.trim_start_matches("curl: ")),
+        }
+    }
+    (lines.join("; "), answered)
 }
 
 fn parse(url: &str, text: &str) -> Result<Value, CliError> {
@@ -175,6 +196,8 @@ fn curl_post(url: &str, body: &Value, timeout: Duration) -> Result<Value, CliErr
             "Content-Type: application/json",
             "--data-binary",
             "@-",
+            "--write-out",
+            &format!("%{{stderr}}\n{CURL_STATUS}%{{http_code}}\n"),
             url,
         ])
         .stdin(Stdio::piped())
@@ -193,9 +216,9 @@ fn curl_post(url: &str, body: &Value, timeout: Duration) -> Result<Value, CliErr
         .wait_with_output()
         .map_err(|e| CliError::Other(format!("waiting for curl: {e}")))?;
     if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let err = unreachable(url, err.trim().trim_start_matches("curl: "));
-        return Err(if curl_unreachable(out.status.code()) {
+        let (detail, answered) = curl_failure(&String::from_utf8_lossy(&out.stderr));
+        let err = unreachable(url, &detail);
+        return Err(if !answered && curl_unreachable(out.status.code()) {
             err.because(super::UNREACHABLE)
         } else {
             err
@@ -244,6 +267,24 @@ mod tests {
         url
     }
 
+    /// A server that answers with its headers and then stalls in the body.
+    fn stalls_after_headers() -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/divoom_api", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 4096];
+                let _ = std::io::Read::read(&mut stream, &mut buf);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 64\r\n\r\n{",
+                );
+                let _ = stream.flush();
+                std::thread::sleep(Duration::from_secs(5));
+            }
+        });
+        url
+    }
+
     // Port 1 needs root to listen on, so nothing answers there.
     const REFUSED: &str = "http://127.0.0.1:1/divoom_api";
 
@@ -268,6 +309,11 @@ mod tests {
             &body,
             quick
         )));
+        let stalled = t.post(&stalls_after_headers(), &body, quick);
+        assert!(
+            stalled.is_err() && !unreachable_said(stalled),
+            "answered, then stalled"
+        );
         let ok = t.post(&answer_once(200, r#"{"ReturnCode":0}"#), &body, quick);
         assert_eq!(ok.unwrap()["ReturnCode"], 0);
     }
@@ -276,6 +322,12 @@ mod tests {
     fn curl_says_the_same() {
         assert!(curl_unreachable(Some(7)) && curl_unreachable(Some(28)));
         assert!(!curl_unreachable(Some(22)) && !curl_unreachable(None));
+        let (detail, answered) = curl_failure(
+            "curl: (7) Failed to connect to 192.0.2.2 port 9000\n\npixoo-http-status=000\n",
+        );
+        assert_eq!(detail, "(7) Failed to connect to 192.0.2.2 port 9000");
+        assert!(!answered);
+        assert!(curl_failure("curl: (28) timed out\npixoo-http-status=200\n").1);
         if !std::path::Path::new(CURL).exists() {
             return;
         }
@@ -292,5 +344,12 @@ mod tests {
             &body,
             quick
         )));
+        let stalled = t.post(&stalls_after_headers(), &body, quick);
+        assert!(
+            stalled.is_err() && !unreachable_said(stalled),
+            "answered, then stalled"
+        );
+        let ok = t.post(&answer_once(200, r#"{"ReturnCode":0}"#), &body, quick);
+        assert_eq!(ok.unwrap()["ReturnCode"], 0);
     }
 }

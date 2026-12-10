@@ -171,10 +171,14 @@ link is up (`DeviceAndServerCmd`, above). `pixoo clock <id>` and
   session is read only for the cloud route.
 - `route` in the JSON is `lan` or `cloud`, and the line printed says
   which. Through the cloud the panel is not read back: `clock_id` is the
-  face sent, `channel` is null, and `lan_error` says why the LAN was not
-  used.
+  face sent, as it is off the clock channel on the LAN, `channel` is
+  null, and `lan_error` says why the LAN was not used.
 - `custom play --dry-run` asks the panel for its channel, which changes
-  nothing, and gives the route the send would take.
+  nothing, and gives the route the send would take. When that read fails
+  otherwise (no panel configured, an answer that is not the panel's),
+  `route` is null and `lan_error` says why; the dry run still previews.
+- A panel that answers with its headers and then stalls has answered: a
+  timeout reading the rest is not a reason to use the cloud.
 - When the cloud fails too, the error gives both reasons, with the
   cloud's exit code (3 when not signed in).
 
