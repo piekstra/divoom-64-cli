@@ -21,10 +21,13 @@ class Window:
     `casing` px wide round it (the head above, the jambs at the sides), horizontal bars
     across the glass at `rails` (each (y_top, y_bottom)) and upright muntins at `muntins`
     (each (x_left, x_right)). On the face the frame leaves the clock's space alone, so
-    put the bars outside it (x 12-52, y 4-25)."""
+    put the bars outside it (x 12-52, y 4-25). closed: the casing also runs under the
+    glass, with a stool a pixel deeper on each side, and the jambs stop there (a window
+    in a wall); otherwise the jambs run to the bottom of the panel (a sill covers them)."""
 
-    def __init__(self, x0, y0, x1, y1, casing=3, rails=(), muntins=(), ramp='timber', base=2.4):
+    def __init__(self, x0, y0, x1, y1, casing=3, rails=(), muntins=(), ramp='timber', base=2.4, closed=False):
         self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
+        self.closed = closed
         self.casing = casing
         self.rails = rails
         self.muntins = muntins
@@ -44,7 +47,7 @@ class Window:
         pl, r, b = v.base, self.ramp, self.base
         cs = self.casing
         # the jambs: a lit outer face, a moulded middle, a dark rebate against the glass
-        for y in range(self.y0 - cs, N):
+        for y in range(self.y0 - cs, self.y1 + cs + 1 if self.closed else N):
             for i in range(cs):
                 for x in (self.x0 - cs + i, self.x1 + cs - i):
                     if not v.free(x, y):
@@ -60,6 +63,13 @@ class Window:
                 if v.free(x, y):
                     st = b + (0.9 if i == 0 else 0.3 if i < cs - 1 else -1.0)
                     pl.put(x, y, M(r, st, 0.8 if i < cs - 1 else 0.5))
+        if self.closed:
+            # the stool under the glass: lit on top, a pixel proud of the jambs
+            for i in range(cs):
+                y = self.y1 + 1 + i
+                for x in range(self.x0 - cs - (1 if i else 0), self.x1 + cs + 1 + (1 if i else 0)):
+                    if v.free(x, y):
+                        pl.put(x, y, M(r, b + (-1.0 if i == 0 else 1.2 if i == 1 else -0.6), 0.8))
         # muntins: a lit left edge where they are two wide
         for (a, c) in self.muntins:
             for y in range(self.y0, self.y1 + 1):
