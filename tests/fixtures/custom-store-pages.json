@@ -1,0 +1,43 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "ClockList": [
+  {
+   "ClockId": 1057,
+   "ClockName": "Cloud Channel",
+   "ClockType": 1,
+   "AddFlag": 0,
+   "ImagePixelId": "group1/M00/00/00/dummy-cloud"
+  },
+  {
+   "ClockId": 1059,
+   "ClockName": "Visualizer",
+   "ClockType": 2,
+   "AddFlag": 0,
+   "ImagePixelId": "group1/M00/00/00/dummy-eq"
+  },
+  {
+   "ClockId": 1061,
+   "ClockName": "Custom 1",
+   "ClockType": 3,
+   "AddFlag": 1,
+   "ImagePixelId": "group1/M00/00/00/dummy-custom-1"
+  },
+  {
+   "ClockId": 1063,
+   "ClockName": "Custom 2",
+   "ClockType": 4,
+   "AddFlag": 0,
+   "ImagePixelId": "group1/M00/00/00/dummy-custom-2"
+  },
+  {
+   "ClockId": 1065,
+   "ClockName": "Custom3",
+   "ClockType": 5,
+   "AddFlag": 0,
+   "ImagePixelId": "group1/M00/00/00/dummy-custom-3"
+  }
+ ],
+ "DeviceId": 100000001,
+ "Command": "Channel/StoreClockGetList"
+}

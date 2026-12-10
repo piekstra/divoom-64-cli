@@ -1,0 +1,11 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "ClockId": 0,
+ "ParentItemId": 0,
+ "ParentClockId": 0,
+ "SingleGalleyTime": 0,
+ "GalleryShowTimeFlag": 0,
+ "DeviceId": 100000001,
+ "Command": "Channel/GetSubscribeGalleryTime"
+}

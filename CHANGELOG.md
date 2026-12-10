@@ -91,6 +91,23 @@ First release.
   and take `--dry-run`. `community posts` takes `--sort
   views|likes|comments|newest` and `--public`, and adds `totals`; its
   existing fields are unchanged.
+- `playlist list|show|create|add|remove|rename|describe|cover|hide|unhide|
+  delete|play|time|sync`: the account's playlists. `play` sets the panel's
+  time per item first (30 s unless `--seconds N` or `--once`) and says the
+  panel shuffles; `time` reads or sets it. `sync FILE` makes the account's
+  playlists match a `pixoo-playlists/v1` file (items are gallery ids or
+  titles of the account's posts), printing the plan unless `--force`, and
+  deletes unnamed playlists only with `--prune`.
+- `custom pages|show|set|add|clear|time|play|sync`: custom pages, counted
+  from 1 as the app names them. `set --pingpong` plays the items forward
+  and back; `sync FILE` applies the same file's `custom_pages`. A change to
+  a page moves the panel to it; the command puts back what it showed. Every
+  write of `playlist` and `custom` asks first unless `--force` and takes
+  `--dry-run`.
+- `status`, `clock` and MCP's `pixoo_settings` no longer report the clock
+  channel's face as the face showing on another channel: off the clock
+  channel `clock_id` is the face just chosen, or `null`, and `status` adds
+  `clock_channel_face`. `clock` adds `channel`.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and

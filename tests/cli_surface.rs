@@ -588,6 +588,75 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
 }
 
 #[test]
+fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let sync = fixtures.join("playlists-sync.json");
+    let sync = sync.to_str().unwrap();
+    let not_a_plan = fixtures.join("custom-time.json");
+    let not_a_plan = not_a_plan.to_str().unwrap();
+    for args in [
+        &["playlist", "show", "0"][..],
+        &["playlist", "create", " ", "--force"],
+        &["playlist", "create", &"x".repeat(33), "--force"],
+        &["playlist", "add", "7"],
+        &["playlist", "add", "7", "-1", "--force"],
+        &["playlist", "add", "7", "5", "5", "--force"],
+        &["playlist", "cover", "7", "not-an-id", "--force"],
+        &["playlist", "describe", "7", &"x".repeat(201), "--force"],
+        &["playlist", "play", "7", "--seconds", "0"],
+        &["playlist", "play", "7", "--seconds", "30", "--once"],
+        &["playlist", "time", "--seconds", "5", "--once"],
+        &["playlist", "--device-id", "0", "list"],
+        &["playlist", "sync", "/nonexistent/plan.json"],
+        &["playlist", "sync", not_a_plan],
+        &["custom", "show", "0"],
+        &["custom", "show", "11"],
+        &["custom", "set", "3"],
+        &["custom", "set", "3", "abc", "--force"],
+        &["custom", "time", "3"],
+        &["custom", "time", "3", "--seconds", "0"],
+        &["custom", "time", "3", "--once", "--sound", "loud"],
+        &["custom", "clear", "0", "--force"],
+        &["custom", "sync", not_a_plan],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // A write asks first; with no terminal to answer, that is exit 6.
+    for args in [
+        &["playlist", "create", "n"][..],
+        &["playlist", "add", "7", "5"],
+        &["playlist", "remove", "7", "5"],
+        &["playlist", "rename", "7", "n"],
+        &["playlist", "describe", "7", ""],
+        &["playlist", "cover", "7", "5"],
+        &["playlist", "hide", "7"],
+        &["playlist", "unhide", "7"],
+        &["playlist", "delete", "7"],
+        &["playlist", "play", "7"],
+        &["playlist", "time", "--once"],
+        &["custom", "set", "3", "5", "--pingpong"],
+        &["custom", "add", "3", "5"],
+        &["custom", "clear", "3"],
+        &["custom", "time", "3", "--seconds", "10"],
+        &["custom", "play", "3"],
+    ] {
+        pixoo().args(args).assert().code(6);
+    }
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["playlist", "list", "--json"][..],
+        &["playlist", "delete", "7", "--dry-run"],
+        &["playlist", "sync", sync],
+        &["custom", "pages", "--json"],
+        &["custom", "sync", sync],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
 fn community_checks_its_arguments_and_asks_before_replying() {
     let long = "x".repeat(501);
     for args in [

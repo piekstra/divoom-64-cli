@@ -248,6 +248,66 @@ with its value before and after.
 The panel is the one Divoom lists at the configured address, or the
 account's only panel; `--device-id` names another.
 
+**Playlists.** `pixoo playlist` makes and changes the playlists on your
+account, and plays one on the panel:
+
+```sh
+pixoo playlist list                       # id, count, hidden or shown, name
+pixoo playlist show <play-id>             # its posts, by gallery id
+pixoo playlist create "Winter Nights" --hidden --description "Snow and firelight"
+pixoo playlist add <play-id> <gallery-id>...    # yours or anyone's, in the order given
+pixoo playlist remove|cover|rename|describe|hide|unhide|delete <play-id> ...
+pixoo playlist play <play-id>             # shuffled, 30 s each; --seconds N or --once
+pixoo playlist time                       # the panel's time per item; --seconds N or --once sets it
+pixoo playlist sync plan.json             # the plan to make your playlists match the file
+pixoo playlist sync plan.json --force     # make it so; --prune also deletes the ones it does not name
+```
+
+The panel plays a playlist shuffled, and keeps playing until a face or
+channel is chosen. Each post shows for the panel's time per item, which
+`play` sets first (30 s unless `--seconds` or `--once`) and which stays
+until changed. Divoom lists a playlist's posts by gallery id, whatever
+order they were added in.
+
+**Custom pages.** A custom page is a face that plays a list of posts in
+order. `pixoo custom` counts pages from 1, as the app names them (Custom 1
+is page 1):
+
+```sh
+pixoo custom pages                        # page, face id, name
+pixoo custom show 1                       # its posts in play order, and its time per post
+pixoo custom set 1 <gallery-id>...        # empty it, then fill it in this order
+pixoo custom set 1 <gallery-id>... --pingpong   # forward then back: a b c d c b
+pixoo custom add|clear 1 ...
+pixoo custom time 1 --seconds 30 --sound off    # or --once
+pixoo custom play 1                       # show it on the panel
+pixoo custom sync plan.json [--force]     # the file's "custom_pages"
+```
+
+Changing a page through Divoom's cloud makes the panel show that page;
+`custom` watches the panel afterwards and puts back what it showed.
+
+Both `sync` commands read one `pixoo-playlists/v1` file and print their
+plan without `--force`. An item is a gallery id or the title of one of
+your posts:
+
+```json
+{
+  "schema": "pixoo-playlists/v1",
+  "playlists": [
+    {"name": "Winter Nights", "description": "Snow and firelight", "hidden": false,
+     "items": [900001, "Lake at Dusk"]}
+  ],
+  "custom_pages": [
+    {"page": 1, "name": "Evening", "seconds": 30, "sound": false, "pingpong": true,
+     "about": "a note for people; ignored", "items": [900001, 900002, 900003]}
+  ]
+}
+```
+
+Every write asks first (`--force` skips the question) and takes
+`--dry-run`.
+
 **Profile picture.** `pixoo avatar set SRC` posts a picture, GIF or scene
 to the gallery privately, then makes it your profile picture; `--dry-run`
 renders and encodes it without signing in. It reports the old picture's
@@ -532,6 +592,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
+| `playlist list\|show\|create\|add\|remove\|rename\|describe\|cover\|hide\|unhide\|delete\|play\|time\|sync` | Playlists on your Divoom account; `play` starts one on the panel, shuffled |
+| `custom pages\|show\|set\|add\|clear\|time\|play\|sync` | Custom pages: posts a face plays in order |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
 | `community following\|follow USER_ID\|messages\|bio [set TEXT]` | Who you follow; follow or unfollow someone; your message threads; your profile's bio |
@@ -547,7 +609,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
-| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face`, `avatar` and `community`, and the GIPHY key |
+| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community`, and the GIPHY key |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on

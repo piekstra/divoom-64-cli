@@ -43,7 +43,7 @@ public IP address.
 | Command | Returns |
 | --- | --- |
 | `Channel/GetIndex` | `SelectIndex`: 0 clock, 1 cloud, 2 visualizer, 3 custom |
-| `Channel/GetClockInfo` | `ClockId`, `Brightness` |
+| `Channel/GetClockInfo` | `ClockId`, `Brightness`. `ClockId` is the clock channel's face on every channel: with a custom page showing it answered the face chosen before (2026-12-10), so `pixoo status` reports `clock_id` only on the clock channel |
 | `Channel/GetOnOffScreen` | `OnOff`: 1 when the display is on |
 | `Channel/GetEqPosition` | `EqPosition`: the visualizer style |
 | `Channel/GetConfig` | `RotationFlag`, `ClockTime`, `GalleryTime`, `SingleGalleyTime` (sic), `ChannelIndex`, `StartUpClockId`, `GalleryShowTimeFlag` |

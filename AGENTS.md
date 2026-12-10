@@ -64,6 +64,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `src/faces.rs`: clock faces on the account (`pixoo face`): the panel's
   `DeviceId`, editing a face's settings form, and the bodies the app sends
   to set and share one.
+- `src/playlists.rs`: playlists on the account (`pixoo playlist`) and the
+  `pixoo-playlists/v1` sync file both `sync` commands read;
+  `src/custom.rs`: custom pages (`pixoo custom`). The handlers are in
+  `src/cli.rs`.
 - `designs/`: the design library. `catalogue.json` and `gallery/` are
   written by `designs/tools/export.py`; `playlists.json` is kept by hand:
   each playlist's title, description and designs in order.
@@ -124,6 +128,14 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   that asks for one) also submit a face to the store; `publish-queue run
   --force` posts every queued post and its share without asking, so pass
   it only when the owner asked for that queue to go up.
+- Every `playlist` and `custom` write changes the owner's account, and
+  some change their panel: `playlist play` and `custom play` put a
+  playlist or page on it, `playlist play` and `playlist time` change the
+  panel's time per item, and any change to a custom page makes the panel
+  show that page until the command puts it back. Run them only when the
+  owner asks; reads and `--dry-run` are safe. `playlist sync` and `custom
+  sync` change nothing without `--force`; read their plan before passing
+  it, and `--prune` deletes playlists.
 - `community reply` and `community comments reply` post as the owner, in
   public. Reply only when the owner has asked for replies, keep them short
   and friendly, and never promise anything on their behalf. Check
