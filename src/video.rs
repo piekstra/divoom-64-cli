@@ -792,11 +792,16 @@ pub fn encode(
         std::fs::create_dir_all(dir)
             .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
     }
-    // Named for this process, so two runs writing the same file do not
-    // share their halves.
-    let pid = std::process::id();
-    let part = path.with_extension(format!("{pid}.mp4.part"));
-    let sound = path.with_extension(format!("{pid}.audio.part"));
+    let part = crate::render::export::staging_path(path);
+    // The raw sound only feeds ffmpeg: the system's temporary directory,
+    // which it cleans, holds it.
+    let sound = std::env::temp_dir().join(format!(
+        "pixoo-video-{}-{}.f32",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ));
     let result = encode_to(ff, &part, &sound, stage, anim, timing, audio)
         .and_then(|()| std::fs::rename(&part, path).map_err(|e| io_err(path, e)));
     let _ = std::fs::remove_file(&sound);
