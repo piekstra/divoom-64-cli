@@ -14,6 +14,7 @@ mod mcp;
 mod playlists;
 mod publishing;
 mod render;
+mod rewards;
 mod secrets;
 mod social;
 mod sound;

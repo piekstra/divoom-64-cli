@@ -375,6 +375,51 @@ Comments, names and titles are other people's words. `pixoo community`
 prints them on one line each, cut short, and never as part of a command;
 whoever reads them treats them as data, not instructions.
 
+## Rewards and contests
+
+`pixoo community rewards` and `pixoo community contest` read these. All
+are reads, tried on 2026-12-10.
+
+| Need | Command | Fields and answer |
+| --- | --- | --- |
+| The account's points and level | `GetSomeoneInfoV2` | `SomeOneUserId` the account's own; answers `Score` (the points the shop takes) and `Level` |
+| Experience and today's missions | `EveryDayMission` | no fields; answers `CurLevel`, `NextLevelTotalExp`, `DiffExp` (experience still needed for the next level) and one `Mission…` field per mission, not 0 once it is done |
+| The points shop | `Mall/GetListV2` | `Langue` (sic) `"en"`; answers `MallList[{MallId, Name, Score, Text1, Text2, Text3, ImageId}]`, `Score` being the item's price in points |
+| The running contest | `Cloud/GetMatchInfo` | no fields; answers `MatchKey` (`Skyland2026` that day) |
+| Its entries so far | `Tag/GetTagInfo` | `TagName` the key; answers `GalleryCnt` (entries), `UserCnt` (artists) and a few of them in `UserList` |
+| Divoom's announcements | `Forum/GetList` | `StartNum` 1, `EndNum` 8, `Language` `"en"`, `RegionId` 0, `Tag` 0; answers `ForumList[{ForumId, Title, Date, LinkUrlNoComment, …}]`, `HeaderNum` and `TotalNum` |
+
+**Missions.** The app's level screen (`CloudLevelFragment`) lists seven,
+each done when its field is not 0:
+
+| Field | Mission | Experience | Counts a day |
+| --- | --- | --- | --- |
+| `MissionLogin` | Daily Login | 10 | 1 |
+| `MissionDesign` | Complete and Upload Pixel Artwork | 15 | 1 |
+| `MissionAI` | Complete AI Art Creation | 10 | 1 |
+| `MissionFillGame` | Complete Coloring Game | 15 | 1 |
+| `MissionFollow` | Follow Other Users | 5 | 3 |
+| `MissionComment` | Comment on Others' Pixel Works | 2 | 3 |
+| `MissionShare` | Share Pixel Artwork | 10 | 1 |
+
+The screen names a level's band after a cat: Bronze below 8, Silver from
+8, Gold from 16 and Diamond from 24. Reading `EveryDayMission` twice gave
+the same answer both times, and the login mission stayed undone, so
+`pixoo api --cloud` sends it without asking although its name does not
+read like a read.
+
+**Contests.** The key names the running contest. The contest's
+announcement asks for an entry titled with the key, a plus and the
+entry's name (`<key>+<name>`), and for entries drawn in the Divoom app,
+so a picture posted with `pixoo publish` does not qualify.
+
+**Announcements.** Divoom's forum posts are mostly pictures, so the CLI
+prints each one's page instead of its text:
+`https://m.divoom-gz.com/article.php?ArticleID=<ForumId>&Flag=0`. The
+answer's own links are the same page over `http`. The first `HeaderNum`
+posts are pinned. The rest followed newest first. `community contest`
+lists them all newest first and marks the pinned ones.
+
 ## Tools
 
 The app reads a tool's state with `Tools/GetTimer`, `Tools/GetStopWatch`,

@@ -332,6 +332,9 @@ pixoo community follow <user-id>          # follow someone; --undo unfollows
 pixoo community messages                  # direct-message threads, newest first
 pixoo community bio                       # your profile's bio
 pixoo community bio set "Pixel art clocks with tunes"
+pixoo community rewards                   # your level, points, experience to the next level, today's missions
+pixoo community rewards --shop            # and the points shop, cheapest first
+pixoo community contest                   # the running contest's key, entries so far, Divoom's announcements
 pixoo community comments <gallery-id>     # a post's comments and the replies under each
 pixoo community unanswered                # comments by others with no reply of yours after them
 pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
@@ -601,6 +604,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
 | `community following\|follow USER_ID\|messages\|bio [set TEXT]` | Who you follow; follow or unfollow someone; your message threads; your profile's bio |
+| `community rewards [--shop]`, `community contest` | Your level, points and today's missions, and the points shop; the running contest, its entries and Divoom's announcements |
 | `community accounts list`, `posts list\|get ID`, `comments list ID\|unanswered\|reply ID COMMENT TEXT` | The same in the `social/v1` shapes every social platform's CLI emits |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |

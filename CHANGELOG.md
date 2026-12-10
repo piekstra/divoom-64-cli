@@ -108,6 +108,13 @@ First release.
   channel's face as the face showing on another channel: off the clock
   channel `clock_id` is the face just chosen, or `null`, and `status` adds
   `clock_channel_face`. `clock` adds `channel`.
+- `community rewards [--shop]`: the account's level and its cat, points,
+  experience to the next level and today's missions, as the app's level
+  screen shows them; `--shop` adds the points shop, cheapest first.
+  `community contest`: the running contest's key, the title an entry takes
+  (`<key>+<name>`), its entries and artists so far, and Divoom's latest
+  announcements with their pages. `api --cloud` sends `EveryDayMission`
+  without asking, since reading it changes nothing.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and
