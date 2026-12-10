@@ -1258,6 +1258,62 @@ fn video_checks_its_arguments_before_any_work() {
         // Only a design in the catalogue has a title to put there.
         (vec!["video", "@clock", "--title", "-o", mp4], 2),
         (vec!["video", "@nope", "-o", mp4], 4),
+        // Something to film, and only one thing.
+        (vec!["video", "-o", mp4], 2),
+        (vec!["video", "--playlist", "nope", "-o", mp4], 4),
+        (
+            vec![
+                "video",
+                "--playlist",
+                "cozy-nights",
+                "@hearth-art",
+                "-o",
+                mp4,
+            ],
+            2,
+        ),
+        // A playlist's length and music are its soundtrack's.
+        (
+            vec![
+                "video",
+                "--playlist",
+                "cozy-nights",
+                "--length",
+                "20",
+                "-o",
+                mp4,
+            ],
+            2,
+        ),
+        (
+            vec![
+                "video",
+                "--playlist",
+                "cozy-nights",
+                "--tune",
+                "hearth",
+                "-o",
+                mp4,
+            ],
+            2,
+        ),
+        (
+            vec![
+                "video",
+                "--playlist",
+                "cozy-nights",
+                "--style",
+                "photo",
+                "-o",
+                mp4,
+            ],
+            2,
+        ),
+        (
+            vec!["video", "--playlist", "cozy-nights", "--title=", "-o", mp4],
+            2,
+        ),
+        (vec!["video", "--playlist", "cozy-nights", "-o", "v.gif"], 2),
     ] {
         let out = pixoo_in(&dir)
             .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
@@ -1352,15 +1408,42 @@ fn a_bare_title_or_site_leaves_the_source_where_it_is() {
 #[test]
 fn video_without_ffmpeg_says_how_to_get_it() {
     let dir = config_dir();
+    for what in [
+        vec!["@hearth-art"],
+        vec!["--playlist", "cozy-nights", "--title", "--site"],
+    ] {
+        let v = json_of(
+            &pixoo_in(&dir)
+                .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+                .arg("video")
+                .args(&what)
+                .args(["--json", "-o"])
+                .arg(dir.join("v.mp4"))
+                .assert()
+                .code(1),
+        );
+        assert!(
+            v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"),
+            "{what:?}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_playlist_names_the_ones_there_are() {
+    let dir = config_dir();
     let v = json_of(
         &pixoo_in(&dir)
-            .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
-            .args(["video", "@hearth-art", "--json", "-o"])
+            .args(["video", "--playlist", "nope", "--json", "-o"])
             .arg(dir.join("v.mp4"))
             .assert()
-            .code(1),
+            .code(4),
     );
-    assert!(v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"));
+    let message = v["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("cozy-nights") && message.contains("under-the-water"),
+        "{message}"
+    );
 }
 
 /// The installed ffmpeg, if it can encode the video; tests that need one

@@ -116,6 +116,40 @@ pub fn catalogued(template: &str) -> Option<Catalogued> {
     })
 }
 
+/// designs/playlists.json: the design library's playlists.
+const PLAYLISTS: &str = include_str!("../../designs/playlists.json");
+
+/// One of the design library's playlists: its designs in order, and the
+/// soundtrack made of their tunes.
+pub struct LibraryPlaylist {
+    pub id: String,
+    pub title: String,
+    pub designs: Vec<String>,
+    pub soundtrack: Option<String>,
+}
+
+/// The design library's playlists, in designs/playlists.json's order.
+pub fn library_playlists() -> Vec<LibraryPlaylist> {
+    let doc: Value = serde_json::from_str(PLAYLISTS).unwrap_or_default();
+    doc["playlists"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            Some(LibraryPlaylist {
+                id: p["id"].as_str()?.to_string(),
+                title: p["title"].as_str()?.to_string(),
+                designs: p["designs"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|d| d.as_str().map(str::to_string))
+                    .collect(),
+                soundtrack: p["soundtrack"].as_str().map(str::to_string),
+            })
+        })
+        .collect()
+}
+
 /// One line of `pixoo scene templates`.
 pub struct Listed {
     pub name: &'static str,

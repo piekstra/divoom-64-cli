@@ -134,6 +134,10 @@ exits 1 when the file is not what the arrangements make. The tests fail when `so
 arrangements make, so run it after changing a playlist, an arrangement or
 a design's tune.
 
+`pixoo video --playlist ID` reads the same `sections` to make a
+playlist's video (`src/video/playlist.rs`), with each design's picture
+timed and dissolved as on the site.
+
 ## Checking
 
 ```sh

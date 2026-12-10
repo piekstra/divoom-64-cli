@@ -46,24 +46,40 @@ pub fn kind(id: &str) -> &'static str {
 }
 
 fn find(tunes: Vec<Value>, id: &str, place: &str) -> Result<Song, CliError> {
-    let tune = tunes
-        .into_iter()
-        .find(|t| t["id"].as_str() == Some(id))
-        .ok_or_else(|| CliError::NotFound(format!("no tune named `{id}` in {place}")))?;
+    let tune = find_value(tunes, id, place)?;
     chip::parse(&tune).map_err(|e| CliError::Usage(format!("tune {id}: {}", e.join("; "))))
 }
 
-/// A tune from a file of tunes in site/tunes.json's shape.
-pub fn song_from_file(path: &Path, id: &str) -> Result<Song, CliError> {
+fn find_value(tunes: Vec<Value>, id: &str, place: &str) -> Result<Value, CliError> {
+    tunes
+        .into_iter()
+        .find(|t| t["id"].as_str() == Some(id))
+        .ok_or_else(|| CliError::NotFound(format!("no tune named `{id}` in {place}")))
+}
+
+fn read_tunes(path: &Path) -> Result<Vec<Value>, CliError> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| CliError::Usage(format!("reading {}: {e}", path.display())))?;
     let doc: Value = serde_json::from_str(&text)
         .map_err(|e| CliError::Usage(format!("{}: not JSON: {e}", path.display())))?;
-    let tunes = doc["tunes"]
+    doc["tunes"]
         .as_array()
         .cloned()
-        .ok_or_else(|| CliError::Usage(format!("{}: no \"tunes\" list", path.display())))?;
-    find(tunes, id, &path.display().to_string())
+        .ok_or_else(|| CliError::Usage(format!("{}: no \"tunes\" list", path.display())))
+}
+
+/// A tune from a file of tunes in site/tunes.json's shape.
+pub fn song_from_file(path: &Path, id: &str) -> Result<Song, CliError> {
+    find(read_tunes(path)?, id, &path.display().to_string())
+}
+
+/// A tune's JSON as written, from `file` or else built in: for what the
+/// chip does not read, such as a soundtrack's `sections`.
+pub fn tune_value(id: &str, file: Option<&Path>) -> Result<Value, CliError> {
+    match file {
+        Some(path) => find_value(read_tunes(path)?, id, &path.display().to_string()),
+        None => find_value(tunes(), id, "the built-in tunes (`pixoo tune list`)"),
+    }
 }
 
 /// Every built-in tune's id and title.
