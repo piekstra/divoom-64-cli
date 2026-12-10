@@ -11,7 +11,16 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const RESTART_AFTER = 3;
 const MOSAIC = 5;
 
-export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, baseTitle }) {
+// designs/playlists.json, fetched as the page starts, alongside the
+// catalogue that setupPlaylists then needs.
+export function fetchPlaylists() {
+  return fetch('playlists.json', { credentials: 'same-origin' }).then((res) => {
+    if (!res.ok) throw new Error(`playlists.json: HTTP ${res.status}`);
+    return res.json();
+  });
+}
+
+export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, baseTitle, listing }) {
   const section = $('#playlists');
   const dialog = $('dialog.player');
   const P = (name) => $(`[data-p="${name}"]`, dialog);
@@ -38,9 +47,7 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
   /* ---------- Data ---------- */
 
   async function load() {
-    const res = await fetch('playlists.json', { credentials: 'same-origin' });
-    if (!res.ok) throw new Error(`playlists.json: HTTP ${res.status}`);
-    const doc = await res.json();
+    const doc = await listing;
     playlists = (doc.playlists || [])
       .map((p) => ({ ...p, designs: (p.designs || []).filter((t) => pics.has(t)) }))
       .filter((p) => p.id && p.designs.length > 1);
@@ -266,6 +273,7 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
 
   function fill(p) {
     const tl = s.tl;
+    dialog.classList.remove('is-failed');
     P('title').textContent = p.title;
     P('desc').textContent = p.description || '';
     P('track').textContent = tl.title;
@@ -277,6 +285,31 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
     }));
     layers.forEach((l) => { delete l.dataset.t; l.style.opacity = '0'; });
     s.shown = -1;
+  }
+
+  // The soundtrack did not load (offline, or the file missing): say so in
+  // the player, with nothing of another playlist left in it, and make Play
+  // try again.
+  function failed(p) {
+    dialog.classList.add('is-failed');
+    P('title').textContent = p.title;
+    P('desc').textContent = 'Its soundtrack did not load. Check the connection and try again.';
+    for (const name of ['pos', 'design', 'track', 'time']) P(name).textContent = '';
+    $('.p-strip', dialog).replaceChildren();
+    layers.forEach((l) => { delete l.dataset.t; l.style.opacity = '0'; });
+    $('[data-p-play] .p-verb', dialog).textContent = 'Try again';
+    $('[data-p-play]', dialog).setAttribute('aria-label', 'Try loading the playlist again');
+    dialog.classList.remove('is-playing');
+    if (!dialog.open) dialog.showModal();
+    document.title = `${p.title} · ${baseTitle}`;
+    announce(`${p.title}: its soundtrack did not load`);
+    $('[data-p-play]', dialog).focus();
+  }
+
+  function toggle() {
+    if (!s.tl) open(s.id, { play: true });
+    else if (s.playing) pause();
+    else play();
   }
 
   async function open(id, { play: start = false, fromPage = false } = {}) {
@@ -299,8 +332,13 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
       if (!dialog.open) dialog.showModal();
       P('title').textContent = p.title;
       await loadTimelines();
+      // Another open() has the player now.
+      if (s.id !== id) return false;
       s.tl = tls.get(id) || null;
-      if (!s.tl || s.id !== id) return false;
+      if (!s.tl) {
+        failed(p);
+        return false;
+      }
     }
     fill(p);
     if (heard) {
@@ -333,7 +371,7 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
 
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog || e.target.closest('[data-p-close]')) { close(); return; }
-    if (e.target.closest('[data-p-play]')) { if (s.playing) pause(); else play(); return; }
+    if (e.target.closest('[data-p-play]')) { toggle(); return; }
     const st = e.target.closest('[data-p-step]');
     if (st) { stepBy(Number(st.dataset.pStep)); return; }
     if (e.target.closest('[data-p-sound]')) { setSound(!s.sound); return; }
@@ -357,7 +395,7 @@ export function setupPlaylists({ h, pics, radio, lazyImg, announce, plural, base
       stepBy(e.key === 'ArrowRight' ? 1 : -1);
     } else if ((e.key === ' ' || e.key === 'k') && !e.target.closest('button, a, input')) {
       e.preventDefault();
-      if (s.playing) pause(); else play();
+      toggle();
     }
   });
 

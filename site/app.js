@@ -1,6 +1,6 @@
 import { setupRadio } from './player.js';
 import { setupEggs } from './eggs.js';
-import { setupPlaylists } from './playlists.js';
+import { fetchPlaylists, setupPlaylists } from './playlists.js';
 
 const REPO = 'https://github.com/piekstra/divoom-64-cli';
 const SCENES = `${REPO}/blob/main/src/render/scenes/`;
@@ -661,6 +661,9 @@ function showError(err) {
 async function main() {
   bindCopy();
   radio = setupRadio();
+  // Fetched alongside the catalogue; the section waits for both.
+  const listing = fetchPlaylists();
+  listing.catch(() => {});
   try {
     await loadCatalogue();
   } catch (err) {
@@ -681,8 +684,8 @@ async function main() {
   bindDetail();
   showcase.init();
   bindMotion();
-  playlists = setupPlaylists({ h, pics, radio, lazyImg, announce, plural, baseTitle });
-  await playlists.init();
+  playlists = setupPlaylists({ h, pics, radio, lazyImg, announce, plural, baseTitle, listing });
+  const listed = playlists.init();
 
   radio.setDesigns(state.designs.map((d) => ({ template: d.template, title: d.title })));
   radio.on((s) => {
@@ -698,6 +701,8 @@ async function main() {
   const footer = $('.footer');
   new IntersectionObserver(([entry]) => footer.classList.toggle('is-onscreen', entry.isIntersecting)).observe(footer);
 
+  // Only a #playlists/<id> link waits for the playlists.
+  if (location.hash.startsWith('#playlists/')) await listed;
   route({ initial: true });
 }
 

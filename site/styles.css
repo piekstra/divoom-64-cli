@@ -721,6 +721,8 @@ main { position: relative; display: block; outline: none; }
 .pl-play svg, .p-play svg { width: 16px; height: 16px; flex: 0 0 auto; }
 .p-play .i-pause, .player.is-playing .p-play .i-play { display: none; }
 .player.is-playing .p-play .i-pause { display: block; }
+/* The soundtrack did not load: only the message and Try again. */
+.player.is-failed :is(.p-now, .p-progress, [data-p-step], .p-sound, .p-track, .d-label, .cmd, .p-strip, .p-play svg) { display: none; }
 
 .p-stage { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: clamp(20px, 4vw, 44px); align-items: start; }
 .p-bezel { justify-self: center; }

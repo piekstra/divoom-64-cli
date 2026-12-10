@@ -38,13 +38,20 @@ fn build() -> Out {
     Out(out)
 }
 
-/// The quoted strings in `text` that follow `marker` (`from '`, `src="`...).
+/// The string literals in `text` right after `marker` (`from`, `src=`...),
+/// spaces between, in any of JavaScript's quotes; a template literal only
+/// when nothing is filled into it.
 fn quoted_after(text: &str, marker: &str) -> Vec<String> {
-    let quote = marker.chars().last().unwrap();
     text.match_indices(marker)
         .filter_map(|(i, _)| {
-            let rest = &text[i + marker.len()..];
-            rest.find(quote).map(|end| rest[..end].to_string())
+            let rest = text[i + marker.len()..].trim_start();
+            let quote = rest
+                .chars()
+                .next()
+                .filter(|c| matches!(c, '\'' | '"' | '`'))?;
+            let body = &rest[1..];
+            let lit = &body[..body.find(quote)?];
+            (!(quote == '`' && lit.contains("${"))).then(|| lit.to_string())
         })
         .collect()
 }
@@ -54,6 +61,41 @@ fn is_local(path: &str) -> bool {
         && !path.contains("://")
         && !path.starts_with('#')
         && !path.starts_with("data:")
+        && !path.starts_with("mailto:")
+}
+
+/// `path` as a file of the site: from `base` (a directory of the site,
+/// "" for its top), `./` and `../` worked out.
+fn site_path(base: &str, path: &str) -> String {
+    let mut parts: Vec<&str> = if path.starts_with('/') {
+        Vec::new()
+    } else {
+        base.split('/').filter(|p| !p.is_empty()).collect()
+    };
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            p => parts.push(p),
+        }
+    }
+    parts.join("/")
+}
+
+/// Every JavaScript file under `dir`, as a path within it.
+fn scripts(dir: &Path, within: &str, out: &mut Vec<String>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let path = e.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let here = site_path(within, &name);
+        if path.is_dir() {
+            scripts(&path, &here, out);
+        } else if name.ends_with(".js") {
+            out.push(here);
+        }
+    }
 }
 
 #[test]
@@ -63,26 +105,33 @@ fn the_built_site_has_every_file_it_loads() {
     let mut wanted = BTreeSet::new();
 
     let html = std::fs::read_to_string(dir.join("index.html")).unwrap();
-    for marker in ["src=\"", "href=\""] {
+    for marker in ["src=", "href="] {
         for path in quoted_after(&html, marker) {
-            if is_local(&path) && !path.starts_with("mailto:") {
-                wanted.insert(path);
+            if is_local(&path) {
+                wanted.insert(site_path("", &path));
             }
         }
     }
 
-    let scripts: Vec<PathBuf> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|x| x == "js"))
-        .collect();
-    assert!(!scripts.is_empty(), "no scripts in the built site");
-    for script in &scripts {
-        let js = std::fs::read_to_string(script).unwrap();
-        for marker in ["from '", "fetch('", "load('", "from: '"] {
+    let mut js_files = Vec::new();
+    scripts(dir, "", &mut js_files);
+    assert!(!js_files.is_empty(), "no scripts in the built site");
+    for script in &js_files {
+        let js = std::fs::read_to_string(dir.join(script)).unwrap();
+        let module_dir = script.rsplit_once('/').map_or("", |(d, _)| d);
+        // A module's imports are found from the module; what it fetches,
+        // from the page.
+        for (marker, base) in [
+            ("from", module_dir),
+            ("import", module_dir),
+            ("import(", module_dir),
+            ("fetch(", ""),
+            ("load(", ""),
+            ("from:", ""),
+        ] {
             for path in quoted_after(&js, marker) {
                 if is_local(&path) && (path.ends_with(".js") || path.ends_with(".json")) {
-                    wanted.insert(path.trim_start_matches("./").to_string());
+                    wanted.insert(site_path(base, &path));
                 }
             }
         }
@@ -98,7 +147,8 @@ fn the_built_site_has_every_file_it_loads() {
     ] {
         assert!(
             wanted.contains(file),
-            "the site no longer loads {file}; update this test"
+            "found no reference to {file}: the site no longer loads it, or loads it in a way \
+             this test does not recognise; update the test to match"
         );
     }
     let missing: Vec<&String> = wanted
@@ -114,6 +164,19 @@ fn the_built_site_has_every_file_it_loads() {
     for gone in ["build.sh", "TUNES.md", "dev"] {
         assert!(!dir.join(gone).exists(), "{gone} is in the built site");
     }
+}
+
+#[test]
+fn the_scan_finds_a_file_in_any_quotes_and_from_any_directory() {
+    let js = "import a from \"./a.js\";\nimport { b } from'../b.js';\nimport './c.js';\n\
+              fetch(`d.json`); fetch(`${x}.json`); load( 'e.json' ); x.fromHash('f');";
+    assert_eq!(quoted_after(js, "from"), ["./a.js", "../b.js"]);
+    assert_eq!(quoted_after(js, "import"), ["./c.js"]);
+    assert_eq!(quoted_after(js, "fetch("), ["d.json"]);
+    assert_eq!(quoted_after(js, "load("), ["e.json"]);
+    assert_eq!(site_path("lib/x", "../b.js"), "lib/b.js");
+    assert_eq!(site_path("lib", "./a.js"), "lib/a.js");
+    assert_eq!(site_path("lib", "/top.json"), "top.json");
 }
 
 #[test]
