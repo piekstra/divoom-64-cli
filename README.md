@@ -609,8 +609,9 @@ macOS asks on the Mac, and `pixoo` says so once if no frame has come after
 ffmpeg: with no frame by then it is an error, otherwise it analyses the
 frames that came. On Linux it reads `/dev/videoN` through v4l2.
 
-The frames show the room the camera looks at. The folders `observe` makes
-are opened by your user alone (mode 0700), and runs under
+The frames show the room the camera looks at. The folders `observe` makes,
+and the `frames/` folder in one you give, are opened by your user alone
+(mode 0700), the files it writes are yours alone (0600), and runs under
 `~/.cache/pixoo/observe/` older than 7 days are removed when a new one
 starts there. Nothing is sent anywhere. A run elsewhere (`--out`) stays
 until you delete it.

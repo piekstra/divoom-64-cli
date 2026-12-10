@@ -247,9 +247,27 @@ fn load(p: &Path) -> Result<RgbImage, CliError> {
         .to_rgb8())
 }
 
+/// Open `p` to write, readable by this user alone whether it is new or
+/// written over, in whatever folder it is: what `observe` writes shows the
+/// room the camera looks at.
+fn private_file(p: &Path) -> std::io::Result<std::fs::File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let f = o.open(p)?;
+    #[cfg(unix)]
+    f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    Ok(f)
+}
+
 fn save(img: &RgbImage, p: &Path) -> Result<(), CliError> {
-    img.save(p)
-        .map_err(|e| CliError::Other(format!("writing {}: {e}", p.display())))
+    let err = |e: String| CliError::Other(format!("writing {}: {e}", p.display()));
+    let format = image::ImageFormat::from_path(p).map_err(|e| err(e.to_string()))?;
+    let mut w = std::io::BufWriter::new(private_file(p).map_err(|e| err(e.to_string()))?);
+    img.write_to(&mut w, format)
+        .map_err(|e| err(e.to_string()))?;
+    std::io::Write::flush(&mut w).map_err(|e| err(e.to_string()))
 }
 
 fn round2(x: f64) -> f64 {
@@ -274,6 +292,14 @@ pub fn run(o: &Options) -> Result<Value, CliError> {
             }
             private_dir(&frames_dir)
                 .map_err(|e| CliError::Other(format!("creating {}: {e}", frames_dir.display())))?;
+            // ffmpeg writes the frames with the usual permissions: the
+            // folder holding them is this user's alone, even one there before.
+            #[cfg(unix)]
+            std::fs::set_permissions(
+                &frames_dir,
+                std::os::unix::fs::PermissionsExt::from_mode(0o700),
+            )
+            .map_err(|e| CliError::Other(format!("creating {}: {e}", frames_dir.display())))?;
             at = Some(crate::config::now_rfc3339());
             let (secs, fps) = if o.snapshot {
                 (SNAPSHOT_SECONDS, SNAPSHOT_FPS)
@@ -324,7 +350,8 @@ pub fn run(o: &Options) -> Result<Value, CliError> {
     let text = serde_json::to_string_pretty(&v)
         .map_err(|e| CliError::Other(format!("writing observe.json: {e}")))?;
     let doc = o.out.join("observe.json");
-    std::fs::write(&doc, text + "\n")
+    private_file(&doc)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, (text + "\n").as_bytes()))
         .map_err(|e| CliError::Other(format!("writing {}: {e}", doc.display())))?;
     Ok(v)
 }
@@ -686,6 +713,28 @@ mod tests {
         // A folder already there keeps its permissions.
         assert_eq!(mode(&root), 0o755);
         private_dir(&root.join("run")).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_observe_writes_is_this_users_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("pixoo-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let png = root.join("crop.png");
+        save(&RgbImage::new(4, 4), &png).unwrap();
+        assert_eq!(mode(&png), 0o600);
+        assert_eq!(image::open(&png).unwrap().width(), 4);
+        // A file there before, readable by anyone, is written over and
+        // made this user's.
+        let old = root.join("strip.png");
+        std::fs::write(&old, "old").unwrap();
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o644)).unwrap();
+        save(&RgbImage::new(2, 2), &old).unwrap();
+        assert_eq!(mode(&old), 0o600);
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -18,8 +18,10 @@
 - **Camera frames**, from `pixoo observe`: pictures of the room the
   camera looks at, with the strip, pictures and `observe.json` made from
   them, in `~/.cache/pixoo/observe/<time>/` (or the folder given with
-  `--out`). The folders it makes are opened by your user alone (0700), as
-  is the script it hands Terminal on macOS. Runs in the default folder
+  `--out`). The folders it makes, and the `frames/` folder in one given,
+  are opened by your user alone (0700), as is the script it hands
+  Terminal on macOS; the files it writes are your user's alone (0600),
+  in a folder given with `--out` too. Runs in the default folder
   older than 7 days are removed when a new run starts; delete a folder to
   remove a run sooner. Frames never leave the machine.
 - **The panel's address**, in `~/.config/pixoo/config.json`, with the other
