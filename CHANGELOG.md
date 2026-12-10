@@ -49,7 +49,10 @@ First release.
   looping with only a 21 ms pause at the seam, faded so it does not
   click. Optional title and site address. Made to Instagram's and
   Threads' upload rules: AAC at 128 kbps, no edit lists, BT.709 colour
-  tags, the index at the front. Needs ffmpeg.
+  tags, the index at the front. Needs ffmpeg. `video --playlist ID`
+  films a playlist of the design library: its designs in order to its
+  soundtrack, each on its own backdrop and dissolving into the next over
+  the music's bridge, as the site's player shows them.
 - `observe`: watches the panel through the camera and reports what it
   showed: the frames, a contact strip labelled with times, a picture of
   each distinct look, and a timeline of segments (`pixoo-observe/v1`).
@@ -65,7 +68,10 @@ First release.
   folder are removed after 7 days.
 - `tune list` and `tune render`: the site's tunes as WAV, rendered by a
   port of the site's sound chip that matches Chromium's playback
-  (`site/dev/compare-chip.cjs` checks it).
+  (`site/dev/compare-chip.cjs` checks it), and the playlists'
+  soundtracks: each playlist's design tunes in one key and tempo, joined
+  by two-bar bridges. `tune arrange` makes them from
+  `designs/arrangements.json`; `make soundtracks` also sets their gains.
 - `api --cloud COMMAND`: send any Divoom cloud command as the signed-in
   account, such as the panel's settings (`Sys/GetConf`) or clock faces
   (`Channel/MyClockGetList`). One that may change something asks first

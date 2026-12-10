@@ -9,6 +9,8 @@
 //! buttons and captions leave clear, about 15 seconds, never under 12 or
 //! over 20, ending where a phrase of the tune ends.
 
+pub mod playlist;
+
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -799,15 +801,33 @@ fn io_err(path: &Path, e: std::io::Error) -> CliError {
     CliError::Other(format!("writing {}: {e}", path.display()))
 }
 
-/// Encode the video into `path` (MP4): each frame of `timing` composed on
-/// `stage`, with `audio`. Written beside `path` and renamed over it when
-/// complete. Returns its size in bytes.
+/// The frames of a one-design video: each frame of `timing` composed on
+/// `stage`, drawn again only when the animation moves on.
+pub fn design_frames<'a>(
+    stage: &'a Stage,
+    anim: &'a Animation,
+    timing: &'a Timing,
+) -> impl FnMut(usize, &mut Vec<u8>) + 'a {
+    let mut shown = usize::MAX;
+    move |i, buf| {
+        let f = timing.anim_frame(i, anim);
+        if f != shown {
+            stage.compose(&anim.frames[f], buf);
+            shown = f;
+        }
+    }
+}
+
+/// Encode the video into `path` (MP4): `frames` frames of `layout`'s size,
+/// `draw` putting frame `i` into the buffer (left as it was, the frame
+/// before shows again), with `audio`. Written beside `path` and renamed
+/// over it when complete. Returns its size in bytes.
 pub fn encode(
     ff: &Ffmpeg,
     path: &Path,
-    stage: &Stage,
-    anim: &Animation,
-    timing: &Timing,
+    layout: &Layout,
+    frames: usize,
+    draw: impl FnMut(usize, &mut Vec<u8>),
     audio: &Audio,
 ) -> Result<u64, CliError> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -824,7 +844,7 @@ pub fn encode(
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos())
     ));
-    let result = encode_to(ff, &part, &sound, stage, anim, timing, audio)
+    let result = encode_to(ff, &part, &sound, layout, frames, draw, audio)
         .and_then(|()| std::fs::rename(&part, path).map_err(|e| io_err(path, e)));
     let _ = std::fs::remove_file(&sound);
     if result.is_err() {
@@ -838,18 +858,13 @@ fn encode_to(
     ff: &Ffmpeg,
     part: &Path,
     sound: &Path,
-    stage: &Stage,
-    anim: &Animation,
-    timing: &Timing,
+    layout: &Layout,
+    frames: usize,
+    mut draw: impl FnMut(usize, &mut Vec<u8>),
     audio: &Audio,
 ) -> Result<(), CliError> {
-    let mut pcm = Vec::with_capacity(audio.left.len() * 8);
-    for (l, r) in audio.left.iter().zip(&audio.right) {
-        pcm.extend_from_slice(&l.to_le_bytes());
-        pcm.extend_from_slice(&r.to_le_bytes());
-    }
-    std::fs::write(sound, &pcm).map_err(|e| io_err(sound, e))?;
-    let size = format!("{}x{}", stage.layout.width, stage.layout.height);
+    write_pcm(sound, audio).map_err(|e| io_err(sound, e))?;
+    let size = format!("{}x{}", layout.width, layout.height);
     let rate = SAMPLE_RATE.to_string();
     let fps = FPS.to_string();
     let mut cmd = Command::new(&ff.program);
@@ -896,14 +911,9 @@ fn encode_to(
     });
     let mut stdin = child.stdin.take().expect("piped");
     let mut buf = Vec::new();
-    let mut shown = usize::MAX;
     let mut wrote = Ok(());
-    for i in 0..timing.frames {
-        let f = timing.anim_frame(i, anim);
-        if f != shown {
-            stage.compose(&anim.frames[f], &mut buf);
-            shown = f;
-        }
+    for i in 0..frames {
+        draw(i, &mut buf);
         if let Err(e) = stdin.write_all(&buf) {
             wrote = Err(e);
             break;
@@ -927,6 +937,18 @@ fn encode_to(
         return Err(CliError::Other(format!("ffmpeg failed: {why}")));
     }
     Ok(())
+}
+
+/// `audio` as ffmpeg reads it (f32le, the channels interleaved), written
+/// a block at a time: a playlist's ten minutes would be 230 MB more held
+/// at once.
+fn write_pcm(path: &Path, audio: &Audio) -> std::io::Result<()> {
+    let mut out = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(path)?);
+    for (l, r) in audio.left.iter().zip(&audio.right) {
+        out.write_all(&l.to_le_bytes())?;
+        out.write_all(&r.to_le_bytes())?;
+    }
+    out.flush()
 }
 
 #[cfg(test)]

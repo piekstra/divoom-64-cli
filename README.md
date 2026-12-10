@@ -453,6 +453,20 @@ reports the length, loops, speed, the phrase it ends on and the
 loudness. `pixoo tune render ID -o tune.wav` writes a tune alone, a
 playlist's soundtrack (`soundtrack-cozy-nights`) included.
 
+**A playlist's video:** `pixoo video --playlist cozy-nights -o cozy.mp4`
+films one of the design library's playlists as the site's player shows
+it: its designs in order to its soundtrack, each on its own backdrop for
+its part of the music, then dissolving into the next over the bridge the
+music plays into the next design's tune. The soundtrack plays once
+through, then one bar more, where the last bridge lands in the first
+design's tune, and fades: 2:43 for Under the Water, 10:13 for The Year
+Around. The playlist ids are the site's (`#playlists/cozy-nights`), and
+`pixoo tune list --kind soundtrack` lists their soundtracks. `--title`
+puts the playlist's title over the panel; `--aspect`, `--site`,
+`--backdrop` (then one for every design), `--volume` and `--gain` work as
+for one design, and `--length` and `--tune` do not apply. `--json` adds
+`playlist`, with each design's `start`, `bridge` and `end` in seconds.
+
 ## Live: the daemon
 
 `pixoo daemon install` runs a background service (launchd on macOS, a
@@ -689,6 +703,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `check SRC [--publish]` | Look for mistakes a viewer would see; `show`, `text`, `ambient set` and `publish` run it first |
 | `export SRC -o FILE.gif` | A 64×64 GIF to import in the Divoom app |
 | `video SRC -o FILE.mp4` | A video for Reels, TikTok and Shorts: the design playing whole loops with its tune (needs ffmpeg) |
+| `video --playlist ID -o FILE.mp4` | A playlist's video: its designs in order to its soundtrack, each dissolving into the next (needs ffmpeg) |
 | `tune list [--kind K]`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes and its playlists' soundtracks; render one as the site plays it |
 | `tune arrange [--check]` | In a checkout of this repository: arrange the playlists' soundtracks into `site/soundtracks.json` (`make soundtracks` also sets their gains) |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |

@@ -64,6 +64,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   sound chip (`site/TUNES.md`); `music.js` the synthwave piece.
 - `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
   of the tune), the frame and backdrop, and the ffmpeg encode.
+  `src/video/playlist.rs`: `pixoo video --playlist`, which reads a
+  soundtrack's `sections` into a timeline as the site's player does
+  (`site/timeline.js`); a change to one needs the same in the other.
 - `src/observe/`: `pixoo observe`. `capture.rs` reads the camera with
   ffmpeg, directly or through a Terminal `.command` script when macOS
   stops ffmpeg for want of camera permission; `analyse.rs` finds the

@@ -76,7 +76,7 @@ pub enum Command {
     Check(CheckArgs),
     /// Write a 64×64 GIF to share: import it in the Divoom app from your phone's photos.
     Export(ExportArgs),
-    /// Make a video for Instagram Reels, TikTok and YouTube Shorts: the design playing whole loops with its tune, 1080×1920 (or 1080×1080) MP4. Needs ffmpeg.
+    /// Make a video for Instagram Reels, TikTok and YouTube Shorts: the design playing whole loops with its tune, 1080×1920 (or 1080×1080) MP4; or with --playlist, a playlist's designs to its soundtrack. Needs ffmpeg.
     Video(VideoArgs),
     /// The design library's 8-bit tunes and its playlists' soundtracks: list them, render one to a WAV file as the site plays it, or arrange the soundtracks.
     #[command(subcommand)]
@@ -471,9 +471,18 @@ pub struct ExportArgs {
 }
 
 #[derive(Args, Debug)]
+#[command(mut_arg("src", |a| a.required(false).default_value("").hide_default_value(true)))]
 pub struct VideoArgs {
     #[command(flatten)]
     pub source: SourceArgs,
+    /// Instead of SRC, a playlist of the design library (its id on the site, as `pixoo tune list` names its soundtrack): its designs in order to its soundtrack, each dissolving into the next as the site's player shows them.
+    #[arg(long, value_name = "ID", conflicts_with_all = [
+        "src", "length", "tune", "tune_file", "with_panel_text",
+        "frames", "speed", "start", "duration", "fps", "background", "set", "music",
+        "style", "fit", "focus", "colors", "palette", "dither", "saturation", "contrast",
+        "brightness", "outline",
+    ])]
+    pub playlist: Option<String>,
     /// The MP4 to write. Default: a temp file.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
@@ -489,13 +498,13 @@ pub struct VideoArgs {
     /// Read --tune from this file of tunes, in site/tunes.json's shape.
     #[arg(long, value_name = "PATH", requires = "tune")]
     pub tune_file: Option<PathBuf>,
-    /// A title over the panel: the design's title from the catalogue, or --title=TEXT.
+    /// A title over the panel: the design's title from the catalogue (the playlist's, with --playlist), or --title=TEXT.
     #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
     pub title: Option<Option<String>>,
     /// The design library's address under the panel, or --site=TEXT instead.
     #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
     pub site: Option<Option<String>>,
-    /// The backdrop: a colour, or two as top,bottom. Default: dark shades of the design's own sky and ground, lit by its glow.
+    /// The backdrop: a colour, or two as top,bottom. Default: dark shades of the design's own sky and ground, lit by its glow (in a playlist, each design's own, dissolving with it).
     #[arg(long, value_name = "COLOR[,COLOR]")]
     pub backdrop: Option<String>,
     /// The site's volume slider, 0-1: the tune is mixed as the site plays it at this setting (the site starts at 0.35).
@@ -1539,7 +1548,7 @@ fn same_file(src: &str, out: &std::path::Path) -> bool {
 }
 
 fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
-    use crate::video::{self, Caption, Layout, Look, Stage};
+    use crate::video::{self, Caption, Look, Stage};
     let out_path = a
         .output
         .clone()
@@ -1551,13 +1560,21 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
     if !is_mp4 {
         return Err(CliError::Usage("video writes a .mp4".into()));
     }
+    if !(0.0..=1.0).contains(&a.volume) {
+        return Err(CliError::Usage("--volume must be 0-1".into()));
+    }
+    if let Some(id) = &a.playlist {
+        return playlist_video_cmd(cli, a, id, out_path);
+    }
+    if a.source.src.is_empty() {
+        return Err(CliError::Usage(
+            "give what to film (a design, picture or scene), or --playlist ID".into(),
+        ));
+    }
     if same_file(&a.source.src, &out_path) {
         return Err(CliError::Usage(
             "the output is the source file; choose another -o".into(),
         ));
-    }
-    if !(0.0..=1.0).contains(&a.volume) {
-        return Err(CliError::Usage("--volume must be 0-1".into()));
     }
     let template = a.source.src.strip_prefix('@');
     let tune_id = match a.tune.as_deref() {
@@ -1572,42 +1589,14 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
     };
     let backdrop = a.backdrop.as_deref().map(Look::parse).transpose()?;
     let catalogued = template.and_then(templates::catalogued);
-    let title = match &a.title {
-        None => None,
-        Some(Some(t)) if t.trim().is_empty() => {
-            return Err(CliError::Usage("--title is empty".into()))
-        }
-        Some(Some(t)) => Some(t.trim().to_string()),
-        Some(None) => Some(
-            catalogued
-                .as_ref()
-                .map(|c| c.title.clone())
-                .ok_or_else(|| {
-                    CliError::Usage(format!(
-                        "{} is not a design in the catalogue: give the title, --title=TEXT",
-                        a.source.src
-                    ))
-                })?,
-        ),
-    };
-    let site = match &a.site {
-        None => None,
-        Some(Some(t)) if t.trim().is_empty() => {
-            return Err(CliError::Usage("--site is empty".into()))
-        }
-        Some(t) => Some(t.as_deref().unwrap_or(video::SITE).trim().to_string()),
-    };
-    let layout = Layout::new(a.aspect, title.is_some() || site.is_some());
-    for (text, kind, flag) in [
-        (&title, video::Line::Title, "--title"),
-        (&site, video::Line::Site, "--site"),
-    ] {
-        if let Some(t) = text.as_deref().filter(|t| !layout.fits(t, kind)) {
-            return Err(CliError::Usage(format!(
-                "{flag} is too long to fit the frame: `{t}`"
-            )));
-        }
-    }
+    let (title, site, layout) = video_captions(a, || {
+        catalogued.as_ref().map(|c| c.title.clone()).ok_or_else(|| {
+            CliError::Usage(format!(
+                "{} is not a design in the catalogue: give the title, --title=TEXT",
+                a.source.src
+            ))
+        })
+    })?;
     let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
     let what = what_from(&a.source, &app)?;
     // Before the rendering, so a missing ffmpeg fails at once.
@@ -1639,7 +1628,14 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
         color: date.unwrap_or([196, 192, 186]),
     });
     let stage = Stage::new(layout, &look, title_caption.as_ref(), site_caption.as_ref());
-    let bytes = video::encode(&ff, &out_path, &stage, &anim, &timing, &audio)?;
+    let bytes = video::encode(
+        &ff,
+        &out_path,
+        &layout,
+        timing.frames,
+        video::design_frames(&stage, &anim, &timing),
+        &audio,
+    )?;
     let tune = song.as_ref().map(|s| {
         let (rms, peak) = crate::sound::levels(&audio);
         json!({
@@ -1909,6 +1905,207 @@ fn print_observe(v: &Value, quiet: bool) {
             v["frames"], v["seconds"], v["fps"]
         );
     }
+}
+
+/// The title and site lines a video asks for, and the layout that has room
+/// for them: a bare `--title` takes `default_title`.
+fn video_captions(
+    a: &VideoArgs,
+    default_title: impl FnOnce() -> Result<String, CliError>,
+) -> Result<(Option<String>, Option<String>, crate::video::Layout), CliError> {
+    use crate::video::{self, Layout};
+    let title = match &a.title {
+        None => None,
+        Some(Some(t)) if t.trim().is_empty() => {
+            return Err(CliError::Usage("--title is empty".into()))
+        }
+        Some(Some(t)) => Some(t.trim().to_string()),
+        Some(None) => Some(default_title()?),
+    };
+    let site = match &a.site {
+        None => None,
+        Some(Some(t)) if t.trim().is_empty() => {
+            return Err(CliError::Usage("--site is empty".into()))
+        }
+        Some(t) => Some(t.as_deref().unwrap_or(video::SITE).trim().to_string()),
+    };
+    let layout = Layout::new(a.aspect, title.is_some() || site.is_some());
+    for (text, kind, flag) in [
+        (&title, video::Line::Title, "--title"),
+        (&site, video::Line::Site, "--site"),
+    ] {
+        if let Some(t) = text.as_deref().filter(|t| !layout.fits(t, kind)) {
+            return Err(CliError::Usage(format!(
+                "{flag} is too long to fit the frame: `{t}`"
+            )));
+        }
+    }
+    Ok((title, site, layout))
+}
+
+/// `pixoo video --playlist ID`: a library playlist's designs in order to
+/// its soundtrack, as the site's player shows them.
+fn playlist_video_cmd(
+    cli: &Cli,
+    a: &VideoArgs,
+    id: &str,
+    out_path: PathBuf,
+) -> Result<(), CliError> {
+    use crate::video::{self, playlist, Caption, Look};
+    use std::io::IsTerminal;
+    let all = templates::library_playlists();
+    let p = all.iter().find(|p| p.id == id).ok_or_else(|| {
+        let ids: Vec<&str> = all.iter().map(|p| p.id.as_str()).collect();
+        CliError::NotFound(format!(
+            "no playlist `{id}` in the design library; it has {}",
+            ids.join(", ")
+        ))
+    })?;
+    let tune_id = p
+        .soundtrack
+        .as_deref()
+        .ok_or_else(|| CliError::NotFound(format!("playlist {id} has no soundtrack")))?;
+    let song = crate::sound::song(tune_id)?;
+    let timeline = playlist::Timeline::new(&song, &crate::sound::tune_value(tune_id, None)?)?;
+    if !timeline.sections.iter().map(|s| &s.design).eq(&p.designs) {
+        return Err(CliError::Other(format!(
+            "{tune_id} is not arranged for {id}'s designs as they are now: run `make soundtracks`"
+        )));
+    }
+    let backdrop = a.backdrop.as_deref().map(Look::parse).transpose()?;
+    let (title, site, layout) = video_captions(a, || Ok(p.title.clone()))?;
+    let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
+    // Before the rendering, so a missing ffmpeg fails at once.
+    let ff = video::ffmpeg()?;
+    let mut designs = Vec::with_capacity(timeline.sections.len());
+    let mut text_left_out = false;
+    for s in &timeline.sections {
+        let scene = scene::Scene::parse(templates::build(&s.design, &HashMap::new())?)?;
+        let prepared = app.prepare(&What::Scene {
+            scene,
+            base_dir: app::cwd().display().to_string(),
+            vars: HashMap::new(),
+        })?;
+        text_left_out |= !prepared.device_text.is_empty();
+        let look = backdrop.unwrap_or_else(|| Look::from_design(&prepared.anim));
+        designs.push(playlist::Design {
+            anim: prepared.anim,
+            look,
+        });
+    }
+    let timing = playlist::timing(&song);
+    let (audio, gain_db) = video::music(&song, &timing, a.volume, a.gain);
+    let title_caption = title.as_ref().map(|t| Caption {
+        text: t.clone(),
+        color: [240, 236, 228],
+    });
+    let site_caption = site.as_ref().map(|t| Caption {
+        text: t.clone(),
+        color: [196, 192, 186],
+    });
+    let mut draw = playlist::frames(
+        &timeline,
+        &designs,
+        layout,
+        title_caption.as_ref(),
+        site_caption.as_ref(),
+    );
+    let fps = video::FPS as usize;
+    let show = !cli.common.quiet && std::io::stderr().is_terminal();
+    let minutes = |f: usize| format!("{}:{:02}", f / fps / 60, f / fps % 60);
+    let bytes = video::encode(
+        &ff,
+        &out_path,
+        &layout,
+        timing.frames,
+        |i, buf| {
+            draw(i, buf);
+            if show && i % (fps * 5) == 0 {
+                eprint!("\rrendering {} of {}", minutes(i), minutes(timing.frames));
+            }
+        },
+        &audio,
+    );
+    if show {
+        eprint!("\r\x1b[K");
+    }
+    let bytes = bytes?;
+    let (rms, peak) = crate::sound::levels(&audio);
+    let catalogue_title = |d: &str| templates::catalogued(d).map(|c| c.title);
+    let v = json!({
+        "schema": "pixoo-video/v1",
+        "path": out_path.display().to_string(),
+        "bytes": bytes,
+        "width": layout.width,
+        "height": layout.height,
+        "fps": video::FPS,
+        "seconds": round2(timing.seconds),
+        "frames": timing.frames,
+        "design": null,
+        "playlist": {
+            "id": p.id,
+            "title": p.title,
+            "intro": round2(timeline.intro),
+            "loop": round2(timeline.looped),
+            "designs": timeline.sections.iter().zip(&designs).map(|(s, d)| json!({
+                "design": s.design,
+                "title": catalogue_title(&s.design),
+                "start": round2(s.start),
+                "bridge": round2(s.fade),
+                "end": round2(s.end),
+                "backdrop": [color::hex(d.look.top), color::hex(d.look.bottom)],
+            })).collect::<Vec<_>>(),
+        },
+        "tune": {
+            "id": song.id,
+            "title": song.title,
+            "music_end": timing.music_end.map(round2),
+            "phrase": timing.phrase,
+            "seamless": false,
+            "volume": a.volume,
+            "gain_db": gain_db,
+            "rms_db": round2(rms),
+            "peak_db": round2(peak),
+        },
+        "title": title,
+        "site": site,
+        "backdrop": backdrop.map(|l| [color::hex(l.top), color::hex(l.bottom)]),
+        "encoder": ff.codec,
+        "live": false,
+        "panel_text_left_out": text_left_out,
+    });
+    emit(cli.common.json, &v, |v| {
+        println!("{}", v["path"].as_str().unwrap_or(""));
+        if cli.common.quiet {
+            return;
+        }
+        let pl = &v["playlist"];
+        let n = pl["designs"].as_array().map_or(0, Vec::len);
+        let bridge = pl["designs"][0]["end"].as_f64().unwrap_or(0.0)
+            - pl["designs"][0]["bridge"].as_f64().unwrap_or(0.0);
+        eprintln!(
+            "{}×{}, {} s: the {n} designs of {}, each dissolving into the next over {:.1} s",
+            v["width"],
+            v["height"],
+            v["seconds"],
+            pl["title"].as_str().unwrap_or(""),
+            bridge
+        );
+        let t = &v["tune"];
+        eprintln!(
+            "soundtrack {}: once through, then a {} into the first design's tune, and fades; \
+             {} dB of gain, RMS {} dBFS, peak {} dBFS",
+            t["id"].as_str().unwrap_or(""),
+            t["phrase"].as_str().unwrap_or("bar"),
+            t["gain_db"],
+            t["rms_db"],
+            t["peak_db"]
+        );
+        if v["panel_text_left_out"] == true {
+            eprintln!("the panel-drawn clock and date of its faces are left out");
+        }
+    });
+    Ok(())
 }
 
 fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
