@@ -6,13 +6,13 @@ ground and the roofs in a swirl, turns slowly round the globe and settles
 again where it lay. The glass has a bright streak on the upper left, a rim,
 and the lit room faint in it on the right, where the candle's flame gleams.
 Behind the globe the window looks out on the night: snowy roofs across the
-street with a lit window or two, dark pines, and snow falling past the glass,
-frost in the corners of the panes. A red candle on the sill at the right
-flickers, and its light moves on the sill, the frame, the curtain and the
-globe. Red curtains are tied back either side, and a pinecone and a sprig of
-pine lie on the sill at the left. The art version shows the whole window: the
-moon and twinkling stars in the upper panes, snow falling across all of them,
-two paper snowflakes hung on threads, more frost, and a pine garland with
+street with a lit window or two, dark pines, and snow falling past the glass.
+A red candle on the sill at the right flickers, and its light moves on the
+sill, the frame, the curtain and the globe. Red curtains are tied back either
+side, and a pinecone and a sprig of pine lie on the sill at the left. The art
+version shows the whole window: the moon and twinkling stars in the upper
+panes, snow falling across all of them, two paper snowflakes hung on threads,
+frost ferns in the lower corners of the big pane, and a pine garland with
 warm lights and red bows along the top."""
 import math
 import os
@@ -485,12 +485,9 @@ def paint(v):
     indoors.curtain(v, 0, 0, 63, 6, tie=(40, 3), folds=2.0)
     indoors.curtain(v, 63, 0, 63, 6, tie=(40, 3), folds=2.0)
     sky_glass = lambda x, y: (x, y) in glass and v.base.get(x, y) is None  # noqa: E731
-    indoors.frost(v, 5, 25, 1, -1, 5, sky_glass, seed=5)
-    indoors.frost(v, 59, 25, -1, -1, 5, sky_glass, seed=6)
     if v.art:
         indoors.frost(v, 12, 25, 1, -1, 7, sky_glass, seed=7)
         indoors.frost(v, 52, 25, -1, -1, 7, sky_glass, seed=8)
-        indoors.frost(v, 12, 3, 1, 1, 6, sky_glass, seed=9)
         paper_snowflake(v.base, 19, 12, FLAKE_BIG, 3)
         paper_snowflake(v.base, 28, 18, FLAKE_SMALL, 3)
         pts = garland(v.base, 1, 62, 1, swags=3, sag=3.0)
