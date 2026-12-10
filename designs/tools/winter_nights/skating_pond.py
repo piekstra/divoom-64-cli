@@ -23,7 +23,7 @@ import outdoors as od  # noqa: E402
 SLUG = 'skating-pond'
 FR = 20
 SPEED = 150
-META = {"title": "Skating Pond", "category": "seasons",
+META = {"title": "Skating Pond", "category": "nature",
         "description": "Skaters glide around a frozen village pond at dusk under flickering lanterns, while a "
                        "thermos and two steaming cups wait on the bench. #iceskating #winter #pixelart"}
 

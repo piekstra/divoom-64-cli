@@ -29,7 +29,7 @@ import outdoors as od  # noqa: E402
 SLUG = 'sledding-hill'
 FR = 20
 SPEED = 160
-META = {"title": "Sledding Hill", "category": "seasons",
+META = {"title": "Sledding Hill", "category": "nature",
         "description": "Sleds whoosh down the hill at sundown and one tips its rider headfirst into a snowbank, "
                        "beside a bonfire. #sledding #winter #pixelart"}
 

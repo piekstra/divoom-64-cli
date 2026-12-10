@@ -31,7 +31,7 @@ from outdoors import (breath, dusk_stops, paint_sky, breathing_sky, stars_coming
 SLUG = 'winter-solstice'
 FR = 16
 SPEED = 200
-META = {"title": "Longest Night", "category": "holidays",
+META = {"title": "Longest Night", "category": "holiday",
         "description": "At Stonehenge on the longest night, the great trilithon frames the last sliver of the "
                        "midwinter sunset as the first stars come out over the frost. "
                        "#wintersolstice #stonehenge #pixelart"}
