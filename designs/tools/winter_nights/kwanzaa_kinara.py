@@ -9,9 +9,10 @@ a warm clay wall, a tall window with snow falling past it in the night, and
 a bendera, the red, black and green flag, hung on the wall.
 
 Through the loop the candles are lit as on the seven nights: the black one
-first, then from the outside in, the leftmost red, the rightmost green, and
-so on, two frames apiece, until all seven burn; then the loop starts again
-from the black one, the next evening. Each new flame catches small and grows,
+first, then the rest from left to right, the three red from the far left
+inward and the three green from the black one outward, two frames apiece,
+until all seven burn; then the loop starts again from the black one, the
+next evening. Each new flame catches small and grows,
 and the room warms a little more with every one: the light on the mat, the
 fruit, the cup and the wall gathers as they are lit. The art version adds a
 kente runner across the wall above the kinara, and the candlelight climbs the
@@ -50,7 +51,7 @@ CUP_TOP = 41                               # the middle cup's top row
 TAPER = 7                                  # candle length
 BEAM = 47                                  # the kinara's beam, top row
 WAX = ['red', 'red', 'red', 'ebony', 'green', 'green', 'green']
-ORDER = [3, 0, 6, 1, 5, 2, 4]              # black, then outside in: red 1, green 1, red 2, green 2, red 3, green 3
+ORDER = [3, 0, 1, 2, 4, 5, 6]              # black, then left to right: red 1-3 from the far left, green 1-3 outward
 LIT_AT = {c: 2 * n for n, c in enumerate(ORDER)}   # the frame each candle is lit in
 
 
