@@ -1,12 +1,14 @@
 """noir-office: The Detective's Office, the first picture of Film I: After Dark.
 
 A private eye's office at night with the lights off. A tall narrow window down the left
-edge has its venetian blinds drawn: dark slats with lit gaps, and through the gaps a
-red neon BAR sign hung on the building across the street, rain running down the glass.
+edge has its venetian blinds drawn most of the way down: dark slats with lit gaps, and
+under them a red neon BAR sign hung on the building across the street, its glow coming
+through the gaps above, rain running down the glass.
 The sign's light comes through the blinds as bold red bars that slant down the back
-wall, across the man sitting behind the desk (a silhouette in a fedora, a bar of light
-across his eyes, a cigarette raised in one hand, its smoke rising) and over the desk
-top and down its front. On the desk: a black rotary telephone, a glass, an ashtray and a
+wall (fading out upward in the strip beside the clock), across the man sitting behind
+the desk (a silhouette in a fedora, the bars on him only a dark red so his outline
+holds, a brighter bar across his eyes, a cigarette raised in one hand, its smoke
+rising) and over the desk top and down its front. On the desk: a black rotary telephone, a glass, an ashtray and a
 green banker's lamp glowing low, which picks out his right side. The sign stays on,
 stutters off, flickers half on and comes back within the loop, and every bar in the
 room switches with it. The wall behind the clock stays dark; the art version hangs the
@@ -40,9 +42,9 @@ LEVELS = fk.blink(FRAMES, '########.+...###')
 GLASS_X1 = 8              # the window's glass: x 0-8
 CASING = (9, 11)          # its casing
 SLAT_P = 4                # the blinds: a dark slat every fourth row, three lit rows between
-RAIL_Y = 38               # the blinds' bottom rail; clear glass under it
+RAIL_Y = 30               # the blinds' bottom rail; clear glass under it
 SILL_Y = 52               # the sill (two rows)
-SIGN_AT = (3, 11)         # the neon BAR sign, stacked, seen through the gaps
+SIGN_AT = (3, 33)         # the neon BAR sign, stacked, under the blinds
 WALL_X0 = 12
 DESK_BACK, DESK_FRONT = 46, 49     # the desk top's rows
 LIP_Y = 50                         # its front edge, catching the light
@@ -51,15 +53,20 @@ FLOOR_Y = 60
 DESK_X0 = 13                       # the desk's left end at the front
 VP = (36, 22)                      # where the desk top's lines run to
 
-# The bars of light: every BAR_P px along a row, BAR_W lit. Upright surfaces slant two
-# across for one down; the patch of light runs from PATCH[0] to PATCH[1] on the wall.
-BAR_P, BAR_W = 12, 6
+# The bars of light: every BAR_P px along a row, BAR_W lit (two rows of light, four
+# dark down a column). Upright surfaces slant two across for one down; the patch of
+# light runs from PATCH[0] to PATCH[1] on the wall, fading out upward from FADE[1] to
+# FADE[0] in the strip beside the clock.
+BAR_P, BAR_W = 12, 4
+FADE = (18, 28)
 PATCH = (16, 60)
-PHASE = {'wall': 3, 'figure': 11, 'phone': 9, 'top': 5}
-SHARE = {'figure': 0.45, 'phone': 0.75}      # dark things take the bars dimmer
+PHASE = {'wall': 3, 'figure': 2, 'phone': 9, 'top': 5}
+# How the bars light each thing (ramp steps, red tint): the wall and the desk take them
+# bright; the man and the phone only a dark red a step or two above their black, so
+# their outlines stay the strongest edge; the bar across his eyes and the glass bright.
+LIGHT = {'wall': (1.6, 0.5), 'dark': (1.0, 0.16), 'eyes': (1.6, 0.45)}
 SHADOW = (4, 2)          # his shadow on the wall falls this far right and down
 LIT_X1 = 44               # the bars on the desk stop here; the lamp has the rest
-STEPS, TINT = 1.6, 0.5    # how much the bars lift a surface, and how red they make it
 
 FIG_X, FIG_Y = 27, 29     # the man's sprite, top left
 
@@ -368,21 +375,25 @@ def paint(v):
     front_vis = {p for p in front if p[0] <= LIT_X1 + 10}
     # the bars
     cover = {}
-    cover.update(fk.bands(wall_vis, BAR_P, BAR_W, phase=PHASE['wall']))
-    for p in fk.bands(fig_vis | set(arm), BAR_P, BAR_W, phase=PHASE['figure']):
-        cover[p] = SHARE['figure']
-    for p in fk.bands(placed['phone'] | placed['glass'], BAR_P, BAR_W, phase=PHASE['phone']):
-        cover[p] = SHARE['phone']
-    cover.update(fk.bands(top_vis, BAR_P, BAR_W - 1, vp=VP, ref=DESK_FRONT + 0.5, phase=PHASE['top']))
+    for p in fk.bands(wall_vis, BAR_P, BAR_W, phase=PHASE['wall']):
+        cover[p] = min(1.0, max(0.0, (p[1] - FADE[0]) / (FADE[1] - FADE[0])))
+    cover.update(fk.bands(placed['glass'], BAR_P, BAR_W, phase=PHASE['phone']))
+    cover.update(fk.bands(top_vis, BAR_P, BAR_W, vp=VP, ref=DESK_FRONT + 0.5, phase=PHASE['top']))
     # down the front the bars carry on from where they leave the edge, slanting again
     edge = {x for (x, y) in top_vis if y == LIP_Y and (x, y) in cover}
     for (x, y) in front_vis:
         if (x - 2 * (y - LIP_Y)) in edge:
             cover[(x, y)] = 1.0
-    fk.projected(v, cover, STEPS, fk.GLOW[NEON], LEVELS, tint_strength=TINT)
+    on_fig = fk.bands(fig_vis | set(arm), BAR_P, BAR_W, phase=PHASE['figure'])
+    eyes = {p: 1.0 for p in on_fig if fig.get(p) in ('f', 'F') and p[1] <= FIG_Y + 6}
+    dark = {p: 1.0 for p in on_fig if p not in eyes}
+    dark.update(fk.bands(placed['phone'], BAR_P, BAR_W, phase=PHASE['phone']))
+    for part, cov in (('wall', cover), ('dark', dark), ('eyes', eyes)):
+        steps, tint = LIGHT[part]
+        fk.projected(v, cov, steps, fk.GLOW[NEON], LEVELS, tint_strength=tint)
     # the night through the gaps: dark, lit red round the sign and faintly all down
     sx, sy = SIGN_AT
-    g = fk.glow(sx + 1, sy + 8, 12, 3.0, squash=0.7)
+    g = fk.glow(sx + 1, sy + 8, 14, 3.0, squash=0.8)
     v.lights.append(lambda x, y, k: ((g(x, y, k) + 0.9) * (LEVELS[k] if k is not None else 1))
                     if (x, y) in outside else 0.0)
     v.tints.append((lambda x, y, k: (0.08 * (g(x, y, k) + 0.9) * (LEVELS[k] if k is not None else 1))
@@ -397,13 +408,12 @@ def paint(v):
     lamp_lit = {p for p in top | lip if p[0] > LIT_X1 - 4} | placed['ashtray'] | rim
     v.lights.append(lambda x, y, k: pool(x, y, k) if (x, y) in lamp_lit else 0.0)
     v.tints.append((lambda x, y, k: 0.14 * pool(x, y, k) if (x, y) in lamp_lit else 0.0, fk.GLOW['lamp']))
-    # the sign itself, stacked, seen through the gaps in the blinds
+    # the sign itself, stacked, seen under the blinds
     tubes = fk.lettering('BAR', sx, sy, vertical=True)
     v.anim('neon', fk.neon(v, FRAMES, tubes, NEON, LEVELS, shown=outside), role='light', lit=False)
     # rain running down the glass
     drops = fk.rain_on_glass(FRAMES, outside, 9, seed=5, speed=2, trail=3)
-    near = {(x + dx, y + dy) for (x, y) in tubes for dx in range(-2, 3) for dy in range(-2, 3)}
-    drops = [{p: a for p, a in f.items() if p not in near} for f in drops]
+    drops = [{p: a for p, a in f.items() if p not in tubes} for f in drops]
     v.anim('rain', fk.over(v, drops, lambda k, x, y: mix('#B4C0D8', '#FFB0BC', 0.5 * LEVELS[k])), lit=False)
     # smoke from his cigarette
     ex, ey = ember

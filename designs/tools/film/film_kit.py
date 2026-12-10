@@ -468,11 +468,13 @@ def lettering(text, x, y, gap=1, vertical=False):
     return out
 
 
-def neon(v, n, tubes, colour, levels, halo=1, shown=None):
+def neon(v, n, tubes, colour, levels, halo=1, shown=None, core=False):
     """A neon sign's tubes and their halo, frame by frame: lit tubes in the tube colour
-    (and core where `levels` is full), the halo mixed over whatever is behind it; at
-    half strength the glow colour, off the dead glass. shown: the pixels it may draw
-    on (glass seen between slats, say). Returns n frames for a `light` layer."""
+    (core: a white-hot fleck every third pixel where `levels` is full, for tubes drawn
+    big enough to carry it; small letters read better solid), the halo mixed over
+    whatever is behind it; at half strength the glow colour, off the dead glass.
+    shown: the pixels it may draw on (glass seen between slats, say). Returns n frames
+    for a `light` layer."""
     nc = NEON[colour]
     tubes = set(tubes)
     ring = {(x + dx, y + dy) for (x, y) in tubes for dx in range(-halo, halo + 1) for dy in range(-halo, halo + 1)
@@ -482,7 +484,8 @@ def neon(v, n, tubes, colour, levels, halo=1, shown=None):
         lv = levels[k]
         f = {}
         for (x, y) in tubes:
-            f[(x, y)] = nc[0] if lv >= 0.99 and (x + y) % 3 == 0 else nc[1] if lv >= 0.75 else nc[2] if lv >= 0.4 else nc[4]
+            hot = core and lv >= 0.99 and (x + y) % 3 == 0
+            f[(x, y)] = nc[0] if hot else nc[1] if lv >= 0.75 else nc[2] if lv >= 0.4 else nc[4]
         for (x, y) in ring:
             if lv <= 0.1:
                 continue
