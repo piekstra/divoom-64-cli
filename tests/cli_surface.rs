@@ -1922,3 +1922,297 @@ fn publish_queue_and_share_flags_are_checked_before_anything_else() {
         .success()
         .stdout(predicate::str::contains("nothing to post"));
 }
+
+#[test]
+fn observe_checks_its_arguments_before_the_camera() {
+    let dir = config_dir();
+    let file = dir.join("not-a-folder");
+    std::fs::write(&file, "x").unwrap();
+    let file = file.to_str().unwrap();
+    for (args, code) in [
+        (vec!["observe", "--crop", "1,2,3"], 2),
+        (vec!["observe", "--crop", "1200,0,200,200"], 2),
+        (vec!["observe", "--fps", "0"], 2),
+        (vec!["observe", "--fps", "11"], 2),
+        (vec!["observe", "--seconds", "0"], 2),
+        (vec!["observe", "--seconds", "601"], 2),
+        (vec!["observe", "--threshold", "0"], 2),
+        (vec!["observe", "--camera", "0:0"], 2),
+        (vec!["observe", "--snapshot", "--seconds", "5"], 2),
+        (vec!["observe", "--list-cameras", "--snapshot"], 2),
+        (vec!["observe", "--out", file], 2),
+        (vec!["observe", "--from", "/nonexistent/frames"], 4),
+        (vec!["observe", "--match", "@nope"], 4),
+    ] {
+        let out = pixoo_in(&dir)
+            .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+            .env("XDG_CACHE_HOME", dir.join("cache"))
+            .args(&args)
+            .arg("--json")
+            .assert()
+            .code(code);
+        let stdout = String::from_utf8_lossy(&out.get_output().stdout).to_string();
+        if !stdout.is_empty() {
+            assert!(json_of(&out)["error"]["message"].is_string(), "{args:?}");
+        }
+    }
+    // A crop from config is checked the same way.
+    pixoo_in(&dir)
+        .args(["config", "set", "observe.crop", "1,2,3"])
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["config", "set", "observe.crop", "1200,0,200,200"])
+        .assert()
+        .success();
+    pixoo_in(&dir)
+        .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .args(["observe", "--json"])
+        .assert()
+        .code(2);
+    assert!(!dir.join("cache").exists(), "a folder was made");
+}
+
+#[test]
+fn observe_without_ffmpeg_says_how_to_get_it() {
+    let dir = config_dir();
+    for args in [
+        vec!["observe", "--seconds", "1"],
+        vec!["observe", "--list-cameras"],
+    ] {
+        let v = json_of(
+            &pixoo_in(&dir)
+                .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+                .env("XDG_CACHE_HOME", dir.join("cache"))
+                .args(&args)
+                .arg("--json")
+                .assert()
+                .code(1),
+        );
+        assert!(
+            v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"),
+            "{args:?}: {v}"
+        );
+    }
+    assert!(!dir.join("cache").exists(), "a folder was made");
+}
+
+/// A design for the observe tests, 64×64, at an animation phase: a red
+/// field with a flickering ember, or a blue-and-white checker with a
+/// sprite walking across.
+fn observe_design(which: char, phase: u32) -> image::RgbImage {
+    image::RgbImage::from_fn(64, 64, |x, y| {
+        let c = match which {
+            'A' => {
+                let ember = (28..36).contains(&x) && (44..52).contains(&y);
+                if ember && phase.is_multiple_of(2) {
+                    [250, 200, 60]
+                } else {
+                    [180, 40, 30]
+                }
+            }
+            _ => {
+                let sx = (phase * 6) % 56;
+                if (sx..sx + 8).contains(&x) && (4..12).contains(&y) {
+                    [240, 220, 40]
+                } else if ((x / 8) + (y / 8)) % 2 == 0 {
+                    [30, 60, 200]
+                } else {
+                    [230, 230, 230]
+                }
+            }
+        };
+        image::Rgb(c)
+    })
+}
+
+/// A synthetic camera frame: a dim room 320×180 with the panel at
+/// (100, 30), 120×120, showing `d` duller and tinted, with noise.
+fn observe_frame(d: &image::RgbImage, seed: &mut u64) -> image::RgbImage {
+    let mut noise = || {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 7;
+        *seed ^= *seed << 17;
+        (*seed % 1000) as f32 / 1000.0 * 16.0 - 8.0
+    };
+    image::RgbImage::from_fn(320, 180, |x, y| {
+        if (100..220).contains(&x) && (30..150).contains(&y) {
+            let p = d.get_pixel((x - 100) * 64 / 120, (y - 30) * 64 / 120).0;
+            let gain = [0.8, 0.72, 0.65];
+            image::Rgb(std::array::from_fn(|c| {
+                (p[c] as f32 * gain[c] + 18.0 + noise()).clamp(0.0, 255.0) as u8
+            }))
+        } else {
+            let v = (34.0 + noise()) as u8;
+            image::Rgb([v, v, v.saturating_sub(4)])
+        }
+    })
+}
+
+#[test]
+fn observe_reads_a_timeline_from_frames_already_taken() {
+    let dir = config_dir();
+    let run = dir.join("run");
+    std::fs::create_dir_all(run.join("frames")).unwrap();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut i = 0;
+    for (d, k) in [('A', 6), ('B', 4), ('A', 5)] {
+        for p in 0..k {
+            i += 1;
+            observe_frame(&observe_design(d, p), &mut seed)
+                .save(run.join(format!("frames/frame-{i:04}.png")))
+                .unwrap();
+        }
+    }
+    // The animated design as a GIF of its two phases, the other as a still.
+    let a = dir.join("ember.gif");
+    let b = dir.join("checker.png");
+    let frames = (0..2).map(|p| {
+        let rgba = image::DynamicImage::ImageRgb8(observe_design('A', p)).to_rgba8();
+        image::Frame::from_parts(rgba, 0, 0, image::Delay::from_numer_denom_ms(500, 1))
+    });
+    image::codecs::gif::GifEncoder::new(std::fs::File::create(&a).unwrap())
+        .encode_frames(frames)
+        .unwrap();
+    observe_design('B', 0).save(&b).unwrap();
+
+    let v = json_of(
+        &pixoo_in(&dir)
+            .env("XDG_CACHE_HOME", dir.join("cache"))
+            .args(["observe", "--from"])
+            .arg(&run)
+            .args(["--fps", "2", "--match"])
+            .arg(&a)
+            .arg(&b)
+            .arg("--json")
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-observe/v1");
+    assert_eq!(v["source"], "frames");
+    assert_eq!(v["frames"], 15);
+    assert_eq!(v["seconds"], 7.5);
+    assert_eq!(v["frame_size"], json!([320, 180]));
+    let c = &v["crop"];
+    assert_eq!(c["from"], "auto");
+    for (k, want) in [("x", 100), ("y", 30), ("w", 120), ("h", 120)] {
+        let got = c[k].as_i64().unwrap();
+        assert!((got - want).abs() <= 4, "crop {k}: {got}, not about {want}");
+    }
+    assert_eq!(v["timeline"], "ember 3.0s · checker 2.0s · ember 2.5s");
+    let segs = v["segments"].as_array().unwrap();
+    let shape: Vec<(String, f64, bool)> = segs
+        .iter()
+        .map(|s| {
+            (
+                s["design"].as_str().unwrap().to_string(),
+                s["seconds"].as_f64().unwrap(),
+                s["partial"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shape,
+        vec![
+            ("ember".into(), 3.0, true),
+            ("checker".into(), 2.0, false),
+            ("ember".into(), 2.5, true)
+        ]
+    );
+    assert_eq!(segs[1]["start"], 3.0);
+    assert_eq!(segs[1]["first_frame"], "frame-0007.png");
+    let pics = v["pictures"].as_array().unwrap();
+    assert_eq!(pics.len(), 2);
+    assert_eq!(pics[0]["label"], "A");
+    assert_eq!(pics[0]["showings"], 2);
+    assert_eq!(pics[0]["match"]["design"], "ember");
+    assert!(pics[0]["match"]["confidence"].as_f64().unwrap() >= 0.8);
+    for k in ["strip", "crop_image"] {
+        let p = v[k].as_str().unwrap();
+        assert!(image::open(p).is_ok(), "{k}: {p}");
+    }
+    for p in pics {
+        assert!(image::open(p["path"].as_str().unwrap()).is_ok());
+    }
+    // Written into the run's folder, with the document beside them.
+    assert_eq!(v["dir"], run.to_str().unwrap());
+    let saved: Value =
+        serde_json::from_str(&std::fs::read_to_string(run.join("observe.json")).unwrap()).unwrap();
+    assert_eq!(saved["timeline"], v["timeline"]);
+
+    // Again with a threshold no change reaches: one picture, and the
+    // earlier analysis's second picture is gone. The rate and crop come
+    // from the run's observe.json.
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["observe", "--from"])
+            .arg(&run)
+            .args(["--threshold", "250", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["timeline"], "A 7.5s");
+    assert_eq!(v["crop"]["from"], "run");
+    assert!(run.join("picture-A.png").exists());
+    assert!(!run.join("picture-B.png").exists());
+
+    // A snapshot of the last frame.
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["observe", "--snapshot", "--from"])
+            .arg(&run)
+            .arg("--match")
+            .arg(&a)
+            .arg(&b)
+            .arg("--json")
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["snapshot"], true);
+    assert!(v["frame"].as_str().unwrap().ends_with("frame-0015.png"));
+    assert_eq!(v["match"]["design"], "ember");
+    let png = image::open(v["picture"].as_str().unwrap()).unwrap();
+    assert_eq!((png.width(), png.height()), (120, 120));
+
+    // Text: the timeline, then the strip.
+    let out = pixoo_in(&dir)
+        .args(["observe", "--from"])
+        .arg(&run)
+        .assert()
+        .success();
+    let text = String::from_utf8_lossy(&out.get_output().stdout).to_string();
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("A 3.0s · B 2.0s · A 2.5s"));
+    assert!(lines.next().unwrap().ends_with("strip.png"));
+}
+
+#[test]
+fn config_keeps_the_camera_and_crop_for_observe() {
+    let dir = config_dir();
+    for (k, val) in [
+        ("observe.camera", "MacBook Pro Camera"),
+        ("observe.crop", "285,150,600,550"),
+    ] {
+        pixoo_in(&dir)
+            .args(["config", "set", k, val])
+            .assert()
+            .success();
+    }
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["config", "show", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["observe"]["camera"], "MacBook Pro Camera");
+    assert_eq!(v["observe"]["crop"], "285,150,600,550");
+    pixoo_in(&dir)
+        .args(["config", "set", "observe.camera", "0:0"])
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["config", "unset", "observe.crop"])
+        .assert()
+        .success();
+}

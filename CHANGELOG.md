@@ -45,6 +45,18 @@ First release.
   click. Optional title and site address. Made to Instagram's and
   Threads' upload rules: AAC at 128 kbps, no edit lists, BT.709 colour
   tags, the index at the front. Needs ffmpeg.
+- `observe`: watches the panel through the camera and reports what it
+  showed: the frames, a contact strip labelled with times, a picture of
+  each distinct look, and a timeline of segments (`pixoo-observe/v1`).
+  The timeline is cut where the picture changes and not where a design
+  animates. `--match` names each picture after the nearest known design
+  (scene JSON, `@template`, GIF or PNG), with a confidence, or `unknown`.
+  `--snapshot` takes one frame, `--from` analyses frames already taken,
+  `--list-cameras` lists the cameras. The panel's crop is found in the
+  frames or set with `--crop` or config `observe.crop`; config
+  `observe.camera` picks the camera. Needs ffmpeg. On macOS, when the app
+  running it may not use the camera, the capture runs in Terminal, which
+  may.
 - `tune list` and `tune render`: the site's tunes as WAV, rendered by a
   port of the site's sound chip that matches Chromium's playback
   (`site/dev/compare-chip.cjs` checks it).
