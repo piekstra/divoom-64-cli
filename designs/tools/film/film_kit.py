@@ -25,7 +25,9 @@ of a room (X right, Y up, Z toward the viewer, in any unit), the room's
 surfaces are axis-aligned rectangles (room(), box()), and a PointLight shining
 through Apertures (an opening with slats() or panes()) and past occluders gives
 each pixel the share of it that it gets (cover()). projected() turns that into
-a light and a tint that follow a blink().
+a light and a tint that follow a blink(). Where a picture wants the graphic look
+(a few bold bars, flat colour on each surface) bands() draws them straight on the
+panel instead, and projected() lights them the same way.
 
 Layout every face keeps (the panel draws the time and date): the clock at y 6
 and the date at y 18, centred, so x 12-52, y 4-24 holds only the backdrop: a
@@ -406,6 +408,32 @@ def projected(v, cover, steps, tint, levels, tint_strength=0.85):
     v.tints.append((lambda x, y, k: tint_strength * share(x, y) * (levels[k] if k is not None else 1.0), tint))
 
 
+def bands(pixels, period, width, slope=0.5, phase=0.0, vp=None, ref=None):
+    """Bold stripes of light as venetian blinds throw them, drawn flat on the panel for
+    a clean read: the pixels of `pixels` that fall in a band, every `period` px along a
+    row, `width` px of light and then dark. On an upright surface facing us (a wall, a
+    figure, a desk's front) the bands run down `slope` rows per px across (0.5: two
+    across for one down, a clean pixel line; period 12, width 6 gives bands three rows
+    deep with three dark between). On a surface running away from us (a desk top, a
+    floor) pass vp, the vanishing point, and ref, the row where period and width are
+    measured: the bands run toward vp and widen as they come nearer. Shift `phase` to
+    move a band onto something (a face, a hat). Returns {(x, y): 1.0}, a cover for
+    projected()."""
+    out = {}
+    for (x, y) in pixels:
+        if vp is None:
+            u = x + 0.5 - (y + 0.5) / slope
+        else:
+            vx, vy = vp
+            d = y + 0.5 - vy
+            if d <= 0:
+                continue
+            u = vx + (x + 0.5 - vx) * (ref - vy) / d
+        if (u - phase) % period < width:
+            out[(x, y)] = 1.0
+    return out
+
+
 # ---- neon signs
 
 # A 3x5 capital font for signs (HOTEL, BAR, OPEN, DINER, MOTEL ...).
@@ -523,7 +551,7 @@ def rain_on_glass(n, glass, count, seed=3, speed=2, trail=3, stall=0.35):
                     break
                 x = x0 + (1 if math.sin(y * 0.45 + wob) > 0.75 else 0)
                 if (x, y) in gl:
-                    a = 1.0 if t == 0 else 0.7 * (1 - t / (trail + 1))
+                    a = 1.0 - 0.65 * t / max(1, trail)
                     out[k][(x, y)] = max(out[k].get((x, y), 0), a)
     return out
 
