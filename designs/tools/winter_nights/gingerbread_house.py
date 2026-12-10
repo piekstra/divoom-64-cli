@@ -26,7 +26,7 @@ from winter_kit import M, C, noise  # noqa: E402
 SLUG = 'gingerbread-house'
 N = 16
 SPEED = 150
-META = {"title": "Gingerbread House", "category": "holidays",
+META = {"title": "Gingerbread House", "category": "holiday",
         "description": "A gingerbread house on a cake plate by candlelight, gumdrop lights blinking along "
                        "its icing eaves. #gingerbread #christmas #pixelart"}
 
@@ -72,8 +72,8 @@ GUMDROPS = {
 GLOW_TINT = {'red': '#5A0E0A', 'green': '#0E4414', 'gold': '#5A3E06', 'blue': '#0A2A5A'}
 CHAIN = ['red', 'green', 'gold', 'blue']
 
-wk.RAMPS['milk'] = ['#2E2C30', '#46424A', '#625E66', '#827E86', '#A29EA6', '#C2BEC4', '#DCD8DC', '#EEEAEC',
-                    '#FAF8F8', '#FFFFFF']
+wk.register_ramps({'milk': ['#2E2C30', '#46424A', '#625E66', '#827E86', '#A29EA6', '#C2BEC4', '#DCD8DC', '#EEEAEC',
+                            '#FAF8F8', '#FFFFFF']})
 
 
 def slab_x(y):

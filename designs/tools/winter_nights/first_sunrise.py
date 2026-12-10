@@ -17,7 +17,7 @@ from winter_kit import M, C, noise  # noqa: E402
 SLUG = 'first-sunrise'
 N = 20
 SPEED = 180
-META = {"title": "First Sunrise", "category": "holidays",
+META = {"title": "First Sunrise", "category": "holiday",
         "description": "Watchers on a snowy clifftop greet the year's first sunrise over the sea as gulls "
                        "lift off across the light. #newyear #sunrise #pixelart"}
 

@@ -44,7 +44,7 @@ from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, c
 from landkit import noise, DESIGNS  # noqa: E402,F401
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced)
+                       in_calm, near_calm, emit, spaced, register_ramps)
 
 # Clock in frost white, date in candle gold: the same on every design in the series.
 TEXT = ('#F4F7FF', '#FFC870')

@@ -17,7 +17,7 @@ from winter_kit import M, C, noise  # noqa: E402
 SLUG = 'christmas-morning'
 N = 20
 SPEED = 160
-META = {"title": "Christmas Morning", "category": "holidays",
+META = {"title": "Christmas Morning", "category": "holiday",
         "description": "Low morning sun slants across the presents and a beagle puppy pops up out of "
                        "its gift box by the tree. #christmas #puppy #pixelart"}
 
@@ -53,14 +53,14 @@ DEEP = (10, 0, 54, 26)
 COOL_WALL, WARM_WALL = '#46506C', '#AE9474'
 SHADE = '#34507E'                 # what the shadow side of a thing turns toward
 
-wk.RAMPS['navy'] = ['#0C1020', '#11162A', '#161C34', '#1B2340', '#212A4A', '#273254', '#2F3B60', '#38466C',
-                    '#43527A', '#505F88']
-wk.RAMPS['cream'] = ['#2A2622', '#3C3630', '#524A42', '#6C6256', '#887C6C', '#A49684', '#C0B29C', '#D8CCB4',
-                     '#ECE2CC', '#FAF4E4', '#FFFFF6']
-wk.RAMPS['tan'] = ['#1C0E06', '#2C160A', '#40200E', '#562C12', '#6E3A16', '#88481A', '#A2581E', '#BC6C26',
-                   '#D2843A', '#E4A052', '#F2BC74']
-wk.RAMPS['blue'] = ['#080E22', '#0E1834', '#142448', '#1C325E', '#244276', '#2E548E', '#3A68A6', '#4C80BE',
-                    '#6698D0', '#88B4E0']
+wk.register_ramps({'navy': ['#0C1020', '#11162A', '#161C34', '#1B2340', '#212A4A', '#273254', '#2F3B60', '#38466C',
+                            '#43527A', '#505F88']})
+wk.register_ramps({'cream': ['#2A2622', '#3C3630', '#524A42', '#6C6256', '#887C6C', '#A49684', '#C0B29C', '#D8CCB4',
+                             '#ECE2CC', '#FAF4E4', '#FFFFF6']})
+wk.register_ramps({'tan': ['#1C0E06', '#2C160A', '#40200E', '#562C12', '#6E3A16', '#88481A', '#A2581E', '#BC6C26',
+                           '#D2843A', '#E4A052', '#F2BC74']})
+wk.register_ramps({'blue': ['#080E22', '#0E1834', '#142448', '#1C325E', '#244276', '#2E548E', '#3A68A6', '#4C80BE',
+                            '#6698D0', '#88B4E0']})
 
 
 def put(v, x, y, p):
