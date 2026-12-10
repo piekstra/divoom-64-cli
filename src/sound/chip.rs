@@ -1535,6 +1535,23 @@ mod tests {
         }
     }
 
+    /// FNV-1a of the `site/chip.js` this file is a port of. When chip.js
+    /// changes, make the same change here, run `site/dev/compare-chip.cjs`
+    /// until it passes, then update this to the new value the test prints.
+    const CHIP_JS: u64 = 0x687f_4df5_c0cc_7847;
+
+    #[test]
+    fn the_port_follows_this_chip_js() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/site/chip.js");
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let h = seed(&text);
+        assert_eq!(
+            h, CHIP_JS,
+            "site/chip.js changed ({h:#x}): port the change to src/sound/chip.rs, \
+             check it with site/dev/compare-chip.cjs (site/TUNES.md), then set CHIP_JS"
+        );
+    }
+
     #[test]
     fn every_built_in_tune_parses() {
         for (id, _) in crate::sound::list() {

@@ -718,10 +718,7 @@ fn no_ffmpeg(why: String) -> CliError {
 /// The installed ffmpeg (`PIXOO_FFMPEG`, else `ffmpeg` on the PATH), with
 /// libx264, or VideoToolbox's H.264 encoder on a Mac without it.
 pub fn ffmpeg() -> Result<Ffmpeg, CliError> {
-    let program = std::env::var_os("PIXOO_FFMPEG")
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+    let program = crate::render::media::ffmpeg_program();
     let out = Command::new(&program)
         .args(["-hide_banner", "-encoders"])
         .stdin(Stdio::null())
@@ -795,8 +792,11 @@ pub fn encode(
         std::fs::create_dir_all(dir)
             .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
     }
-    let part = path.with_extension("mp4.part");
-    let sound = path.with_extension("mp4.audio.part");
+    // Named for this process, so two runs writing the same file do not
+    // share their halves.
+    let pid = std::process::id();
+    let part = path.with_extension(format!("{pid}.mp4.part"));
+    let sound = path.with_extension(format!("{pid}.audio.part"));
     let result = encode_to(ff, &part, &sound, stage, anim, timing, audio)
         .and_then(|()| std::fs::rename(&part, path).map_err(|e| io_err(path, e)));
     let _ = std::fs::remove_file(&sound);

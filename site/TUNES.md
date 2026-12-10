@@ -117,3 +117,7 @@ NODE_PATH=/tmp/pw/node_modules node site/dev/compare-chip.cjs --seconds 15 --wav
 `--file` compares the tunes in another file, and `--wav-dir` keeps both
 renders. The difference between the two, as a level against full scale,
 should stay under about -45 dB for every tune.
+
+`make verify` fails on any change to `chip.js` until the port has the
+same change: once the comparison passes, set `CHIP_JS` in the tests of
+`src/sound/chip.rs` to the fingerprint the failing test prints.

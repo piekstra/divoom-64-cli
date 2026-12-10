@@ -331,10 +331,12 @@ ring on over the start: played on a loop, as the platforms play it, it
 has no seam. The tune is mixed as the site's volume slider mixes it
 (`--volume`, the site's 0.35 by default), then raised to -16 dBFS RMS with
 peaks under -1 dBFS (`--gain auto`; `--gain 0` keeps the site's level).
-`--title` puts the design's title over the panel (or `--title TEXT`),
-`--site` the library's address under it; both are off by default.
+`--title` puts the design's title over the panel (or `--title=TEXT`),
+`--site` the library's address under it (or `--site=TEXT`); both are off
+by default.
 `--aspect 1:1` makes a 1080×1080 square. It needs `ffmpeg` with libx264
-(or VideoToolbox on a Mac); `PIXOO_FFMPEG` names one elsewhere. `--json`
+(or VideoToolbox on a Mac); `PIXOO_FFMPEG` names one elsewhere, for
+reading video sources too. `--json`
 reports the length, loops, speed, the phrase it ends on and the
 loudness. `pixoo tune render ID -o tune.wav` writes a tune alone.
 

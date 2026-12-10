@@ -399,11 +399,11 @@ pub struct VideoArgs {
     /// Read --tune from this file of tunes, in site/tunes.json's shape.
     #[arg(long, value_name = "PATH", requires = "tune")]
     pub tune_file: Option<PathBuf>,
-    /// A title over the panel: TEXT, or without it the design's title from the catalogue.
-    #[arg(long, num_args = 0..=1, value_name = "TEXT")]
+    /// A title over the panel: the design's title from the catalogue, or --title=TEXT.
+    #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
     pub title: Option<Option<String>>,
-    /// The design library's address under the panel, or TEXT instead.
-    #[arg(long, num_args = 0..=1, value_name = "TEXT")]
+    /// The design library's address under the panel, or --site=TEXT instead.
+    #[arg(long, num_args = 0..=1, require_equals = true, value_name = "TEXT")]
     pub site: Option<Option<String>>,
     /// The backdrop: a colour, or two as top,bottom. Default: dark shades of the design's own sky and ground, lit by its glow.
     #[arg(long, value_name = "COLOR[,COLOR]")]
@@ -842,7 +842,7 @@ pub enum TuneCmd {
         sample_rate: u32,
         /// Read the tune from this file of tunes (site/tunes.json's shape) instead of the built-in ones.
         #[arg(long, value_name = "PATH")]
-        file: Option<PathBuf>,
+        tune_file: Option<PathBuf>,
         /// Where every drum hit starts reading the noise, in seconds (chip.js picks at random); for comparing renders.
         #[arg(long, hide = true)]
         noise_offset: Option<f64>,
@@ -1115,7 +1115,6 @@ fn giphy_key_state(read: Option<Result<bool, String>>) -> (&'static str, Option<
 
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// One JSON document with --json; otherwise the human text, unless --quiet.
 /// Whether `src` names the file at `out`.
 fn same_file(src: &str, out: &std::path::Path) -> bool {
     let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(out)) else {
@@ -1170,7 +1169,7 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
                 .map(|c| c.title.clone())
                 .ok_or_else(|| {
                     CliError::Usage(format!(
-                        "{} is not a design in the catalogue: give the title, --title TEXT",
+                        "{} is not a design in the catalogue: give the title, --title=TEXT",
                         a.source.src
                     ))
                 })?,
@@ -1325,9 +1324,9 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
                     "loop_seconds": round2(song.loop_seconds()),
                 }));
             }
-            let v = json!({"schema": "pixoo-tunes/v1", "tunes": rows});
+            let v = json!({"schema": "pixoo-tunes/v1", "items": rows});
             emit(json_mode, &v, |v| {
-                for t in v["tunes"].as_array().into_iter().flatten() {
+                for t in v["items"].as_array().into_iter().flatten() {
                     println!(
                         "{:<28} {:>5.1}s  {}",
                         t["id"].as_str().unwrap_or(""),
@@ -1345,7 +1344,7 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
             seconds,
             volume,
             sample_rate,
-            file,
+            tune_file,
             noise_offset,
             start_at,
         } => {
@@ -1369,7 +1368,7 @@ fn tune_cmd(cli: &Cli, cmd: &TuneCmd) -> Result<(), CliError> {
             {
                 return Err(CliError::Usage("tune render writes a .wav".into()));
             }
-            let song = match file {
+            let song = match tune_file {
                 Some(f) => crate::sound::song_from_file(f, id)?,
                 None => crate::sound::song(id)?,
             };
@@ -1424,6 +1423,7 @@ fn round2(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
 
+/// One JSON document with --json; otherwise the human text, unless --quiet.
 fn emit(json_mode: bool, v: &Value, text: impl FnOnce(&Value)) {
     if json_mode {
         output::json(v);

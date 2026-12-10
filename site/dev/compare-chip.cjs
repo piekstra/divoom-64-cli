@@ -159,7 +159,7 @@ function compare(site, cli) {
       if (site.errors.length) { problems.push(...site.errors); continue; }
       const cliWav = path.join(tmp, `cli-${tune.id}.wav`);
       execFileSync(pixoo, ['tune', 'render', tune.id, '--seconds', String(seconds), '--volume', String(volume),
-        '--noise-offset', '0', '--start-at', String(SETTLE), '--sample-rate', String(RATE), '--file', TUNES, '-o', cliWav, '-q'], { stdio: ['ignore', 'ignore', 'inherit'] });
+        '--noise-offset', '0', '--start-at', String(SETTLE), '--sample-rate', String(RATE), '--tune-file', TUNES, '-o', cliWav, '-q'], { stdio: ['ignore', 'ignore', 'inherit'] });
       const cli = readWav(cliWav);
       const siteWav = { L: Float32Array.from(site.L), R: Float32Array.from(site.R) };
       // Through the same 16-bit rounding as the CLI's file.

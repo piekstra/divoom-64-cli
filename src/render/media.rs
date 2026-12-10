@@ -161,7 +161,25 @@ fn is_video_site(url: &str) -> bool {
         .any(|h| host == *h || host.ends_with(&format!(".{h}")))
 }
 
-fn tool_exists(name: &str) -> bool {
+/// The ffmpeg every command runs: `PIXOO_FFMPEG`, else `ffmpeg` on the PATH.
+pub fn ffmpeg_program() -> PathBuf {
+    std::env::var_os("PIXOO_FFMPEG")
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("ffmpeg"))
+}
+
+/// The ffprobe beside that ffmpeg: in the same directory when
+/// `PIXOO_FFMPEG` names one, else `ffprobe` on the PATH.
+fn ffprobe_program() -> PathBuf {
+    let ffmpeg = ffmpeg_program();
+    match ffmpeg.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(dir) => dir.join("ffprobe"),
+        None => PathBuf::from("ffprobe"),
+    }
+}
+
+fn tool_exists(name: &Path) -> bool {
     Command::new(name)
         .arg("-version")
         .stdout(Stdio::null())
@@ -340,9 +358,10 @@ pub fn load(src: &str, opts: &LoadOpts) -> Result<Media, CliError> {
 }
 
 fn load_video(raw: Raw, opts: &LoadOpts) -> Result<Media, CliError> {
-    if !tool_exists("ffmpeg") {
+    let ffmpeg = ffmpeg_program();
+    if !tool_exists(&ffmpeg) {
         return Err(CliError::Usage(
-            "not an image or GIF; video needs ffmpeg on PATH (`brew install ffmpeg`)".into(),
+            "not an image or GIF; video needs ffmpeg on PATH (`brew install ffmpeg`) or named by PIXOO_FFMPEG".into(),
         ));
     }
     let (path, _guard) = match raw.path {
@@ -368,7 +387,7 @@ fn load_video(raw: Raw, opts: &LoadOpts) -> Result<Media, CliError> {
         .clamp(0.5, 30.0);
     let vf =
         format!("fps={fps},scale=w={WORK_SIDE}:h={WORK_SIDE}:force_original_aspect_ratio=decrease");
-    let out = Command::new("ffmpeg")
+    let out = Command::new(&ffmpeg)
         .args([
             "-v",
             "error",
@@ -419,7 +438,7 @@ impl Drop for TempFile {
 }
 
 fn probe_duration(path: &Path) -> Option<f32> {
-    let out = Command::new("ffprobe")
+    let out = Command::new(ffprobe_program())
         .args([
             "-v",
             "error",

@@ -972,7 +972,7 @@ fn tunes_list_and_render_offline() {
             .success(),
     );
     assert_eq!(v["schema"], "pixoo-tunes/v1");
-    let tunes = v["tunes"].as_array().unwrap();
+    let tunes = v["items"].as_array().unwrap();
     assert!(tunes.iter().any(|t| t["id"] == "hearth"));
     assert!(tunes
         .iter()
@@ -989,7 +989,7 @@ fn tunes_list_and_render_offline() {
     assert_eq!(v["schema"], "pixoo-tune-render/v1");
     let wav = std::fs::read(&out).unwrap();
     assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]));
-    assert!(!dir.join("hearth.wav.part").exists());
+    assert_no_part_files(&dir);
 
     for (args, code) in [
         (vec!["tune", "render", "nope"], 4),
@@ -1020,8 +1020,15 @@ fn video_checks_its_arguments_before_any_work() {
             vec!["video", "@hearth-art", "--backdrop", "nope", "-o", mp4],
             2,
         ),
-        (vec!["video", "@hearth-art", "--title", "", "-o", mp4], 2),
-        (vec!["video", "@hearth-art", "--site", &long, "-o", mp4], 2),
+        (vec!["video", "@hearth-art", "--title=", "-o", mp4], 2),
+        (
+            vec!["video", "@hearth-art", "--title", "Hearth", "-o", mp4],
+            2,
+        ),
+        (
+            vec!["video", "@hearth-art", &format!("--site={long}"), "-o", mp4],
+            2,
+        ),
         (vec!["video", "@hearth-art", "--tune", "nope", "-o", mp4], 4),
         // Only a design in the catalogue has a title to put there.
         (vec!["video", "@clock", "--title", "-o", mp4], 2),
@@ -1039,6 +1046,35 @@ fn video_checks_its_arguments_before_any_work() {
         }
     }
     assert!(!dir.join("v.mp4").exists());
+}
+
+/// Nothing half-written is left beside the output.
+fn assert_no_part_files(dir: &std::path::Path) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let name = e.unwrap().file_name();
+        assert!(!name.to_string_lossy().ends_with(".part"), "{name:?} left");
+    }
+}
+
+#[test]
+fn a_bare_title_or_site_leaves_the_source_where_it_is() {
+    // `--title` takes its text only after `=`, so a source after it is
+    // still the source: these get as far as looking for ffmpeg.
+    let dir = config_dir();
+    for flag in ["--title", "--site"] {
+        let v = json_of(
+            &pixoo_in(&dir)
+                .env("PIXOO_FFMPEG", "/nonexistent/ffmpeg")
+                .args(["video", flag, "@hearth-art", "--json", "-o"])
+                .arg(dir.join("v.mp4"))
+                .assert()
+                .code(1),
+        );
+        assert!(
+            v["error"]["remedy"].as_str().unwrap().contains("ffmpeg"),
+            "{flag}"
+        );
+    }
 }
 
 #[test]
@@ -1100,8 +1136,7 @@ fn video_writes_an_mp4_with_its_tune() {
     let at = |tag: &[u8]| bytes.windows(4).position(|w| w == tag).unwrap();
     assert!(at(b"moov") < at(b"mdat"));
     assert_eq!(v["bytes"].as_u64(), Some(bytes.len() as u64));
-    assert!(!dir.join("hearth.mp4.part").exists());
-    assert!(!dir.join("hearth.mp4.audio.part").exists());
+    assert_no_part_files(&dir);
 
     // A square one with no tune.
     let v = json_of(

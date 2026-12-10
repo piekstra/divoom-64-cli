@@ -44,7 +44,8 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   it, down to where each event lands on a frame; `compressor.rs` is
   Chromium's dynamics compressor. A change to `chip.js` needs the same
   change here: `site/dev/compare-chip.cjs` renders every tune both ways
-  and fails when they differ.
+  and fails when they differ, and a test fails on any change to `chip.js`
+  until its fingerprint in `chip.rs` is updated.
 - `src/video.rs`: `pixoo video`: the length (whole loops ending at a phrase
   of the tune), the frame and backdrop, and the ffmpeg encode.
 - `src/live/`: the daemon (`daemon.rs`: event loop, localhost webhook),

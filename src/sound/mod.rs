@@ -70,7 +70,8 @@ pub fn tune_for_template(name: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// 16-bit stereo PCM WAV, written beside `path` and renamed over it.
+/// 16-bit stereo PCM WAV, written beside `path` under a name for this
+/// process and renamed over it.
 pub fn write_wav(audio: &Audio, path: &Path) -> Result<u64, CliError> {
     let io = |e: std::io::Error| CliError::Other(format!("writing {}: {e}", path.display()));
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -96,7 +97,7 @@ pub fn write_wav(audio: &Audio, path: &Path) -> Result<u64, CliError> {
         out.extend_from_slice(&pcm(*l));
         out.extend_from_slice(&pcm(*r));
     }
-    let tmp = path.with_extension("wav.part");
+    let tmp = path.with_extension(format!("{}.wav.part", std::process::id()));
     let result = std::fs::File::create(&tmp)
         .and_then(|mut f| f.write_all(&out).and_then(|()| f.sync_all()))
         .and_then(|()| std::fs::rename(&tmp, path));
