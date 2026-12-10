@@ -3,9 +3,9 @@
     python3 designs/tools/regenerate.py [--check | --check-only] [--final] [-j N] [-v] [name ...]
 
 Runs each design's generator into the output folder (designs/build, or
-$PIXOO_DESIGNS): the landscape designs, which write their face and art
-version together, and the seasonal faces, then the seasonal art versions,
-which are drawn over the finished faces. A name is a template, as in
+$PIXOO_DESIGNS): the landscape designs and the portraits, which write their
+face and art version together, and the seasonal faces, then the seasonal art
+versions, which are drawn over the finished faces. A name is a template, as in
 `pixoo show @fourth-of-july`, or an output folder (independence-day); with
 no names it runs them all.
 
@@ -57,8 +57,11 @@ def generator(template):
     """The script that draws a design, or None (the fireplace is drawn by the CLI itself)."""
     if template in SEASONAL:
         return TOOLS / SEASONAL[template]
-    path = TOOLS / "landscape" / (template.replace("-", "_") + ".py")
-    return path if path.exists() else None
+    for collection in ("landscape", "portraits"):
+        path = TOOLS / collection / (template.replace("-", "_") + ".py")
+        if path.exists():
+            return path
+    return None
 
 
 def folder(template):
