@@ -13,6 +13,7 @@ mod mcp;
 mod publishing;
 mod render;
 mod secrets;
+mod social;
 mod state;
 
 use clap::Parser;

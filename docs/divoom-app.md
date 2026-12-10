@@ -283,7 +283,8 @@ that `FileId` as `HeadId`.
 
 | Need | Command | Fields |
 | --- | --- | --- |
-| The account's posts, with counts | `GetMyUploadListV3` | `StartNum`, `EndNum`, `FileSize` 127 (every size; 4 alone is 64×64, and 1 or 2 alone answer nothing), `FileSort` 0, `Classify` 0, `Version` 12, `RefreshIndex` 0; each of `FileList` has `LikeCnt`, `CommentCnt`, `WatchCnt`, `PrivateFlag` |
+| The account's posts, with counts | `GetMyUploadListV3` | `StartNum`, `EndNum`, `FileSize` 127 (every size; 4 alone is 64×64, and 1 or 2 alone answer nothing), `FileSort` 0, `Classify` 0, `Version` 12, `RefreshIndex` 0; each of `FileList` has `LikeCnt`, `CommentCnt`, `WatchCnt`, `ShareCnt`, `PrivateFlag`, `Content` (the description) and `FileTagArray` (the post's tags) |
+| The account's profile | `GetSomeoneInfoV2` | `SomeOneUserId` (the signed-in user), `Language`; answers `NickName`, `FansCnt`, `FollowCnt`, `LikeCnt` and `WebUrl`, the profile's address on `pixel.divoom-gz.com`, and no count of posts |
 | A post's comments | `Comment/GetCommentListV3` | `GalleryId`, `StartNum`, `EndNum`, `Language`; `CommentList[]` each with `CommentChildList[]` (the replies) and `SubNum` (how many replies there are) |
 | Reply, or comment | `ReportCommentV2` | `GalleryId`, `CommentId` (the thread's first comment; 0 comments on the post), `AckUserId` (0 answers that comment; a user id answers a reply in its thread), `Comment`; answers the new `CommentId` |
 | Like a comment | `CommentLikeV2` | `CommentId`, `IsLike` 1 or 0 |
@@ -323,6 +324,11 @@ everything:
 | `unanswered` | every post with comments, 100 comments each | `truncated`; `cut_posts` lists the posts cut at 100 | `failed_posts` (`gallery_id`, `error`); the rest is printed, then exit 5. An expired session fails the command at once |
 | `inbox` | the unread counts, then the latest 30 of each list | `truncated`; `cut_lists` names the lists | `failed` (`list`, `error`); the lists read are printed, then the first failure's exit code |
 | `reply --like` | | | the reply's document, with `reply_id` and `like_error`, then a non-zero exit |
+| `accounts list` | the profile, then every post to count them | `warnings` (`short-read`), `posts` null | the command fails |
+| `posts list`, `posts get` | as `posts`; `--limit` alone stops once that many are read | `warnings` (`short-read`) | the command fails |
+| `comments list` | as `comments` | `warnings` (`short-read`) | the command fails |
+| `comments unanswered` | as `unanswered` | `truncated`, `cut_posts` | `failed_posts` (`post_id`, `error`); as `unanswered` |
+| `comments reply --like` | | | as `reply --like` |
 
 Comments, names and titles are other people's words. `pixoo community`
 prints them on one line each, cut short, and never as part of a command;

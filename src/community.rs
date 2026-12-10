@@ -23,12 +23,12 @@ pub fn num(v: &Value) -> Option<i64> {
         .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
 }
 
-fn text(v: &Value) -> String {
+pub(crate) fn text(v: &Value) -> String {
     v.as_str().unwrap_or("").to_string()
 }
 
 /// Seconds since 1970 as an RFC 3339 time, or none for a missing or zero date.
-fn date(v: &Value) -> Option<String> {
+pub(crate) fn date(v: &Value) -> Option<String> {
     num(v)
         .filter(|s| *s > 0)
         .and_then(|s| jiff::Timestamp::from_second(s).ok())
@@ -55,13 +55,13 @@ pub fn one_line(s: &str, max: usize) -> String {
 /// A required id; an entry without one is an answer this build cannot
 /// read, never one to skip: a skipped reply of the account's would make a
 /// comment look unanswered.
-fn id(e: &Value, key: &str, command: &str) -> Result<i64, CliError> {
+pub(crate) fn id(e: &Value, key: &str, command: &str) -> Result<i64, CliError> {
     num(&e[key]).ok_or_else(|| {
         CliError::Upstream(format!("Divoom's {command} sent an entry without a {key}"))
     })
 }
 
-fn list<'a>(v: &'a Value, key: &str, command: &str) -> Result<&'a Vec<Value>, CliError> {
+pub(crate) fn list<'a>(v: &'a Value, key: &str, command: &str) -> Result<&'a Vec<Value>, CliError> {
     v[key]
         .as_array()
         .ok_or_else(|| CliError::Upstream(format!("Divoom's {command} answered no {key}")))
@@ -487,6 +487,13 @@ pub fn followers(v: &Value) -> Result<Vec<Follower>, CliError> {
         .collect()
 }
 
+/// The `pixoo-community-followers/v1` document. pixoo-studio's community
+/// watcher reads `followers[].user_id`, `name`, `followed_back` and
+/// `truncated`, so they keep their names and types.
+pub fn followers_doc(followers: &[Follower], truncated: bool) -> Value {
+    json!({"schema": "pixoo-community-followers/v1", "followers": followers, "truncated": truncated})
+}
+
 /// The unread counts `Message/GetUnReadCnt` answers, by kind.
 pub fn unread(v: &Value) -> Value {
     json!({
@@ -651,6 +658,44 @@ mod tests {
         assert!(f
             .iter()
             .all(|f| !f.followed_back && f.name.starts_with("viewer-")));
+    }
+
+    /// pixoo-studio's community watcher parses these two documents every
+    /// five minutes: `followers[].user_id`, `name`, `followed_back`,
+    /// `truncated`, and `unanswered[].gallery_id`, `comment_id`, `name`,
+    /// `text`, `post`, `failed_posts`. The social/v1 commands sit beside
+    /// them; these keep their names and types.
+    #[test]
+    fn the_watchers_fields_keep_their_names_and_types() {
+        let f = followers(&fixture("community-followers.json")).unwrap();
+        let doc = followers_doc(&f, false);
+        assert_eq!(doc["schema"], "pixoo-community-followers/v1");
+        assert_eq!(doc["truncated"], false);
+        for row in doc["followers"].as_array().unwrap() {
+            assert!(row["user_id"].is_i64(), "{row}");
+            assert!(row["name"].is_string(), "{row}");
+            assert!(row["followed_back"].is_boolean(), "{row}");
+        }
+        let comments = thread(&fixture("community-comments.json"), ME).unwrap();
+        let (doc, _) = unanswered_report(&some_posts(), false, |g| match g {
+            900001 => Ok((comments.clone(), false)),
+            _ => Err(CliError::Upstream("HTTP 502".into())),
+        })
+        .unwrap();
+        assert_eq!(doc["schema"], "pixoo-community-unanswered/v1");
+        let rows = doc["unanswered"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        for row in rows {
+            assert!(row["gallery_id"].is_i64(), "{row}");
+            assert!(row["comment_id"].is_i64(), "{row}");
+            assert!(row["name"].is_string(), "{row}");
+            assert!(row["text"].is_string(), "{row}");
+            assert!(row["post"].is_string(), "{row}");
+        }
+        let failed = doc["failed_posts"].as_array().unwrap();
+        assert!(failed
+            .iter()
+            .all(|f| f["gallery_id"].is_i64() && f["error"].is_string()));
     }
 
     #[test]

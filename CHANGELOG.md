@@ -62,6 +62,15 @@ First release.
   `already_posted`; in the queue the post is looked for the same way and
   never sent again. `publish-queue retry --gallery-id` records a post
   found in the app.
+- `community accounts list`, `community posts list|get` and `community
+  comments list|unanswered|reply`: the community reads and replies in
+  cli-common's `social/v1` profile shapes (`account-list/v1`,
+  `post-list/v1`, `post/v1`, `comment-list/v1`, `comment-unanswered/v1`,
+  `comment-reply/v1`), which the other social platforms' CLIs emit too.
+  Ids are strings, a count Divoom does not send is `null`, and each comment
+  says whether a reply of the account's answers it. `info` declares
+  `social/v1`. The older `community` commands and documents are unchanged.
+  cli-common v0.46.0.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and
