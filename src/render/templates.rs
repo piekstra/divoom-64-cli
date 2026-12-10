@@ -77,8 +77,16 @@ pub fn design_names() -> Vec<&'static str> {
     SCENES
         .iter()
         .map(|(n, _)| *n)
-        .filter(|n| !n.ends_with("-art"))
+        .filter(|n| !is_art_version(n))
         .collect()
+}
+
+/// Whether a built-in scene is a design's art version: `<face>-art` beside a
+/// face `<face>`. The suffix alone does not tell: `latte-art` is a face, and
+/// `latte-art-art` its art version.
+fn is_art_version(name: &str) -> bool {
+    name.strip_suffix("-art")
+        .is_some_and(|face| SCENES.iter().any(|(n, _)| *n == face))
 }
 
 /// The `--set` keys a template reads; None for no such template.
@@ -709,7 +717,7 @@ mod tests {
         };
         for (n, _) in SCENES {
             let v = build(n, &HashMap::new()).unwrap();
-            if n.ends_with("-art") {
+            if is_art_version(n) {
                 let none = v["device_text"].as_array().is_none_or(|t| t.is_empty());
                 assert!(none, "{n}: an art version has no panel text");
                 continue;
@@ -968,5 +976,20 @@ mod tests {
         let scene =
             crate::render::scene::Scene::parse(build("fireplace", &HashMap::new()).unwrap());
         assert!(scene.is_ok(), "{:?}", scene.err());
+    }
+
+    #[test]
+    fn a_face_whose_name_ends_in_art_is_a_design_and_not_an_art_version() {
+        let names = design_names();
+        for (face, art) in [("hearth", "hearth-art"), ("latte-art", "latte-art-art")] {
+            assert!(
+                names.contains(&face) && !is_art_version(face),
+                "{face} is a face"
+            );
+            assert!(
+                !names.contains(&art) && is_art_version(art),
+                "{art} is an art version"
+            );
+        }
     }
 }

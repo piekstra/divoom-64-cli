@@ -1,0 +1,43 @@
+{"tunes": [
+ {"id": "espresso-pull", "title": "First Shot", "bpm": 100, "swing": 0,
+  "voices": {
+   "lead": {"wave": "pulse25", "env": [0.006, 0.35, 0.35, 0.2], "vol": 0.5, "vibrato": 0.08, "echo": 0.2, "pan": 0.1},
+   "guitar": {"wave": "triangle", "env": [0.002, 0.3, 0.12, 0.18], "vol": 0.3, "arp": 40, "pan": -0.3},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.16},
+   "perc": {"wave": "noise", "vol": 0.3},
+   "shaker": {"wave": "noise", "vol": 0.22, "pan": 0.35},
+   "drip": {"wave": "pulse12", "env": [0.001, 0.05, 0.0, 0.03], "vol": 0.2, "pan": 0.45}
+  },
+  "patterns": {
+   "I": {"guitar": "D3:maj7 . . D3:maj7 . . D3:maj7 . . . D3:maj7 . . D3:maj7 . .",
+        "bass": "D2 . . . . . A1 . A1 . . . . . . .",
+        "perc": "!k . . . . . ?s . k . . . ?s . ?k .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+        "drip": ". . A6 A6 . . . . . . F#6 F#6 . . . ."},
+   "A": {"lead": "A5 . A5 . F#5 . . . A5 . A5 . E5 . . . | D5 . . . F#5 . A5 . B5 . . . A5 . . . | G5 . G5 . E5 . . . G5 . G5 . D5 . . . | C#5 . E5 . G5 . A5 . B5 . . . C#6 . . .",
+        "guitar": "D3:maj7 . . D3:maj7 . . D3:maj7 . . . D3:maj7 . . D3:maj7 . . | B2:min7 . . B2:min7 . . B2:min7 . . . B2:min7 . . B2:min7 . . | E3:min7 . . E3:min7 . . E3:min7 . . . E3:min7 . . E3:min7 . . | A2:7 . . A2:7 . . A2:7 . . . A2:7 . . A2:7 . .",
+        "bass": "D2 . . . . . A1 . A1 . . . . . . . | B2 . . . . . F#2 . F#2 . . . . . . . | E2 . . . . . B1 . B1 . . . . . . . | A2 . . . . . E2 . E2 . . . . . . .",
+        "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+        "drip": ". . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . ."},
+   "A2": {"lead": "D6 . . . . . C#6 . A5 . . . F#5 . . . | A5 . A5 . F#5 . . . D5 . . . E5 . F#5 . | G5 . . . B5 . . . A5 . G5 . E5 . C#5 . | D5 . . . . . . . . . . . - . . .",
+         "guitar": "D3:maj7 . . D3:maj7 . . D3:maj7 . . . D3:maj7 . . D3:maj7 . . | B2:min7 . . B2:min7 . . B2:min7 . . . B2:min7 . . B2:min7 . . | E3:min7 . . E3:min7 . . E3:min7 . . . A2:7 . . A2:7 . . | D3:maj7 . . D3:maj7 . . D3:maj7 . . . D3:maj7 . . D3:maj7 . .",
+         "bass": "D2 . . . . . A1 . A1 . . . . . . . | B2 . . . . . F#2 . F#2 . . . . . . . | E2 . . . . . B1 . A2 . . . . . E2 . | D2 . . . . . A1 . A1 . . . . . . .",
+         "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+         "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+         "drip": ". . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . ."},
+   "B": {"lead": "B5 . B5 . A5 . . . G5 . G5 . F#5 . . . | E5 . . . F#5 . A5 . C#6 . . . B5 . A5 . | G5 . G5 . F#5 . E5 . D5 . . . E5 . . . | A5 . . . . . . . G5 . F#5 . E5 . . .",
+        "guitar": "G2:maj7 . . G2:maj7 . . G2:maj7 . . . G2:maj7 . . G2:maj7 . . | F#2:min7 . . F#2:min7 . . F#2:min7 . . . F#2:min7 . . F#2:min7 . . | E3:min7 . . E3:min7 . . E3:min7 . . . E3:min7 . . E3:min7 . . | A2:sus4 . . A2:sus4 . . A2:sus4 . . . A2:7 . . A2:7 . .",
+        "bass": "G2 . . . . . D2 . D2 . . . . . . . | F#2 . . . . . C#2 . C#2 . . . . . . . | E2 . . . . . B1 . B1 . . . . . . . | A2 . . . . . E2 . A2 . . . . . E2 .",
+        "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+        "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h"},
+   "B2": {"lead": "B5 . B5 . D6 . . . B5 . A5 . G5 . . . | A5 . . . C#6 . . . E6 . . . C#6 . . . | B5 . G5 . E5 . G5 . B5 . . . A5 . . . | E5 . . . G5 . . . C#6 . . . - . . .",
+         "guitar": "G2:maj7 . . G2:maj7 . . G2:maj7 . . . G2:maj7 . . G2:maj7 . . | F#2:min7 . . F#2:min7 . . F#2:min7 . . . F#2:min7 . . F#2:min7 . . | E3:min7 . . E3:min7 . . E3:min7 . . . E3:min7 . . E3:min7 . . | A2:sus4 . . A2:sus4 . . A2:sus4 . . . A2:7 . . A2:7 . .",
+         "bass": "G2 . . . . . D2 . D2 . . . . . . . | F#2 . . . . . C#2 . C#2 . . . . . . . | E2 . . . . . B1 . B1 . . . . . . . | A2 . . . . . E2 . A2 . . . . . E2 .",
+         "perc": "!k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k . | !k . . . . . ?s . k . . . ?s . ?k . | !k . . . ?s . . . k . ?s . . . ?k .",
+         "shaker": "!h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h | !h ?h h ?h !h ?h h ?h !h ?h h ?h !h ?h h ?h",
+         "drip": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . . | . . A6 A6 . . . . . . F#6 F#6 . . . ."}
+  },
+  "intro": ["I"],
+  "order": ["A", "A2", "B", "B2", "A2"]}
+]}

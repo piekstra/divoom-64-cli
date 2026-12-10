@@ -53,6 +53,9 @@ COLLECTIONS = [
     ("water", "Water and hills", "Reefs, waterfalls, lakes and bays."),
     ("places", "Deserts and places", "Deserts, savanna and famous places."),
     ("night", "Night", "Stars, moonlight, city lights and a quiet garden."),
+    ("winter-nights", "Winter Nights", "Snowy nights and the holidays from the solstice to New Year's Day."),
+    ("coffee-bar", "Coffee Bar", "The café counter and its cups: an espresso pull, latte art, matcha and ube."),
+    ("portraits", "Animal portraits", "Close-up portraits of cats and dogs."),
 ]
 
 MEMBERS = {
@@ -74,6 +77,12 @@ MEMBERS = {
                "venice-canal", "hot-air-balloons"],
     "night": ["northern-lights", "desert-night", "moonlit-sea", "firefly-meadow", "city-lights", "koi-pond",
               "mountain-village"],
+    "winter-nights": ["winter-solstice", "snow-globe", "gingerbread-house", "christmas-eve-sleigh",
+                      "christmas-morning", "kwanzaa-kinara", "quebec-winter", "skating-pond", "sledding-hill",
+                      "cocoa-window", "new-year-countdown", "first-sunrise"],
+    "coffee-bar": ["espresso-pull", "latte-art", "matcha-latte", "ube-latte", "latte-heart", "latte-rosetta",
+                   "latte-swan", "latte-teddy", "latte-tulip"],
+    "portraits": ["tuxedo-cat", "cocker-spaniel"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.
