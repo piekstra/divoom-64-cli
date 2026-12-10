@@ -446,7 +446,7 @@ bitmask: 1 16×16, 2 32×32, 4 64×64, 16 128×128) and `Classify`.
 | Playlists | `Playlist/*`: [Playlists](#playlists) below |
 | Have the cloud channel follow an album, playlist or artists | `Channel/SetSubscribe` |
 | Show a `FileId` now, through the cloud | `Draw/SendRemote` |
-| Keep a `FileId` on a custom page | `Channel/SetCustom`: [Custom pages](#custom-pages) below |
+| Keep a `FileId`, and on a photo frame its sound (`SoundFileId`), on a custom page | `Channel/SetCustom`: [Custom pages](#custom-pages) below |
 
 `Cloud/GalleryInfo` answers an upload's `FileId` and its counts (tried
 2026-12-08), and its author's `UserId` and avatar (`UserHeaderId`): the
@@ -533,6 +533,10 @@ The CLI counts pages from 1, as the app's names do: Custom 1 is index 0.
 | A page's posts | `Channel/GetCustomList` | `DeviceId`, `ClockId`, `CustomPageIndex`, `ParentClockId` 0, `ParentItemId` "", `Language`; answers `CustomList[{CustomId, FileId, IsDel}]` |
 | How long each post shows | `Channel/SetCustomGalleryTime` | `DeviceId`, `ClockId`, `CustomId` = the page index, `SingleGalleyTime` (0 once through, N seconds), `GalleryShowTimeFlag` (the app's "Display time"), `SoundOnOff` |
 | Read it | `Channel/GetCustomGalleryTime` | `DeviceId`, `ClockId`, `CustomId` = the page index |
+| Take one post off a page | `Channel/DeleteCustom` | `DeviceId`, `ClockId`, `CustomId` (the post's), `CustomPageIndex` |
+| When the custom channel shows | `Channel/GetAllCustomTime`, `Channel/SetAllCustomTime` | `TimeList[{StartTime, EndTime, WeekArray, IsEnable, VoiceEnable}]`; `VoiceEnable` is the app's "Beeper alert" |
+
+The last two rows were read in the app's code and not tried.
 
 **Tried on 2026-12-10:**
 
@@ -562,3 +566,97 @@ The CLI counts pages from 1, as the app's names do: Custom 1 is index 0.
 - `Channel/RenamePixelClock` with `DeviceId`, `ClockId` and `Name`
   answered 0 (without `DeviceId`, 3), but My Faces still showed the old
   name. `pixoo custom sync` does not rename pages.
+
+#### Sound
+
+Each post on a page has a `SoundFileId`, and the page has one `SoundOnOff`.
+No field gives a sound's name, volume or length. This part was read in
+the app's code (version 3.8.50), and none of it was tried.
+
+**Only photo frames get one.** The app fills `SoundFileId` in
+`Channel/SetCustom`, and shows the page's "Play Sound" switch, only when a
+`DeviceFunction` flag is set. It sets that flag only for Divoom's photo
+frames: `PhotoFrameWifi`, `PhotoFrameWifiPure`, `PhotoAndroidSpeaker` and
+`PhotoTimesVibe`. For a Pixoo 64 it leaves `SoundFileId` out and counts the
+panel as a model without music (`MusicEnum.NotMusic`). The page's settings
+panel always sends `SoundOnOff` 0. The page screen sends back whatever
+`Channel/GetCustomGalleryTime` answered. `pixoo custom` sends `SoundFileId`
+"" and sets `SoundOnOff` as asked.
+
+**Where the id comes from.** A `SoundFileId` is the `FileId` of an audio
+file on the file host, taken from the post's drawing:
+
+- a gallery post with music: its `MusicFileId`, made by the gallery
+  upload's `musicFile` part;
+- a drawing kept on the phone: its audio, sent with `Cloud/UploadLocal`;
+- a photo or video picked on the page: its audio, sent with
+  `Cloud/UploadPicture`.
+
+Both uploads are built like the gallery upload in `src/gallery.rs`. Each
+is a multipart `POST` to the upload host with two parts:
+
+- `upFile` (file name `upFile`), holding the audio bytes;
+- a `json` field with `Token`, `UserId` and `DeviceId`.
+  `Cloud/UploadPicture` adds the `BaseChannelRequest` fields, with
+  `ClockId` 0.
+
+The answer's `FileId` is the sound's id. An alarm's recording
+(`RecordFileId`) goes up the same way, through `Cloud/UploadPicture`.
+
+**Formats.**
+
+| Source | Format | Longest |
+| --- | --- | --- |
+| The drawing editor's microphone | AAC-LC in ADTS frames, 44.1 kHz, mono, 32 kbit/s | 60 s |
+| An alarm's recording | The same | 20 s |
+| A video picked as a post | Its audio track re-encoded as AAC-LC in ADTS frames, at the track's rate, channels and bitrate | 30 s |
+
+- Recordings are 16-bit PCM from the microphone.
+- The app's native library encodes them with FAAC
+  (`encodeAACInit(44100, 1, 32000)`).
+- Before encoding, the app applies one of five voices (original, man,
+  woman, baby, robot) and a pitch slider.
+- The ADTS header on a video's audio always says 44.1 kHz, whatever the
+  track's rate.
+- A 60 s recording comes to about 258 KB, by calculation.
+- The code sets no size limit on either upload.
+- The app caches a downloaded sound as `<name>.mp3`, but the bytes are
+  the AAC that was uploaded.
+
+`ffmpeg -i in.wav -ac 1 -ar 44100 -c:a aac -b:a 32k -f adts out.aac`
+makes a file in the microphone's format. The command is this document's
+suggestion, not taken from the app.
+
+**Who plays it.** The app does not stream a page's sound.
+`Channel/SetCustom` gives the cloud a `FileId`, and the app plays nothing
+itself when a panel that has sound is reachable. That suggests the panel
+fetches and plays the file.
+
+On the LAN, `Draw/PixelLocalHttp` sends the drawing's audio when the
+drawing has a recording. It adds a part named `sound-<UserId>-<ms>` and
+names that part in `SoundFileName`. It does this for any panel it reaches
+on `:9000`, the 5G Pixoo 64 included. Which of the app's screens send a
+recording this way was not traced.
+
+No command lists built-in sounds for a page. Alarms and the pomodoro
+timer pick the panel's own sounds by number (`SoundType`); those are not
+files.
+
+**Not yet known:**
+
+- whether the cloud keeps a `SoundFileId` on a Pixoo 64's page;
+- whether `Channel/GetCustomList` answers it (the app reads only
+  `CustomId` and `FileId` from it);
+- whether a Pixoo 64 plays it.
+
+The smallest tests, in order. Each changes the owner's account or panel,
+so each waits for their go-ahead:
+
+1. Read a page with `Channel/GetCustomList` and
+   `Channel/GetCustomGalleryTime`, and look for sound fields in the raw
+   answer.
+2. Upload a 1–2 s ADTS clip with `Cloud/UploadLocal`, then fetch it back
+   from the file host. The file stays there, unlisted; no command to
+   delete it is known.
+3. Add the clip to a page with `Channel/SetCustom` and set `SoundOnOff` 1.
+   Listen through one cycle, then undo with `Channel/DeleteCustom`.
