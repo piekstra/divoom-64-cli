@@ -30,7 +30,7 @@ from film_kit import M, C, mix, ramp_colour  # noqa: E402
 SLUG = 'noir-office'
 FRAMES = 16
 SPEED = 150
-META = {"title": "The Detective's Office", "category": "film",
+META = {"title": "The Detective's Office", "category": "creative",
         "description": "Neon through the blinds lays red bars across a detective at his desk at night. "
                        "#noir #rain #pixelart"}
 
