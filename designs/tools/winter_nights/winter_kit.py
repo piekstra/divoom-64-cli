@@ -44,7 +44,14 @@ from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, c
 from landkit import noise, DESIGNS  # noqa: E402,F401
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced)
+                       in_calm, near_calm, emit, spaced, register_ramps)
+
+
+def put(v, x, y, p, plane=None):
+    """Set pixel (x, y) of a version's scene (or of `plane`) to p, where the version leaves it
+    free and it is on the panel; anywhere else it is skipped."""
+    if v.free(x, y) and 0 <= x < N and 0 <= y < N:
+        (plane or v.base).put(x, y, p)
 
 # Clock in frost white, date in candle gold: the same on every design in the series.
 TEXT = ('#F4F7FF', '#FFC870')

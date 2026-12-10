@@ -1,0 +1,63 @@
+{"tunes": [
+ {"id": "christmas-morning", "title": "Peekaboo Pup", "bpm": 138,
+  "voices": {
+   "glock": {"wave":"sine","env":"bell","vol":0.7,"echo":0.2,"pan":0.2},
+   "pluck": {"wave":"pulse25","env":"pluck","vol":0.32,"pan":-0.25},
+   "keys": {"wave":"pulse12","env":"stab","vol":0.52,"pan":-0.4,"arp":40},
+   "bass": {"wave":"triangle","env":"bass","vol":0.42},
+   "sparkle": {"wave":"sine","env":"bell","vol":0.24,"pan":0.5,"echo":0.45},
+   "drums": {"wave":"noise","vol":0.38,"pan":0.05}
+  },
+  "patterns": {
+   "A": {
+    "glock": "D6 . . A5 . . F#6 . - . E6 F#6 A6 . - . | B6 . . G6 . . D6 . - . E6 G6 B6 . A6 . | F#6 . . D6 . . B5 . - . C#6 D6 E6 . C#6 . | D6 . A5 . ~D5 . . . - . . . A5 B5 C#6 .",
+    "pluck": "A5 . . F#5 . . D6 . - . . . . . . . | G5 . . D5 . . B5 . - . . . . . . . | D6 . . B5 . . F#5 . - . . . . . . . | . . . . . . . . . . . . F#5 G5 A5 .",
+    "keys": ". . D4:maj - . . D4:maj - . . D4:maj - . . D4:maj - | . . G3:maj - . . G3:maj - . . G3:maj - . . G3:maj - | . . B3:min - . . B3:min - . . A3:maj - . . A3:maj - | . . D4:maj - . . D4:maj - . . A3:7 - . . A3:7 -",
+    "bass": "D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | G1 . G2 . D2 . G2 . G1 . G2 . D2 . G2 . | B1 . B2 . F#2 . B2 . A1 . A2 . E2 . A2 . | D2 . D3 . A2 . D3 . A1 . A2 . E2 . A2 .",
+    "sparkle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . A7 . . . . . . . . .",
+    "drums": "k . h . x . h . k . h k x . h . | k . h . x . h . k . h k x . h . | k . h . x . h . k . h k x . h . | k . h . x . . . k . . . T . T ."
+   },
+   "A2": {
+    "glock": "D6 . . A5 . . F#6 . - . E6 F#6 A6 . - . | B6 . . G6 . . D6 . - . E6 G6 B6 . D7 . | B6 . . G6 . . E6 . - . G6 . F#6 . E6 . | D6 . . . ~A6 . . . D7 . . . - . . .",
+    "pluck": "A5 . . F#5 . . D6 . - . . . . . . . | G5 . . D5 . . B5 . - . . . . . . . | G5 . . E5 . . B5 . - . . . . . . . | F#5 . . . . . . . A5 . . . - . . .",
+    "keys": ". . D4:maj - . . D4:maj - . . D4:maj - . . D4:maj - | . . G3:maj - . . G3:maj - . . G3:maj - . . G3:maj - | . . E3:min7 - . . E3:min7 - . . A3:7 - . . A3:7 - | . . D4:maj - . . D4:maj - . . D4:maj - . . D4:maj -",
+    "bass": "D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | G1 . G2 . D2 . G2 . G1 . G2 . D2 . G2 . | E2 . E3 . B2 . E3 . A1 . A2 . E2 . A2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 .",
+    "sparkle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . F#7 . A7 .",
+    "drums": "k . h . x . h . k . h k x . h . | k . h . x . h . k . h k x . h . | k . h . x . h . k . h k x . h . | k . h . x . h . k . . . c . . ."
+   },
+   "B": {
+    "glock": "D6 . . . B5 . . . G6 . . . F#6 . E6 . | C#6 . . . A5 . . . E6 . . . D6 . C#6 . | D6 . . . F#6 . . . C#6 . . . E6 . . . | B5 . D6 . G6 . . . A6 . . . - . . .",
+    "pluck": ". . . . . . . . . . . . . . . . | . . E5 . A5 . E5 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . F#5 . E5 . C#5 . A4 .",
+    "keys": ". . G3:maj - . . G3:maj - . . G3:maj - . . G3:maj - | . . A3:maj - . . A3:maj - . . A3:maj - . . A3:maj - | . . B3:min - . . B3:min - . . F#3:min - . . F#3:min - | . . G3:maj - . . G3:maj - . . A3:maj - . . A3:maj -",
+    "bass": "G1 . G2 . D2 . G2 . G1 . G2 . D2 . G2 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | B1 . B2 . F#2 . B2 . F#2 . F#3 . C#3 . F#3 . | G1 . G2 . D2 . G2 . A1 . A2 . E2 . A2 .",
+    "sparkle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . D7 . . . . . . . . .",
+    "drums": "k . h h x . h . k . h h x . h . | k . h h x . h . k . h h x . h . | k . h h x . h . k . h h x . h . | k . h h x . h . k . x . x x x ."
+   },
+   "B2": {
+    "glock": "D6 . . . B5 . . . G6 . . . F#6 . E6 . | C#6 . . . A5 . . . E6 . . . D6 . C#6 . | D6 . . . F#6 . . . A6 . . . G6 . F#6 . | E6 . . . G6 . . . - . . . A5 B5 C#6 .",
+    "pluck": ". . . . . . . . . . . . . . . . | . . E5 . A5 . E5 . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . F#5 G5 A5 .",
+    "keys": ". . G3:maj - . . G3:maj - . . G3:maj - . . G3:maj - | . . A3:maj - . . A3:maj - . . A3:maj - . . A3:maj - | . . B3:min - . . B3:min - . . D4:maj - . . D4:maj - | . . E3:min7 - . . E3:min7 - . . A3:7 - . . A3:7 -",
+    "bass": "G1 . G2 . D2 . G2 . G1 . G2 . D2 . G2 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | B1 . B2 . F#2 . B2 . D2 . D3 . A2 . D3 . | E2 . E3 . B2 . E3 . A1 . A2 . E2 . A2 .",
+    "sparkle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
+    "drums": "k . h h x . h . k . h h x . h . | k . h h x . h . k . h h x . h . | k . h h x . h . k . h h x . h . | k . h h x . h . k . . . T . T ."
+   },
+   "C": {
+    "glock": "F#6 . . . . . . . E6 . D6 . C#6 . D6 . | B5 . . . . . . . D6 . G6 . F#6 . G6 . | A6 . . . . . . . F#6 . . . D6 . . . | E6 . . . C#6 . . . A5 . B5 . C#6 . - .",
+    "pluck": "D5 . . . . . . . C#5 . . . A4 . . . | G4 . . . . . . . B4 . . . D5 . . . | F#5 . . . . . . . D5 . . . A4 . . . | C#5 . . . A4 . . . E5 . . . - . . .",
+    "keys": ". . B3:min7 - . . B3:min7 - . . B3:min7 - . . B3:min7 - | . . G3:maj7 - . . G3:maj7 - . . G3:maj7 - . . G3:maj7 - | . . D4:maj - . . D4:maj - . . D4:maj - . . D4:maj - | . . A3:sus4 - . . A3:sus4 - . . A3:7 - . . A3:7 -",
+    "bass": "B1 . . . . . . . B1 . . . F#2 . . . | G1 . . . . . . . G1 . . . D2 . . . | D2 . . . . . . . D2 . . . A2 . . . | A1 . . . . . . . A1 . . . E2 . . .",
+    "sparkle": ". . . . D7 . . . . . . . . . . . | . . . . B6 . . . . . . . . . . . | . . . . F#7 . . . . . . . A7 . . . | . . . . E7 . . . . . . . . . . .",
+    "drums": "k . . . h . . . k . . . h . . . | k . . . h . . . k . . . h . . . | k . . . h . . . k . . . h . . . | k . . . h . . . k . h . x . x ."
+   },
+   "I": {
+    "glock": ". . . . . . . . . . . . A5 B5 C#6 .",
+    "pluck": ". . . . . . . . . . . . . . . .",
+    "keys": ". . A3:7 - . . A3:7 - . . A3:7 - . . A3:7 -",
+    "bass": "A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 .",
+    "sparkle": "A6 . . . . . . . . . . . . . . .",
+    "drums": "k . h . x . h . k . h . T . T ."
+   }
+  },
+  "intro": ["I"],
+  "order": ["A", "B", "A2", "C", "B2", "A2"]}
+]}
