@@ -61,6 +61,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   (`pixoo community`);
   `src/social.rs`: the same as cli-common's `social/v1` profile documents
   (`community accounts`, `posts list|get`, `comments list|unanswered|reply`).
+- `src/rewards.rs`: the account's level, points and day's missions, and the
+  running contest with Divoom's announcements (`community rewards`,
+  `community contest`); `docs/divoom-app.md`, "Rewards and contests", has
+  the commands.
 - `src/faces.rs`: clock faces on the account (`pixoo face`): the panel's
   `DeviceId`, editing a face's settings form, and the bodies the app sends
   to set and share one.

@@ -160,9 +160,10 @@ pub fn entries(v: &Value) -> Result<(i64, i64), CliError> {
     ))
 }
 
-/// The title a contest entry takes: the key, a plus, the entry's name.
-pub fn entry_title(key: &str) -> String {
-    format!("{key}+<name>")
+/// What a contest entry's title starts with: the key and a plus, then
+/// the entry's name.
+pub fn entry_title_prefix(key: &str) -> String {
+    format!("{key}+")
 }
 
 /// `Forum/GetList`'s fields for the first page, as the app opens it.
@@ -285,7 +286,7 @@ mod tests {
             Some("Dummy2026")
         );
         assert_eq!(contest_key(&json!({"MatchKey": " "})), None);
-        assert_eq!(entry_title("Dummy2026"), "Dummy2026+<name>");
+        assert_eq!(entry_title_prefix("Dummy2026"), "Dummy2026+");
         assert_eq!(tag_request("Dummy2026"), json!({"TagName": "Dummy2026"}));
         assert_eq!(entries(&fixture("contest-tag.json")).unwrap(), (42, 17));
         assert!(entries(&json!({})).is_err());

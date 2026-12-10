@@ -4959,8 +4959,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             let v = json!({
                 "schema": "pixoo-community-contest/v1",
                 "key": key,
-                "entry_title": key.as_deref().map(rw::entry_title),
-                "drawn_in_app": true,
+                "entry_title_prefix": key.as_deref().map(rw::entry_title_prefix),
                 "entries": counts.map(|c| c.0),
                 "artists": counts.map(|c| c.1),
                 "announcements": news,
@@ -4973,8 +4972,8 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                             v["entries"], v["artists"]
                         );
                         println!(
-                            "an entry is drawn in the Divoom app and titled \"{}\"",
-                            v["entry_title"].as_str().unwrap_or("")
+                            "an entry is drawn in the Divoom app and titled \"{}<name>\"",
+                            v["entry_title_prefix"].as_str().unwrap_or("")
                         );
                     }
                     None => println!("no contest is running"),
