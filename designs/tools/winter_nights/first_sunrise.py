@@ -1,9 +1,10 @@
 """first-sunrise: the year's first sunrise over the sea. The sun's half disc stands on
 the horizon under a dawn sky, its path of light glittering down the water; on a snowy
-clifftop a few people watch, gold along their edges (a child on a parent's shoulders,
-a couple sharing a thermos, a dog); gulls lift off the cliff and wheel out across the
-light, and on the far point a lighthouse's beam fades into the morning. The art version
-fills the clock's space with the dawn sky, the last stars and high clouds lit pink."""
+clifftop a family watches, gold along their edges (a child waving from a parent's
+shoulders, the other parent with a steaming cup, their dog), a bench and a thermos in
+the snow behind them; gulls lift off the cliff and wheel out across the light, and on
+the far point a lighthouse's beam fades into the morning. The art version fills the
+clock's space with the dawn sky, the last stars and high clouds lit pink from below."""
 import math
 import os
 import random
@@ -29,7 +30,7 @@ SEA = [(45, '#F0B08E'), (47, '#C88A98'), (51, '#7C6A9C'), (56, '#4E5088'), (63, 
 LEDGE_TOP = 52                    # the clifftop the watchers stand on
 SIL = '#1C1628'                   # the watchers against the light
 RIM = '#F6A858'                   # the sun along their edges
-RIM_TOP = '#E07C70'
+RIM_TOP = '#7E4450'                # the sky's light along their tops
 SUNRISE = '#5A2C14'               # the tint the low sun lays on the snow
 
 
@@ -48,7 +49,7 @@ def in_ledge(x, y):
 
 
 def ledge_top(x):
-    return LEDGE_TOP + (1 if x <= 8 else 0) + (1 if x >= 29 else 0)
+    return LEDGE_TOP + (1 if x <= 9 else 0) + (1 if x >= 30 else 0)
 
 
 # ---- the sky and the sun
@@ -65,36 +66,66 @@ def dawn_sky(v):
             elif d <= r + 3:
                 p = v.back.get(x, y)
                 v.back.put(x, y, C(wk.mix(p[1], '#FFF0C0', 0.55 * (1 - (d - r) / 3) ** 1.3)))
-    for (cx_, cy_, length, thick, lit) in ((7, 31, 18, 2.2, 0.6), (50, 29, 16, 1.8, 0.75), (60, 35, 9, 1.2, 0.9)):
-        cloud(v, cx_, cy_, length, thick, lit)
+    # low far cloud banks near the horizon, thin and lit gold
+    for (cx_, base, length, rows, lit, seed) in ((8, 31, 18, 3, 0.6, 1), (49, 29, 20, 3, 0.7, 2),
+                                                 (31, 37, 10, 2, 0.95, 3)):
+        cloud(v, cx_, base, length, rows, lit, seed)
     return stars
 
 
-def cloud(v, cx, cy, length, thick, lit):
-    """A long low cloud: violet above, its underside lit rose and gold by the sun below
-    the horizon; thicker in the middle, drawn out to points."""
-    for x in range(int(cx - length / 2), int(cx + length / 2) + 1):
-        u = (x - cx) / (length / 2)
-        h = thick * (1 - u * u) + 0.4 * math.sin(x * 1.3)
-        if h < 0.5:
+def cloud(v, cx, base, length, rows, lit, seed):
+    """A cloud in the dawn: a long lens, flat beneath and heaped above in rounded lumps,
+    its underside lit rose-gold by the sun still below the horizon (more gold the lower and
+    nearer the sun it lies, brightest under its middle), its body rose-mauve going to dark
+    violet on top; its ends drawn out to points."""
+    rnd = random.Random(seed)
+    half = length / 2
+    lumps = [(cx + rnd.uniform(-0.25, 0.1) * half, half * 0.42, rows + 0.3)]
+    for s in (-1, 1):
+        lumps.append((cx + s * half * rnd.uniform(0.3, 0.45), half * rnd.uniform(0.28, 0.38),
+                      rows - 0.6 + rnd.uniform(0.0, 0.5)))
+    under = wk.mix('#E4808C', '#FFC48C', lit)
+    body = wk.mix('#94608E', '#C87C88', lit * 0.7)
+    top = wk.mix('#5A4682', '#76528A', lit * 0.5)
+    for x in range(int(math.floor(cx - half)), int(math.ceil(cx + half)) + 1):
+        u = abs(x - cx) / half
+        if u > 1 or not 0 <= x < wk.N:
             continue
-        bottom = cy
-        top = int(round(cy - h + 0.5))
-        for y in range(top, bottom + 1):
-            if y == bottom:
-                c = wk.mix('#D0707A', '#FFB47C', lit * (1 - abs(u) * 0.5))
-            elif y == bottom - 1:
-                c = wk.mix('#7A5486', '#B8687E', lit)
+        h = 1.0 + (rows - 1) * max(0.0, 1 - (u / 0.72) ** 2) * 0.75      # the body, rounding off
+        for (lx, r, lh) in lumps:                                           # and the lumps on it
+            d = (x - lx) / r
+            if abs(d) < 1:
+                h = max(h, lh * math.sqrt(1 - d * d) + 0.3)
+        n = max(1, min(rows, int(h)))
+        if u > 0.86:                                     # the points: one faint pixel, lifted a row
+            y = base - 1
+            v.back.put(x, y, C(wk.mix(v.back.get(x, y)[1], body, 0.55)))
+            CLOUDED.add((x, y))
+            continue
+        for i in range(n):
+            y = base - i
+            if i == 0:
+                toward = max(0.0, 1 - abs(x - SUN[0]) / 40)                   # the side facing the sun
+                c = wk.mix(wk.mix(under, '#FFD8A0', 0.3 * toward), body, min(1.0, (u / 0.86) ** 3 * 0.7))
+            elif i == n - 1 and n >= 3:
+                c = top
+            elif i == n - 1 and n == 2 and rows >= 3:
+                c = wk.mix(body, top, 0.6)
             else:
-                c = '#4E4278'
+                c = body if rows >= 3 or n < 2 else wk.mix(body, top, 0.35)
             v.back.put(x, y, C(c))
+            CLOUDED.add((x, y))
+
+
+CLOUDED = set()
 
 
 def high_clouds(v):
-    """The art version: long high clouds across the sky, lit pink from below."""
-    for (cx, cy, length, thick, lit) in ((12, 9, 26, 1.5, 0.45), (46, 13, 32, 2.0, 0.55), (24, 19, 24, 1.4, 0.65),
-                                         (57, 5, 16, 1.0, 0.35), (4, 15, 12, 1.0, 0.55), (42, 23, 14, 1.1, 0.7)):
-        cloud(v, cx, cy, length, thick, lit)
+    """The art version: higher clouds across the clock's space, the nearer (higher) ones
+    larger and pinker, the farther ones smaller and more gold."""
+    for (cx, base, length, rows, lit, seed) in ((17, 10, 32, 4, 0.35, 4), (49, 16, 24, 3, 0.45, 5),
+                                                (12, 21, 15, 3, 0.6, 6), (40, 25, 11, 2, 0.7, 7)):
+        cloud(v, cx, base, length, rows, lit, seed)
 
 
 # ---- the sea
@@ -246,7 +277,7 @@ def clifftop(v):
             if rib == 1 and f > 0.5 and noise(x, y, 5) > 0.55:
                 put(v, x, y, M('snow', 9.0, 0.9))                       # snow on a ledge
     # the watchers' long shadows, thrown toward us by the low sun behind them
-    for (fx, w) in ((4, 3), (12, 2), (18, 2), (25, 2)):
+    for (fx, w) in ((5, 3), (14, 3), (25, 3)):
         for y in range(LEDGE_TOP + 1, wk.N):
             cx = fx - (y - LEDGE_TOP) * 0.55
             for x in range(int(round(cx - w / 2)), int(round(cx + w / 2))):
@@ -257,7 +288,7 @@ def clifftop(v):
     for (x, y) in ((18, 63), (20, 61), (19, 59), (21, 57), (20, 55), (22, 54)):   # footprints up the snow
         put(v, x, y, M('snow', 4.6, 0.5))
         put(v, x + 1, y, M('snow', 5.2, 0.5))
-    for (x, h) in ((25, 2), (27, 1), (29, 2), (30, 1), (2, 1)):              # dry grass at the lip
+    for (x, h) in ((19, 1), (30, 2), (31, 1), (2, 1)):                        # dry grass at the lip
         for i in range(h):
             put(v, x, ledge_top(x) - 1 - i, C('#D89A5A' if i == h - 1 else '#8A5A48'))
 
@@ -269,82 +300,76 @@ def sil(v, x0, y0, rows, legs=2):
     leg_row = y0 + len(rows) - legs
     for (x, y) in cells:
         c = SIL
-        if (x + 1, y) not in cells and (x + 2, y) not in cells:
-            c = RIM if y < leg_row else '#6A3C3C'
+        if (x + 1, y) not in cells and (x + 2, y) not in cells and (x - 1, y) in cells:
+            c = RIM if y < leg_row else '#6A3C3C'          # one-pixel limbs stay dark
         elif (x, y - 1) not in cells and (x + 1, y - 1) not in cells:
             c = RIM_TOP
         put(v, x, y, C(c))
     return cells
 
 
-PARENT = ["...XX...",      # a child up on a parent's shoulders, its legs hanging
-          "...XX...",      # either side of the parent's head (its arms move)
-          "..XXXX..",
-          "..XXXX..",
-          ".XXXXXX.",
-          ".X.XX.X.",
-          ".X.XX.X.",
-          ".XXXXXX.",
-          "XXXXXXXX",
-          "XXXXXXXX",
-          ".XXXXXX.",
-          ".XXXXXX.",
-          ".XXXXXX.",
-          "..X..X..",
-          "..X..X.."]
-CHILD_ARMS = [[(1, 2), (0, 1), (6, 2), (7, 1)],                # both arms up
-              [(1, 2), (0, 1), (6, 2), (7, 2)],                # one waving out
-              [(1, 2), (0, 1), (6, 2), (7, 1)],
-              [(1, 2), (0, 1), (6, 2), (6, 1), (7, 0)]]        # and up high
-TALL = ["...X..",
-        "..XXX.",
-        ".XXXX.",
-        ".XXXX.",
-        "..XX..",
-        ".XXXXX",
-        "XXXXXX",
-        "XXXXXX",
-        "XXXXXX",
-        ".XXXX.",
-        ".XXXX.",
-        ".XXXX.",
-        "..X.X.",
-        "..X.X."]
-SHORT = [".XXX...",
-         "XXXXX..",
-         "XXXXX..",
-         ".XXX...",
-         "XXXXX..",
-         "XXXXXX.",
-         "XXXXX..",
-         "XXXXX..",
-         ".XXXX..",
-         ".XXXX..",
-         ".X.X...",
-         ".X.X..."]
-DOG = ["....X.",
-       "...XXX",
-       "...XX.",
-       "..XXX.",
-       ".XXXX.",
-       "XXXXX.",
-       "XX.XX."]
-WATCHERS = {'parent': (1, 38), 'tall': (10, 38), 'short': (16, 40), 'dog': (23, 45)}
+FAMILY = [".........",      # a child up on a parent's shoulders: the child's head, neck and
+          "...XXX...",      # shoulders, its legs out over the parent's shoulders and the
+          "...XXX...",      # parent's head between them (the child's arm waves)
+          "...XXX...",
+          "....X....",
+          "..XXXXX..",
+          "...XXX...",
+          "XXXXXXXXX",
+          "X..XXX..X",
+          "X..XXX..X",
+          ".XXXXXXX.",
+          "..XXXXX..",
+          "..XXXXX..",
+          "..XXXXX..",
+          "..XXXXX..",
+          ".XXXXXXX.",      # the coat flaring at the hem
+          "...X.X...",
+          "..XX.XX.."]      # boots
+WAVE = [[(7, 4), (8, 3), (8, 2), (8, 1)],                    # the arm straight up
+        [(7, 4), (8, 3), (9, 2), (9, 1)]]                    # and out: waving
+PARTNER = ["...X...",       # bobble hat
+           "..XXX..",
+           "..XXX..",
+           "..XXX..",
+           "...X...",
+           ".XXXXX.",
+           ".XXXXXX",       # an arm out, holding a cup
+           ".XXXXX.",
+           ".XXXXX.",
+           ".XXXXX.",
+           "XXXXXXX",
+           "..X.X..",
+           ".XX.XX."]
+DOG = [".......X..",        # ear
+       ".......XX.",
+       "......XXXX",        # head and snout
+       ".X...XXX..",        # rump (the tail moves) and neck
+       ".XXXXXXX..",
+       ".XXXXXX...",
+       ".XX...XX..",
+       ".X.X..X.X."]
+WATCHERS = {'family': 1, 'partner': 11, 'dog': 20}
+
+
+def feet(x0, rows):
+    """The top row for a sprite standing on the clifftop."""
+    w = max(len(r) for r in rows)
+    return min(ledge_top(x) for x in range(x0, x0 + w)) - len(rows)
 
 
 def watchers(v):
     cells = set()
-    px, py = WATCHERS['parent']
-    cells |= sil(v, px, py, PARENT)
-    tx, ty = WATCHERS['tall']
-    cells |= sil(v, tx, ty, TALL)
-    sx, sy = WATCHERS['short']
-    cells |= sil(v, sx, sy, SHORT)
-    put(v, sx + 6, sy + 5, C('#E8D8DC'))          # the cup from the thermos, catching the light
-    put(v, sx + 6, sy + 6, C('#9A8494'))
-    dx, dy = WATCHERS['dog']
-    cells |= sil(v, dx, dy, DOG)
-    # a bench in the snow nearer us, a thermos standing on it
+    fx = WATCHERS['family']
+    cells |= sil(v, fx, feet(fx, FAMILY), FAMILY)
+    px = WATCHERS['partner']
+    py = feet(px, PARTNER)
+    cells |= sil(v, px, py, PARTNER)
+    put(v, px + 7, py + 5, C('#F4E6E0'))          # the cup, catching the light
+    put(v, px + 7, py + 6, C('#E89A5C'))
+    dx = WATCHERS['dog']
+    cells |= sil(v, dx, feet(dx, DOG), DOG)
+    # a bench in the snow nearer us, seen from behind, and a thermos standing by it
     for x in range(3, 15):
         put(v, x, 55, M('snow', 9.6, 0.9))                       # snow on the backrest
         put(v, x, 56, C(SIL if x < 14 else RIM))
@@ -353,38 +378,38 @@ def watchers(v):
     for x in (4, 13):
         for y in (57, 60, 61):
             put(v, x, y, C(SIL if x == 4 else '#C88050'))
-    for y in (55, 56, 57):
-        put(v, 10, y, C('#B8A0B0' if y == 55 else '#6A4C64'))
-        put(v, 11, y, C('#E8C090' if y == 55 else '#9A6A70'))
-    # an old fence post at the lip, a rope sagging from it
-    for y in range(46, LEDGE_TOP + 1):
-        put(v, 31, y, C(RIM if y == 46 else '#E8B070' if y == 47 else SIL))
-    for x in (29, 30):
-        put(v, x, 48 + (30 - x), C('#4A3442'))
+    for y, (l, r) in zip(range(55, 61), (('#C8BCC8', '#FFF0D8'), ('#3A3440', '#6A5A60'), ('#8A2E3A', '#E8784C'),
+                                          ('#8A2E3A', '#E8784C'), ('#7A2834', '#D06844'), ('#5A2030', '#8A4A48'))):
+        put(v, 16, y, C(l))
+        put(v, 17, y, C(r))
     return cells
 
 
 def child_frames():
-    px, py = WATCHERS['parent']
+    fx = WATCHERS['family']
+    fy = feet(fx, FAMILY)
     out = []
     for k in range(N):
-        arms = CHILD_ARMS[(k // 3) % len(CHILD_ARMS)] if k < 12 else CHILD_ARMS[0]
-        out.append({(px + ax, py + ay): (RIM if ax > 5 else SIL) for (ax, ay) in arms})
+        arm = WAVE[(k // 2) % 2] if k < 12 else WAVE[0]
+        out.append({(fx + ax, fy + ay): SIL for (ax, ay) in arm})
     return out
 
 
 def tail_frames():
-    dx, dy = WATCHERS['dog']
+    dx = WATCHERS['dog']
+    dy = feet(dx, DOG)
     out = []
     for k in range(N):
         up = (k // 2) % 2 == 0
-        out.append({(dx - 1, dy + (4 if up else 5)): SIL, (dx - 2, dy + (3 if up else 5)): SIL})
+        tip = (dx, dy + 1) if up else (dx - 1, dy + 2)
+        out.append({(dx, dy + 2): SIL, tip: SIL})
     return out
 
 
 def steam_frames():
-    sx, sy = WATCHERS['short']
-    return wk.smoke(N, sx + 6, sy + 3, 5, lean=0.3, puffs=2, seed=4, width=0.5,
+    px = WATCHERS['partner']
+    py = feet(px, PARTNER)
+    return wk.smoke(N, px + 7, py + 4, 6, lean=0.3, puffs=2, seed=4, width=0.5,
                     palette=['#F0E0E4', '#D8C4D4', '#B8A4C0', '#9A8AB0'])
 
 
@@ -443,6 +468,7 @@ def gull_frames(v, avoid):
 
 
 def paint(v):
+    CLOUDED.clear()
     stars = dawn_sky(v)
     if v.art:
         high_clouds(v)
@@ -463,7 +489,8 @@ def paint(v):
     v.anim('steam', wk.spaced(steam, [child, tail]), lit=False)
     v.anim('gulls', gull_frames(v, [child, tail, steam]), lit=False)
     if v.art:
-        v.anim('stars', wk.twinkle(N, [s for s in stars if s[1] < 30], seed=2), role='light', lit=False)
+        v.anim('stars', wk.twinkle(N, [s for s in stars if s[1] < 30 and s not in CLOUDED], seed=2),
+               role='light', lit=False)
 
 
 if __name__ == '__main__':
