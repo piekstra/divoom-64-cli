@@ -26,12 +26,51 @@ pub const LOOK_WINDOW_S: i64 = 8 * 60;
 /// clocks that disagree.
 const CLOCK_SLACK_S: i64 = 120;
 
+/// Kept per Divoom account (its `UserId`), since `auth login` can switch
+/// accounts: what one account posted says nothing about another's profile.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Record {
     #[serde(default)]
     pub version: u32,
     #[serde(default)]
+    pub accounts: BTreeMap<String, AccountRecord>,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct AccountRecord {
+    /// The account's sign-in name, for people reading the file.
+    #[serde(default)]
+    pub account: String,
+    #[serde(default)]
     pub designs: BTreeMap<String, DesignRecord>,
+}
+
+impl Record {
+    /// What `user_id` sent for `design`; empty when nothing.
+    pub fn design(&self, user_id: i64, design: &str) -> DesignRecord {
+        self.accounts
+            .get(&user_id.to_string())
+            .and_then(|a| a.designs.get(design))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The one account the record holds, for a dry run, which reads no
+    /// sign-in: `None` when it holds none or several.
+    pub fn only_account(&self) -> Option<(i64, &AccountRecord)> {
+        let mut it = self.accounts.iter();
+        match (it.next(), it.next()) {
+            (Some((id, a)), None) => id.parse().ok().map(|id| (id, a)),
+            _ => None,
+        }
+    }
+
+    /// `user_id`'s entry for `design`, made if missing.
+    pub fn entry(&mut self, user_id: i64, account: &str, design: &str) -> &mut DesignRecord {
+        let a = self.accounts.entry(user_id.to_string()).or_default();
+        a.account = account.to_string();
+        a.designs.entry(design.to_string()).or_default()
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -242,6 +281,16 @@ pub enum FaceNext {
     Unknown,
 }
 
+/// Where a face record goes when its share fails: a lost answer
+/// (`outcome_unknown`) may have reached Divoom; any other failure did not.
+pub fn after_share_error(e: &CliError) -> FaceState {
+    if e.reason() == Some(crate::gallery::OUTCOME_UNKNOWN) {
+        FaceState::ShareUnknown
+    } else {
+        FaceState::Stored
+    }
+}
+
 pub fn face_next(rec: Option<&FaceRecord>, again: bool) -> FaceNext {
     match rec {
         None => FaceNext::Store,
@@ -368,19 +417,39 @@ mod tests {
     }
 
     #[test]
+    fn a_share_whose_answer_was_lost_is_not_taken_as_unsent() {
+        let lost = CliError::Upstream("x".into()).because(crate::gallery::OUTCOME_UNKNOWN);
+        assert_eq!(after_share_error(&lost), FaceState::ShareUnknown);
+        assert_eq!(
+            after_share_error(&CliError::Upstream("refused".into())),
+            FaceState::Stored
+        );
+        assert_eq!(
+            after_share_error(&CliError::Auth("expired".into())),
+            FaceState::Stored
+        );
+    }
+
+    #[test]
     fn the_record_is_written_whole_and_read_back() {
         let dir = std::env::temp_dir().join(format!("pixoo-designs-record-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         update(&dir, |r| {
-            r.designs.entry("snow-globe".into()).or_default().art = Some(art(ArtState::Unknown));
+            r.entry(42, "owner@example.com", "snow-globe").art = Some(art(ArtState::Unknown));
             Ok(())
         })
         .unwrap();
         let r = read(&dir).unwrap();
         assert_eq!(r.version, FILE_VERSION);
         assert_eq!(
-            r.designs["snow-globe"].art.as_ref().unwrap().state,
+            r.design(42, "snow-globe").art.unwrap().state,
             ArtState::Unknown
+        );
+        // Another account has sent nothing.
+        assert_eq!(r.design(43, "snow-globe"), DesignRecord::default());
+        assert_eq!(
+            r.only_account().map(|(id, a)| (id, a.account.as_str())),
+            Some((42, "owner@example.com"))
         );
         let text = std::fs::read_to_string(dir.join("published-designs.json")).unwrap();
         assert!(text.contains("\"state\": \"unknown\""), "{text}");

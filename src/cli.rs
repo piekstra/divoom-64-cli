@@ -4396,11 +4396,6 @@ fn publish_design(
     }
     let app = load()?;
     let dir = app.state_dir()?;
-    let before = record::read(&dir)?
-        .designs
-        .get(&t)
-        .cloned()
-        .unwrap_or_default();
     // Render, check and encode both before anything is sent, so a finding
     // in the face stops the art post too.
     let art_up = match (&d.art, art) {
@@ -4433,6 +4428,22 @@ fn publish_design(
     } else {
         None
     };
+    // What went out before, by the account it went out as: the signed-in
+    // one for a run, and for a dry run, which reads no sign-in, the
+    // record's only account.
+    let session = if a.dry_run {
+        None
+    } else {
+        Some(need_session()?)
+    };
+    let rec = record::read(&dir)?;
+    let (account, before) = match &session {
+        Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t)),
+        None => match rec.only_account() {
+            Some((id, acc)) => (Some(acc.account.clone()), rec.design(id, &t)),
+            None => (None, record::DesignRecord::default()),
+        },
+    };
     let art_next = record::art_next(before.art.as_ref(), a.again);
     let face_next = record::face_next(before.face.as_ref(), a.again);
     let face_record = |up: &Upload| {
@@ -4459,6 +4470,7 @@ fn publish_design(
         "category": category,
         "part": match a.part { DesignPart::Both => "both", DesignPart::Art => "art", DesignPart::Face => "face" },
         "dry_run": a.dry_run,
+        "account": account,
         "art": art_up.as_ref().map(|u| { let mut r = u.v.clone(); r["already"] = json!(false); r }),
         "face": face_up.as_ref().map(face_record),
         "record": serde_json::to_value(&before).unwrap_or(Value::Null),
@@ -4533,16 +4545,24 @@ fn publish_design(
         if face_up.is_some() {
             v["face"]["request"] = gallery::upload_local_request(None);
         }
+        let lost = face_next == FaceNext::Unknown && face_up.is_some();
         emit(cli.common.json, &v, |v| {
-            if what.is_empty() {
+            if lost {
+                println!(
+                    "would send nothing for the face: the last share's answer was lost, so Divoom may have it \
+                     (--part face --again shares it again)"
+                );
+            }
+            if !what.is_empty() {
+                println!("would {what}");
+            } else if !lost {
                 println!("nothing to send: this machine's record says it all went out (--again sends it anyway)");
                 done_line(v);
-            } else {
-                println!("would {what}");
             }
         });
         return Ok(());
     }
+    let session = session.expect("a run that is not a dry run has signed in");
     if face_next == FaceNext::Unknown && face_up.is_some() {
         return Err(CliError::Upstream(format!(
             "the last share of {t}'s face lost its answer, so Divoom may have it, and no command reads a share back"
@@ -4556,7 +4576,6 @@ fn publish_design(
         emit(cli.common.json, &v, done_line);
         return Ok(());
     }
-    let session = need_session()?;
     // A refusal of this account still holding stops it here, before asking;
     // the face's file goes to the same upload host.
     let pace = publishing::read(&dir)?.pace.of(session.user_id);
@@ -4574,7 +4593,7 @@ fn publish_design(
     )?;
     let save = |change: &dyn Fn(&mut record::DesignRecord)| {
         record::update(&dir, |r| {
-            change(r.designs.entry(t.clone()).or_default());
+            change(r.entry(session.user_id, &session.email, &t));
             Ok(())
         })
     };
@@ -4760,14 +4779,11 @@ fn publish_design(
                 v["face"]["share"]["shared"] = json!(true);
             }
             Err(e) => {
-                let lost = e.message().contains("outcome is unknown");
+                let state = record::after_share_error(&e);
+                let lost = state == record::FaceState::ShareUnknown;
                 let _ = save(&|r| {
                     if let Some(f) = r.face.as_mut() {
-                        f.state = if lost {
-                            record::FaceState::ShareUnknown
-                        } else {
-                            record::FaceState::Stored
-                        };
+                        f.state = state;
                     }
                 });
                 let next = if lost {
@@ -4785,7 +4801,7 @@ fn publish_design(
     }
     v["record"] = record::read(&dir)
         .ok()
-        .and_then(|r| r.designs.get(&t).and_then(|d| serde_json::to_value(d).ok()))
+        .and_then(|r| serde_json::to_value(r.design(session.user_id, &t)).ok())
         .unwrap_or(Value::Null);
     emit(cli.common.json, &v, done_line);
     Ok(())
@@ -6558,7 +6574,14 @@ fn share_face(
     let changed = apply_face_changes(session, id, &mut form, changes)?;
     let body = faces::share_body(device, id, name, description, &form)?;
     if send {
-        gallery::call(session, "Channel/UploadClockConfig", &body)?;
+        // Sent once: a share is published as it lands, and no command
+        // reads one back, so a lost answer is reported as such.
+        gallery::call_once(
+            session,
+            "Channel/UploadClockConfig",
+            &body,
+            "Look for Divoom's notification about the share in the app",
+        )?;
     }
     Ok((body, changed))
 }

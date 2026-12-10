@@ -729,6 +729,7 @@ fn call_once_at(
         CliError::Upstream(format!(
             "{what}: {why}. The outcome is unknown: it may already be made. {check} before trying again"
         ))
+        .because(OUTCOME_UNKNOWN)
     };
     let r = client()?
         .post(format!("{api}/{command}"))
@@ -1161,7 +1162,14 @@ mod tests {
 
     #[test]
     fn a_write_that_may_have_landed_says_its_outcome_is_unknown() {
-        let unknown = |r: Result<Value, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
+        let unknown = |r: Result<Value, CliError>| match r {
+            Err(e) => {
+                let said = e.message().contains("outcome is unknown");
+                assert_eq!(said, e.reason() == Some(OUTCOME_UNKNOWN), "{}", e.message());
+                said
+            }
+            Ok(_) => false,
+        };
         let s = Session {
             email: "owner@example.com".into(),
             user_id: 100000003,

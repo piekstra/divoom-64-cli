@@ -625,12 +625,17 @@ fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in
 fn publish_design_finishes_only_what_its_record_says_is_left() {
     let dir = config_dir();
     std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
-    let record = |art: &str, face: &str| {
+    let write = |accounts: &str| {
         std::fs::write(
             dir.join("pixoo/state/published-designs.json"),
-            format!(r#"{{"version": 1, "designs": {{"rice-terraces": {{{art}{face}}}}}}}"#),
+            format!(r#"{{"version": 1, "accounts": {{{accounts}}}}}"#),
         )
         .unwrap();
+    };
+    let record = |art: &str, face: &str| {
+        write(&format!(
+            r#""100000003": {{"account": "owner@example.com", "designs": {{"rice-terraces": {{{art}{face}}}}}}}"#
+        ))
     };
     let art_posted = r#""art": {"state": "posted", "title": "Rice Terraces", "description": "d", "sent_at": 1, "gallery_id": 4555001, "file_id": "group1/M00/x"}"#;
     let face_shared = r#", "face": {"state": "shared", "file_id": "group9/M09/y", "stored_at": 2, "shared_at": 3}"#;
@@ -642,62 +647,47 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
         args.extend_from_slice(extra);
         json_of(&pixoo_in(&dir).args(&args).assert().success())
     };
+    let dry_text = |extra: &[&str]| {
+        let mut args = vec!["publish-design", "rice-terraces", "--dry-run"];
+        args.extend_from_slice(extra);
+        let out = pixoo_in(&dir).args(&args).assert().success();
+        String::from_utf8(out.get_output().stdout.clone()).unwrap()
+    };
 
     // All of it went out: nothing to send, and the record's ids are reported.
     record(art_posted, face_shared);
     let v = dry(&[]);
+    assert_eq!(v["account"], "owner@example.com");
     assert_eq!(v["art"]["already"], true);
     assert_eq!(v["art"]["gallery_id"], 4555001);
     assert_eq!(v["face"]["already"], true);
     assert_eq!(v["face"]["share"]["shared"], true);
     assert_eq!(v["face"]["share"]["changes"][0], "ClockImg=group9/M09/y");
     assert_eq!(v["record"]["art"]["state"], "posted");
-    pixoo_in(&dir)
-        .args(["publish-design", "rice-terraces", "--dry-run"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("nothing to send"));
-    // A run with nothing left succeeds without signing in.
-    pixoo_in(&dir)
-        .args(["publish-design", "rice-terraces", "--force", "--json"])
-        .assert()
-        .success();
+    assert!(dry_text(&[]).contains("nothing to send"));
     // --again sends it all again.
-    let v = dry(&["--again"]);
-    assert_eq!(v["art"]["already"], false);
-    pixoo_in(&dir)
-        .args(["publish-design", "rice-terraces", "--again", "--dry-run"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("would publish"));
+    assert_eq!(dry(&["--again"])["art"]["already"], false);
+    assert!(dry_text(&["--again"]).contains("would publish"));
 
     // The art is posted and the face stored: only the share is left.
     record(art_posted, face_stored);
-    pixoo_in(&dir)
-        .args(["publish-design", "rice-terraces", "--dry-run"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(
-            "would share rice-terraces's clock face",
-        ));
-    let v = dry(&[]);
-    assert_eq!(v["face"]["file_id"], "group9/M09/y");
+    assert!(dry_text(&[]).contains("would share rice-terraces's clock face"));
+    assert_eq!(dry(&[])["face"]["file_id"], "group9/M09/y");
 
-    // A share whose answer was lost is not sent again without --again, and
-    // that is said before signing in.
+    // A share whose answer was lost is not sent again without --again.
     record(art_posted, face_lost);
-    let out = pixoo_in(&dir)
-        .args(["publish-design", "rice-terraces", "--force", "--json"])
-        .assert()
-        .code(5);
-    let e = json_of(&out);
-    assert!(
-        e["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("lost its answer"),
-        "{e}"
-    );
+    assert!(dry_text(&[]).contains("the last share's answer was lost"));
+    assert!(dry_text(&["--part", "face", "--again"]).contains("would share"));
+
+    // With two accounts in the record, a dry run cannot tell whose profile
+    // it is for, so it goes by none; a run goes by the signed-in one.
+    write(&format!(
+        r#""100000003": {{"account": "owner@example.com", "designs": {{"rice-terraces": {{{art_posted}{face_shared}}}}}}},
+            "100000004": {{"account": "other@example.com", "designs": {{}}}}"#
+    ));
+    let v = dry(&[]);
+    assert!(v["account"].is_null(), "{v}");
+    assert_eq!(v["art"]["already"], false);
 
     // A record this build cannot read is not overwritten.
     std::fs::write(dir.join("pixoo/state/published-designs.json"), "{not json").unwrap();

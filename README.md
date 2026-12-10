@@ -234,8 +234,9 @@ A design merged after this binary was built is not in its catalogue
 (exit 4) until `make install`.
 
 Running it again finishes only what is left. `state/published-designs.json`
-records each step as it goes: the art posted, the face's picture stored,
-the share made. An art post already made, or a face already shared, is not
+records each step as it goes, per Divoom account: the art posted, the
+face's picture stored, the share made. A dry run reads no sign-in, so it
+goes by the record's account when it holds only one. An art post already made, or a face already shared, is not
 sent again, and a stored picture is shared without uploading it again.
 When an art upload's answer is lost (or the gallery says it already has
 those pixels), the next run looks for the post among the account's
@@ -244,7 +245,8 @@ has stayed missing 8 minutes. A share whose answer was lost is not sent
 again: no command reads a share back, so look for Divoom's notification in
 the app. `--again` sends a part whatever the record says.
 
-`--json` prints `pixoo-publish-design/v1`. `art` is the art post's
+`--json` prints `pixoo-publish-design/v1`. `account` is the account the
+record was read for (null in a dry run that cannot tell). `art` is the art post's
 `pixoo-publish/v1` record (`gallery_id`, `file_id`), with `already` true
 when it went out before (and `found` when it was found among the
 uploads). `face` holds the stored picture's `file_id`, `already`, and the
