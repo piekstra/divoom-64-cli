@@ -236,7 +236,8 @@ class Version:
             still = {}
             for p in fr[0]:
                 cs = [f[p] for f in fr]
-                if all(c == cs[0] for c in cs):
+                # a backdrop pixel the scene covers keeps still: the light layer draws above the scene
+                if all(c == cs[0] for c in cs) or (plane is self.back and p in self.base.px):
                     still[p] = cs[0]
                 else:
                     for k in range(self.n):
