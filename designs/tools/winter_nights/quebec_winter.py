@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
 import town_kit as tk  # noqa: E402
-from winter_kit import M, N  # noqa: E402
+from winter_kit import M, N, noise  # noqa: E402
 
 SLUG = 'quebec-winter'
 FRAMES = 20
@@ -28,6 +28,211 @@ META = {"title": "Old Québec", "category": "nature",
 STREET = 53           # the street's first row of snow
 STEPS_X = 47          # where the steps' side wall begins, in front of the street
 SKY = wk.SKY_DUSK
+
+
+# ---- the Lower Town's houses: side-gabled stone, the eaves to the street
+
+# Painted tin roofs.
+wk.register_ramps({'tinred': ['#1A0606', '#280A0A', '#3A0E0E', '#4E1412', '#641A16', '#7A221A', '#922C20',
+                              '#AA3826', '#C2462E', '#D85838']})
+wk.register_ramps({'tingreen': ['#061410', '#0A1E17', '#0E2A20', '#13362A', '#194434', '#20523E', '#286248',
+                                '#327254', '#3E8462', '#4C9670']})
+
+
+def stone_wall(v, x0, x1, y0, y1, ramp='fieldstone', step=3.0, seed=0, plane=None, edge=True):
+    """A wall of laid stone x0..x1, y0..y1: courses two rows high, stones of uneven length
+    a shade apart, the left edge lit and the right in shadow."""
+    pl = plane or v.base
+    for y in range(y0, y1 + 1):
+        course = (y - y0) // 2
+        for x in range(x0, x1 + 1):
+            if not v.free(x, y):
+                continue
+            stone = int((x + course * 3 + int(noise(course, seed, 3) * 4)) // 3)
+            s = step + 0.5 * (noise(stone, course, seed) - 0.5)
+            if (y - y0) % 2 == 1 and noise(x, course, seed + 7) < 0.3:
+                s -= 0.5          # a mortar line under some stones
+            if edge and x == x0:
+                s += 0.6
+            elif edge and x == x1:
+                s -= 0.6
+            pl.put(x, y, M(ramp, s, 0.8))
+
+
+class EaveHouse:
+    """A side-gabled house seen from the street: a wall x0..x1 from eave+1 down to
+    `ground`; above it the roof plane from `ridge` to `eave` in painted tin (standing
+    seams every other column), snow lying on its upper part down to a ragged edge and
+    caught along the eave, icicles under it; dormers (their middle columns) with lit
+    windows and snowy caps; and stone stacks that rise above the ridge into chimneys
+    (chimneys: the left column of each, default one at each end). paint() returns the
+    dormers' Lights; chimney_tops lists where the smoke of the last paint() leaves."""
+
+    def __init__(self, x0, x1, eave, ridge, ground=N - 1, wall='fieldstone', wall_step=3.0, roof='tinred',
+                 roof_step=4.0, snow=0.45, dormers=(), chimneys=None, seed=0, overhang=1, dormer_half=2):
+        self.x0, self.x1, self.eave, self.ridge, self.ground = x0, x1, eave, ridge, ground
+        self.wall, self.wall_step, self.roof, self.roof_step = wall, wall_step, roof, roof_step
+        self.snow, self.dormers, self.seed, self.overhang = snow, dormers, seed, overhang
+        self.dormer_half = dormer_half
+        self.chimneys = (x0, x1 - 2) if chimneys is None else chimneys
+        self.chimney_tops = []
+
+    def paint(self, v, n=16, plane=None):
+        pl = plane or v.base
+        self.chimney_tops = []
+        x0, x1, eave, ridge = self.x0, self.x1, self.eave, self.ridge
+        stone_wall(v, x0, x1, eave + 1, self.ground, self.wall, self.wall_step, self.seed, pl)
+        h = eave - ridge
+        lights = []
+        for x in range(x0 - self.overhang, x1 + self.overhang + 1):
+            edge = ridge + h * (self.snow + 0.22 * (noise(x // 2, self.seed, 11) - 0.5))
+            for y in range(ridge, eave + 1):
+                if not v.free(x, y):
+                    continue
+                t = (y - ridge) / max(1, h)
+                if y == ridge:
+                    pl.put(x, y, M('snow', 10.0, 0.9))
+                elif y < edge:
+                    pl.put(x, y, M('snow', 8.6 - 1.6 * t - (0.6 if x % 4 == 0 else 0), 0.9))
+                elif y == eave:
+                    pl.put(x, y, M('snow', 7.6, 0.9))
+                else:
+                    seam = (x - x0) % 2 == 1
+                    pl.put(x, y, M(self.roof, self.roof_step + 1.4 * (1 - t) - (1.0 if seam else 0), 0.6))
+        tk.icicles(v, x0 - self.overhang, x1 + self.overhang, eave + 1, seed=self.seed, longest=2, plane=pl)
+        for i, cx in enumerate(self.dormers):
+            lights.append(self.dormer(v, cx, n, i, pl))
+        for side in self.chimneys:
+            top = ridge - 4
+            stone_wall(v, side, side + 2, top + 1, eave, self.wall, self.wall_step + 0.6, self.seed + side, pl)
+            for x in range(side - 1, side + 4):
+                if v.free(x, top + 1):
+                    pl.put(x, top + 1, M('stone', 3.6 if x < side + 2 else 2.2, 0.6))
+            for x in range(side, side + 3):
+                if v.free(x, top):
+                    pl.put(x, top, M('snow', 9.6 if x == side else 8.2, 0.9))
+            self.chimney_tops.append((side + 1, top - 1))
+        return lights
+
+    def dormer(self, v, cx, n, i, pl):
+        """A dormer on the roof: a small gabled box (dormer_half px each side of its middle),
+        its window lit, its cap under snow."""
+        top = self.ridge + 1
+        base = self.eave - 1
+        a = self.dormer_half
+        for y in range(top, base + 1):
+            for x in range(cx - a, cx + a + 1):
+                if not v.free(x, y):
+                    continue
+                if y == top:
+                    if abs(x - cx) <= a - 1 or a == 1:
+                        pl.put(x, y, M('snow', 10.0 if x <= cx else 9.0, 0.9))
+                elif y == top + 1 and a > 1:
+                    pl.put(x, y, M('snow', 9.0 if x < cx else 7.6, 0.9))
+                elif abs(x - cx) == a:
+                    pl.put(x, y, M(self.roof, self.roof_step + 1.0 if x < cx else self.roof_step - 1.0, 0.5))
+                elif y == base:
+                    pl.put(x, y, M('snow', 8.0, 0.9))
+                elif a > 1 and abs(x - cx) == 1 and y == top + 2:
+                    pl.put(x, y, M('timber', 2.0, 0.5))
+                else:
+                    pl.put(x, y, M('pane', 6.4 - (0.8 if y == top + (2 if a > 1 else 1) else 0), 1.0))
+        return tk.Light(cx, (top + base) / 2 + 1, 2.0 + 2 * a, 1.0, n, self.seed + i * 3 + 1, 0.8, tint=0.5,
+                     box=(cx - a, top, cx + a, base))
+
+
+def casement(v, x0, y0, x1, y1, n, seed=1, shutters=None, strength=1.5, radius=6.0, plane=None,
+             base=5.8, depth=0.9):
+    """A tall casement window lit from inside, x0..x1, y0..y1 with its frame: a mullion
+    down the middle and glazing bars every other row (small panes), a sill of snow, and
+    painted shutters folded back either side (a ramp name, or None)."""
+    pl = plane or v.base
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    w, h = x1 - x0, y1 - y0
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if not v.free(x, y):
+                continue
+            edge = x in (x0, x1) or y in (y0, y1)
+            bar = (w >= 4 and x == int(round(cx))) or ((y - y0) % 2 == 0)
+            if edge or bar:
+                pl.put(x, y, M('timber', 2.0 if edge else 3.0, 0.5))
+            else:
+                d = math.hypot((x - cx) / max(1, w), (y - cy) / max(1, h))
+                pl.put(x, y, M('pane', base + 1.4 * max(0.0, 0.5 - d), 1.0))
+        if shutters:
+            for sx in (x0 - 1, x1 + 1):
+                if v.free(sx, y):
+                    pl.put(sx, y, M(shutters, 3.6 if (y - y0) % 2 else 2.8, 0.6))
+    for x in range(x0 - (2 if shutters else 1), x1 + (3 if shutters else 2)):
+        if v.free(x, y1 + 1):
+            pl.put(x, y1 + 1, M('snow', 8.6 if x < x1 else 7.2, 0.9))
+    return tk.Light(cx, cy, radius, strength, n, seed, depth, tint=0.8, box=(x0, y0, x1, y1))
+
+
+def shopfront(v, x0, y0, x1, y1, n, seed=1, door=None, plane=None, wood='green'):
+    """A shop's ground floor x0..x1, y0..y1: a painted wooden front, a wide display window
+    lit warm (glazing bars every few columns), a fir garland over it, and a door (its x
+    range) with a lit pane. Returns the Light of the window."""
+    pl = plane or v.base
+    dx0, dx1 = door if door else (None, None)
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if not v.free(x, y):
+                continue
+            if door and dx0 <= x <= dx1:
+                if x in (dx0, dx1) or y == y0:
+                    pl.put(x, y, M('timber', 2.0, 0.5))
+                elif y == y0 + 1 or y == y0 + 2:
+                    pl.put(x, y, M('pane', 6.0, 1.0))
+                else:
+                    pl.put(x, y, M(wood, 3.0 + (0.6 if x == dx0 + 1 else 0), 0.7))
+                continue
+            if x in (x0, x1) or y in (y0, y1) or y == y1 - 1:
+                pl.put(x, y, M(wood, 3.6 if y == y0 else 2.4, 0.7))
+            elif (x - x0) % 4 == 0:
+                pl.put(x, y, M('timber', 2.6, 0.5))
+            else:
+                pl.put(x, y, M('pane', 6.2 + (0.6 if y < (y0 + y1) / 2 else 0), 1.0))
+    tk.garland(v, x0, x1, y0 - 1, plane=pl)
+    wx = (x0 + (dx0 if door and dx0 > x0 + 3 else x1)) / 2
+    return tk.Light(wx, (y0 + y1) / 2, 7.0, 1.6, n, seed, 0.8, tint=0.9, box=(x0, y0, x1, y1))
+
+
+def hanging_sign(v, x, y, w=5, h=3, side=1, board='red', plane=None):
+    """A blank shop sign hung from an iron bracket fixed to the wall at (x, y), reaching
+    `side` (+1 right, -1 left): the bracket a scrolled line, the board painted with a
+    gilt edge."""
+    pl = plane or v.base
+    for i in range(w + 1):
+        pl.put(x + side * i, y, M('iron', 3.0, 0.6))
+    pl.put(x + side, y + 1, M('iron', 2.4, 0.6))
+    bx0 = x + side * 1 if side > 0 else x - w
+    for j in range(h):
+        for i in range(w):
+            xx, yy = bx0 + i, y + 1 + j + 1
+            edge = i in (0, w - 1) or j in (0, h - 1)
+            pl.put(xx, yy, M('brass', 4.6, 0.7) if edge else M(board, 4.4, 0.7))
+    for i in (1, w - 2):
+        pl.put(bx0 + i, y + 1, M('iron', 2.0, 0.5))
+
+
+def wall_lantern(v, x, y, n, side=1, seed=8, plane=None):
+    """A lantern on an iron bracket from the wall at (x, y), hanging `side` of it: a little
+    glass box with a flame, a snow cap. Returns its Light."""
+    pl = plane or v.base
+    for i in range(1, 4):
+        pl.put(x + side * i, y, M('iron', 3.0, 0.6))
+    pl.put(x + side, y + 1, M('iron', 2.2, 0.5))
+    lx = x + side * 3
+    pl.put(lx, y + 1, M('iron', 2.6, 0.5))
+    pl.put(lx, y + 2, M('snow', 9.6, 0.9))
+    for xx in (lx - 1, lx, lx + 1):
+        pl.put(xx, y + 3, M('iron', 2.8, 0.6))
+        pl.put(xx, y + 4, M('flame', 3.6 if xx == lx else 2.0, 0.35))
+        pl.put(xx, y + 5, M('flame', 2.4 if xx == lx else 1.6, 0.35))
+        pl.put(xx, y + 6, M('iron', 2.2, 0.5))
+    return tk.Light(lx, y + 5, 9.0, 2.0, n, seed, 0.6, tint=1.1, box=(lx - 1, y + 2, lx + 1, y + 6))
 
 
 # ---- the château on the cliff
@@ -245,7 +450,7 @@ def steps(v, n):
             else:
                 pl.put(x, y, M('red', 3.0 if x < 53 else 2.4, 0.7))
     tk.garland(v, 51, 56, 51)
-    tk.hanging_sign(v, 57, 54, w=4, h=3, side=1, board='tingreen')
+    hanging_sign(v, 57, 54, w=4, h=3, side=1, board='tingreen')
     lights = [tk.Light(53.5, 55, 6, 1.5, n, 41, 0.8, tint=0.9, box=(51, 52, 56, 60))]
     return lights + [tk.street_lamp(v, STEPS_X - 1, STREET + 2, 39, n, seed=9)]
 
@@ -255,28 +460,28 @@ def near_house(v, n):
     with a dormer, a tall chimney, a shuttered window, a lantern on its bracket and a
     shopfront. Returns its Lights and its chimney top."""
     lights = []
-    h = tk.EaveHouse(-8, 12, 26, 18, ground=N - 1, wall='fieldstone', wall_step=2.6, roof='tingreen',
+    h = EaveHouse(-8, 12, 26, 18, ground=N - 1, wall='fieldstone', wall_step=2.6, roof='tingreen',
                      roof_step=3.6, dormers=(7,), chimneys=(1,), seed=3, snow=0.35)
     lights += h.paint(v, n)
-    lights.append(tk.casement(v, 2, 30, 7, 37, n, seed=21, shutters='red'))
-    lights.append(tk.shopfront(v, 0, 46, 11, 58, n, seed=22, door=(7, 10)))
-    lights.append(tk.wall_lantern(v, 12, 38, n, side=-1, seed=23))
+    lights.append(casement(v, 2, 30, 7, 37, n, seed=21, shutters='red'))
+    lights.append(shopfront(v, 0, 46, 11, 58, n, seed=22, door=(7, 10)))
+    lights.append(wall_lantern(v, 12, 38, n, side=-1, seed=23))
     return lights, h.chimney_tops
 
 
 def far_houses(v, n):
     """The houses across the street: a storey of shops under steep tin roofs with dormers."""
     lights, tops = [], []
-    a = tk.EaveHouse(13, 29, 44, 38, ground=STREET - 1, wall='fieldstone', wall_step=3.6, roof='tinred',
+    a = EaveHouse(13, 29, 44, 38, ground=STREET - 1, wall='fieldstone', wall_step=3.6, roof='tinred',
                      roof_step=4.2, dormers=(17, 22), chimneys=(13, 26), seed=5, snow=0.3, dormer_half=1)
-    b = tk.EaveHouse(30, 47, 43, 37, ground=STREET - 1, wall='plaster', wall_step=5.0, roof='tingreen',
+    b = EaveHouse(30, 47, 43, 37, ground=STREET - 1, wall='plaster', wall_step=5.0, roof='tingreen',
                      roof_step=4.4, dormers=(34, 38, 42), chimneys=(45,), seed=6, snow=0.3, dormer_half=1)
     for hs in (a, b):
         lights += hs.paint(v, n)
         tops += hs.chimney_tops
-    lights.append(tk.shopfront(v, 14, 46, 28, STREET - 1, n, seed=33, door=(25, 27), wood='red'))
-    lights.append(tk.shopfront(v, 31, 46, 44, STREET - 1, n, seed=36, door=(32, 34)))
-    tk.hanging_sign(v, 29, 44, w=4, h=3, side=1, board='green')
+    lights.append(shopfront(v, 14, 46, 28, STREET - 1, n, seed=33, door=(25, 27), wood='red'))
+    lights.append(shopfront(v, 31, 46, 44, STREET - 1, n, seed=36, door=(32, 34)))
+    hanging_sign(v, 29, 44, w=4, h=3, side=1, board='green')
     return lights, tops
 
 
