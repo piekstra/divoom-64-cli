@@ -464,8 +464,11 @@ Around. The playlist ids are the site's (`#playlists/cozy-nights`), and
 `pixoo tune list --kind soundtrack` lists their soundtracks. `--title`
 puts the playlist's title over the panel; `--aspect`, `--site`,
 `--backdrop` (then one for every design), `--volume` and `--gain` work as
-for one design, and `--length` and `--tune` do not apply. `--json` adds
-`playlist`, with each design's `start`, `bridge` and `end` in seconds.
+for one design. A playlist's length and music are its soundtrack's, so
+SRC, `--length`, `--tune`, `--tune-file`, `--with-panel-text` and the
+picture options (`--style`, `--fit` and the rest) are refused with it.
+`--json` adds `playlist`, with each design's `start`, `bridge` and `end`
+in seconds.
 
 ## Live: the daemon
 

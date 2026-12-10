@@ -189,12 +189,18 @@ impl Stages<'_> {
     }
 
     fn get(&self, i: usize) -> &Stage {
-        &self.made.iter().find(|(k, _)| *k == i).expect("kept").1
+        &self
+            .made
+            .iter()
+            .find(|(k, _)| *k == i)
+            .expect("keep() was given every design drawn")
+            .1
     }
 }
 
 /// The frames of a playlist's video: each design on its own backdrop, and
 /// over a bridge the next design and its backdrop dissolving in over it.
+/// `designs` are the timeline's sections' designs, in order.
 pub fn frames<'a>(
     timeline: &'a Timeline,
     designs: &'a [Design],
@@ -202,6 +208,11 @@ pub fn frames<'a>(
     title: Option<&'a Caption>,
     site: Option<&'a Caption>,
 ) -> impl FnMut(usize, &mut Vec<u8>) + 'a {
+    assert_eq!(
+        designs.len(),
+        timeline.sections.len(),
+        "one design for each section of the timeline"
+    );
     let mut stages = Stages {
         layout,
         designs,
@@ -321,13 +332,178 @@ mod tests {
     }
 
     #[test]
-    fn a_section_out_of_order_is_refused() {
-        let (song, mut tune) = soundtrack("soundtrack-cozy-nights");
-        tune["sections"][1]["bridge"] = Value::from(1);
-        let e = Timeline::new(&song, &tune).unwrap_err();
-        assert!(e.to_string().contains("out of order"), "{e}");
-        tune["sections"] = Value::Array(vec![]);
-        assert!(Timeline::new(&song, &tune).is_err());
+    fn a_soundtrack_whose_sections_do_not_read_is_refused() {
+        let (song, tune) = soundtrack("soundtrack-cozy-nights");
+        let steps = song.looped.steps as u64;
+        let last = tune["sections"].as_array().unwrap().len() - 1;
+        type Change = Box<dyn Fn(&mut Value)>;
+        let cases: Vec<(&str, Change, &str)> = vec![
+            (
+                "no sections",
+                Box::new(|t| {
+                    t.as_object_mut().unwrap().remove("sections");
+                }),
+                "has no sections",
+            ),
+            (
+                "an empty list",
+                Box::new(|t| t["sections"] = Value::Array(vec![])),
+                "has no sections",
+            ),
+            (
+                "no design",
+                Box::new(|t| {
+                    t["sections"][2].as_object_mut().unwrap().remove("design");
+                }),
+                "section 3 needs a design, a start and a bridge",
+            ),
+            (
+                "no bridge",
+                Box::new(|t| {
+                    t["sections"][0].as_object_mut().unwrap().remove("bridge");
+                }),
+                "section 1 needs",
+            ),
+            (
+                "a fraction of a step",
+                Box::new(|t| t["sections"][1]["start"] = Value::from(16.5)),
+                "section 2 needs",
+            ),
+            (
+                "a negative start",
+                Box::new(|t| t["sections"][1]["start"] = Value::from(-16)),
+                "section 2 needs",
+            ),
+            (
+                "a bridge before its start",
+                Box::new(|t| t["sections"][1]["bridge"] = Value::from(1)),
+                "section 2 (",
+            ),
+            (
+                "a next section starting inside a bridge",
+                Box::new(|t| t["sections"][2]["start"] = t["sections"][1]["start"].clone()),
+                "section 2 (",
+            ),
+            (
+                "a last bridge past the loop",
+                Box::new(move |t| t["sections"][last]["bridge"] = Value::from(steps + 16)),
+                "out of order",
+            ),
+        ];
+        for (what, change, says) in cases {
+            let mut t = tune.clone();
+            change(&mut t);
+            let e = Timeline::new(&song, &t).unwrap_err().to_string();
+            assert!(e.contains(says), "{what}: {e}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "one design for each section")]
+    fn frames_need_a_design_for_each_section() {
+        let (song, tune) = soundtrack("soundtrack-under-the-water");
+        let tl = Timeline::new(&song, &tune).unwrap();
+        let layout = Layout::new(super::super::Aspect::Square, false);
+        let _ = frames(&tl, &[plain([0, 0, 0], 1)], layout, None, None);
+    }
+
+    /// site/timeline.js's `timeline()` and `frameAt()`, run by node on the
+    /// built-in soundtracks at `times[k]` for soundtrack `k`.
+    fn site_timelines(ids: &[&str], times: &[Vec<f64>]) -> Option<Value> {
+        let module = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("site/timeline.js");
+        let script = format!(
+            "import {{ timeline, frameAt }} from {url};\n\
+             let input = '';\n\
+             for await (const chunk of process.stdin) input += chunk;\n\
+             const {{ tunes, times }} = JSON.parse(input);\n\
+             console.log(JSON.stringify(tunes.map((t, k) => {{\n\
+               const tl = timeline(t);\n\
+               return {{ tl, at: times[k].map((x) => frameAt(tl, x)) }};\n\
+             }})));",
+            url = serde_json::to_string(&format!("file://{}", module.display())).unwrap()
+        );
+        let tunes: Vec<Value> = ids
+            .iter()
+            .map(|id| crate::sound::tune_value(id, None).unwrap())
+            .collect();
+        let input = serde_json::json!({ "tunes": tunes, "times": times }).to_string();
+        let mut child = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        use std::io::Write;
+        child.stdin.take()?.write_all(input.as_bytes()).ok()?;
+        let out = child.wait_with_output().ok()?;
+        assert!(out.status.success(), "node could not run site/timeline.js");
+        Some(serde_json::from_slice(&out.stdout).unwrap())
+    }
+
+    #[test]
+    fn the_timeline_is_the_site_players_to_the_microsecond() {
+        let playlists = crate::render::templates::library_playlists();
+        let ids: Vec<&str> = playlists
+            .iter()
+            .filter_map(|p| p.soundtrack.as_deref())
+            .collect();
+        let mut ours = Vec::new();
+        let mut times = Vec::new();
+        for id in &ids {
+            let (song, tune) = soundtrack(id);
+            let tl = Timeline::new(&song, &tune).unwrap();
+            // Every section's start, bridge, quarter, middle and end, just
+            // either side, and a sweep through two passes of the loop.
+            let mut t = vec![0.0, tl.intro - 1e-6, tl.intro + 1e-6];
+            for s in &tl.sections {
+                for x in [s.start, s.fade, s.end] {
+                    t.extend([x - 1e-6, x + 1e-6]);
+                }
+                let span = s.end - s.fade;
+                t.extend([
+                    s.fade + span / 4.0,
+                    s.fade + span / 2.0,
+                    s.fade + span * 0.9,
+                ]);
+            }
+            let whole = tl.intro + 2.0 * tl.looped;
+            t.extend((0..400).map(|k| whole * (k as f64 + 0.5) / 400.0));
+            ours.push(tl);
+            times.push(t);
+        }
+        let Some(site) = site_timelines(&ids, &times) else {
+            eprintln!("skipped: no node to run site/timeline.js");
+            return;
+        };
+        for (k, id) in ids.iter().enumerate() {
+            let theirs = &site[k];
+            let tl = &ours[k];
+            let close = |a: f64, b: &Value| (a - b.as_f64().unwrap()).abs() < 1e-6;
+            assert!(close(tl.intro, &theirs["tl"]["intro"]), "{id} intro");
+            assert!(close(tl.looped, &theirs["tl"]["loop"]), "{id} loop");
+            let sections = theirs["tl"]["sections"].as_array().unwrap();
+            assert_eq!(sections.len(), tl.sections.len(), "{id}");
+            for (s, j) in tl.sections.iter().zip(sections) {
+                assert_eq!(j["design"], s.design.as_str(), "{id}");
+                for (ours, key) in [(s.start, "start"), (s.fade, "fade"), (s.end, "end")] {
+                    assert!(close(ours, &j[key]), "{id} {} {key}", s.design);
+                }
+            }
+            for (t, f) in times[k].iter().zip(theirs["at"].as_array().unwrap()) {
+                let s = tl.at(*t);
+                assert_eq!(
+                    (s.i as u64, s.next as u64),
+                    (f["i"].as_u64().unwrap(), f["next"].as_u64().unwrap()),
+                    "{id} at {t}"
+                );
+                assert!(
+                    close(s.mix, &f["mix"]),
+                    "{id} at {t}: {} {}",
+                    s.mix,
+                    f["mix"]
+                );
+            }
+        }
     }
 
     fn plain(colour: [u8; 3], frames: usize) -> Design {

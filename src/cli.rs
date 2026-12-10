@@ -1969,8 +1969,12 @@ fn playlist_video_cmd(
     let timeline = playlist::Timeline::new(&song, &crate::sound::tune_value(tune_id, None)?)?;
     if !timeline.sections.iter().map(|s| &s.design).eq(&p.designs) {
         return Err(CliError::Other(format!(
-            "{tune_id} is not arranged for {id}'s designs as they are now: run `make soundtracks`"
-        )));
+            "this build's {tune_id} was arranged for other designs than {id} has"
+        ))
+        .with_remedy(
+            "its site/soundtracks.json was not remade after designs/playlists.json changed: \
+             in a checkout of the repository, run `make soundtracks` and build again",
+        ));
     }
     let backdrop = a.backdrop.as_deref().map(Look::parse).transpose()?;
     let (title, site, layout) = video_captions(a, || Ok(p.title.clone()))?;
