@@ -1,9 +1,12 @@
 """Face and art versions of several designs on one sheet, frame f of each.
 
-    python sheet.py out.png slug [slug...] [--frame N] [--size S]
+    python sheet.py out.png slug [slug...] [--frame mid|first|N] [--size S]
 
 Renders each <slug>/scene.json and <slug>/art/scene.json from the output
-folder (designs/build, or $PIXOO_DESIGNS) with `pixoo preview`.
+folder (designs/build, or $PIXOO_DESIGNS). --frame picks the frame shown:
+`mid` (the default) is each design's middle frame, where a loop that starts
+quiet is under way; `first` is frame 0; N is frame N, or the last frame of a
+shorter loop.
 """
 import json
 import os
@@ -16,7 +19,9 @@ from landkit import DESIGNS  # noqa: E402
 from lib import render_frames  # noqa: E402
 
 args = [a for a in sys.argv[1:]]
-frame = int(args[args.index("--frame") + 1]) if "--frame" in args else 0
+frame = args[args.index("--frame") + 1] if "--frame" in args else "mid"
+if frame not in ("mid", "first") and not frame.isdigit():
+    sys.exit(f"--frame takes mid, first or a frame number, not {frame}")
 size = int(args[args.index("--size") + 1]) if "--size" in args else 192
 args = [a for i, a in enumerate(args) if a not in ("--frame", "--size") and (i == 0 or args[i - 1] not in ("--frame", "--size"))]
 out_path, slugs = args[0], args[1:]
@@ -35,7 +40,8 @@ for i, s in enumerate(slugs):
             continue
         with open(path) as f:
             frames = render_frames(json.load(f))
-        im = Image.fromarray(frames[min(frame, len(frames) - 1)])
+        k = len(frames) // 2 if frame == "mid" else 0 if frame == "first" else min(int(frame), len(frames) - 1)
+        im = Image.fromarray(frames[k])
         sheet.paste(im.resize((size, size), Image.NEAREST), (x0 + j * (size + G), y0 + L))
 sheet.save(out_path)
 print(out_path)

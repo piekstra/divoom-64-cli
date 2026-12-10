@@ -10,4 +10,5 @@
 
 # generator output (designs/tools); the built-in scenes are src/render/scenes
 /designs/build/
+/.venv/
 __pycache__/

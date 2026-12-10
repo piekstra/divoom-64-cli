@@ -10,7 +10,7 @@ finds them, and renders the GIFs in `designs/gallery/`.
 - Python 3 with numpy and Pillow:
 
   ```sh
-  python3 -m venv .venv && .venv/bin/pip install -r designs/tools/requirements.txt
+  make designs-venv     # .venv, from designs/tools/requirements.txt
   ```
 
 - `pixoo` on PATH, built from this checkout (`make build`, then
@@ -20,7 +20,8 @@ finds them, and renders the GIFs in `designs/gallery/`.
   seasonal art version's additions. A different build can draw those
   differently.
 
-Commands below are run from the repository root with that Python.
+Commands below are run from the repository root with that Python
+(`.venv/bin/python`).
 
 ## What is here
 
