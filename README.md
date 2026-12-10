@@ -284,8 +284,10 @@ in `failed`.
 `follow` reads the person's profile, sends the follow (or the unfollow,
 with `--undo`) only when it would change something, then reads the
 profile again: `confirmed` says whether Divoom now shows it, and is
-`null` when that read fails. When Divoom accepts it but the profile still
-shows the old state, the command exits 5 after its document. `messages`
+`null`, with `confirm_error` saying why, when that read fails or the
+profile does not say whether you follow them. When Divoom accepts it but
+the profile still shows the old state, the command exits 5 after its
+document. `messages`
 lists each thread with whom it is with (the name from their profile),
 when, and the last message, which may be either side's: Divoom does not
 say, and has no unread count for messages. The CLI cannot send messages.
