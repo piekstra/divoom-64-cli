@@ -254,20 +254,48 @@ stopped after posting. `pixoo avatar show` prints the current one.
 answers them:
 
 ```sh
-pixoo community posts                     # your posts' likes, comments and views; your followers
+pixoo community posts                     # your posts' likes, comments and views; your followers; totals
+pixoo community posts --sort views --public   # most viewed first, private posts left out
 pixoo community inbox                     # lately: comments, likes, new followers, and unread counts
 pixoo community followers                 # who follows you
+pixoo community following                 # who you follow, and whether each follows you back
+pixoo community follow <user-id>          # follow someone; --undo unfollows
+pixoo community messages                  # direct-message threads, newest first
+pixoo community bio                       # your profile's bio
+pixoo community bio set "Pixel art clocks with tunes"
 pixoo community comments <gallery-id>     # a post's comments and the replies under each
 pixoo community unanswered                # comments by others with no reply of yours after them
 pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
 ```
 
+`posts` lists every post newest first; `--sort views|likes|comments`
+puts the most first, and `--public` leaves out private posts (clock-face
+shares and profile pictures, which show no views). Its last line, and
+`totals` in the JSON, add up the posts listed.
+
 `unanswered` checks every post with comments and lists each comment
 waiting, with the post and comment ids `reply` takes. `truncated` says a
-list was cut at its limit (1000 posts or followers, 100 comments a post,
-the latest 30 of each inbox list). A post whose comments cannot be read is
-named in `failed_posts`, and the command prints the rest and exits 5;
-`inbox` likewise keeps the lists it read and names the others in `failed`.
+list was cut at its limit (1000 posts, followers or accounts followed, 100
+comments a post, the latest 30 of each inbox list). A post whose comments
+cannot be read is named in `failed_posts`, and the command prints the rest
+and exits 5; `inbox` likewise keeps the lists it read and names the others
+in `failed`.
+
+`follow` reads the person's profile, sends the follow (or the unfollow,
+with `--undo`) only when it would change something, then reads the
+profile again: `confirmed` says whether Divoom now shows it, and is
+`null` when that read fails. When Divoom accepts it but the profile still
+shows the old state, the command exits 5 after its document. `messages`
+lists each thread with whom it is with (the name from their profile),
+when, and the last message, which may be either side's: Divoom does not
+say, and has no unread count for messages. The CLI cannot send messages.
+`bio set` refuses text with digits, because Divoom shows each run of
+digits as `***` ("Pixoo 64" became "Pixoo ***"): spell numbers out, or
+pass `--allow-digits`. After sending, it reads the bio back and says what
+Divoom shows: `status` is `shown`, `in_review` (Divoom holds it for
+review and shows the old one meanwhile), `unchanged`, `different` or
+`unknown`. `follow` and `bio set` ask first (`--force` skips the
+question) and take `--dry-run`.
 
 A reply to a reply in a thread goes under the thread's first comment,
 addressed to its author, as the app does it. `reply` asks first (`--force`
@@ -499,6 +527,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
 | `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
+| `community following\|follow USER_ID\|messages\|bio [set TEXT]` | Who you follow; follow or unfollow someone; your message threads; your profile's bio |
 | `community accounts list`, `posts list\|get ID`, `comments list ID\|unanswered\|reply ID COMMENT TEXT` | The same in the `social/v1` shapes every social platform's CLI emits |
 | `scene templates\|template\|validate\|schema\|guide` | Scene design tools |
 | `notify TEXT` | A notification that puts back what was showing |

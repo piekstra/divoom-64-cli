@@ -1204,6 +1204,9 @@ mod tests {
             "Cloud/GalleryInfo",
             "GetSomeoneInfoV2",
             "Message/GetUnReadCnt",
+            "GetFansListV2",
+            "GetFollowListV2",
+            "Message/GetConversationList",
         ] {
             assert!(reads_only(read), "{read}");
         }
@@ -1223,6 +1226,9 @@ mod tests {
             "Playlist/NewList",
             "GalleryLikeV2",
             "Channel/MyClockAdd",
+            "FollowExpertV2",
+            "User/SetUserNewSign",
+            "Message/SetConversation",
             // Reading these marks the owner's messages read.
             "Message/GetCommentList",
             "Message/GetLikeList",

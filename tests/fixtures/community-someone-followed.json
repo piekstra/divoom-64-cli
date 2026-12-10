@@ -1,0 +1,33 @@
+{
+  "ReturnCode": 0,
+  "ReturnMessage": "",
+  "MedalList": [
+    {
+      "ImageId": "group1/M00/00/00/dummy-medal"
+    },
+    {
+      "ImageId": "group1/M00/00/00/dummy-medal"
+    }
+  ],
+  "NickName": "viewer-15",
+  "HeadId": "group1/M00/00/00/dummy-headid",
+  "Score": 4200,
+  "PixelFlag": 1,
+  "LikeCnt": 120,
+  "BackgroundId": "",
+  "FansCnt": 20,
+  "UserNewSign": "Dummy profile text of a viewer.",
+  "WebUrl": "https://pixel.divoom-gz.com/#/pages/index/udetail?uid=100000015&suid=100000003",
+  "PixelAmbTypeId": 0,
+  "PixelAmbId": "",
+  "PixelAmbName": "",
+  "RegionId": 1,
+  "CountryISOCode": "ZZ",
+  "Relation": 3,
+  "Level": 10,
+  "FollowCnt": 0,
+  "IsFollow": 1,
+  "BlackFlag": 0,
+  "MessageFlag": 1,
+  "Command": "GetSomeoneInfoV2"
+}

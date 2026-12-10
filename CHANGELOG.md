@@ -82,6 +82,15 @@ First release.
   says whether a reply of the account's answers it. `info` declares
   `social/v1`. The older `community` commands and documents are unchanged.
   cli-common v0.46.0.
+- `community following` (who the account follows, and whether each follows
+  back), `community follow USER_ID [--undo]` (confirmed from the person's
+  profile afterwards), `community messages` (the direct-message threads,
+  newest first, named from each person's profile), and `community bio` and
+  `bio set TEXT` (refuses digits, which Divoom shows as `***`, and reads the
+  bio back to report what Divoom shows). `follow` and `bio set` ask first
+  and take `--dry-run`. `community posts` takes `--sort
+  views|likes|comments|newest` and `--public`, and adds `totals`; its
+  existing fields are unchanged.
 - Sprites can move across the loop (`to`) and cycle drawings (`poses`);
   the fireplace has an evergreen runner with berries and pinecones along
   the mantel, string lights and

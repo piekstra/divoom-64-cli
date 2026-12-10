@@ -291,6 +291,11 @@ that `FileId` as `HeadId`.
 | Unread counts | `Message/GetUnReadCnt` | answers `CommentUnReadCnt`, `LikeUnReadCnt`, `FansUnReadCnt` as strings |
 | Lately: comments, likes, new followers | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList` | `StartNum`, `EndNum`, `Language`; all answer `LikeList[]` |
 | Followers | `GetFansListV2` | `StartNum`, `EndNum`; answers `FollowList[]` with `IsFollow` (the account follows them back) |
+| Accounts followed | `GetFollowListV2` | `StartNum`, `EndNum`; answers `FollowListNum` (all of them), `CurListNum` (this page) and `FollowList[]` with `UserId`, `NickName`, `FansCnt`, `Level`, and no `IsFollow` |
+| Someone and you | `GetSomeoneInfoV2` | `SomeOneUserId` (them), `Language`; `IsFollow` 1 when the account follows them, `Relation` 1 (you follow them), 2 (they follow you) or 3 (both), the labels of the app's message lists (`MessageCommentAdapter`) |
+| Follow, unfollow | `FollowExpertV2` | `SomeOneUserId`, `IsFollow` 1 or 0; the app's button sends it and ignores the answer (`CloudHttpModel.H`) |
+| Message threads | `Message/GetConversationList` | no fields; answers `ConversationList[]` with `TargetUserId`, `Message` (the last message, either side's) and `SendTime` in milliseconds, newest first, and no names or unread count |
+| The bio | `User/SetUserNewSign` | `UserNewSign` alone; answers `NeedCheck`, 1 when Divoom holds it for review (`CloudEditTagFragment`) |
 
 The app's comment box calls `ReportCommentV2` ("report" here means submit;
 `CloudDetailsInputBoxDialog`). A reply to a comment sends that comment's id
@@ -307,6 +312,37 @@ catalogue marks the three lists as writes, so `api --cloud` asks before
 sending them. `Message/GetUnReadCnt` itself changed nothing when called
 again and again.
 
+**Tried on 2026-12-10:** `Message/GetUnReadCnt`, then
+`Message/GetConversationList`, then `Message/GetUnReadCnt` again: both
+counts answered the same comments, likes and followers. Neither answer
+has a count of messages, so whether reading the threads marks messages
+read is not known. The catalogue marks the thread list a read.
+
+`Message/GetConversationList` is a copy the app keeps: when the chat
+service (RongCloud, a separate service the app signs in to) shows a
+private conversation with a newer message, the app sends
+`Message/SetConversation` with `TargetUserId`, `SendTime` and the
+message as text, or a label such as "[Picture]" for a picture
+(`MessageModel.C`, `PrivateChatModel.z`). Messages themselves go through
+the chat service, which `pixoo` does not reach. The app names a thread
+from `GetSomeoneInfoV2` on whom it is with, and `community messages` does
+the same.
+
+**Tried on 2026-12-10:** `GetFollowListV2` with `StartNum` 1 and `EndNum`
+100 answered the accounts followed with no `IsFollow`, so whether one
+follows back is read from `GetFansListV2`. `GetSomeoneInfoV2` on an
+account followed both ways answered `IsFollow` 1 and `Relation` 3; on the
+account itself it answers `IsFollow` 0 and `Relation` 0. `FollowExpertV2`
+was not sent from this CLI.
+
+**Tried:** `User/SetUserNewSign` with "Pixoo 64" and an address with "64"
+in it answered `NeedCheck` 0, and `GetSomeoneInfoV2` at once answered
+`UserNewSign` with each run of digits as `***` ("Pixoo ***",
+"divoom-***-cli"). A bio without digits came back as sent, also at once.
+A `NeedCheck` of 1 has not been seen; the app then says "Your changes
+have been submitted but need to be reviewed before they can be
+displayed."
+
 The app takes `CommentChildList` as a thread's whole reply list
 (`CloudDetailsCommentFragment` sets its `AllNum` to the list's length) and
 has no command that pages replies. `pixoo community` still compares it
@@ -320,6 +356,10 @@ everything:
 | Command | Reads | Cut short | Failed |
 | --- | --- | --- | --- |
 | `posts`, `followers` | 100 a page, at most 1000 | `truncated` | the command fails |
+| `following` | the accounts followed, then the followers, each 100 a page and at most 1000 | `truncated`; `follows_back` is `null` for one not among followers cut at 1000 | the command fails |
+| `follow` | their profile, before and after | | `confirmed` `null` and `confirm_error` when the read after fails; exit 5 after the document when it still shows the old state |
+| `messages` | the thread list, then the profile of each thread listed (`--limit`, 20) | `truncated`, `total` | a profile that cannot be read leaves `name` `null`; an expired session fails the command |
+| `bio set` | the profile, before and after | | `status` `unknown` and `read_error` when the read after fails |
 | `comments` | the first 100 comments | `truncated` | the command fails |
 | `unanswered` | every post with comments, 100 comments each | `truncated`; `cut_posts` lists the posts cut at 100 | `failed_posts` (`gallery_id`, `error`); the rest is printed, then exit 5. An expired session fails the command at once |
 | `inbox` | the unread counts, then the latest 30 of each list | `truncated`; `cut_lists` names the lists | `failed` (`list`, `error`); the lists read are printed, then the first failure's exit code |

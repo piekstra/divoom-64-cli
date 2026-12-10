@@ -20,6 +20,10 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `community-followers.json` | `GetFansListV2` |
 | `community-someone-info.json` | `GetSomeoneInfoV2` on the signed-in account (its `WebUrl` keeps the captured address's form, with the fixture's user id) |
 | `community-gallery-info.json` | `Cloud/GalleryInfo` on the first post of `community-uploads.json`: the upload list's fields without `GalleryId`, with `ShareCnt` 2 |
+| `community-following.json` | `GetFollowListV2` with `StartNum` 1 and `EndNum` 100, two entries: `viewer-15`, who is in `community-followers.json`, and `viewer-17`, who is not |
+| `community-someone-followed.json` | `GetSomeoneInfoV2` on an account the signed-in one follows and that follows it back (`IsFollow` 1, `Relation` 3), its medals cut to two |
+| `community-conversations.json` | `Message/GetConversationList`, two threads, newest first; `SendTime` is in milliseconds |
+| `community-set-bio.json` | `User/SetUserNewSign`'s answer, from `pixoo api --cloud` |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:
