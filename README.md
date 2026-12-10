@@ -293,8 +293,9 @@ pixoo community comments unanswered       # comment-unanswered/v1
 pixoo community comments reply <gallery-id> <comment-id> "Thanks!" --like   # comment-reply/v1
 ```
 
-Ids are strings there, and a count Divoom does not send is `null`, never
-0: Divoom reports views, likes, comments and shares, and no saves. A
+Ids are strings there, and a count Divoom does not send is `null` (`-` in
+the text output), never 0: Divoom reports views, likes, comments and
+shares, and no saves. A
 comment by someone else is `answered` when a reply of yours comes after it
 in its thread, with `our_reply` naming the first; in a thread Divoom sent
 only part of, `answered` is left out. `comments reply` takes the same

@@ -325,7 +325,8 @@ everything:
 | `inbox` | the unread counts, then the latest 30 of each list | `truncated`; `cut_lists` names the lists | `failed` (`list`, `error`); the lists read are printed, then the first failure's exit code |
 | `reply --like` | | | the reply's document, with `reply_id` and `like_error`, then a non-zero exit |
 | `accounts list` | the profile, then every post to count them | `warnings` (`short-read`), `posts` null | the command fails |
-| `posts list`, `posts get` | as `posts`; `--limit` alone stops once that many are read | `warnings` (`short-read`) | the command fails |
+| `posts list` | as `posts`; `--limit` alone stops once that many are read | `warnings` (`short-read`) | the command fails |
+| `posts get` | `Cloud/GalleryInfo` on the post; the upload list when that fails | through the upload list, a post past the first 1000 is not found (exit 4) | the command fails |
 | `comments list` | as `comments` | `warnings` (`short-read`) | the command fails |
 | `comments unanswered` | as `unanswered` | `truncated`, `cut_posts` | `failed_posts` (`post_id`, `error`); as `unanswered` |
 | `comments reply --like` | | | as `reply --like` |
@@ -363,7 +364,13 @@ bitmask: 1 16×16, 2 32×32, 4 64×64, 16 128×128) and `Classify`.
 | Keep a `FileId` on a custom page | `Channel/SetCustom` with `ClockId`, `CustomPageIndex`, `CustomId`, `FileId`; read with `Channel/GetCustomList` |
 
 `Cloud/GalleryInfo` answers an upload's `FileId` and its counts (tried
-2026-12-08), and its author's `UserId` and avatar (`UserHeaderId`).
+2026-12-08), and its author's `UserId` and avatar (`UserHeaderId`): the
+fields of the upload list's entry (`WatchCnt`, `LikeCnt`, `CommentCnt`,
+`ShareCnt`, `PrivateFlag`, `Date`, `FileName`, `Content`, `FileTagArray`,
+`IsDel`), without the `GalleryId` itself. For a gallery id it does not
+have, it answers `ReturnCode` 1, "Failed" (tried 2026-12-09), as it can for
+a post made seconds before. `community posts get` reads a post through it
+and, when it fails, finds the post in the upload list instead.
 
 A private upload is not secret. `fin.divoom-gz.com/<FileId>` serves its
 file without sign-in, as for a public one (tried 2026-12-09).

@@ -3463,17 +3463,6 @@ fn exit_after_document(e: &CliError) -> ! {
     std::process::exit(e.exit_code())
 }
 
-/// What a community reply did: where it went (the thread's first comment,
-/// and the person answered, 0 for that comment itself), the new comment's
-/// id, and the like asked for with it.
-struct ReplySent {
-    root: i64,
-    to: i64,
-    reply_id: Option<i64>,
-    liked: bool,
-    like_error: Option<CliError>,
-}
-
 /// A social/v1 list for people: `text` prints the items; each warning goes
 /// to stderr, `--quiet` or not, since it says the list may be short.
 fn emit_list<T: serde::Serialize>(
@@ -3490,18 +3479,12 @@ fn emit_list<T: serde::Serialize>(
     emit(json_mode, &v, text);
 }
 
-/// Whether a post published at `at` (RFC 3339) falls within `--since` and
-/// `--until`, compared by its day in UTC. A post with no time is outside
-/// any range.
-fn in_range(at: Option<&str>, range: &pk_cli_core::RangeArgs) -> bool {
-    if range.since.is_none() && range.until.is_none() {
-        return true;
-    }
-    let Some(day) = at.and_then(|t| t.get(..10)) else {
-        return false;
-    };
-    range.since.as_deref().is_none_or(|s| day >= s)
-        && range.until.as_deref().is_none_or(|u| day <= u)
+/// A count in the text output: the number, or `-` when the platform does
+/// not report it (`null` in JSON).
+fn shown(count: &Value) -> String {
+    count
+        .as_u64()
+        .map_or_else(|| "-".to_string(), |n| n.to_string())
 }
 
 /// The community commands: reads of the account's posts and messages, and
@@ -3579,25 +3562,8 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
     let session = need_session()?;
     let me = session.user_id;
     let call = |command: &str, fields: Value| gallery::call(&session, command, &fields);
-    // The upload list's pages, 100 posts each, at most 1000, and whether
-    // that cut it short. With `enough`, it stops once that many are read.
-    let upload_pages = |enough: Option<usize>| -> Result<(Vec<Value>, bool), CliError> {
-        let mut pages = Vec::new();
-        let mut read = 0;
-        for page in 0..10 {
-            let v = call(
-                "GetMyUploadListV3",
-                cm::uploads_request(page * 100 + 1, (page + 1) * 100),
-            )?;
-            let n = cm::list(&v, "FileList", "GetMyUploadListV3")?.len();
-            pages.push(v);
-            read += n;
-            if n < 100 || enough.is_some_and(|e| read >= e) {
-                return Ok((pages, false));
-            }
-        }
-        Ok((pages, true))
-    };
+    let upload_pages =
+        |enough: Option<usize>| cm::upload_pages(|req| call("GetMyUploadListV3", req), enough);
     // Every post, and whether the list was cut short.
     let all_posts = || -> Result<(Vec<cm::Post>, bool), CliError> {
         let (pages, cut) = upload_pages(None)?;
@@ -3636,31 +3602,21 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                       like: bool,
                       dry_run: bool,
                       look: &str|
-     -> Result<ReplySent, CliError> {
+     -> Result<cm::ReplySent, CliError> {
         let (comments, _) = thread(gallery_id)?;
-        let (root, to) = cm::reply_plan(&comments, gallery_id, comment_id, reply)?;
-        let body = cm::reply_body(gallery_id, root, to, reply);
-        let mut sent = ReplySent {
-            root,
-            to,
-            reply_id: None,
-            liked: false,
-            like_error: None,
-        };
-        if !dry_run {
-            let out = gallery::call_once(&session, "ReportCommentV2", &body, look)?;
-            sent.reply_id = num(&out["CommentId"]);
-            if like {
-                match call(
-                    "CommentLikeV2",
-                    json!({"CommentId": comment_id, "IsLike": 1}),
-                ) {
-                    Ok(_) => sent.liked = true,
-                    Err(e) => sent.like_error = Some(e),
-                }
-            }
-        }
-        Ok(sent)
+        cm::send_reply(
+            &comments,
+            gallery_id,
+            comment_id,
+            reply,
+            like,
+            dry_run,
+            |command, body| match command {
+                // Sent once: a retry after a lost answer could post it twice.
+                "ReportCommentV2" => gallery::call_once(&session, command, body, look),
+                _ => call(command, body.clone()),
+            },
+        )
     };
     let quiet = cli.common.quiet;
     let note = |what: &str| {
@@ -3711,33 +3667,16 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         CommunityCmd::Posts {
             cmd: Some(PostsCmd::List(range)),
         } => {
-            use pk_cli_social::Paged;
-            let ranged = range.since.is_some() || range.until.is_some();
-            let enough = if ranged {
-                None
-            } else {
-                range.limit.map(|l| l as usize)
-            };
-            let (mut posts, cut) = social_posts(enough)?;
-            posts.retain(|p| in_range(p.published_at.as_deref(), range));
-            let matching = posts.len();
-            if let Some(l) = range.limit {
-                posts.truncate(l as usize);
-            }
-            let mut page = Paged::new("post", posts);
-            if cut {
-                page.warn("short-read", "only the first 1000 posts are read");
-            } else if enough.is_none_or(|e| matching < e) {
-                page.total = Some(matching as u64);
-            }
+            let (posts, cut) = social_posts(crate::social::posts_needed(range))?;
+            let page = crate::social::post_page(posts, cut, range);
             emit_list(json_mode, &page, |v| {
                 for p in v["items"].as_array().into_iter().flatten() {
                     println!(
                         "{:>9}  {:>4} likes  {:>3} comments  {:>5} views  {}{}",
                         p["id"].as_str().unwrap_or(""),
-                        p["likes"],
-                        p["comments"],
-                        p["views"],
+                        shown(&p["likes"]),
+                        shown(&p["comments"]),
+                        shown(&p["views"]),
                         cm::one_line(p["title"].as_str().unwrap_or(""), 60),
                         if p["visibility"] == "private" {
                             " (private)"
@@ -3752,17 +3691,32 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
             cmd: Some(PostsCmd::Get { id }),
         } => {
             let gallery_id = crate::social::gallery_id(id, "post")?;
-            let (posts, cut) = social_posts(None)?;
-            let post = posts
-                .into_iter()
-                .find(|p| p.id == gallery_id.to_string())
-                .ok_or_else(|| {
-                    CliError::NotFound(format!(
-                        "post {gallery_id} is not among your {}gallery posts",
-                        if cut { "first 1000 " } else { "" }
-                    ))
-                    .with_remedy("`pixoo community posts list` lists them".to_string())
-                })?;
+            let not_yours = || {
+                CliError::NotFound(format!(
+                    "post {gallery_id} is not one of your gallery posts"
+                ))
+                .with_remedy("`pixoo community posts list` lists them".to_string())
+            };
+            // One read of the post. Divoom answers "Failed" for a post it
+            // does not have, and for one made seconds before, so a failed
+            // read falls back to the upload list.
+            let post = match call("Cloud/GalleryInfo", json!({"GalleryId": gallery_id})) {
+                Ok(v) => crate::social::gallery_post(&v, me, gallery_id)?.ok_or_else(not_yours)?,
+                Err(e) if e.is_auth() => return Err(e),
+                Err(_) => {
+                    let (posts, cut) = social_posts(None)?;
+                    let gallery = gallery_id.to_string();
+                    posts.into_iter().find(|p| p.id == gallery).ok_or_else(|| {
+                        if cut {
+                            CliError::NotFound(format!(
+                                "post {gallery_id} could not be read, and is not among your first 1000 gallery posts"
+                            ))
+                        } else {
+                            not_yours()
+                        }
+                    })?
+                }
+            };
             let doc = pk_cli_social::Document::new(pk_cli_social::schema::POST, post);
             emit(
                 json_mode,
@@ -3771,10 +3725,10 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     println!(
                         "{}  {} likes  {} comments  {} views  {} shares  {}",
                         v["id"].as_str().unwrap_or(""),
-                        v["likes"],
-                        v["comments"],
-                        v["views"],
-                        v["shares"],
+                        shown(&v["likes"]),
+                        shown(&v["comments"]),
+                        shown(&v["views"]),
+                        shown(&v["shares"]),
                         cm::one_line(v["title"].as_str().unwrap_or(""), 60)
                     );
                 },
@@ -3804,9 +3758,9 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     println!(
                         "{}  {} followers, {} following, {} posts",
                         cm::one_line(a["name"].as_str().unwrap_or(""), 30),
-                        a["followers"],
-                        a["following"],
-                        a["posts"]
+                        shown(&a["followers"]),
+                        shown(&a["following"]),
+                        shown(&a["posts"])
                     );
                 }
             });
@@ -4789,6 +4743,120 @@ fn logout_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What `pixoo community ARGS…` parses to.
+    fn community(args: &[&str]) -> Result<CommunityCmd, clap::Error> {
+        let cli = Cli::try_parse_from(["pixoo", "community"].iter().chain(args))?;
+        match cli.command {
+            Command::Community(c) => Ok(c),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_older_community_commands_parse_as_before() {
+        // pixoo-studio's watcher and scripts run these spellings.
+        assert!(matches!(
+            community(&["comments", "900001"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: None,
+                gallery_id: Some(900001)
+            }
+        ));
+        assert!(matches!(
+            community(&["posts"]).unwrap(),
+            CommunityCmd::Posts { cmd: None }
+        ));
+        assert!(matches!(
+            community(&["unanswered"]).unwrap(),
+            CommunityCmd::Unanswered
+        ));
+        assert!(matches!(
+            community(&["reply", "7", "5", "Thanks!", "--like"]).unwrap(),
+            CommunityCmd::Reply {
+                gallery_id: 7,
+                comment_id: 5,
+                like: true,
+                ..
+            }
+        ));
+        assert!(community(&["comments"]).is_err(), "no id and no subcommand");
+    }
+
+    #[test]
+    fn the_social_profile_commands_parse_to_their_subcommands() {
+        assert!(matches!(
+            community(&["comments", "list", "900001"]).unwrap(),
+            CommunityCmd::Comments { cmd: Some(CommentsCmd::List { post_id }), gallery_id: None } if post_id == "900001"
+        ));
+        assert!(matches!(
+            community(&["comments", "ls", "900001"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::List { .. }),
+                ..
+            }
+        ));
+        assert!(matches!(
+            community(&["comments", "unanswered"]).unwrap(),
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::Unanswered),
+                ..
+            }
+        ));
+        assert!(matches!(
+            community(&["posts", "list", "--limit", "5"]).unwrap(),
+            CommunityCmd::Posts { cmd: Some(PostsCmd::List(r)) } if r.limit == Some(5)
+        ));
+        assert!(matches!(
+            community(&["posts", "get", "900001"]).unwrap(),
+            CommunityCmd::Posts { cmd: Some(PostsCmd::Get { id }) } if id == "900001"
+        ));
+        assert!(matches!(
+            community(&["accounts", "list"]).unwrap(),
+            CommunityCmd::Accounts(AccountsCmd::List)
+        ));
+        // A subcommand and a gallery id together are refused.
+        assert!(community(&["comments", "900001", "list", "900001"]).is_err());
+    }
+
+    #[test]
+    fn a_comment_reply_takes_either_form() {
+        let target = |args: &[&str]| match community(args).unwrap() {
+            CommunityCmd::Comments {
+                cmd: Some(CommentsCmd::Reply(a)),
+                ..
+            } => a.target().map(|(g, c, t)| (g, c, t.to_string())),
+            other => panic!("{other:?}"),
+        };
+        let want = (7, 5, "Thanks!".to_string());
+        assert_eq!(
+            target(&["comments", "reply", "7", "5", "Thanks!"]).unwrap(),
+            want
+        );
+        assert_eq!(
+            target(&["comments", "reply", "5", "Thanks!", "--post", "7"]).unwrap(),
+            want
+        );
+        for args in [
+            &["comments", "reply", "7", "5", "Thanks!", "--post", "7"][..],
+            &["comments", "reply", "5", "Thanks!"],
+            &["comments", "reply", "0", "5", "Thanks!"],
+            &["comments", "reply", "7", "x", "Thanks!"],
+            &["comments", "reply", "5", "Thanks!", "--post", "0"],
+        ] {
+            assert_eq!(target(args).unwrap_err().exit_code(), 2, "{args:?}");
+        }
+        // One word, or four, is clap's to refuse.
+        assert!(community(&["comments", "reply", "7"]).is_err());
+        assert!(community(&["comments", "reply", "7", "5", "a", "b"]).is_err());
+    }
+
+    #[test]
+    fn a_missing_count_reads_as_a_dash() {
+        assert_eq!(shown(&serde_json::json!(12)), "12");
+        assert_eq!(shown(&serde_json::json!(0)), "0");
+        assert_eq!(shown(&Value::Null), "-");
+    }
 
     #[test]
     fn preview_at_reads_a_time_today_or_a_date_and_time() {

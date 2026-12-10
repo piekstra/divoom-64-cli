@@ -7,8 +7,10 @@
 //! never 0. Divoom reports no saves.
 
 use crate::community::{self as cm, num};
-use pk_cli_core::CliError;
-use pk_cli_social::{self as social, Account, Comment, FailedPost, Post, PostCounts, Unanswered};
+use pk_cli_core::{CliError, RangeArgs};
+use pk_cli_social::{
+    self as social, Account, Comment, FailedPost, Paged, Post, PostCounts, Unanswered,
+};
 use serde_json::{json, Value};
 
 pub const PLATFORM: &str = social::platform::DIVOOM;
@@ -27,38 +29,97 @@ pub fn posts(v: &Value) -> Result<Vec<Post>, CliError> {
     const C: &str = "GetMyUploadListV3";
     cm::list(v, "FileList", C)?
         .iter()
-        .map(|p| {
-            let mut post = Post::new(PLATFORM, cm::id(p, "GalleryId", C)?.to_string());
-            post.published_at = cm::date(&p["Date"]);
-            post.kind = Some(social::kind::ANIMATION.into());
-            post.title = some_text(&p["FileName"]);
-            post.caption = some_text(&p["Content"]);
-            post.visibility = Some(
-                if num(&p["PrivateFlag"]) == Some(1) {
-                    "private"
-                } else {
-                    "public"
-                }
-                .into(),
-            );
-            post.labels = p["FileTagArray"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|t| t.as_str())
-                .filter(|t| !t.is_empty())
-                .map(str::to_string)
-                .collect();
-            post.counts = PostCounts {
-                views: count(&p["WatchCnt"]),
-                likes: count(&p["LikeCnt"]),
-                comments: count(&p["CommentCnt"]),
-                shares: count(&p["ShareCnt"]),
-                saves: None,
-            };
-            Ok(post)
-        })
+        .map(|p| Ok(post(p, cm::id(p, "GalleryId", C)?)))
         .collect()
+}
+
+/// One post of the account's from `Cloud/GalleryInfo`, which answers the
+/// upload list's fields without the `GalleryId`. `None` when the post is
+/// someone else's or deleted.
+pub fn gallery_post(v: &Value, me: i64, gallery_id: i64) -> Result<Option<Post>, CliError> {
+    let owner = cm::id(v, "UserId", "Cloud/GalleryInfo")?;
+    if owner != me || num(&v["IsDel"]).is_some_and(|d| d != 0) {
+        return Ok(None);
+    }
+    Ok(Some(post(v, gallery_id)))
+}
+
+/// A post as the upload list and `Cloud/GalleryInfo` both give it.
+fn post(p: &Value, gallery_id: i64) -> Post {
+    let mut post = Post::new(PLATFORM, gallery_id.to_string());
+    post.published_at = cm::date(&p["Date"]);
+    post.kind = Some(social::kind::ANIMATION.into());
+    post.title = some_text(&p["FileName"]);
+    post.caption = some_text(&p["Content"]);
+    post.visibility = Some(
+        if num(&p["PrivateFlag"]) == Some(1) {
+            "private"
+        } else {
+            "public"
+        }
+        .into(),
+    );
+    post.labels = p["FileTagArray"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t.as_str())
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .collect();
+    post.counts = PostCounts {
+        views: count(&p["WatchCnt"]),
+        likes: count(&p["LikeCnt"]),
+        comments: count(&p["CommentCnt"]),
+        shares: count(&p["ShareCnt"]),
+        saves: None,
+    };
+    post
+}
+
+/// Whether a post published at `at` (RFC 3339) falls within `--since` and
+/// `--until`, compared by its day in UTC. A post with no time is outside
+/// any range.
+pub fn in_range(at: Option<&str>, range: &RangeArgs) -> bool {
+    if range.since.is_none() && range.until.is_none() {
+        return true;
+    }
+    let Some(day) = at.and_then(|t| t.get(..10)) else {
+        return false;
+    };
+    range.since.as_deref().is_none_or(|s| day >= s)
+        && range.until.as_deref().is_none_or(|u| day <= u)
+}
+
+/// How many posts `posts list` needs read: `--limit` alone stops the read
+/// early; with a date range every post is read, since any page may match.
+pub fn posts_needed(range: &RangeArgs) -> Option<usize> {
+    if range.since.is_some() || range.until.is_some() {
+        None
+    } else {
+        range.limit.map(|l| l as usize)
+    }
+}
+
+/// The `post-list/v1` page of `posts list`: the posts read (newest first,
+/// `cut` when the list stopped at 1000) within the range, at most
+/// `--limit`. `total` is given only when every post was read, so the
+/// count is known.
+pub fn post_page(mut posts: Vec<Post>, cut: bool, range: &RangeArgs) -> Paged<Post> {
+    let enough = posts_needed(range);
+    posts.retain(|p| in_range(p.published_at.as_deref(), range));
+    let matching = posts.len();
+    if let Some(l) = range.limit {
+        posts.truncate(l as usize);
+    }
+    let mut page = Paged::new("post", posts);
+    if cut {
+        page.warn("short-read", "only the first 1000 posts are read");
+    } else if enough.is_none_or(|e| matching < e) {
+        // A read stopped by `--limit` may have left posts unread.
+        page.total = Some(matching as u64);
+    }
+    page
 }
 
 /// One comment or reply of a `Comment/GetCommentListV3` answer.
@@ -87,12 +148,17 @@ fn comment(c: &Value, me: i64, post_id: &str) -> Result<Comment, CliError> {
 /// A post's comments from `Comment/GetCommentListV3`: each thread with its
 /// replies oldest first, `replies_cut` where Divoom counts more replies
 /// (`SubNum`) than it sent, and `answered` / `our_reply` filled in. `me` is
-/// the signed-in account.
+/// the signed-in account. The order and the cut come from
+/// `community::thread`, so this and the older documents read a thread the
+/// same way.
 pub fn thread(v: &Value, me: i64, post_id: i64) -> Result<Vec<Comment>, CliError> {
+    const C: &str = "Comment/GetCommentListV3";
     let post_id = post_id.to_string();
-    cm::list(v, "CommentList", "Comment/GetCommentListV3")?
+    let read = cm::thread(v, me)?;
+    cm::list(v, "CommentList", C)?
         .iter()
-        .map(|c| {
+        .zip(read)
+        .map(|(c, t)| {
             let mut root = comment(c, me, &post_id)?;
             let mut replies = c["CommentChildList"]
                 .as_array()
@@ -100,14 +166,13 @@ pub fn thread(v: &Value, me: i64, post_id: i64) -> Result<Vec<Comment>, CliError
                 .flatten()
                 .map(|r| comment(r, me, &post_id))
                 .collect::<Result<Vec<_>, CliError>>()?;
-            // The same order `community::thread` reads them in: by time, then id.
-            replies.sort_by(|a, b| {
-                a.created_at.cmp(&b.created_at).then_with(|| {
-                    let n = |c: &Comment| c.comment_id.parse::<i64>().unwrap_or(0);
-                    n(a).cmp(&n(b))
-                })
-            });
-            root.replies_cut = num(&c["SubNum"]).is_some_and(|n| n > replies.len() as i64);
+            let place = |r: &Comment| {
+                t.replies
+                    .iter()
+                    .position(|o| o.comment_id.to_string() == r.comment_id)
+            };
+            replies.sort_by_key(place);
+            root.replies_cut = t.replies_cut;
             root.replies = replies;
             social::mark_answered(&mut root);
             Ok(root)
@@ -307,6 +372,63 @@ mod tests {
         assert_eq!(v["unanswered"][0]["post"], "Dummy Scene");
     }
 
+    /// The comments that wait, as each report finds them in one thread.
+    fn both_waiting(comments: &Value) -> (Vec<String>, Vec<String>) {
+        let new = thread(comments, OWNER, 900001)
+            .unwrap()
+            .iter()
+            .filter_map(social::unanswered)
+            .map(|c| c.comment_id.clone())
+            .collect();
+        let old = cm::unanswered(900001, &cm::thread(comments, OWNER).unwrap())
+            .iter()
+            .map(|p| p.comment_id.to_string())
+            .collect();
+        (new, old)
+    }
+
+    #[test]
+    fn both_reports_agree_however_divoom_orders_or_cuts_a_thread() {
+        let base = fixture("community-comments.json");
+        let (new, old) = both_waiting(&base);
+        assert_eq!(new, old);
+        // Replies sent newest first are read oldest first by both.
+        let mut reversed = base.clone();
+        for c in reversed["CommentList"].as_array_mut().unwrap() {
+            if let Some(r) = c["CommentChildList"].as_array_mut() {
+                r.reverse();
+            }
+        }
+        assert_eq!(both_waiting(&reversed), (new.clone(), old));
+        let t = thread(&reversed, OWNER, 900001).unwrap();
+        assert_eq!(
+            t[2].replies
+                .iter()
+                .map(|r| r.comment_id.as_str())
+                .collect::<Vec<_>>(),
+            ["213", "214"]
+        );
+        // Same-time replies go by id in both.
+        let mut same_time = base.clone();
+        for r in same_time["CommentList"][2]["CommentChildList"]
+            .as_array_mut()
+            .unwrap()
+        {
+            r["Date"] = json!(1000000000);
+        }
+        let (new, old) = both_waiting(&same_time);
+        assert_eq!(new, old);
+        // A cut thread: the old report flags it, and the new one leaves
+        // `answered` out; neither calls it answered.
+        let mut cut = base;
+        cut["CommentList"][1]["SubNum"] = json!(3);
+        let t = thread(&cut, OWNER, 900001).unwrap();
+        assert!(t[1].replies_cut);
+        let old = cm::unanswered(900001, &cm::thread(&cut, OWNER).unwrap());
+        assert!(old.iter().any(|p| p.comment_id == 202 && p.replies_cut));
+        assert_ne!(t[1].answered, Some(true));
+    }
+
     #[test]
     fn a_post_that_cannot_be_read_does_not_hide_the_others() {
         let mut ps = posts(&fixture("community-uploads.json")).unwrap();
@@ -391,6 +513,94 @@ mod tests {
             read::<Paged<Post>>(&page, schema::POST_LIST).is_err(),
             "a tag it does not expect is refused"
         );
+    }
+
+    #[test]
+    fn a_post_read_on_its_own_matches_the_upload_list() {
+        let info = fixture("community-gallery-info.json");
+        let one = gallery_post(&info, OWNER, 900001).unwrap().unwrap();
+        let mut listed = posts(&fixture("community-uploads.json")).unwrap()[0].clone();
+        listed.counts.shares = Some(2);
+        assert_eq!(one, listed);
+        // Someone else's post, or a deleted one, is not ours to show.
+        assert_eq!(gallery_post(&info, 100000011, 900001).unwrap(), None);
+        let mut deleted = info.clone();
+        deleted["IsDel"] = json!(1);
+        assert_eq!(gallery_post(&deleted, OWNER, 900001).unwrap(), None);
+        let mut anonymous = info;
+        anonymous.as_object_mut().unwrap().remove("UserId");
+        assert_eq!(
+            gallery_post(&anonymous, OWNER, 900001)
+                .unwrap_err()
+                .exit_code(),
+            5
+        );
+    }
+
+    fn range(limit: Option<u32>, since: Option<&str>, until: Option<&str>) -> RangeArgs {
+        RangeArgs {
+            limit,
+            since: since.map(str::to_string),
+            until: until.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_date_range_takes_whole_days_in_utc() {
+        let at = Some("2026-12-09T23:59:59Z");
+        assert!(in_range(at, &range(None, None, None)));
+        assert!(in_range(
+            at,
+            &range(None, Some("2026-12-09"), Some("2026-12-09"))
+        ));
+        assert!(!in_range(at, &range(None, Some("2026-12-10"), None)));
+        assert!(!in_range(at, &range(None, None, Some("2026-12-08"))));
+        assert!(in_range(None, &range(Some(5), None, None)));
+        assert!(
+            !in_range(None, &range(None, Some("2026-12-01"), None)),
+            "an undated post is outside any range"
+        );
+    }
+
+    /// `n` posts, newest first: a day apart from 2026-12-31 back to
+    /// 2026-12-01, then the rest on that day.
+    fn dated_posts(n: u32) -> Vec<Post> {
+        (0..n)
+            .map(|i| {
+                let mut p = Post::new(PLATFORM, (900001 + i).to_string());
+                p.published_at = Some(format!("2026-12-{:02}T12:00:00Z", 31 - i.min(30)));
+                p
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_post_page_says_how_many_only_when_it_knows() {
+        // Every post read: the total is the posts in range.
+        let page = post_page(
+            dated_posts(10),
+            false,
+            &range(Some(3), Some("2026-12-25"), None),
+        );
+        assert_eq!((page.items.len(), page.total), (3, Some(7)));
+        assert!(page.warnings.is_empty());
+        // --limit alone stops the read once that many are in: more may exist.
+        let r = range(Some(5), None, None);
+        assert_eq!(posts_needed(&r), Some(5));
+        let page = post_page(dated_posts(100), false, &r);
+        assert_eq!((page.items.len(), page.total), (5, None));
+        // Fewer than asked for means the list ran out: that is all of them.
+        let page = post_page(dated_posts(4), false, &r);
+        assert_eq!((page.items.len(), page.total), (4, Some(4)));
+        // A range reads every post, whatever --limit says.
+        assert_eq!(
+            posts_needed(&range(Some(5), Some("2026-12-01"), None)),
+            None
+        );
+        // A read cut at 1000 posts says so and gives no total.
+        let page = post_page(dated_posts(10), true, &range(None, None, None));
+        assert_eq!(page.total, None);
+        assert_eq!(page.warnings[0].code, "short-read");
     }
 
     #[test]
