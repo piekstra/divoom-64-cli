@@ -17,7 +17,8 @@ For each design this writes, relative to the repository root:
   face with the panel's clock drawn as at --at (default 10:08);
 - designs/catalogue.json, every design with its title, description,
   collection and files, which the site reads;
-- designs/README.md, the gallery page, made from the catalogue.
+- designs/README.md, the gallery page, made from the catalogue and
+  designs/playlists.json.
 
 Needs `pixoo` on PATH, built from this checkout. Names given on the command
 line limit the export to those designs; the catalogue always lists everything
@@ -38,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCENES = ROOT / "src/render/scenes"
 GALLERY = ROOT / "designs/gallery"
 CATALOGUE = ROOT / "designs/catalogue.json"
+PLAYLISTS = ROOT / "designs/playlists.json"
 
 COLLECTIONS = [
     ("hearth", "By the fire", "The hearth the library began with, and the room around it: all year, and dressed for Christmas."),
@@ -144,12 +146,41 @@ draws them and says how to change one or make your own.
 PER_ROW = 3
 
 
+PLAYLISTS_HEAD = """<a id="playlists"></a>
+
+## Playlists
+
+Designs in an order that moves gently from one to the next in brightness
+and colour, listed in [playlists.json](playlists.json).
+"""
+
+
+def playlists(catalogue):
+    """The playlists section: each playlist's title, description and designs."""
+    if not PLAYLISTS.exists():
+        return []
+    gifs, titles = {}, {}
+    for d in catalogue["designs"]:
+        gifs[d["template"]], titles[d["template"]] = d["face_gif"], d["title"]
+        if "art" in d:
+            gifs[d["art"]["template"]], titles[d["art"]["template"]] = d["art"]["gif"], d["art"]["title"]
+    out = [PLAYLISTS_HEAD]
+    for p in json.loads(PLAYLISTS.read_text())["playlists"]:
+        names = [n for n in p["designs"] if n in gifs]
+        pics = " ".join(f'<img src="{gifs[n]}" width="48" alt="{titles[n]}" title="{titles[n]}">' for n in names)
+        out.append(f'### {p["title"]}\n\n{p["description"]}\n\n{pics}\n')
+    return out
+
+
 def readme(catalogue, at):
-    """The gallery page: per collection, a table of face and art GIFs."""
+    """The gallery page: per collection, a table of face and art GIFs, then the playlists."""
     designs = catalogue["designs"]
     out = [README_HEAD.format(count=len(designs), at=at)]
-    out.append("\n".join(f"- [{c['title']}](#{c['id']})" for c in catalogue["collections"]
-                         if any(d["collection"] == c["id"] for d in designs)) + "\n")
+    toc = [f"- [{c['title']}](#{c['id']})" for c in catalogue["collections"]
+           if any(d["collection"] == c["id"] for d in designs)]
+    if PLAYLISTS.exists():
+        toc.append("- [Playlists](#playlists)")
+    out.append("\n".join(toc) + "\n")
     for c in catalogue["collections"]:
         members = [d for d in designs if d["collection"] == c["id"]]
         if not members:
@@ -168,6 +199,7 @@ def readme(catalogue, at):
                 cells.append(f'<td align="center" valign="top">{pics}<br><b>{d["title"]}</b><br>{names}</td>')
             rows.append("<tr>" + "".join(cells) + "</tr>")
         out.append("<table>\n" + "\n".join(rows) + "\n</table>\n")
+    out.extend(playlists(catalogue))
     return "\n".join(out)
 
 

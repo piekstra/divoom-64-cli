@@ -169,6 +169,11 @@ pixoo show @tropical-beach-art      # the picture alone
 `designs/tools/` has the Python that draws them; its README says how to
 change one or make your own.
 
+**Playlists:** `designs/playlists.json` puts designs in an order that moves
+gently from one to the next in brightness and colour: The Year Around,
+America the Beautiful, Around the World, Cozy Nights, Under the Water,
+Golden Hour and After Dark.
+
 ## Sharing to the Divoom app
 
 **Publish to the gallery** the way the Divoom app does, as your account:

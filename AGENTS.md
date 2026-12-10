@@ -64,6 +64,12 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - `src/faces.rs`: clock faces on the account (`pixoo face`): the panel's
   `DeviceId`, editing a face's settings form, and the bodies the app sends
   to set and share one.
+- `designs/`: the design library. `catalogue.json` and `gallery/` are
+  written by `designs/tools/export.py`; `playlists.json` is kept by hand:
+  each playlist's title, description and designs in order.
+  `tests/design_playlists.rs` checks that every name is in the catalogue
+  once and that each design leads gently into the next (average colour in
+  Oklab), so a reorder that jumps from night to noon fails.
 - `docs/divoom-app.md`: how the Divoom app reaches the cloud and the panel,
   clock faces and the settings the cloud keeps; `docs/divoom-app-commands.md`
   lists every command the app knows. `api --cloud` parses its tables: a

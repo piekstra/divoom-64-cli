@@ -1,0 +1,145 @@
+{
+ "schema": "pixoo-design-playlists/v1",
+ "playlists": [
+  {
+   "id": "the-year-around",
+   "title": "The Year Around",
+   "description": "Holidays and seasons from Valentine's Day to New Year's Eve, as animated pixel scenes.",
+   "designs": [
+    "valentines-art",
+    "valentines",
+    "st-patricks",
+    "easter",
+    "easter-art",
+    "dutch-tulip-fields-art",
+    "spring",
+    "spring-art",
+    "summer",
+    "summer-art",
+    "fourth-of-july",
+    "fourth-of-july-art",
+    "autumn-art",
+    "autumn",
+    "halloween",
+    "halloween-art",
+    "thanksgiving-art",
+    "thanksgiving",
+    "hearth-christmas-art",
+    "winter",
+    "winter-art",
+    "new-year",
+    "new-year-art"
+   ]
+  },
+  {
+   "id": "america-the-beautiful",
+   "title": "America the Beautiful",
+   "description": "Canyons, coasts, redwoods and bayous of the United States in animated pixel art.",
+   "designs": [
+    "grand-canyon-art",
+    "monument-valley-art",
+    "prairie-farm-art",
+    "rocky-mountains-art",
+    "covered-bridge-art",
+    "big-sur-cliffs-art",
+    "oregon-coast-art",
+    "glacier-bay-art",
+    "new-england-shore-art",
+    "bayou-evening-art",
+    "redwood-forest-art",
+    "sonoran-desert-art"
+   ]
+  },
+  {
+   "id": "around-the-world",
+   "title": "Around the World",
+   "description": "Pixel postcards from Mount Fuji to the Cliffs of Moher.",
+   "designs": [
+    "mount-fuji-art",
+    "volcano-island-art",
+    "scottish-highlands-art",
+    "lavender-fields-art",
+    "savanna-sunset-art",
+    "venice-canal-art",
+    "antarctic-icebergs-art",
+    "cliffs-of-moher-art",
+    "himalayan-flags-art",
+    "dutch-tulip-fields-art",
+    "santorini-art",
+    "english-countryside-art",
+    "tuscan-hills-art",
+    "rice-terraces-art",
+    "bamboo-grove-art",
+    "icelandic-waterfall-art"
+   ]
+  },
+  {
+   "id": "cozy-nights",
+   "title": "Cozy Nights",
+   "description": "Crackling hearths, frosted windows and warm tables.",
+   "designs": [
+    "hearth-art",
+    "thanksgiving-art",
+    "fireplace",
+    "lake-cabin-art",
+    "winter",
+    "winter-art",
+    "hearth-christmas-art"
+   ]
+  },
+  {
+   "id": "under-the-water",
+   "title": "Under the Water",
+   "description": "Reefs, kelp, tide pools and koi.",
+   "designs": [
+    "coral-reef-art",
+    "tide-pools-art",
+    "koi-pond-art",
+    "kelp-otter-art",
+    "caribbean-lagoon-art"
+   ]
+  },
+  {
+   "id": "golden-hour",
+   "title": "Golden Hour",
+   "description": "Sunrises and sunsets, from the desert to the sea.",
+   "designs": [
+    "marsh-sunrise-art",
+    "rolling-hills-art",
+    "rice-terraces-art",
+    "tuscan-hills-art",
+    "desert-dunes-art",
+    "prairie-farm-art",
+    "monument-valley-art",
+    "hot-air-balloons-art",
+    "grand-canyon-art",
+    "savanna-sunset-art",
+    "sonoran-desert-art",
+    "pier-sunset-art",
+    "summer-art",
+    "summer",
+    "lavender-fields-art"
+   ]
+  },
+  {
+   "id": "after-dark",
+   "title": "After Dark",
+   "description": "Moons, stars, fireflies and the northern lights.",
+   "designs": [
+    "bayou-evening-art",
+    "firefly-meadow-art",
+    "moonlit-sea-art",
+    "city-lights-art",
+    "new-year-art",
+    "desert-night-art",
+    "volcano-island-art",
+    "halloween-art",
+    "autumn-art",
+    "spring-art",
+    "st-patricks-art",
+    "northern-lights-art",
+    "lake-cabin-art"
+   ]
+  }
+ ]
+}

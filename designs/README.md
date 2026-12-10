@@ -28,6 +28,7 @@ draws them and says how to change one or make your own.
 - [Water and hills](#water)
 - [Deserts and places](#places)
 - [Night](#night)
+- [Playlists](#playlists)
 
 <a id="hearth"></a>
 
@@ -145,3 +146,52 @@ Stars, moonlight, city lights and a quiet garden.
 <tr><td align="center" valign="top"><img src="gallery/firefly-meadow.gif" width="120" alt="Firefly Meadow, clock face"> <img src="gallery/firefly-meadow-art.gif" width="120" alt="Firefly Meadow, art version"><br><b>Firefly Meadow</b><br><code>@firefly-meadow</code><br><code>@firefly-meadow-art</code></td><td align="center" valign="top"><img src="gallery/city-lights.gif" width="120" alt="City Lights, clock face"> <img src="gallery/city-lights-art.gif" width="120" alt="City Lights, art version"><br><b>City Lights</b><br><code>@city-lights</code><br><code>@city-lights-art</code></td><td align="center" valign="top"><img src="gallery/koi-pond.gif" width="120" alt="Koi Pond, clock face"> <img src="gallery/koi-pond-art.gif" width="120" alt="Koi Pond, art version"><br><b>Koi Pond</b><br><code>@koi-pond</code><br><code>@koi-pond-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/mountain-village.gif" width="120" alt="Mountain Village, clock face"> <img src="gallery/mountain-village-art.gif" width="120" alt="Mountain Village, art version"><br><b>Mountain Village</b><br><code>@mountain-village</code><br><code>@mountain-village-art</code></td></tr>
 </table>
+
+<a id="playlists"></a>
+
+## Playlists
+
+Designs in an order that moves gently from one to the next in brightness
+and colour, listed in [playlists.json](playlists.json).
+
+### The Year Around
+
+Holidays and seasons from Valentine's Day to New Year's Eve, as animated pixel scenes.
+
+<img src="gallery/valentines-art.gif" width="48" alt="Hearts and Roses" title="Hearts and Roses"> <img src="gallery/valentines.gif" width="48" alt="Valentine's Table" title="Valentine's Table"> <img src="gallery/st-patricks.gif" width="48" alt="Lucky Rainbow" title="Lucky Rainbow"> <img src="gallery/easter.gif" width="48" alt="Easter Basket" title="Easter Basket"> <img src="gallery/easter-art.gif" width="48" alt="Easter Morning" title="Easter Morning"> <img src="gallery/dutch-tulip-fields-art.gif" width="48" alt="Dutch Tulip Fields" title="Dutch Tulip Fields"> <img src="gallery/spring.gif" width="48" alt="Spring Blossoms" title="Spring Blossoms"> <img src="gallery/spring-art.gif" width="48" alt="Blossom Moon" title="Blossom Moon"> <img src="gallery/summer.gif" width="48" alt="Summer Sunset" title="Summer Sunset"> <img src="gallery/summer-art.gif" width="48" alt="Summer Evening" title="Summer Evening"> <img src="gallery/fourth-of-july.gif" width="48" alt="Fourth of July Porch" title="Fourth of July Porch"> <img src="gallery/fourth-of-july-art.gif" width="48" alt="Fireworks over the Porch" title="Fireworks over the Porch"> <img src="gallery/autumn-art.gif" width="48" alt="Harvest Moon" title="Harvest Moon"> <img src="gallery/autumn.gif" width="48" alt="Autumn Park" title="Autumn Park"> <img src="gallery/halloween.gif" width="48" alt="Jack-o'-Lanterns" title="Jack-o'-Lanterns"> <img src="gallery/halloween-art.gif" width="48" alt="Bats and the Full Moon" title="Bats and the Full Moon"> <img src="gallery/thanksgiving-art.gif" width="48" alt="Harvest Table" title="Harvest Table"> <img src="gallery/thanksgiving.gif" width="48" alt="Thanksgiving Table" title="Thanksgiving Table"> <img src="gallery/hearth-christmas-art.gif" width="48" alt="Christmas Hearth" title="Christmas Hearth"> <img src="gallery/winter.gif" width="48" alt="Winter Window" title="Winter Window"> <img src="gallery/winter-art.gif" width="48" alt="Winter Wreath" title="Winter Wreath"> <img src="gallery/new-year.gif" width="48" alt="New Year's Eve" title="New Year's Eve"> <img src="gallery/new-year-art.gif" width="48" alt="Midnight Fireworks" title="Midnight Fireworks">
+
+### America the Beautiful
+
+Canyons, coasts, redwoods and bayous of the United States in animated pixel art.
+
+<img src="gallery/grand-canyon-art.gif" width="48" alt="Grand Canyon" title="Grand Canyon"> <img src="gallery/monument-valley-art.gif" width="48" alt="Monument Valley" title="Monument Valley"> <img src="gallery/prairie-farm-art.gif" width="48" alt="Prairie Farm" title="Prairie Farm"> <img src="gallery/rocky-mountains-art.gif" width="48" alt="Rocky Mountains" title="Rocky Mountains"> <img src="gallery/covered-bridge-art.gif" width="48" alt="Covered Bridge" title="Covered Bridge"> <img src="gallery/big-sur-cliffs-art.gif" width="48" alt="Big Sur Cliffs" title="Big Sur Cliffs"> <img src="gallery/oregon-coast-art.gif" width="48" alt="Oregon Coast" title="Oregon Coast"> <img src="gallery/glacier-bay-art.gif" width="48" alt="Glacier Bay" title="Glacier Bay"> <img src="gallery/new-england-shore-art.gif" width="48" alt="New England Shore" title="New England Shore"> <img src="gallery/bayou-evening-art.gif" width="48" alt="Bayou Evening" title="Bayou Evening"> <img src="gallery/redwood-forest-art.gif" width="48" alt="Redwood Forest" title="Redwood Forest"> <img src="gallery/sonoran-desert-art.gif" width="48" alt="Sonoran Desert" title="Sonoran Desert">
+
+### Around the World
+
+Pixel postcards from Mount Fuji to the Cliffs of Moher.
+
+<img src="gallery/mount-fuji-art.gif" width="48" alt="Mount Fuji" title="Mount Fuji"> <img src="gallery/volcano-island-art.gif" width="48" alt="Volcano Island" title="Volcano Island"> <img src="gallery/scottish-highlands-art.gif" width="48" alt="Scottish Highlands" title="Scottish Highlands"> <img src="gallery/lavender-fields-art.gif" width="48" alt="Lavender Fields" title="Lavender Fields"> <img src="gallery/savanna-sunset-art.gif" width="48" alt="Savanna Sunset" title="Savanna Sunset"> <img src="gallery/venice-canal-art.gif" width="48" alt="Venice Canal" title="Venice Canal"> <img src="gallery/antarctic-icebergs-art.gif" width="48" alt="Antarctic Icebergs" title="Antarctic Icebergs"> <img src="gallery/cliffs-of-moher-art.gif" width="48" alt="Cliffs of Moher" title="Cliffs of Moher"> <img src="gallery/himalayan-flags-art.gif" width="48" alt="Himalayan Prayer Flags" title="Himalayan Prayer Flags"> <img src="gallery/dutch-tulip-fields-art.gif" width="48" alt="Dutch Tulip Fields" title="Dutch Tulip Fields"> <img src="gallery/santorini-art.gif" width="48" alt="Santorini" title="Santorini"> <img src="gallery/english-countryside-art.gif" width="48" alt="English Countryside" title="English Countryside"> <img src="gallery/tuscan-hills-art.gif" width="48" alt="Tuscan Hills" title="Tuscan Hills"> <img src="gallery/rice-terraces-art.gif" width="48" alt="Rice Terraces" title="Rice Terraces"> <img src="gallery/bamboo-grove-art.gif" width="48" alt="Bamboo Grove" title="Bamboo Grove"> <img src="gallery/icelandic-waterfall-art.gif" width="48" alt="Icelandic Waterfall" title="Icelandic Waterfall">
+
+### Cozy Nights
+
+Crackling hearths, frosted windows and warm tables.
+
+<img src="gallery/hearth-art.gif" width="48" alt="Hearth" title="Hearth"> <img src="gallery/thanksgiving-art.gif" width="48" alt="Harvest Table" title="Harvest Table"> <img src="gallery/fireplace.gif" width="48" alt="Holiday Hearth" title="Holiday Hearth"> <img src="gallery/lake-cabin-art.gif" width="48" alt="Lake Cabin" title="Lake Cabin"> <img src="gallery/winter.gif" width="48" alt="Winter Window" title="Winter Window"> <img src="gallery/winter-art.gif" width="48" alt="Winter Wreath" title="Winter Wreath"> <img src="gallery/hearth-christmas-art.gif" width="48" alt="Christmas Hearth" title="Christmas Hearth">
+
+### Under the Water
+
+Reefs, kelp, tide pools and koi.
+
+<img src="gallery/coral-reef-art.gif" width="48" alt="Coral Reef" title="Coral Reef"> <img src="gallery/tide-pools-art.gif" width="48" alt="Tide Pools" title="Tide Pools"> <img src="gallery/koi-pond-art.gif" width="48" alt="Koi Pond" title="Koi Pond"> <img src="gallery/kelp-otter-art.gif" width="48" alt="Kelp Forest Otter" title="Kelp Forest Otter"> <img src="gallery/caribbean-lagoon-art.gif" width="48" alt="Caribbean Lagoon" title="Caribbean Lagoon">
+
+### Golden Hour
+
+Sunrises and sunsets, from the desert to the sea.
+
+<img src="gallery/marsh-sunrise-art.gif" width="48" alt="Marsh at Sunrise" title="Marsh at Sunrise"> <img src="gallery/rolling-hills-art.gif" width="48" alt="Rolling Hills" title="Rolling Hills"> <img src="gallery/rice-terraces-art.gif" width="48" alt="Rice Terraces" title="Rice Terraces"> <img src="gallery/tuscan-hills-art.gif" width="48" alt="Tuscan Hills" title="Tuscan Hills"> <img src="gallery/desert-dunes-art.gif" width="48" alt="Desert Dunes" title="Desert Dunes"> <img src="gallery/prairie-farm-art.gif" width="48" alt="Prairie Farm" title="Prairie Farm"> <img src="gallery/monument-valley-art.gif" width="48" alt="Monument Valley" title="Monument Valley"> <img src="gallery/hot-air-balloons-art.gif" width="48" alt="Hot Air Balloons" title="Hot Air Balloons"> <img src="gallery/grand-canyon-art.gif" width="48" alt="Grand Canyon" title="Grand Canyon"> <img src="gallery/savanna-sunset-art.gif" width="48" alt="Savanna Sunset" title="Savanna Sunset"> <img src="gallery/sonoran-desert-art.gif" width="48" alt="Sonoran Desert" title="Sonoran Desert"> <img src="gallery/pier-sunset-art.gif" width="48" alt="Pier at Sunset" title="Pier at Sunset"> <img src="gallery/summer-art.gif" width="48" alt="Summer Evening" title="Summer Evening"> <img src="gallery/summer.gif" width="48" alt="Summer Sunset" title="Summer Sunset"> <img src="gallery/lavender-fields-art.gif" width="48" alt="Lavender Fields" title="Lavender Fields">
+
+### After Dark
+
+Moons, stars, fireflies and the northern lights.
+
+<img src="gallery/bayou-evening-art.gif" width="48" alt="Bayou Evening" title="Bayou Evening"> <img src="gallery/firefly-meadow-art.gif" width="48" alt="Firefly Meadow" title="Firefly Meadow"> <img src="gallery/moonlit-sea-art.gif" width="48" alt="Moonlit Sea" title="Moonlit Sea"> <img src="gallery/city-lights-art.gif" width="48" alt="City Lights" title="City Lights"> <img src="gallery/new-year-art.gif" width="48" alt="Midnight Fireworks" title="Midnight Fireworks"> <img src="gallery/desert-night-art.gif" width="48" alt="Desert Night" title="Desert Night"> <img src="gallery/volcano-island-art.gif" width="48" alt="Volcano Island" title="Volcano Island"> <img src="gallery/halloween-art.gif" width="48" alt="Bats and the Full Moon" title="Bats and the Full Moon"> <img src="gallery/autumn-art.gif" width="48" alt="Harvest Moon" title="Harvest Moon"> <img src="gallery/spring-art.gif" width="48" alt="Blossom Moon" title="Blossom Moon"> <img src="gallery/st-patricks-art.gif" width="48" alt="Rainbow Evening" title="Rainbow Evening"> <img src="gallery/northern-lights-art.gif" width="48" alt="Northern Lights" title="Northern Lights"> <img src="gallery/lake-cabin-art.gif" width="48" alt="Lake Cabin" title="Lake Cabin">

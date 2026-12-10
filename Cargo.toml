@@ -46,3 +46,12 @@ predicates = "3"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# Tests decode the gallery's GIFs (tests/design_playlists.rs), about five
+# times faster with the decoder optimized.
+[profile.dev.package.gif]
+opt-level = 3
+[profile.dev.package.weezl]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
