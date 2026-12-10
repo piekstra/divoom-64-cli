@@ -26,7 +26,7 @@ GOLD = Iris(top='#8A5A12', mid='#D29A22', low='#F4CC52', pupil='#0B0909', rim='#
 FURS = {'grey': GREY, 'white': WHITE}
 
 FACE = View(32, 47.0, 0.80)
-ART = View(32, 28.5, 0.95)
+ART = View(32, 28.5, 0.95, art=True)
 
 
 # ---- the shapes, in model units (eye midpoint at 0, 0)
@@ -104,7 +104,7 @@ def tail(cv, view, X, Y, k):
     """The tail rises behind the cat on the right, its tip hooked over toward
     it like a question mark; the hook sways a little each loop."""
     sw = loop(k, FRAMES, 0.15)
-    if view.s > 0.9:  # art: up beside the shoulder from below the frame
+    if view.art:  # up beside the shoulder from below the frame
         pts = [(27.5, 40), (28.6, 31), (28.4, 24), (27.2 + 0.5 * sw, 19.8), (24.8 + 1.0 * sw, 18.6 - 0.3 * sw),
                (23.0 + 1.3 * sw, 20.0)]
         r0, r1 = 3.1, 2.1
@@ -178,13 +178,13 @@ def draw(cv, view, k):
     # mouth: under the nose, the upper lips curving out like a w; the face's
     # centre line falls between columns 31 and 32
     _, my = view.px(0, 8.9)
-    curve = [(0, 0), (1, 1), (2, 1), (3, 0)] if s > 0.9 else [(0, 0), (1, 1), (2, 0)]
+    curve = [(0, 0), (1, 1), (2, 1), (3, 0)] if view.art else [(0, 0), (1, 1), (2, 0)]
     for side, cx in ((-1, 31), (1, 32)):
         for dx, dy in curve:
             cv.put(cx + side * dx, my + dy, '#8A7E88')
 
     # eyes, drawn by hand for each view; the same catchlight in both (one light)
-    pattern = EYE_ART if s > 0.9 else EYE_FACE
+    pattern = EYE_ART if view.art else EYE_FACE
     w, h = len(pattern[0]), len(pattern)
     lx0 = int(round(view.cx - 8.2 * s - w / 2))
     y0 = int(round(view.cy + 0.3 * s - h / 2))
@@ -196,7 +196,7 @@ def draw(cv, view, k):
     for side in (-1, 1):
         for i, (dy0, dy1) in enumerate(((9.0, 7.6), (10.4, 11.8))):
             x0, y0w = view.px(side * 7.0, dy0)
-            x1, y1 = view.px(side * (26.0 if s > 0.9 else 24.5), dy1 - wig * 1.2 / s)
+            x1, y1 = view.px(side * (26.0 if view.art else 24.5), dy1 - wig * 1.2 / s)
             pts = pk.line_points(x0, y0w, x1, y1)[1:]
             for j, (x, y) in enumerate(pts):
                 if 0 <= x < 64 and 0 <= y < 64:

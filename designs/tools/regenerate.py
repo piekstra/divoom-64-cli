@@ -7,7 +7,8 @@ $PIXOO_DESIGNS): the landscape designs and the portraits, which write their
 face and art version together, and the seasonal faces, then the seasonal art
 versions, which are drawn over the finished faces. A name is a template, as in
 `pixoo show @fourth-of-july`, or an output folder (independence-day); with
-no names it runs them all.
+no names it runs them all. Only designs in export.py's MEMBERS are known here:
+run a design not yet in MEMBERS (a portrait under review) with its own script.
 
   --check       afterwards, compare the output with src/render/scenes: each
                 face and art version, named as export.py names it, must be
@@ -53,15 +54,20 @@ SEASONAL = {
 SEASONAL_ART = "seasonal/art/seasonal_art.py"
 
 
+# The folders whose scripts each draw one design, named after it (alpine-lake: alpine_lake.py).
+COLLECTIONS = ("landscape", "portraits")
+
+
 def generator(template):
-    """The script that draws a design, or None (the fireplace is drawn by the CLI itself)."""
+    """The script that draws a design, or None (the fireplace is drawn by the CLI itself).
+    A name with a script in more than one collection is an error, never settled by order."""
     if template in SEASONAL:
         return TOOLS / SEASONAL[template]
-    for collection in ("landscape", "portraits"):
-        path = TOOLS / collection / (template.replace("-", "_") + ".py")
-        if path.exists():
-            return path
-    return None
+    found = [TOOLS / c / (template.replace("-", "_") + ".py") for c in COLLECTIONS]
+    found = [p for p in found if p.exists()]
+    if len(found) > 1:
+        sys.exit(f"{template}: a generator in more than one collection: " + ", ".join(map(str, found)))
+    return found[0] if found else None
 
 
 def folder(template):

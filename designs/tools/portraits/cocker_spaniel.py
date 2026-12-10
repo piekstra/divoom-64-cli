@@ -29,7 +29,7 @@ BROWN = Iris(top='#2A140A', mid='#5A3016', low='#8A5228', pupil='#050404', rim='
 FURS = {'black': BLACK}
 
 FACE = View(32, 42.0, 0.80)
-ART = View(32, 25.0, 0.95)
+ART = View(32, 25.0, 0.95, art=True)
 
 
 # ---- the shapes, in model units (eye midpoint at 0, 0)
@@ -200,7 +200,7 @@ def draw(cv, view, k):
     cv.fill(mouth & hm, Fur(['#1A0C10']), np.zeros(X.shape), 'mouth')
     # the tongue hangs from the mouth, drawn by hand for each view; it goes
     # a pixel further out on each pant
-    full = TONGUE_ART if s > 0.9 else TONGUE_FACE
+    full = TONGUE_ART if view.art else TONGUE_FACE
     rows = full if out > 0.5 else full[:-2] + full[-1:]
     tx, ty = view.px(0, 14.4)
     pk.stamp(cv, tx - len(rows[0]) // 2, ty, rows, TONGUE_KEYS, 'tongue')
@@ -215,11 +215,11 @@ def draw(cv, view, k):
         cv.fill(nos & nose, NOSE, np.zeros(X.shape), 'nose')
     gx, gy = view.px(-1.6, 5.9)
     cv.put(gx, gy, '#D8DEE8', 'nose')
-    if s > 0.9:
+    if view.art:
         cv.put(gx + 1, gy, '#9AA6BA', 'nose')
 
     # eyes
-    pattern = EYE_ART if s > 0.9 else EYE_FACE
+    pattern = EYE_ART if view.art else EYE_FACE
     w, h = len(pattern[0]), len(pattern)
     lx0 = int(round(view.cx - 7.4 * s - w / 2))
     y0 = int(round(view.cy + 0.4 * s - h / 2))

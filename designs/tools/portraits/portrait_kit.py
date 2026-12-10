@@ -87,10 +87,12 @@ def hash2(x, y, seed=0):
 
 class View:
     """Model space to panel pixels: model (0, 0) lands at pixel (cx, cy), one
-    model unit is s pixels."""
+    model unit is s pixels. `art` says which version it draws, so a generator
+    picks per-version details (eye patterns, a tail's path) from it rather
+    than from the scale."""
 
-    def __init__(self, cx, cy, s):
-        self.cx, self.cy, self.s = cx, cy, s
+    def __init__(self, cx, cy, s, art=False):
+        self.cx, self.cy, self.s, self.art = cx, cy, s, art
 
     def model(self):
         """Model coordinates of every pixel centre, as two 64x64 arrays."""
@@ -614,7 +616,7 @@ def main(slug, draw, face, art, back_face, back_art, text, meta, speed_ms, backg
     elif what == 'build':
         build(slug, draw, face, art, back_face, back_art, text, meta, speed_ms=speed_ms, background=background)
     else:
-        sys.exit(f'usage: {os.path.basename(sys.argv[0])} [quick | zoom]')
+        sys.exit(f'usage: {os.path.basename(sys.argv[0])} [build | quick | zoom]  (build is the default)')
 
 
 # ---------------------------------------------------------------- review
@@ -667,10 +669,15 @@ def contact(out, slugs, frame=None, scale=4):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        sys.exit('usage: portrait_kit.py <slug> | contact <out.png> <slug>...')
+    usage = 'usage: portrait_kit.py <slug> | contact <out.png> <slug>...'
+    if len(sys.argv) < 2 or (sys.argv[1] == 'contact' and len(sys.argv) < 4):
+        sys.exit(usage)
+    slugs = sys.argv[3:] if sys.argv[1] == 'contact' else sys.argv[1:2]
+    unbuilt = [s for s in slugs if not os.path.exists(os.path.join(DESIGNS, s, 'scene.json'))]
+    if unbuilt:
+        sys.exit(f'not built in {DESIGNS}: {", ".join(unbuilt)} (run its generator first)\n{usage}')
     if sys.argv[1] == 'contact':
-        print(contact(sys.argv[2], sys.argv[3:]))
+        print(contact(sys.argv[2], slugs))
     else:
-        for p in review(sys.argv[1]):
+        for p in review(slugs[0]):
             print(p)

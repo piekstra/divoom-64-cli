@@ -165,6 +165,9 @@ in materials that the fire relights every frame (`hearth_kit`), and builders
 with extra checks (`CoastBuilder`, `CBuilder`, `NightBuilder`). The
 generators in each collection show them in use.
 
+To build a new design in, add its name to a collection in `MEMBERS` in
+`export.py`, then export it as below.
+
 ## Portraits
 
 A portrait is a pet's head and shoulders against a studio backdrop. Its
@@ -191,8 +194,8 @@ python3 designs/tools/portraits/portrait_kit.py tuxedo-cat                     #
 python3 designs/tools/portraits/portrait_kit.py contact out.png tuxedo-cat cocker-spaniel
 ```
 
-To build a new design in, add its name to a collection in `MEMBERS` in
-`export.py`, then export it as below.
+The portraits are not yet in `export.py`'s `MEMBERS`, so `regenerate.py`
+does not know them: run a portrait's own script, as above.
 
 ## Rebuild the built-in scenes and GIFs
 
