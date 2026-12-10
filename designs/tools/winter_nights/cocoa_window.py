@@ -24,7 +24,7 @@ import indoors  # noqa: E402
 SLUG = 'cocoa-window'
 FRAMES = 16
 SPEED = 180
-META = {"title": "Cocoa by the Window", "category": "seasons",
+META = {"title": "Cocoa by the Window", "category": "everyday",
         "description": "A steaming mug of cocoa sits on a windowsill while a cat watches the snow fall and "
                        "flicks its tail. #cocoa #snow #pixelart"}
 

@@ -29,7 +29,7 @@ import indoors  # noqa: E402
 SLUG = 'kwanzaa-kinara'
 FRAMES = 20
 SPEED = 200
-META = {"title": "Kwanzaa", "category": "holidays",
+META = {"title": "Kwanzaa", "category": "holiday",
         "description": "The seven candles of a kinara are lit one by one on a woven mat with fruit, corn and "
                        "the unity cup. #kwanzaa #kinara #pixelart"}
 

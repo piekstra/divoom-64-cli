@@ -27,7 +27,7 @@ import indoors  # noqa: E402
 SLUG = 'snow-globe'
 N = 16
 SPEED = 180
-META = {"title": "Snow Globe", "category": "seasons",
+META = {"title": "Snow Globe", "category": "holiday",
         "description": "A snow globe with a tiny lit village swirls and settles on a candlelit windowsill "
                        "while snow falls outside. #snowglobe #winter #pixelart"}
 
