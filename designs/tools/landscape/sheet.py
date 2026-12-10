@@ -19,9 +19,17 @@ from landkit import DESIGNS  # noqa: E402
 from lib import render_frames  # noqa: E402
 
 args = [a for a in sys.argv[1:]]
+for flag in ("--frame", "--size"):
+    if flag in args and args.index(flag) + 1 >= len(args):
+        sys.exit(f"{flag} needs a value")
 frame = args[args.index("--frame") + 1] if "--frame" in args else "mid"
-if frame not in ("mid", "first") and not frame.isdigit():
-    sys.exit(f"--frame takes mid, first or a frame number, not {frame}")
+if frame not in ("mid", "first"):
+    try:
+        frame = int(frame)
+    except ValueError:
+        sys.exit(f"--frame takes mid, first or a frame number, not {frame}")
+    if frame < 0:
+        sys.exit(f"--frame takes mid, first or a frame number, not {frame}")
 size = int(args[args.index("--size") + 1]) if "--size" in args else 192
 args = [a for i, a in enumerate(args) if a not in ("--frame", "--size") and (i == 0 or args[i - 1] not in ("--frame", "--size"))]
 out_path, slugs = args[0], args[1:]
@@ -40,7 +48,7 @@ for i, s in enumerate(slugs):
             continue
         with open(path) as f:
             frames = render_frames(json.load(f))
-        k = len(frames) // 2 if frame == "mid" else 0 if frame == "first" else min(int(frame), len(frames) - 1)
+        k = len(frames) // 2 if frame == "mid" else 0 if frame == "first" else min(frame, len(frames) - 1)
         im = Image.fromarray(frames[k])
         sheet.paste(im.resize((size, size), Image.NEAREST), (x0 + j * (size + G), y0 + L))
 sheet.save(out_path)

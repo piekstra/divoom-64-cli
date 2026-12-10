@@ -1,5 +1,6 @@
-"""Painting in materials: the model the Hearth began and the Coffee Bar and Winter Nights
-kits share, for any series that wants it.
+"""Painting in materials: the model the Hearth began and the Coffee Bar grew, as a module any
+series can use. Winter Nights is the first on it; coffee/coffee_kit.py still has its own copy
+and moves onto this one in a later change.
 
 A picture is two planes of pixels for each version (the face and the art version): a
 backdrop that may fill the clock's space (sky, wall) and the scene. A pixel is either a
@@ -12,11 +13,12 @@ that changes from frame to frame makes the pixels it changes into the `light` la
 it never counts as movement beside the clock. Moving things are lists of frames of
 {(x, y): colour}, each its own `anim` layer.
 
-A series kit adds its ramps to RAMPS, which every material looks up, and wraps build()
-with its clock and date colours and background:
+A series kit registers its ramps with register_ramps(), which refuses to change a ramp
+another kit already registered, and wraps build() with its clock and date colours and
+background:
 
     import paint_kit as pk
-    pk.RAMPS.update({'snow': [...], 'pine': [...]})
+    pk.register_ramps({'snow': [...], 'pine': [...]})
 
     def build(slug, paint, meta, **kw):
         return pk.build(slug, paint, meta, TEXT, BACKGROUND, **kw)
@@ -29,6 +31,8 @@ import math
 import os
 import sys
 
+# The build and emit steps and the colour helpers come from landscape/night_kit.py, which this
+# module needs beside it.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'landscape'))
 from night_kit import NightBuilder, emit_versions, rgb, hexc, mix  # noqa: E402
@@ -36,8 +40,18 @@ from night_kit import NightBuilder, emit_versions, rgb, hexc, mix  # noqa: E402
 N = 64
 CALM = (12, 4, 52, 24)
 
-# Every material's ramp, shadow .. full light: a series kit adds its own.
+# Every material's ramp, shadow .. full light: a series kit adds its own with register_ramps.
 RAMPS = {}
+
+
+def register_ramps(ramps):
+    """Add a kit's ramps to RAMPS. A name already there must come with the same colours: a kit
+    may add ramps but never change one another kit uses, which would change its colours silently."""
+    for name, colours in ramps.items():
+        if name in RAMPS and RAMPS[name] != list(colours):
+            raise ValueError(f'ramp {name!r} is already registered with other colours')
+    for name, colours in ramps.items():
+        RAMPS[name] = list(colours)
 
 
 def M(ramp, base, recv=1.0):

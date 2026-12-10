@@ -52,7 +52,7 @@ TEXT = ('#F4F7FF', '#FFC870')
 # ---- ramps: shadow .. full light
 
 RAMPS = paint_kit.RAMPS
-RAMPS.update({
+paint_kit.register_ramps({
     # snow: the sky's blue in shadow up to moonlit white
     'snow':     ['#141A34', '#1C2444', '#252F56', '#303C68', '#3E4C7C', '#505F90', '#6474A4', '#7C8CB8',
                  '#98A8CC', '#B6C4DE', '#D2DEEE', '#EAF1FA', '#FAFCFF'],
