@@ -66,8 +66,8 @@ of now.
 | `text_overflows_box`, `sprite_off_panel`, `identical_frames` | warning | Text bigger than its `w`/`h`, a still sprite partly off the panel, a loop whose frames are all the same |
 | `panel_text_left_out` | warning, with `--publish` | The gallery upload has no panel-drawn text |
 
-`show`, `text`, `ambient set` and `publish` render once and check that
-render, so what is checked is what is sent. On an error they stop and list
+`show`, `text`, `ambient set`, `publish` and `publish-design` render once
+and check that render, so what is checked is what is sent. On an error they stop and list
 what the check found: exit 6, like any send that needs the owner's word,
 with `"reason": "check_failed"` in the `--json` error. `--override-check`
 sends it anyway. `preview` prints the findings and puts the report in its
@@ -214,6 +214,45 @@ pixoo publish lake-face.json --title "Alpine Lake Clock Face" --private --queue 
 pixoo publish-queue list
 pixoo publish-queue run --gap 5m --force   # one at a time, waiting out each refusal
 ```
+
+**A built-in design** goes up as the library's designs do with one command,
+everything taken from the catalogue (`designs/catalogue.json`): the art
+version publicly under its title, description, tags and gallery category,
+then the clock face's picture stored on Divoom's file host (no gallery post)
+and shared on DIY Digital Clock (284) with the design's clock and date
+colours, as the app's face editor does it:
+
+```sh
+pixoo publish-design rice-terraces --dry-run        # renders, checks and encodes both; no sign-in
+pixoo publish-design rice-terraces                  # asks first; --force does not
+pixoo publish-design rice-terraces --part face      # the face alone, after an art post whose face failed
+```
+
+Both are checked before either is sent: the art as the gallery gets it, the
+face as the panel shows it with its clock; there is no `--override-check`.
+A design merged after this binary was built is not in its catalogue
+(exit 4) until `make install`.
+
+Running it again finishes only what is left. `state/published-designs.json`
+records each step as it goes, per Divoom account: the art posted, the
+face's picture stored, the share made. A dry run reads no sign-in, so it
+goes by the record's account when it holds only one. An art post already made, or a face already shared, is not
+sent again, and a stored picture is shared without uploading it again.
+When an art upload's answer is lost (or the gallery says it already has
+those pixels), the next run looks for the post among the account's
+uploads, by title, description and time, and sends it again only once it
+has stayed missing 8 minutes. A share whose answer was lost is not sent
+again: no command reads a share back, so look for Divoom's notification in
+the app. `--again` sends a part whatever the record says.
+
+`--json` prints `pixoo-publish-design/v1`. `account` is the account the
+record was read for (null in a dry run that cannot tell). `art` is the art post's
+`pixoo-publish/v1` record (`gallery_id`, `file_id`), with `already` true
+when it went out before (and `found` when it was found among the
+uploads). `face` holds the stored picture's `file_id`, `already`, and the
+share: `face`, `name`, `description`, `changes` and `shared`. In a dry run
+before the picture is stored, `changes` holds `ClockImg={file_id}` for the
+FileId to come. `record` is the design's entry in the record.
 
 `pixoo unpublish ID`
 removes a drawing (`publish` reports its id), and `auth logout` forgets
@@ -716,6 +755,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `tune list [--kind K]`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes and its playlists' soundtracks; render one as the site plays it |
 | `tune arrange [--check]` | In a checkout of this repository: arrange the playlists' soundtracks into `site/soundtracks.json` (`make soundtracks` also sets their gains) |
 | `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
+| `publish-design NAME` | Post a built-in design as the library's go up: its art version publicly, its clock face shared on face 284, all from the catalogue |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |
 | `playlist list\|show\|create\|add\|remove\|rename\|describe\|cover\|hide\|unhide\|delete\|play\|time\|sync` | Playlists on your Divoom account; `play` starts one on the panel, shuffled |

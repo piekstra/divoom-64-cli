@@ -64,6 +64,7 @@
     "pixelart"
    ],
    "collection": "hearth",
+   "category": "everyday",
    "face_gif": "gallery/hearth.gif",
    "frames": 16,
    "speed_ms": 140,
@@ -87,6 +88,7 @@
     "pixelart"
    ],
    "collection": "hearth",
+   "category": "holiday",
    "face_gif": "gallery/hearth-christmas.gif",
    "frames": 16,
    "speed_ms": 140,
@@ -109,6 +111,7 @@
     "pixelart"
    ],
    "collection": "hearth",
+   "category": "holiday",
    "face_gif": "gallery/fireplace.gif"
   },
   {
@@ -121,6 +124,7 @@
     "pixelart"
    ],
    "collection": "seasons",
+   "category": "nature",
    "face_gif": "gallery/spring.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -143,6 +147,7 @@
     "pixelart"
    ],
    "collection": "seasons",
+   "category": "nature",
    "face_gif": "gallery/summer.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -165,6 +170,7 @@
     "pixelart"
    ],
    "collection": "seasons",
+   "category": "nature",
    "face_gif": "gallery/autumn.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -187,6 +193,7 @@
     "pixelart"
    ],
    "collection": "seasons",
+   "category": "nature",
    "face_gif": "gallery/winter.gif",
    "frames": 16,
    "speed_ms": 120,
@@ -209,6 +216,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/new-year.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -231,6 +239,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/valentines.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -253,6 +262,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/st-patricks.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -275,6 +285,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/easter.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -297,6 +308,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/fourth-of-july.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -319,6 +331,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/halloween.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -341,6 +354,7 @@
     "pixelart"
    ],
    "collection": "holidays",
+   "category": "holiday",
    "face_gif": "gallery/thanksgiving.gif",
    "frames": 16,
    "speed_ms": 110,
@@ -363,6 +377,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/tropical-beach.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -385,6 +400,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/oregon-coast.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -407,6 +423,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/new-england-shore.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -429,6 +446,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/caribbean-lagoon.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -451,6 +469,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/pier-sunset.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -473,6 +492,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/antarctic-icebergs.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -495,6 +515,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/tide-pools.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -517,6 +538,7 @@
     "pixelart"
    ],
    "collection": "coasts",
+   "category": "nature",
    "face_gif": "gallery/big-sur-cliffs.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -539,6 +561,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/alpine-lake.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -561,6 +584,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/rocky-mountains.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -583,6 +607,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/alpine-meadow.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -605,6 +630,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/mount-fuji.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -627,6 +653,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/himalayan-flags.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -649,6 +676,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/volcano-island.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -671,6 +699,7 @@
     "pixelart"
    ],
    "collection": "mountains",
+   "category": "nature",
    "face_gif": "gallery/grand-canyon.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -693,6 +722,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/tuscan-hills.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -715,6 +745,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/english-countryside.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -737,6 +768,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/cliffs-of-moher.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -759,6 +791,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/scottish-highlands.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -781,6 +814,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/lavender-fields.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -803,6 +837,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/dutch-tulip-fields.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -825,6 +860,7 @@
     "pixelart"
    ],
    "collection": "countryside",
+   "category": "nature",
    "face_gif": "gallery/prairie-farm.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -847,6 +883,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/redwood-forest.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -869,6 +906,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/covered-bridge.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -891,6 +929,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/bamboo-grove.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -913,6 +952,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/rainforest-waterfall.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -935,6 +975,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/lake-cabin.gif",
    "frames": 16,
    "speed_ms": 190,
@@ -957,6 +998,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/bayou-evening.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -979,6 +1021,7 @@
     "pixelart"
    ],
    "collection": "forests",
+   "category": "nature",
    "face_gif": "gallery/marsh-sunrise.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1001,6 +1044,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/coral-reef.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -1023,6 +1067,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/kelp-otter.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1045,6 +1090,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/icelandic-waterfall.gif",
    "frames": 16,
    "speed_ms": 140,
@@ -1067,6 +1113,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/rice-terraces.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -1089,6 +1136,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/rainy-lake.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -1111,6 +1159,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/rolling-hills.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1133,6 +1182,7 @@
     "pixelart"
    ],
    "collection": "water",
+   "category": "nature",
    "face_gif": "gallery/glacier-bay.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1155,6 +1205,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "nature",
    "face_gif": "gallery/sonoran-desert.gif",
    "frames": 16,
    "speed_ms": 150,
@@ -1177,6 +1228,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "nature",
    "face_gif": "gallery/monument-valley.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1199,6 +1251,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "nature",
    "face_gif": "gallery/savanna-sunset.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -1221,6 +1274,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "nature",
    "face_gif": "gallery/desert-dunes.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -1243,6 +1297,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "default",
    "face_gif": "gallery/santorini.gif",
    "frames": 16,
    "speed_ms": 160,
@@ -1265,6 +1320,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "default",
    "face_gif": "gallery/venice-canal.gif",
    "frames": 16,
    "speed_ms": 170,
@@ -1287,6 +1343,7 @@
     "pixelart"
    ],
    "collection": "places",
+   "category": "default",
    "face_gif": "gallery/hot-air-balloons.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -1309,6 +1366,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/northern-lights.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -1331,6 +1389,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/desert-night.gif",
    "frames": 16,
    "speed_ms": 200,
@@ -1353,6 +1412,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/moonlit-sea.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -1375,6 +1435,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/firefly-meadow.gif",
    "frames": 16,
    "speed_ms": 180,
@@ -1397,6 +1458,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "default",
    "face_gif": "gallery/city-lights.gif",
    "frames": 16,
    "speed_ms": 200,
@@ -1419,6 +1481,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/koi-pond.gif",
    "frames": 16,
    "speed_ms": 200,
@@ -1441,6 +1504,7 @@
     "pixelart"
    ],
    "collection": "night",
+   "category": "nature",
    "face_gif": "gallery/mountain-village.gif",
    "frames": 16,
    "speed_ms": 180,

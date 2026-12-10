@@ -522,6 +522,222 @@ fn publish_refuses_bad_input_and_a_missing_sign_in() {
 }
 
 #[test]
+fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in() {
+    let v = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "@rice-terraces-art",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["schema"], "pixoo-publish-design/v1");
+    assert_eq!(v["design"], "rice-terraces");
+    assert_eq!(v["part"], "both");
+    assert_eq!(v["category"], "nature");
+    assert_eq!(v["dry_run"], true);
+    // The art version, publicly, with the catalogue's tags.
+    let art = &v["art"];
+    assert_eq!(art["schema"], "pixoo-publish/v1");
+    assert_eq!(art["visibility"], "public");
+    assert_eq!(art["title"], "Rice Terraces");
+    assert_eq!(art["check"]["passed"], true);
+    assert_eq!(art["request"]["Classify"], 6);
+    assert_eq!(
+        art["request"]["FileTagArray"],
+        json!(["riceterraces", "landscape", "pixelart"])
+    );
+    assert!(art["request"]["Content"]
+        .as_str()
+        .unwrap()
+        .ends_with("#riceterraces #landscape #pixelart"));
+    assert!(art["request"].get("Token").is_none(), "{v}");
+    // The face: stored, never a gallery post, then shared on 284 with its colours.
+    let face = &v["face"];
+    assert_eq!(face["template"], "rice-terraces");
+    assert_eq!(face["request"]["Command"], "Cloud/UploadLocal");
+    assert!(face["request"].get("Token").is_none(), "{v}");
+    assert!(face["file_id"].is_null());
+    assert_eq!(face["check"]["passed"], true);
+    assert!(
+        !face["check"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["check"] == "panel_text_left_out"),
+        "the face draws its own clock: {v}"
+    );
+    assert_eq!(face["share"]["face"], 284);
+    assert_eq!(face["share"]["name"], "Rice Terraces Clock");
+    assert_eq!(face["share"]["shared"], false);
+    assert_eq!(
+        face["share"]["changes"],
+        json!([
+            "ClockImg={file_id}",
+            "HourColor=#FFFFFF",
+            "MinColor=#FFFFFF",
+            "TextColor=#FFFFFF",
+            "MonAColor=#FFF0D8",
+            "MdayColor=#FFF0D8"
+        ])
+    );
+    // One part at a time.
+    let art_only = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "rice-terraces",
+                "--part",
+                "art",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(
+        art_only["face"].is_null() && art_only["art"].is_object(),
+        "{art_only}"
+    );
+    let face_only = json_of(
+        &pixoo()
+            .args([
+                "publish-design",
+                "rice-terraces",
+                "--part",
+                "face",
+                "--dry-run",
+                "--json",
+            ])
+            .assert()
+            .success(),
+    );
+    assert!(
+        face_only["art"].is_null() && face_only["face"].is_object(),
+        "{face_only}"
+    );
+}
+
+#[test]
+fn publish_design_finishes_only_what_its_record_says_is_left() {
+    let dir = config_dir();
+    std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
+    let write = |accounts: &str| {
+        std::fs::write(
+            dir.join("pixoo/state/published-designs.json"),
+            format!(r#"{{"version": 1, "accounts": {{{accounts}}}}}"#),
+        )
+        .unwrap();
+    };
+    let record = |art: &str, face: &str| {
+        write(&format!(
+            r#""100000003": {{"account": "owner@example.com", "designs": {{"rice-terraces": {{{art}{face}}}}}}}"#
+        ))
+    };
+    let art_posted = r#""art": {"state": "posted", "title": "Rice Terraces", "description": "d", "sent_at": 1, "gallery_id": 4555001, "file_id": "group1/M00/x"}"#;
+    let face_shared = r#", "face": {"state": "shared", "file_id": "group9/M09/y", "stored_at": 2, "shared_at": 3}"#;
+    let face_stored = r#", "face": {"state": "stored", "file_id": "group9/M09/y", "stored_at": 2}"#;
+    let face_lost =
+        r#", "face": {"state": "share_unknown", "file_id": "group9/M09/y", "stored_at": 2}"#;
+    let dry = |extra: &[&str]| {
+        let mut args = vec!["publish-design", "rice-terraces", "--dry-run", "--json"];
+        args.extend_from_slice(extra);
+        json_of(&pixoo_in(&dir).args(&args).assert().success())
+    };
+    let dry_text = |extra: &[&str]| {
+        let mut args = vec!["publish-design", "rice-terraces", "--dry-run"];
+        args.extend_from_slice(extra);
+        let out = pixoo_in(&dir).args(&args).assert().success();
+        String::from_utf8(out.get_output().stdout.clone()).unwrap()
+    };
+
+    // All of it went out: nothing to send, and the record's ids are reported.
+    record(art_posted, face_shared);
+    let v = dry(&[]);
+    assert_eq!(v["account"], "owner@example.com");
+    assert_eq!(v["art"]["already"], true);
+    assert_eq!(v["art"]["gallery_id"], 4555001);
+    assert_eq!(v["face"]["already"], true);
+    assert_eq!(v["face"]["share"]["shared"], true);
+    assert_eq!(v["face"]["share"]["changes"][0], "ClockImg=group9/M09/y");
+    assert_eq!(v["record"]["art"]["state"], "posted");
+    assert!(dry_text(&[]).contains("nothing to send"));
+    // --again sends it all again.
+    assert_eq!(dry(&["--again"])["art"]["already"], false);
+    assert!(dry_text(&["--again"]).contains("would publish"));
+
+    // The art is posted and the face stored: only the share is left.
+    record(art_posted, face_stored);
+    assert!(dry_text(&[]).contains("would share rice-terraces's clock face"));
+    assert_eq!(dry(&[])["face"]["file_id"], "group9/M09/y");
+
+    // A share whose answer was lost is not sent again without --again.
+    record(art_posted, face_lost);
+    assert!(dry_text(&[]).contains("the last share's answer was lost"));
+    assert!(dry_text(&["--part", "face", "--again"]).contains("would share"));
+
+    // With two accounts in the record, a dry run cannot tell whose profile
+    // it is for, so it goes by none; a run goes by the signed-in one.
+    write(&format!(
+        r#""100000003": {{"account": "owner@example.com", "designs": {{"rice-terraces": {{{art_posted}{face_shared}}}}}}},
+            "100000004": {{"account": "other@example.com", "designs": {{}}}}"#
+    ));
+    let v = dry(&[]);
+    assert!(v["account"].is_null(), "{v}");
+    assert_eq!(v["art"]["already"], false);
+
+    // A record this build cannot read is not overwritten.
+    std::fs::write(dir.join("pixoo/state/published-designs.json"), "{not json").unwrap();
+    pixoo_in(&dir)
+        .args(["publish-design", "rice-terraces", "--dry-run"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("could not be read"));
+}
+
+#[test]
+fn publish_design_refuses_what_the_catalogue_cannot_post() {
+    let out = pixoo()
+        .args(["publish-design", "no-such-design", "--dry-run", "--json"])
+        .assert()
+        .code(4);
+    let e = json_of(&out);
+    assert!(
+        e["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not a design in the catalogue"),
+        "{e}"
+    );
+    // The Holiday Hearth has no art version, and no colours for a share.
+    pixoo()
+        .args(["publish-design", "fireplace", "--dry-run"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("no art version"));
+    pixoo()
+        .args(["publish-design", "fireplace", "--part", "face", "--dry-run"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("clock and date colours"));
+    pixoo()
+        .args(["publish-design", "hearth", "--part", "nope", "--dry-run"])
+        .assert()
+        .code(2);
+    // No session in the test keychain: refused before anything is sent.
+    // Linux CI has no keychain service, which is exit 1.
+    let out = pixoo()
+        .args(["publish-design", "hearth", "--force", "--json"])
+        .assert()
+        .failure();
+    let code = out.get_output().status.code();
+    assert!(code == Some(3) || code == Some(1), "{code:?}");
+}
+
+#[test]
 fn unpublish_needs_an_id_and_a_sign_in() {
     pixoo().args(["unpublish", "0", "--force"]).assert().code(2);
     pixoo().args(["unpublish", "abc"]).assert().code(2);

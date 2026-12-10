@@ -83,6 +83,17 @@ First release.
   --account` takes what the app's account field does (an e-mail address,
   phone number or account name). `auth status`
   reports `divoom_account`, and `auth logout` signs out of Divoom.
+- `publish-design NAME`: a built-in design to the gallery in one command,
+  from the catalogue: its art version publicly with its title, description,
+  tags and gallery category (the catalogue's new `category`, which
+  `designs/tools/export.py` carries from each design's meta.json), then its
+  clock face's picture stored with `Cloud/UploadLocal`, as the app's face
+  editor does, and shared on face 284 with its colours. No private
+  "Clock Face" post. `--part art|face` sends one; `--dry-run` needs no
+  sign-in. JSON: `pixoo-publish-design/v1`. `state/published-designs.json`
+  records each step, so a rerun finishes only what is left; an art upload
+  whose answer was lost is looked for among the account's uploads before
+  it is sent again, and `--again` sends a part regardless.
 - Publishing paced for the gallery's limit on how often an account posts:
   a refusal is `error.reason` `rate_limited`, and later posts are held
   20 minutes, doubling up to 2 hours. `publish --wait` waits it out;

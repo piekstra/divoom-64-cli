@@ -1,0 +1,463 @@
+//! What `pixoo publish-design` has sent for each design, kept in
+//! `state/published-designs.json`, so that running it again finishes only
+//! what is left: an art version already posted is not posted again, and a
+//! face already stored is shared from the same file.
+//!
+//! An art upload whose answer was lost may still have been posted. The next
+//! run looks for it among the account's uploads before sending it again,
+//! and sends it again only once it has stayed missing for [`LOOK_WINDOW_S`]
+//! (as `publish-queue run` does).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use pk_cli_core::CliError;
+use serde::{Deserialize, Serialize};
+
+use crate::publishing::GalleryPost;
+
+/// The layout this build writes; a newer one is refused, not overwritten.
+pub const FILE_VERSION: u32 = 1;
+
+/// How long an art upload whose answer was lost is looked for before it is
+/// taken as never made: `publish-queue run`'s 8 minutes.
+pub const LOOK_WINDOW_S: i64 = 8 * 60;
+/// How much earlier than the upload a found post may say it was made, for
+/// clocks that disagree.
+const CLOCK_SLACK_S: i64 = 120;
+
+/// Kept per Divoom account (its `UserId`), since `auth login` can switch
+/// accounts: what one account posted says nothing about another's profile.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct Record {
+    #[serde(default)]
+    pub version: u32,
+    #[serde(default)]
+    pub accounts: BTreeMap<String, AccountRecord>,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct AccountRecord {
+    /// The account's sign-in name, for people reading the file.
+    #[serde(default)]
+    pub account: String,
+    #[serde(default)]
+    pub designs: BTreeMap<String, DesignRecord>,
+}
+
+impl Record {
+    /// What `user_id` sent for `design`; empty when nothing.
+    pub fn design(&self, user_id: i64, design: &str) -> DesignRecord {
+        self.accounts
+            .get(&user_id.to_string())
+            .and_then(|a| a.designs.get(design))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The one account the record holds, for a dry run, which reads no
+    /// sign-in: `None` when it holds none or several.
+    pub fn only_account(&self) -> Option<(i64, &AccountRecord)> {
+        let mut it = self.accounts.iter();
+        match (it.next(), it.next()) {
+            (Some((id, a)), None) => id.parse().ok().map(|id| (id, a)),
+            _ => None,
+        }
+    }
+
+    /// `user_id`'s entry for `design`, made if missing.
+    pub fn entry(&mut self, user_id: i64, account: &str, design: &str) -> &mut DesignRecord {
+        let a = self.accounts.entry(user_id.to_string()).or_default();
+        a.account = account.to_string();
+        a.designs.entry(design.to_string()).or_default()
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DesignRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<ArtRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<FaceRecord>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtState {
+    /// Written before the upload is sent; found at the start of a run, the
+    /// run that wrote it was cut off.
+    Sending,
+    /// The upload's answer was lost: it may be in the gallery.
+    Unknown,
+    Posted,
+}
+
+/// The art version's public post.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ArtRecord {
+    pub state: ArtState,
+    pub title: String,
+    pub description: String,
+    /// Unix seconds the upload was sent.
+    pub sent_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gallery_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
+    #[serde(default)]
+    pub in_review: bool,
+    /// Found in the gallery after its answer was lost, rather than answered.
+    #[serde(default)]
+    pub found: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FaceState {
+    /// The picture is on the file host; the share is still to send.
+    Stored,
+    /// Written before the share is sent.
+    Sharing,
+    /// The share's answer was lost: Divoom may have it.
+    ShareUnknown,
+    Shared,
+}
+
+/// The clock face's picture, stored without a gallery post, and its share.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FaceRecord {
+    pub state: FaceState,
+    pub file_id: String,
+    pub stored_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_at: Option<i64>,
+}
+
+fn path(dir: &Path) -> PathBuf {
+    dir.join("published-designs.json")
+}
+
+/// The record in `dir`; empty when there is none yet. A file this build
+/// cannot read is an error, not an empty record: what it holds is kept.
+pub fn read(dir: &Path) -> Result<Record, CliError> {
+    let p = path(dir);
+    let text = match std::fs::read_to_string(&p) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Record::default()),
+        Err(e) => return Err(CliError::Other(format!("reading {}: {e}", p.display()))),
+    };
+    let unreadable = |why: String| {
+        CliError::Other(format!(
+            "{} could not be read ({why}); fix or move it before publishing a design",
+            p.display()
+        ))
+    };
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| unreadable(e.to_string()))?;
+    let version = v["version"].as_u64().unwrap_or(0);
+    if version > FILE_VERSION as u64 {
+        return Err(CliError::Other(format!(
+            "{} was written by a newer pixoo (layout {version}; this build reads {FILE_VERSION}); \
+             use that build, or upgrade this one",
+            p.display()
+        )));
+    }
+    serde_json::from_value(v).map_err(|e| unreadable(e.to_string()))
+}
+
+/// Read, change and write the record as one step, under a lock, written
+/// whole or not at all.
+pub fn update<R>(
+    dir: &Path,
+    change: impl FnOnce(&mut Record) -> Result<R, CliError>,
+) -> Result<R, CliError> {
+    std::fs::create_dir_all(dir)
+        .map_err(|e| CliError::Other(format!("creating {}: {e}", dir.display())))?;
+    let lock_path = dir.join("published-designs.lock");
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| CliError::Other(format!("opening {}: {e}", lock_path.display())))?;
+    lock.lock()
+        .map_err(|e| CliError::Other(format!("locking {}: {e}", lock_path.display())))?;
+    let mut r = read(dir)?;
+    let out = change(&mut r)?;
+    r.version = FILE_VERSION;
+    let p = path(dir);
+    let tmp = p.with_extension(format!("json.{}.tmp", std::process::id()));
+    let written = std::fs::write(
+        &tmp,
+        serde_json::to_vec_pretty(&r).expect("the record serializes"),
+    )
+    .and_then(|_| std::fs::rename(&tmp, &p));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written.map_err(|e| CliError::Other(format!("writing {}: {e}", p.display())))?;
+    Ok(out)
+}
+
+/// What a run does about the art version, from its record.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArtNext {
+    /// Send it.
+    Post,
+    /// It is posted: nothing to send.
+    Done,
+    /// Its last answer was lost at `sent_at`: look among the account's
+    /// uploads first.
+    Look { sent_at: i64 },
+}
+
+pub fn art_next(rec: Option<&ArtRecord>, again: bool) -> ArtNext {
+    match rec {
+        _ if again => ArtNext::Post,
+        None => ArtNext::Post,
+        Some(a) => match a.state {
+            ArtState::Posted => ArtNext::Done,
+            ArtState::Sending | ArtState::Unknown => ArtNext::Look { sent_at: a.sent_at },
+        },
+    }
+}
+
+/// After a look that did not find the post: send it again once it has
+/// stayed missing [`LOOK_WINDOW_S`] since `sent_at`, else `Err(until)`, the
+/// time from which it is taken as never made.
+pub fn after_missing_look(sent_at: i64, now: i64) -> Result<(), i64> {
+    let until = sent_at.saturating_add(LOOK_WINDOW_S);
+    if now >= until {
+        Ok(())
+    } else {
+        Err(until)
+    }
+}
+
+/// The account's post that is the art upload sent at `sent_at`: public,
+/// with its title and description, made no earlier than the upload. The
+/// gallery lists no pixel hash, so posts alike in all of these cannot be
+/// told apart; the newest is taken. An error when a post with its title
+/// leaves out what is needed to tell.
+pub fn find_art(
+    posts: &[GalleryPost],
+    title: &str,
+    description: &str,
+    sent_at: i64,
+) -> Result<Option<GalleryPost>, CliError> {
+    let mut found: Option<&GalleryPost> = None;
+    for p in posts {
+        if p.title != title || p.private {
+            continue;
+        }
+        if p.posted.is_some_and(|t| t < sent_at - CLOCK_SLACK_S) {
+            continue;
+        }
+        let (Some(d), Some(_)) = (&p.description, p.posted) else {
+            return Err(CliError::Upstream(format!(
+                "the gallery lists post {} with the art's title but without its description or date, \
+                 so whether it is this upload cannot be told; look in the Divoom app",
+                p.gallery_id
+            )));
+        };
+        if d.trim() == description.trim() && found.is_none_or(|f| p.posted > f.posted) {
+            found = Some(p);
+        }
+    }
+    Ok(found.cloned())
+}
+
+/// What a run does about the face, from its record.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FaceNext {
+    /// Store the picture, then share it.
+    Store,
+    /// The picture is stored: share it.
+    Share { file_id: String },
+    /// It is shared: nothing to send.
+    Done,
+    /// The last share's answer was lost: Divoom may have it, and no command
+    /// reads a share back. `--again` shares it again.
+    Unknown,
+}
+
+/// Where a face record goes when its share fails: a lost answer
+/// (`outcome_unknown`) may have reached Divoom; any other failure did not.
+pub fn after_share_error(e: &CliError) -> FaceState {
+    if e.reason() == Some(crate::gallery::OUTCOME_UNKNOWN) {
+        FaceState::ShareUnknown
+    } else {
+        FaceState::Stored
+    }
+}
+
+pub fn face_next(rec: Option<&FaceRecord>, again: bool) -> FaceNext {
+    match rec {
+        None => FaceNext::Store,
+        Some(f) => match f.state {
+            FaceState::Shared | FaceState::ShareUnknown | FaceState::Sharing if again => {
+                FaceNext::Share {
+                    file_id: f.file_id.clone(),
+                }
+            }
+            FaceState::Shared => FaceNext::Done,
+            FaceState::Sharing | FaceState::ShareUnknown => FaceNext::Unknown,
+            FaceState::Stored => FaceNext::Share {
+                file_id: f.file_id.clone(),
+            },
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn art(state: ArtState) -> ArtRecord {
+        ArtRecord {
+            state,
+            title: "Snow Globe".into(),
+            description: "A globe on a sill. #snow".into(),
+            sent_at: 1_000_000,
+            gallery_id: None,
+            file_id: None,
+            in_review: false,
+            found: false,
+        }
+    }
+
+    fn post(
+        id: i64,
+        title: &str,
+        description: Option<&str>,
+        posted: Option<i64>,
+        private: bool,
+    ) -> GalleryPost {
+        GalleryPost {
+            gallery_id: id,
+            title: title.into(),
+            description: description.map(str::to_string),
+            private,
+            file_id: format!("group1/M00/{id}"),
+            posted,
+        }
+    }
+
+    #[test]
+    fn the_art_goes_once_unless_again_and_a_lost_answer_is_looked_for_first() {
+        assert_eq!(art_next(None, false), ArtNext::Post);
+        assert_eq!(art_next(Some(&art(ArtState::Posted)), false), ArtNext::Done);
+        assert_eq!(art_next(Some(&art(ArtState::Posted)), true), ArtNext::Post);
+        for s in [ArtState::Sending, ArtState::Unknown] {
+            assert_eq!(
+                art_next(Some(&art(s)), false),
+                ArtNext::Look { sent_at: 1_000_000 }
+            );
+        }
+        assert_eq!(
+            after_missing_look(1_000_000, 1_000_000 + 60),
+            Err(1_000_000 + LOOK_WINDOW_S)
+        );
+        assert_eq!(
+            after_missing_look(1_000_000, 1_000_000 + LOOK_WINDOW_S),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn a_lost_upload_is_found_by_title_description_visibility_and_date() {
+        let sent = 1_000_000;
+        let d = "A globe on a sill. #snow";
+        let posts = vec![
+            post(1, "Snow Globe", Some(d), Some(sent - 3_600), false), // older: another post
+            post(2, "Snow Globe", Some(d), Some(sent + 30), true),     // private
+            post(3, "Snow Globe", Some("Other words"), Some(sent + 30), false),
+            post(4, "Other", Some(d), Some(sent + 30), false),
+            post(5, "Snow Globe", Some(d), Some(sent + 40), false),
+            post(6, "Snow Globe", Some(d), Some(sent - 60), false), // within the clock slack
+        ];
+        assert_eq!(
+            find_art(&posts, "Snow Globe", d, sent)
+                .unwrap()
+                .unwrap()
+                .gallery_id,
+            5
+        );
+        assert!(find_art(&posts[..4], "Snow Globe", d, sent)
+            .unwrap()
+            .is_none());
+        // A post with the title but no description cannot be ruled in or out.
+        let vague = vec![post(7, "Snow Globe", None, Some(sent + 5), false)];
+        assert!(find_art(&vague, "Snow Globe", d, sent).is_err());
+    }
+
+    #[test]
+    fn the_face_is_stored_once_and_shared_once_unless_again() {
+        let f = |state| FaceRecord {
+            state,
+            file_id: "group9/M09/ab".into(),
+            stored_at: 1,
+            shared_at: None,
+        };
+        assert_eq!(face_next(None, false), FaceNext::Store);
+        assert_eq!(face_next(None, true), FaceNext::Store);
+        let share = FaceNext::Share {
+            file_id: "group9/M09/ab".into(),
+        };
+        assert_eq!(face_next(Some(&f(FaceState::Stored)), false), share);
+        assert_eq!(
+            face_next(Some(&f(FaceState::Shared)), false),
+            FaceNext::Done
+        );
+        assert_eq!(face_next(Some(&f(FaceState::Shared)), true), share);
+        for s in [FaceState::Sharing, FaceState::ShareUnknown] {
+            assert_eq!(face_next(Some(&f(s)), false), FaceNext::Unknown);
+            assert_eq!(face_next(Some(&f(s)), true), share);
+        }
+    }
+
+    #[test]
+    fn a_share_whose_answer_was_lost_is_not_taken_as_unsent() {
+        let lost = CliError::Upstream("x".into()).because(crate::gallery::OUTCOME_UNKNOWN);
+        assert_eq!(after_share_error(&lost), FaceState::ShareUnknown);
+        assert_eq!(
+            after_share_error(&CliError::Upstream("refused".into())),
+            FaceState::Stored
+        );
+        assert_eq!(
+            after_share_error(&CliError::Auth("expired".into())),
+            FaceState::Stored
+        );
+    }
+
+    #[test]
+    fn the_record_is_written_whole_and_read_back() {
+        let dir = std::env::temp_dir().join(format!("pixoo-designs-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        update(&dir, |r| {
+            r.entry(42, "owner@example.com", "snow-globe").art = Some(art(ArtState::Unknown));
+            Ok(())
+        })
+        .unwrap();
+        let r = read(&dir).unwrap();
+        assert_eq!(r.version, FILE_VERSION);
+        assert_eq!(
+            r.design(42, "snow-globe").art.unwrap().state,
+            ArtState::Unknown
+        );
+        // Another account has sent nothing.
+        assert_eq!(r.design(43, "snow-globe"), DesignRecord::default());
+        assert_eq!(
+            r.only_account().map(|(id, a)| (id, a.account.as_str())),
+            Some((42, "owner@example.com"))
+        );
+        let text = std::fs::read_to_string(dir.join("published-designs.json")).unwrap();
+        assert!(text.contains("\"state\": \"unknown\""), "{text}");
+        std::fs::write(dir.join("published-designs.json"), r#"{"version": 99}"#).unwrap();
+        assert!(
+            read(&dir).is_err(),
+            "a newer layout is refused, not overwritten"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

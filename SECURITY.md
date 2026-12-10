@@ -36,10 +36,14 @@
 - `pixoo auth login` sends the account you sign in with and the MD5 of the password to
   `appin.divoom-gz.com` over HTTPS. That hash is what Divoom checks, so
   whoever holds it can sign in as you: it is never written down here.
-- `pixoo publish` sends the drawing, its title, description and tags, and
-  the session token to `appusa.divoom-gz.com`; a public drawing is then
-  visible to every Divoom user. `pixoo unpublish` sends the drawing's id.
-  Only these two commands post anything; no MCP tool publishes.
+- `pixoo publish` and `pixoo publish-design` send the drawing, its title,
+  description and tags, and the session token to `appusa.divoom-gz.com`; a
+  public drawing is then visible to every Divoom user. `publish-design`
+  also stores the clock face's picture there (`Cloud/UploadLocal`: no
+  gallery post, but its file is served to anyone with its address, as a
+  private post's is) and shares the face to Divoom's face store with its
+  name, description and colours. `pixoo unpublish` sends the drawing's id.
+  Only these commands post anything; no MCP tool publishes.
 - URLs you pass to `show`, and feed URLs, are fetched as given. A feed with
   `--header-env` sends that variable's value as an `Authorization` header,
   and only over HTTPS.

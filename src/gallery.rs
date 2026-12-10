@@ -449,17 +449,21 @@ fn boundary_from(seed: u128, parts: &[&[u8]]) -> String {
 }
 
 /// The upload's multipart body, laid out as reqwest's `multipart::Form`
-/// lays it out: `pixelFile` (the file, typed as the app types it), then
+/// lays it out: the file in part `part` (`pixelFile` for a gallery post,
+/// `upFile` for a stored file, named and typed as the app does), then
 /// `json`. Built whole so it goes as one fixed body. Reqwest's blocking
 /// client streams a form's body through a channel, and when the connection
 /// is refused that channel's error can come back before the connect error,
 /// which made a request that never left look like one that may have landed.
-fn upload_body(boundary: &str, file: &[u8], json: &str) -> Vec<u8> {
+fn upload_body(boundary: &str, part: &str, file: &[u8], json: &str) -> Vec<u8> {
     let mut b = Vec::with_capacity(file.len() + json.len() + 300);
     b.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
     b.extend_from_slice(
-        b"Content-Disposition: form-data; name=\"pixelFile\"; filename=\"pixelFile\"\r\n\
-          Content-Type: multipart/form-data\r\n\r\n",
+        format!(
+            "Content-Disposition: form-data; name=\"{part}\"; filename=\"{part}\"\r\n\
+             Content-Type: multipart/form-data\r\n\r\n"
+        )
+        .as_bytes(),
     );
     b.extend_from_slice(file);
     b.extend_from_slice(format!("\r\n--{boundary}\r\n").as_bytes());
@@ -472,7 +476,7 @@ fn upload_body(boundary: &str, file: &[u8], json: &str) -> Vec<u8> {
 fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, CliError> {
     let json = request.to_string();
     let boundary = boundary(&[&file, json.as_bytes()]);
-    let body = upload_body(&boundary, &file, &json);
+    let body = upload_body(&boundary, "pixelFile", &file, &json);
     let what = "publishing to the Divoom gallery";
     // Once the request may have reached the server, a failure says nothing
     // about whether the drawing was stored; saying "failed" would invite a
@@ -501,6 +505,82 @@ fn upload_to(upload: &str, file: Vec<u8>, request: &Value) -> Result<Published, 
         })?;
     let v = reply(what, r).map_err(|e| unknown(e.message().to_string()))?;
     upload_outcome(&v)
+}
+
+/// Store a drawing (from [`encode`]) on Divoom's file host without
+/// publishing it, as the app's clock-face editor does for a picture item
+/// (`Cloud/UploadLocal`, part `upFile`): no gallery post is made. Answers
+/// its `FileId`, which a face's `ClockImg` takes. A failure leaves at most
+/// an unused file behind, so it is safe to try again.
+pub fn upload_local(session: &Session, file: Vec<u8>) -> Result<String, CliError> {
+    upload_local_to(&host("PIXOO_DIVOOM_UPLOAD", UPLOAD)?, session, file)
+}
+
+/// The request JSON for [`upload_local`], as the app's `BaseRequestJson`
+/// carries it.
+pub fn upload_local_request(session: Option<&Session>) -> Value {
+    let mut v = json!({"Command": "Cloud/UploadLocal", "DeviceId": 0});
+    if let Some(s) = session {
+        v["Token"] = json!(s.token);
+        v["UserId"] = json!(s.user_id);
+    }
+    v
+}
+
+/// What `Cloud/UploadLocal` answered: the stored file's `FileId`.
+pub fn stored_outcome(v: &Value) -> Result<String, CliError> {
+    match return_code(v) {
+        Some(0) => v["FileId"]
+            .as_str()
+            .filter(|f| !f.trim().is_empty())
+            .map(str::to_string)
+            .ok_or_else(|| {
+                CliError::Upstream(
+                    "storing the drawing: Divoom answered 0 but no FileId: unexpected shape".into(),
+                )
+            }),
+        Some(11) => Err(CliError::Auth(EXPIRED.into())),
+        Some(19) => Err(CliError::Upstream(
+            "storing the drawing: Divoom says this account is uploading too often; try later"
+                .into(),
+        )
+        .because(RATE_LIMITED)),
+        code => {
+            let msg = v["ReturnMessage"].as_str().unwrap_or("").trim();
+            Err(CliError::Upstream(format!(
+                "storing the drawing: Divoom refused it (ReturnCode {}){}",
+                code.map_or("missing".into(), |c| c.to_string()),
+                if msg.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {msg}")
+                }
+            )))
+        }
+    }
+}
+
+fn upload_local_to(upload: &str, session: &Session, file: Vec<u8>) -> Result<String, CliError> {
+    let json = upload_local_request(Some(session)).to_string();
+    let boundary = boundary(&[&file, json.as_bytes()]);
+    let body = upload_body(&boundary, "upFile", &file, &json);
+    let what = "storing the drawing on Divoom's file host";
+    let r = client()?
+        .post(format!("{upload}/Cloud/UploadLocal"))
+        .header(
+            reqwest::header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body)
+        .send()
+        .map_err(|e| {
+            if e.is_connect() || e.is_builder() {
+                sending(what, e).because(NOT_SENT)
+            } else {
+                CliError::from(e)
+            }
+        })?;
+    stored_outcome(&reply(what, r)?)
 }
 
 const EXPIRED: &str =
@@ -649,6 +729,7 @@ fn call_once_at(
         CliError::Upstream(format!(
             "{what}: {why}. The outcome is unknown: it may already be made. {check} before trying again"
         ))
+        .because(OUTCOME_UNKNOWN)
     };
     let r = client()?
         .post(format!("{api}/{command}"))
@@ -960,10 +1041,76 @@ mod tests {
         let (ct, body) = rx.recv().unwrap();
         assert_eq!(ct, format!("multipart/form-data; boundary={b}"));
         assert_eq!(
-            String::from_utf8_lossy(&upload_body(&b, &file, json)),
+            String::from_utf8_lossy(&upload_body(&b, "pixelFile", &file, json)),
             String::from_utf8_lossy(&body)
         );
-        assert_eq!(upload_body(&b, &file, json), body);
+        assert_eq!(upload_body(&b, "pixelFile", &file, json), body);
+    }
+
+    #[test]
+    fn a_stored_file_goes_up_as_the_app_s_face_editor_sends_it() {
+        let s = Session {
+            email: "owner@example.com".into(),
+            user_id: 42,
+            token: 7,
+        };
+        let (addr, rx) = capture_once();
+        // capture_once answers `{}`: no ReturnCode, so the call fails, but
+        // the request is what is checked here.
+        let r = upload_local_to(&addr, &s, b"FRAMES".to_vec());
+        assert!(r.is_err());
+        let (ct, body) = rx.recv().unwrap();
+        let b = ct
+            .strip_prefix("multipart/form-data; boundary=")
+            .expect("a multipart body");
+        let json = upload_local_request(Some(&s)).to_string();
+        assert_eq!(body, upload_body(b, "upFile", b"FRAMES", &json));
+        let sent: Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(sent["Command"], "Cloud/UploadLocal");
+        assert_eq!(
+            (sent["Token"].as_i64(), sent["UserId"].as_i64()),
+            (Some(7), Some(42))
+        );
+        assert!(upload_local_request(None).get("Token").is_none());
+    }
+
+    #[test]
+    fn a_stored_file_s_answer_is_its_file_id_or_why_not() {
+        assert_eq!(
+            stored_outcome(&json!({"ReturnCode": 0, "FileId": "group1/M00/00/01/abc"})).unwrap(),
+            "group1/M00/00/01/abc"
+        );
+        for missing in [
+            json!({"ReturnCode": 0}),
+            json!({"ReturnCode": 0, "FileId": " "}),
+        ] {
+            let e = stored_outcome(&missing).unwrap_err();
+            assert!(e.message().contains("no FileId"), "{}", e.message());
+        }
+        assert!(matches!(
+            stored_outcome(&json!({"ReturnCode": 11})),
+            Err(CliError::Auth(_))
+        ));
+        assert_eq!(
+            stored_outcome(&json!({"ReturnCode": 19}))
+                .unwrap_err()
+                .reason(),
+            Some(RATE_LIMITED)
+        );
+        let refused = stored_outcome(
+            &json!({"ReturnCode": 3, "ReturnMessage": "Request data is incomplete"}),
+        )
+        .unwrap_err();
+        assert!(
+            refused.message().contains("ReturnCode 3"),
+            "{}",
+            refused.message()
+        );
+        assert!(
+            refused.message().contains("incomplete"),
+            "{}",
+            refused.message()
+        );
     }
 
     #[test]
@@ -1015,7 +1162,14 @@ mod tests {
 
     #[test]
     fn a_write_that_may_have_landed_says_its_outcome_is_unknown() {
-        let unknown = |r: Result<Value, CliError>| matches!(r, Err(CliError::Upstream(m)) if m.contains("outcome is unknown"));
+        let unknown = |r: Result<Value, CliError>| match r {
+            Err(e) => {
+                let said = e.message().contains("outcome is unknown");
+                assert_eq!(said, e.reason() == Some(OUTCOME_UNKNOWN), "{}", e.message());
+                said
+            }
+            Ok(_) => false,
+        };
         let s = Session {
             email: "owner@example.com".into(),
             user_id: 100000003,

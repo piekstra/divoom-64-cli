@@ -148,10 +148,11 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 
 - Commands that send to the panel change what a person sees in their home.
   Use `preview` to check rendering; send to a real panel only when asked.
-  `show`, `text`, `ambient set` and `publish` refuse what `pixoo check`
-  finds an error in (exit 6, reason `check_failed`); override it
-  (`--override-check`, MCP `override_check`) only when the owner has seen
-  the finding and asked.
+  `show`, `text`, `ambient set`, `publish` and `publish-design` refuse
+  what `pixoo check` finds an error in (exit 6, reason `check_failed`);
+  override it (`--override-check`, MCP `override_check`) only when the
+  owner has seen the finding and asked. `publish-design` has no override:
+  a design that fails the check is fixed in the catalogue.
 - `music` talks to Spotify/Music through AppleScript, which raises a macOS
   permission prompt the first time. Do not run it in a loop.
 - `reboot` and `api` need care: `reboot` confirms; `api` sends anything to
@@ -166,6 +167,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `publish-queue run`), never a loop of `publish`: the gallery refuses an
   account that posts too often (`error.reason` `rate_limited`) and keeps
   refusing for a while after.
+- `publish-design` posts a design publicly and shares its face to
+  Divoom's face store: run it only for a design the owner has scheduled or
+  asked for, and check it with `--dry-run` first.
 - `face set`, `face add`, `face remove`, `face share`, `avatar set` and
   `avatar use` change the owner's account: the face on their panel, My
   Faces, a submission to Divoom's face store, their profile picture. Run

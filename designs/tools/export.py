@@ -16,7 +16,8 @@ For each design this writes, relative to the repository root:
 - designs/gallery/<template>.gif and <template>-art.gif, 4x previews, the
   face with the panel's clock drawn as at --at (default 10:08);
 - designs/catalogue.json, every design with its title, description,
-  collection and files, which the site reads;
+  collection, gallery category and files, which the site and
+  `pixoo publish-design` read;
 - designs/README.md, the gallery page, made from the catalogue and
   designs/playlists.json.
 
@@ -75,6 +76,10 @@ MEMBERS = {
               "mountain-village"],
 }
 
+# The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.
+CATEGORIES = {"default", "cartoon", "emoji", "everyday", "nature", "symbol", "pattern", "creative",
+              "photo", "gadget", "business", "holiday"}
+
 # The seasonal scenes were built in before the generators named their folders.
 FOLDER = {"fourth-of-july": "independence-day"}
 
@@ -93,6 +98,22 @@ BUILT_IN = {
     "thanksgiving": ("Thanksgiving Table", "A harvest table with turkey, pie, a cornucopia and candles. #thanksgiving #harvest #pixelart"),
     "fireplace": ("Holiday Hearth", "A cozy Christmas fireplace with string lights, stockings and a crackling fire. #christmas #cozy #pixelart"),
 }
+
+
+def category_of(template, d, known):
+    """The gallery category the design is published under: its art's meta.json, else its face's,
+    else what the catalogue already holds."""
+    for meta in (d / "art" / "meta.json", d / "meta.json"):
+        if meta.exists():
+            category = json.loads(meta.read_text()).get("category")
+            if category:
+                break
+    else:
+        category = known.get(template, {}).get("category")
+    if category not in CATEGORIES:
+        raise SystemExit(f"{template}: gallery category {category!r} is not one of {sorted(CATEGORIES)}; "
+                         "set `category` in its meta.json")
+    return category
 
 
 def collection_of(template):
@@ -250,6 +271,7 @@ def main():
                 "description": plain(description),
                 "tags": tags(description),
                 "collection": collection_of(template),
+                "category": category_of(template, d, known),
                 "face_gif": f"gallery/{template}.gif",
             }
             if face is not None:

@@ -233,6 +233,28 @@ A gallery upload's `FileId` comes from `Cloud/GalleryInfo` with its
 `GalleryId`; `pixoo publish` reports it as `file_id`. `Cloud/UploadLocal` (multipart, part `upFile`) stores a
 drawing without publishing it and answers a `FileId`.
 
+A face's picture item needs only a `FileId`, not a gallery post. The
+app's picture item (`ItemType` 12, `CLOUDANI`) offers the community
+gallery or the camera (`WifiChannelClockSettingFragment.I5`). For a drawing
+with no `FileId` yet, the app uploads it with `Cloud/UploadLocal` on the
+upload host, the drawing's bytes (`pixelToBytes`, the same bytes a gallery
+upload sends as `pixelFile`) in part `upFile` and `{Token, UserId, DeviceId}`
+in part `json`, and puts the `FileId` answered in the item
+(`ReturnImportGalleryReceiver.d`, `f4/g.H`). `pixoo publish-design` shares a
+design's face that way.
+
+**Tried on 2026-12-10:** `Cloud/UploadLocal` with a face's 16 frames answered
+`ReturnCode` 0 and a `FileId` in another storage group than gallery uploads
+(`group9/M09/…`, where gallery posts get `group1/M00/…`). The file host
+served it without sign-in, byte for byte (69,435 bytes). A share of 284 with
+that `FileId` as `ClockImg` answered 0.
+
+**Deleting a post that a face's picture came from.** `DeleteGalleryV2` sends
+only the `GalleryId`, and the app checks nothing about faces using the
+drawing. Tried on 2026-12-10: a private test post deleted with `pixoo
+unpublish` still had its file served (200, the same 536 bytes) 15 minutes
+later. Whether Divoom removes it later is not known yet.
+
 **Tried on 2026-12-08:** a 16-frame scene published from this CLI, with its
 panel-drawn clock and date, re-made as DIY Digital Clock (284):
 
