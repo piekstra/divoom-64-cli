@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'landscape'))
-from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, contrast  # noqa: E402,F401
+from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, contrast, lum  # noqa: E402,F401
 from landkit import noise, DESIGNS  # noqa: E402,F401
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
