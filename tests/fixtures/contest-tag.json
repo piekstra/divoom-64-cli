@@ -1,0 +1,19 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "FollowCnt": 1,
+ "GalleryCnt": 42,
+ "IsFollow": 0,
+ "UserCnt": 17,
+ "UserList": [
+  {
+   "HeadId": "group1/M00/00/00/dummy-head-12",
+   "UserId": 100000012
+  },
+  {
+   "HeadId": "group1/M00/00/00/dummy-head-13",
+   "UserId": 100000013
+  }
+ ],
+ "Command": "Tag/GetTagInfo"
+}

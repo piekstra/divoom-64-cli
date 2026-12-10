@@ -32,6 +32,11 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `custom-store-pages.json` | `Channel/StoreClockGetList` on the store's first category, cut to the cloud channel, visualizer and Custom 1 to 3 |
 | `custom-list.json` | `Channel/GetCustomList` with `CustomPageIndex`: two items and a deleted one (`IsDel` 1) |
 | `custom-time.json` | `Channel/GetCustomGalleryTime`: 15 s per item, sound on |
+| `rewards-missions.json` | `EveryDayMission`, three missions done, level and experience invented |
+| `rewards-shop.json` | `Mall/GetListV2` with `Langue` "en", cut to three items, one renamed |
+| `contest-match.json` | `Cloud/GetMatchInfo`, with an invented key |
+| `contest-tag.json` | `Tag/GetTagInfo` on the contest's key, `UserList` cut to two |
+| `contest-forum.json` | `Forum/GetList`, cut to three posts: one pinned first, then the others; titles and authors invented |
 
 Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
 `src/device/discover.rs`:

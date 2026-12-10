@@ -880,6 +880,26 @@ fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
 }
 
 #[test]
+fn rewards_and_contest_check_their_arguments_and_need_a_sign_in() {
+    for args in [
+        &["community", "rewards", "--shop", "x"][..],
+        &["community", "contest", "--shop"],
+    ] {
+        pixoo().args(args).assert().code(2);
+    }
+    // No session in the test keychain (Linux CI has no keychain: exit 1).
+    for args in [
+        &["community", "rewards", "--json"][..],
+        &["community", "rewards", "--shop"],
+        &["community", "contest", "--json"],
+    ] {
+        let out = pixoo().args(args).assert().failure();
+        let code = out.get_output().status.code();
+        assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
+    }
+}
+
+#[test]
 fn info_declares_the_social_profile() {
     let v = json_of(&pixoo().args(["info", "--json"]).assert().success());
     assert!(

@@ -554,6 +554,14 @@ const WRITE_VERBS: &[&str] = &[
     "Quit", "Hide", "Like", "Follow", "Notify", "Play", "Listen",
 ];
 
+/// Reads whose names do not say so, each checked to change nothing. The
+/// catalogue must still mark them `read`.
+const NAMED_READS: &[&str] = &[
+    // The day's missions: read twice on 2026-12-10, and reading left the
+    // login mission undone.
+    "EveryDayMission",
+];
+
 /// The commands the catalogue marks as reads.
 fn catalogue_reads() -> impl Iterator<Item = &'static str> {
     CATALOGUE.lines().filter_map(|l| {
@@ -564,15 +572,15 @@ fn catalogue_reads() -> impl Iterator<Item = &'static str> {
 
 /// Whether a command only reads, failing closed: the catalogue must mark
 /// it a read, and its name must read like one (`Get`, `Search`, `Info` or
-/// `List` in it, no write verb first). Anything else may change the
-/// account or the panel.
+/// `List` in it, no write verb first) or be one of `NAMED_READS`. Anything
+/// else may change the account or the panel.
 pub fn reads_only(command: &str) -> bool {
     let name = command.rsplit('/').next().unwrap_or(command);
     let looks_read = ["Get", "Search", "Info", "List"]
         .iter()
         .any(|w| name.contains(w))
         && !WRITE_VERBS.iter().any(|v| name.starts_with(v));
-    looks_read && catalogue_reads().any(|c| c == command)
+    (looks_read || NAMED_READS.contains(&command)) && catalogue_reads().any(|c| c == command)
 }
 
 /// The request `call` would send, with the token masked.
@@ -1214,6 +1222,11 @@ mod tests {
             "Channel/GetSubscribeGalleryTime",
             "Channel/StoreClockGetList",
             "Device/GetStorageStatus",
+            "EveryDayMission",
+            "Mall/GetListV2",
+            "Cloud/GetMatchInfo",
+            "Tag/GetTagInfo",
+            "Forum/GetList",
         ] {
             assert!(reads_only(read), "{read}");
         }
@@ -1224,7 +1237,6 @@ mod tests {
             "Channel/DeviceGetMyClock",
             "User/BindPhoneGetCode",
             "PhoneGetRegisterCode",
-            "EveryDayMission",
             "Channel/GetDialType",
             "Channel/SetClockConfig",
             "DeleteGalleryV2",

@@ -873,6 +873,14 @@ pub enum CommunityCmd {
         #[command(subcommand)]
         cmd: Option<BioCmd>,
     },
+    /// Your level, its cat, your points, the experience to the next level and today's missions, as the app's level screen shows them.
+    Rewards {
+        /// Also list the points shop, cheapest first, marking what your points buy.
+        #[arg(long)]
+        shop: bool,
+    },
+    /// The gallery's running contest: its key, the title an entry takes ("<key>+<name>"), the entries and artists so far, and Divoom's latest announcements with their pages (the posts are pictures, so read them there). Entries must be drawn in the Divoom app.
+    Contest,
     /// A post's comments, with the replies under each: `comments <GALLERY_ID>`. `comments list`, `unanswered` and `reply` give the social/v1 shapes.
     #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
     Comments {
@@ -4888,6 +4896,102 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 }
             });
         }
+        CommunityCmd::Rewards { shop } => {
+            use crate::rewards as rw;
+            let profile = call("GetSomeoneInfoV2", cm::profile_request(me))?;
+            let missions = call("EveryDayMission", json!({}))?;
+            let st = rw::standing(&profile, &missions)?;
+            let mut v = serde_json::to_value(&st).expect("standing");
+            v["schema"] = json!("pixoo-community-rewards/v1");
+            if *shop {
+                v["shop"] = json!(rw::shop(
+                    &call("Mall/GetListV2", rw::shop_request())?,
+                    st.points
+                )?);
+            }
+            emit(json_mode, &v, |v| {
+                println!(
+                    "level {} ({}), {} points; {} experience to level {}",
+                    v["level"],
+                    v["tier"].as_str().unwrap_or(""),
+                    v["points"],
+                    v["experience_to_next_level"],
+                    v["level"].as_i64().map_or(0, |l| l + 1)
+                );
+                println!("today's missions:");
+                for m in v["missions"].as_array().into_iter().flatten() {
+                    let times = match m["per_day"].as_u64() {
+                        Some(1) | None => String::new(),
+                        Some(n) => format!(", up to {n} a day"),
+                    };
+                    println!(
+                        "  [{}] {} (+{} exp{times})",
+                        if m["done"] == true { "x" } else { " " },
+                        m["name"].as_str().unwrap_or(""),
+                        m["experience"]
+                    );
+                }
+                if let Some(items) = v["shop"].as_array() {
+                    println!("points shop:");
+                    for i in items {
+                        println!(
+                            "  {:>8}  {}{}",
+                            i["points"],
+                            i["name"].as_str().unwrap_or(""),
+                            if i["affordable"] == true {
+                                "  (you have the points)"
+                            } else {
+                                ""
+                            }
+                        );
+                    }
+                }
+            });
+        }
+        CommunityCmd::Contest => {
+            use crate::rewards as rw;
+            let key = rw::contest_key(&call("Cloud/GetMatchInfo", json!({}))?);
+            let counts = match &key {
+                Some(k) => Some(rw::entries(&call("Tag/GetTagInfo", rw::tag_request(k))?)?),
+                None => None,
+            };
+            let news = rw::announcements(&call("Forum/GetList", rw::forum_request())?)?;
+            let v = json!({
+                "schema": "pixoo-community-contest/v1",
+                "key": key,
+                "entry_title_prefix": key.as_deref().map(rw::entry_title_prefix),
+                "entries": counts.map(|c| c.0),
+                "artists": counts.map(|c| c.1),
+                "announcements": news,
+            });
+            emit(json_mode, &v, |v| {
+                match v["key"].as_str() {
+                    Some(k) => {
+                        println!(
+                            "contest {k}: {} entries by {} artists",
+                            v["entries"], v["artists"]
+                        );
+                        println!(
+                            "an entry is drawn in the Divoom app and titled \"{}<name>\"",
+                            v["entry_title_prefix"].as_str().unwrap_or("")
+                        );
+                    }
+                    None => println!("no contest is running"),
+                }
+                println!("announcements, newest first:");
+                for a in v["announcements"].as_array().into_iter().flatten() {
+                    println!(
+                        "  {}  {}{}",
+                        a["date"]
+                            .as_str()
+                            .map_or("          ", |d| &d[..10.min(d.len())]),
+                        a["title"].as_str().unwrap_or(""),
+                        if a["pinned"] == true { " (pinned)" } else { "" }
+                    );
+                    println!("              {}", a["url"].as_str().unwrap_or(""));
+                }
+            });
+        }
         CommunityCmd::Bio { cmd: None } => {
             let info = call("GetSomeoneInfoV2", cm::profile_request(me))?;
             let v = json!({
@@ -7473,6 +7577,19 @@ mod tests {
             community(&["bio"]).unwrap(),
             CommunityCmd::Bio { cmd: None }
         ));
+        assert!(matches!(
+            community(&["rewards"]).unwrap(),
+            CommunityCmd::Rewards { shop: false }
+        ));
+        assert!(matches!(
+            community(&["rewards", "--shop"]).unwrap(),
+            CommunityCmd::Rewards { shop: true }
+        ));
+        assert!(matches!(
+            community(&["contest"]).unwrap(),
+            CommunityCmd::Contest
+        ));
+        assert!(community(&["contest", "--shop"]).is_err());
         assert!(matches!(
             community(&["bio", "set", "Pixel art clocks", "--allow-digits"]).unwrap(),
             CommunityCmd::Bio {

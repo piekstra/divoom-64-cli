@@ -1,0 +1,37 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "MallList": [
+  {
+   "MallId": "26",
+   "ImageId": "group1/M00/00/00/dummy-shop-1",
+   "Name": "Dummy Speaker",
+   "Score": "258000",
+   "Processing": 0,
+   "Text1": "Redeem available as low as 258000 points. Points deducted after being redeemed.",
+   "Text2": "Free worldwide shipping.",
+   "Text3": ""
+  },
+  {
+   "MallId": "52",
+   "ImageId": "group1/M00/00/00/dummy-shop-2",
+   "Name": "Discount of Divoom Shop  2$",
+   "Score": "2000",
+   "Processing": 0,
+   "Text1": "Redeem available as low as 2000 points. Points deducted after being redeemed. ",
+   "Text2": "",
+   "Text3": "1 The coupon can be used in the voucher after being redeemed successfully\r\n2 The coupon is valid for 7 days after being redeemed"
+  },
+  {
+   "MallId": "60",
+   "ImageId": "group1/M00/00/00/dummy-shop-3",
+   "Name": "30% off",
+   "Score": "77400",
+   "Processing": 0,
+   "Text1": "Redeem available as low as 77400 points.",
+   "Text2": "",
+   "Text3": ""
+  }
+ ],
+ "Command": "Mall/GetListV2"
+}

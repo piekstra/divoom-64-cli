@@ -1,0 +1,15 @@
+{
+ "ReturnCode": 0,
+ "ReturnMessage": "",
+ "CurLevel": 9,
+ "NextLevelTotalExp": 400,
+ "DiffExp": 120,
+ "MissionLogin": 1,
+ "MissionShare": 0,
+ "MissionDesign": 1,
+ "MissionComment": 0,
+ "MissionAI": 0,
+ "MissionFillGame": 0,
+ "MissionFollow": 1,
+ "Command": "EveryDayMission"
+}
