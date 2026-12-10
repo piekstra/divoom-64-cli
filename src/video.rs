@@ -118,6 +118,44 @@ impl Layout {
     pub fn panel_side(&self) -> u32 {
         SIZE as u32 * self.scale
     }
+
+    fn band(&self, kind: Line) -> (u32, u32) {
+        match kind {
+            Line::Title => self.title_band,
+            Line::Site => self.site_band,
+        }
+    }
+
+    /// The scale `text` is drawn at as `kind`, and the text as wrapped: a
+    /// title at 6× on up to two lines, else smaller; the site on one line.
+    fn fit(&self, text: &str, kind: Line) -> (u32, String) {
+        match kind {
+            Line::Title => fit(text, self.text_width, 6, 2),
+            Line::Site => fit(text, self.text_width, 4, 1),
+        }
+    }
+
+    /// Whether `text` fits as `kind`: a title on two lines at most, the
+    /// site on one, inside the band.
+    pub fn fits(&self, text: &str, kind: Line) -> bool {
+        let (scale, wrapped) = self.fit(text, kind);
+        let (w, h) = font::measure(&wrapped, Font::Small, scale);
+        let band = self.band(kind);
+        let lines = match kind {
+            Line::Title => 2,
+            Line::Site => 1,
+        };
+        wrapped.lines().count() <= lines && w <= self.text_width && h <= band.1 - band.0
+    }
+}
+
+/// A line of text in the frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Line {
+    /// Over the panel.
+    Title,
+    /// Under it.
+    Site,
 }
 
 /// The colours around the panel.
@@ -361,10 +399,10 @@ impl Stage {
         }
         let shadow = [0, 0, 0];
         let cx = layout.panel.0 + layout.panel_side() / 2;
-        for (caption, band, max) in [(title, layout.title_band, 6), (site, layout.site_band, 4)] {
+        for (caption, kind) in [(title, Line::Title), (site, Line::Site)] {
             let Some(c) = caption else { continue };
-            let lines = if max == 6 { 2 } else { 1 };
-            let (scale, text) = fit(&c.text, layout.text_width, max, lines);
+            let (scale, text) = layout.fit(&c.text, kind);
+            let band = layout.band(kind);
             let (_, th) = font::measure(&text, Font::Small, scale);
             let top = (band.0 + (band.1 - band.0).saturating_sub(th) / 2) & !1;
             base.text(&text, scale, cx, top, c.color, shadow);
@@ -932,6 +970,13 @@ mod tests {
         let (scale, text) = fit(SITE, l.text_width, 4, 1);
         assert_eq!(text.lines().count(), 1);
         assert!(font::measure(&text, Font::Small, scale).0 <= l.text_width);
+        for aspect in [Aspect::Portrait, Aspect::Square] {
+            let l = Layout::new(aspect, true);
+            assert!(l.fits("Fireworks over the Porch", Line::Title));
+            assert!(l.fits(SITE, Line::Site));
+            assert!(!l.fits(&"A long title ".repeat(30), Line::Title));
+            assert!(!l.fits(&"x".repeat(120), Line::Site));
+        }
     }
 
     #[test]

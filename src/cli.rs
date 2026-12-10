@@ -834,8 +834,8 @@ pub enum TuneCmd {
         /// Stop after this many seconds instead, ending the notes there.
         #[arg(long, conflicts_with = "loops")]
         seconds: Option<f64>,
-        /// The site's volume slider, 0-1.
-        #[arg(long, default_value_t = 1.0)]
+        /// The site's volume slider, 0-1: mixed as the site plays it at this setting (the site starts at 0.35).
+        #[arg(long, default_value_t = 0.35)]
         volume: f64,
         /// Samples a second.
         #[arg(long, default_value_t = 48000, value_parser = clap::value_parser!(u32).range(8000..=96000))]
@@ -1183,6 +1183,17 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
         }
         Some(t) => Some(t.as_deref().unwrap_or(video::SITE).trim().to_string()),
     };
+    let layout = Layout::new(a.aspect, title.is_some() || site.is_some());
+    for (text, kind, flag) in [
+        (&title, video::Line::Title, "--title"),
+        (&site, video::Line::Site, "--site"),
+    ] {
+        if let Some(t) = text.as_deref().filter(|t| !layout.fits(t, kind)) {
+            return Err(CliError::Usage(format!(
+                "{flag} is too long to fit the frame: `{t}`"
+            )));
+        }
+    }
     let app = App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose)?;
     let what = what_from(&a.source, &app)?;
     // Before the rendering, so a missing ffmpeg fails at once.
@@ -1202,7 +1213,6 @@ fn video_cmd(cli: &Cli, a: &VideoArgs) -> Result<(), CliError> {
         }
         None => (video::silence(&timing), None),
     };
-    let layout = Layout::new(a.aspect, title.is_some() || site.is_some());
     let look = backdrop.unwrap_or_else(|| Look::from_design(&anim));
     let clock = catalogued.as_ref().and_then(|c| c.clock);
     let date = catalogued.as_ref().and_then(|c| c.date);

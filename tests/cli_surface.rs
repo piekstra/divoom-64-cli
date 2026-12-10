@@ -1006,6 +1006,7 @@ fn video_checks_its_arguments_before_any_work() {
     let dir = config_dir();
     let mp4 = dir.join("v.mp4");
     let mp4 = mp4.to_str().unwrap();
+    let long = "piekstra.github.io/".repeat(5);
     for (args, code) in [
         (vec!["video", "@hearth-art", "-o", "v.gif"], 2),
         (vec!["video", "@hearth-art", "--volume", "2", "-o", mp4], 2),
@@ -1020,6 +1021,7 @@ fn video_checks_its_arguments_before_any_work() {
             2,
         ),
         (vec!["video", "@hearth-art", "--title", "", "-o", mp4], 2),
+        (vec!["video", "@hearth-art", "--site", &long, "-o", mp4], 2),
         (vec!["video", "@hearth-art", "--tune", "nope", "-o", mp4], 4),
         // Only a design in the catalogue has a title to put there.
         (vec!["video", "@clock", "--title", "-o", mp4], 2),
