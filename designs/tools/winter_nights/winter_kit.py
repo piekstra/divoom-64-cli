@@ -53,12 +53,28 @@ def put(v, x, y, p, plane=None):
     if v.free(x, y) and 0 <= x < N and 0 <= y < N:
         (plane or v.base).put(x, y, p)
 
+
+def sprite(v, x0, y0, rows, legend, plane=None):
+    """Paint a character grid at (x0, y0): each character in `legend` is that pixel;
+    any other character (a '.' or a space) leaves the pixel as it is."""
+    pl = plane or v.base
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch in legend:
+                pl.put(x0 + i, y0 + j, legend[ch])
+
+
+def smoothstep(t):
+    """0 at t <= 0, 1 at t >= 1, easing in and out between."""
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
 # Clock in frost white, date in candle gold: the same on every design in the series.
 TEXT = ('#F4F7FF', '#FFC870')
 
 # ---- ramps: shadow .. full light
 
-RAMPS = paint_kit.RAMPS
 paint_kit.register_ramps({
     # snow: the sky's blue in shadow up to moonlit white
     'snow':     ['#141A34', '#1C2444', '#252F56', '#303C68', '#3E4C7C', '#505F90', '#6474A4', '#7C8CB8',
