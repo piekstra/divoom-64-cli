@@ -126,8 +126,13 @@ pub enum Command {
     },
     /// Switch channel: clock, cloud, visualizer, custom (or a number).
     Channel { channel: String },
-    /// Switch to the clock channel, optionally choosing a clock face by id.
-    Clock { id: Option<u32> },
+    /// Switch to the clock channel, optionally choosing a clock face by id. A face goes over this network, or through Divoom's cloud as the signed-in account when the panel does not answer here; `route` in the JSON says which.
+    Clock {
+        id: Option<u32>,
+        /// The panel's id on Divoom's cloud (`DeviceId`), for the cloud route on an account with several panels when the configured address does not pick one.
+        #[arg(long, requires = "id")]
+        device_id: Option<i64>,
+    },
     /// Switch to the music visualizer, optionally choosing its style.
     Visualizer {
         /// 0-11 are the built-in styles; 12 and up, visualizers made in the Divoom app.
@@ -2742,38 +2747,51 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             });
             Ok(())
         }
-        Command::Clock { id } => {
-            let app = load()?;
-            let dev = app.device()?;
-            let (shown, held) = daemon::with_hold(&app, Some("clock"), || {
-                dev.set_channel(0)?;
-                if let Some(id) = id {
-                    dev.set_clock(*id)?;
-                }
-                dev.showing(*id)
-            })?;
-            let mut v = json!({
-                "schema": "pixoo-clock/v1",
-                "clock_id": shown.clock_id,
-                "channel": device::channel_name(shown.index),
-            });
-            if let Some(h) = held {
-                v["daemon_held"] = json!(h);
+        Command::Clock { id, device_id } => {
+            if device_id.is_some_and(|d| d <= 0) {
+                return Err(CliError::Usage("--device-id is a positive number".into()));
             }
-            if let (Some(id), Some(now)) = (id, shown.clock_id) {
+            let app = load()?;
+            let done = match id {
+                Some(face) => show_face(&app, *face, "clock", || {
+                    let session = need_session()?;
+                    let device = face_device(cli, &app, &session, *device_id)?;
+                    Ok((session, device))
+                })?,
+                // Without a face there is nothing the cloud could send.
+                None => {
+                    let dev = app.device()?;
+                    let (shown, held) = daemon::with_hold(&app, Some("clock"), || {
+                        dev.set_channel(0)?;
+                        dev.showing(None)
+                    })?;
+                    FaceShown {
+                        route: device::Route::Lan,
+                        shown: Some(shown),
+                        daemon_held: held,
+                        lan_error: None,
+                    }
+                }
+            };
+            let mut v = json!({"schema": "pixoo-clock/v1"});
+            done.report(&mut v, *id);
+            if let (Some(id), Some(now)) = (id, done.shown.and_then(|s| s.clock_id)) {
                 if now != u64::from(*id) && !cli.common.quiet {
                     eprintln!("note: the panel shows face {now}, not {id}");
                 }
             }
             emit(json_mode, &v, |v| {
+                let route = route_text(v);
                 match (v["clock_id"].as_u64(), v["channel"].as_str()) {
-                    (Some(f), Some("clock")) => println!("clock face {f}"),
-                    (Some(f), c) => println!("face {f} (the {} channel)", c.unwrap_or("unknown")),
+                    (Some(f), Some("clock")) => println!("clock face {f}, {route}"),
+                    (Some(f), Some(c)) => println!("face {f} (the {c} channel), {route}"),
+                    (Some(f), None) => println!("face {f}, {route}"),
                     (None, c) => println!(
-                        "the {} channel; the panel does not say which face",
+                        "the {} channel, {route}; the panel does not say which face",
                         c.unwrap_or("unknown")
                     ),
                 }
+                print_lan_error(v, cli.common.quiet);
             });
             Ok(())
         }
@@ -5794,6 +5812,98 @@ fn face_device(
     Ok(picked.id)
 }
 
+/// What [`show_face`] did.
+struct FaceShown {
+    route: device::Route,
+    /// Over this network: the panel's channel and face after.
+    shown: Option<device::Showing>,
+    daemon_held: Option<bool>,
+    /// Through the cloud: why not over this network.
+    lan_error: Option<String>,
+}
+
+impl FaceShown {
+    /// Adds `route`, `clock_id`, `channel`, `daemon_held` and `lan_error`
+    /// to `v`. Through the cloud the panel is not read back: `clock_id` is
+    /// the face sent and `channel` is null.
+    fn report(&self, v: &mut Value, sent: Option<u32>) {
+        v["route"] = json!(self.route);
+        v["clock_id"] = match self.shown {
+            Some(s) => json!(s.clock_id),
+            None => json!(sent),
+        };
+        v["channel"] = json!(self.shown.map(|s| device::channel_name(s.index)));
+        if let Some(h) = self.daemon_held {
+            v["daemon_held"] = json!(h);
+        }
+        if let Some(e) = &self.lan_error {
+            v["lan_error"] = json!(e);
+        }
+    }
+}
+
+/// Shows face `face` (a clock face or a custom page) on the panel, with a
+/// running daemon held off it as `screen`: over this network, or, when
+/// the panel cannot be reached there, through Divoom's cloud
+/// (`Channel/SetClockSelectId` with the panel's `DeviceId`), as the Divoom
+/// app sends it. `cloud` gives the session and `DeviceId`; it is called
+/// only for the cloud, so the keychain is read only then.
+fn show_face(
+    app: &App,
+    face: u32,
+    screen: &str,
+    cloud: impl FnOnce() -> Result<(crate::gallery::Session, i64), CliError>,
+) -> Result<FaceShown, CliError> {
+    let (mut done, held) = daemon::with_hold(app, Some(screen), || {
+        let routed = device::lan_or_cloud(
+            || {
+                let dev = app.device()?;
+                dev.set_channel(0)?;
+                dev.set_clock(face)?;
+                Ok(dev)
+            },
+            || {
+                let (session, device) = cloud()?;
+                crate::gallery::call(
+                    &session,
+                    "Channel/SetClockSelectId",
+                    &crate::faces::select_body(device, face),
+                )
+                .map(|_| ())
+            },
+        )?;
+        Ok(match routed {
+            device::Routed::Lan(dev) => FaceShown {
+                route: device::Route::Lan,
+                shown: Some(dev.showing(Some(face))?),
+                daemon_held: None,
+                lan_error: None,
+            },
+            device::Routed::Cloud(why) => FaceShown {
+                route: device::Route::Cloud,
+                shown: None,
+                daemon_held: None,
+                lan_error: Some(why.message().to_string()),
+            },
+        })
+    })?;
+    done.daemon_held = held;
+    Ok(done)
+}
+
+fn route_text(v: &Value) -> &'static str {
+    match v["route"].as_str() {
+        Some("cloud") => "through Divoom's cloud",
+        _ => "over the local network",
+    }
+}
+
+fn print_lan_error(v: &Value, quiet: bool) {
+    if let Some(e) = v["lan_error"].as_str().filter(|_| !quiet) {
+        eprintln!("note: the panel does not answer on this network ({e})");
+    }
+}
+
 /// Changes made to face `id`'s settings `form`, with each changed font's
 /// name looked up, as the app sends it.
 fn apply_face_changes(
@@ -7636,7 +7746,7 @@ fn custom_cmd(
         CustomCmd::Play { page, write } => {
             custom::page_index(*page)?;
             gate(write, format!("Show custom page {page} on your panel?"))?;
-            let (app, _, _, pages) = open(Some(*page))?;
+            let (app, session, device, pages) = open(Some(*page))?;
             let p = custom::find(&pages, *page)?.clone();
             let face = u32::try_from(p.face_id).map_err(|_| {
                 CliError::Upstream(format!("face id {} is out of range", p.face_id))
@@ -7648,32 +7758,36 @@ fn custom_cmd(
                 "name": p.name,
                 "dry_run": write.dry_run,
             });
-            if !write.dry_run {
-                let dev = app.device()?;
+            if write.dry_run {
+                // The route the send would take: the panel is asked over
+                // this network for its channel, which changes nothing.
+                let ask = || app.device().and_then(|d| d.index()).map(|_| ());
+                match device::lan_or_cloud(ask, || Ok(()))? {
+                    device::Routed::Lan(()) => v["route"] = json!(device::Route::Lan),
+                    device::Routed::Cloud(why) => {
+                        v["route"] = json!(device::Route::Cloud);
+                        v["lan_error"] = json!(why.message());
+                    }
+                }
+            } else {
                 // As `pixoo clock <face id>` does, which showed a page on
                 // 2026-12-10.
-                let (shown, held) = daemon::with_hold(&app, Some("custom"), || {
-                    dev.set_channel(0)?;
-                    dev.set_clock(face)?;
-                    dev.showing(Some(face))
-                })?;
-                v["clock_id"] = json!(shown.clock_id);
-                v["channel"] = json!(device::channel_name(shown.index));
-                if let Some(h) = held {
-                    v["daemon_held"] = json!(h);
-                }
+                show_face(&app, face, "custom", || Ok((session, device)))?
+                    .report(&mut v, Some(face));
             }
             emit(json_mode, &v, |v| {
                 println!(
-                    "{} page {} \"{}\" (face {})",
+                    "{} page {} \"{}\" (face {}), {}",
                     would(write, "showing", "show"),
                     v["page"],
                     v["name"].as_str().unwrap_or(""),
-                    v["face_id"]
+                    v["face_id"],
+                    route_text(v)
                 );
                 if let Some(c) = v["channel"].as_str().filter(|c| *c != "custom") {
                     eprintln!("note: the panel reports the {c} channel");
                 }
+                print_lan_error(v, cli.common.quiet);
             });
         }
         CustomCmd::Sync { file, force, .. } => {

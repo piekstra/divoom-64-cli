@@ -94,7 +94,8 @@ impl Transport {
             Err(Native::Blocked(e)) => Err(CliError::Upstream(format!(
                 "the connection to {url} was refused by the OS ({e}); on macOS, allow this program under \
                  System Settings → Privacy & Security → Local Network, or set `transport` to `auto`"
-            ))),
+            ))
+            .because(super::UNREACHABLE)),
             Err(Native::Other(e)) => Err(e),
             Ok(v) => Ok(v),
         }
@@ -111,13 +112,11 @@ impl Transport {
                 if blocked_by_os(&e) {
                     Native::Blocked(e.to_string())
                 } else {
-                    Native::Other(unreachable(url, &e.to_string()))
+                    Native::Other(failed(url, &e))
                 }
             })?;
         let status = resp.status();
-        let text = resp
-            .text()
-            .map_err(|e| Native::Other(unreachable(url, &e.to_string())))?;
+        let text = resp.text().map_err(|e| Native::Other(failed(url, &e)))?;
         if !status.is_success() {
             return Err(Native::Other(CliError::Upstream(format!(
                 "{url} answered HTTP {status}"
@@ -134,6 +133,24 @@ enum Native {
 
 fn unreachable(url: &str, detail: &str) -> CliError {
     CliError::Upstream(format!("could not reach the panel at {url}: {detail}"))
+}
+
+/// A request that failed. One that could not connect, or timed out, is
+/// marked [`super::UNREACHABLE`]; any other failure may have reached the
+/// panel.
+fn failed(url: &str, e: &reqwest::Error) -> CliError {
+    let err = unreachable(url, &e.to_string());
+    if e.is_connect() || e.is_timeout() {
+        err.because(super::UNREACHABLE)
+    } else {
+        err
+    }
+}
+
+/// curl's exit codes for a host it could not resolve (6), a connection it
+/// could not make (7) and a timeout (28).
+fn curl_unreachable(code: Option<i32>) -> bool {
+    matches!(code, Some(6 | 7 | 28))
 }
 
 fn parse(url: &str, text: &str) -> Result<Value, CliError> {
@@ -177,7 +194,103 @@ fn curl_post(url: &str, body: &Value, timeout: Duration) -> Result<Value, CliErr
         .map_err(|e| CliError::Other(format!("waiting for curl: {e}")))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(unreachable(url, err.trim().trim_start_matches("curl: ")));
+        let err = unreachable(url, err.trim().trim_start_matches("curl: "));
+        return Err(if curl_unreachable(out.status.code()) {
+            err.because(super::UNREACHABLE)
+        } else {
+            err
+        });
     }
     parse(url, &String::from_utf8_lossy(&out.stdout))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn unreachable_said(r: Result<Value, CliError>) -> bool {
+        r.err().and_then(|e| e.reason()) == Some(super::super::UNREACHABLE)
+    }
+
+    /// A one-request server on 127.0.0.1 answering `status` and `body`.
+    fn answer_once(status: u16, body: &'static str) -> String {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let url = format!(
+            "http://{}/divoom_api",
+            server.server_addr().to_ip().unwrap()
+        );
+        std::thread::spawn(move || {
+            if let Ok(mut req) = server.recv() {
+                let mut sink = Vec::new();
+                let _ = std::io::Read::read_to_end(req.as_reader(), &mut sink);
+                let _ =
+                    req.respond(tiny_http::Response::from_string(body).with_status_code(status));
+            }
+        });
+        url
+    }
+
+    /// A server that takes the connection and never answers.
+    fn silent() -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/divoom_api", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((stream, _)) = listener.accept() {
+                std::thread::sleep(Duration::from_secs(5));
+                drop(stream);
+            }
+        });
+        url
+    }
+
+    // Port 1 needs root to listen on, so nothing answers there.
+    const REFUSED: &str = "http://127.0.0.1:1/divoom_api";
+
+    #[test]
+    fn a_panel_that_cannot_be_reached_is_told_from_one_that_answered() {
+        let t = Transport::new(TransportMode::Native).unwrap();
+        let body = json!({"Command": "Channel/GetIndex"});
+        let quick = Duration::from_millis(500);
+        assert!(unreachable_said(t.post(REFUSED, &body, quick)), "refused");
+        assert!(
+            unreachable_said(t.post(&silent(), &body, quick)),
+            "timed out"
+        );
+        // It answered: whatever it said, the command may have reached it.
+        assert!(!unreachable_said(t.post(
+            &answer_once(500, "{}"),
+            &body,
+            quick
+        )));
+        assert!(!unreachable_said(t.post(
+            &answer_once(200, "<html>"),
+            &body,
+            quick
+        )));
+        let ok = t.post(&answer_once(200, r#"{"ReturnCode":0}"#), &body, quick);
+        assert_eq!(ok.unwrap()["ReturnCode"], 0);
+    }
+
+    #[test]
+    fn curl_says_the_same() {
+        assert!(curl_unreachable(Some(7)) && curl_unreachable(Some(28)));
+        assert!(!curl_unreachable(Some(22)) && !curl_unreachable(None));
+        if !std::path::Path::new(CURL).exists() {
+            return;
+        }
+        let t = Transport::new(TransportMode::Curl).unwrap();
+        let body = json!({"Command": "Channel/GetIndex"});
+        let quick = Duration::from_secs(1);
+        assert!(unreachable_said(t.post(REFUSED, &body, quick)), "refused");
+        assert!(
+            unreachable_said(t.post(&silent(), &body, quick)),
+            "timed out"
+        );
+        assert!(!unreachable_said(t.post(
+            &answer_once(500, "{}"),
+            &body,
+            quick
+        )));
+    }
 }

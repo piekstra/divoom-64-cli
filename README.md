@@ -254,6 +254,12 @@ with its value before and after.
 The panel is the one Divoom lists at the configured address, or the
 account's only panel; `--device-id` names another.
 
+`pixoo clock <id>` and `pixoo custom play` send over the local network.
+When the panel cannot be reached there (the connection fails or times
+out), they send the face through Divoom's cloud as the signed-in account,
+as the Divoom app does, and say which way it went (`route` in `--json`:
+`lan` or `cloud`).
+
 **Playlists.** `pixoo playlist` makes and changes the playlists on your
 account, and plays one on the panel:
 
