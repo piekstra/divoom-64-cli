@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, N, near_calm, mix  # noqa: E402
+from winter_kit import M, C, N, near_calm, mix, sprite  # noqa: E402
 import indoors  # noqa: E402
 
 SLUG = 'cocoa-window'
@@ -296,13 +296,6 @@ BOOK = ["...SSSSSSS...",
         "PPccccccccccP"]
 BOOK_LEGEND = {'S': M('green', 8.4, 0.9), 'C': M('green', 6.6, 0.9), 'c': M('green', 5.0, 0.9),
                'P': M('wax', 7.6, 0.9)}
-
-
-def sprite(v, x0, y0, rows, legend):
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch in legend:
-                v.base.put(x0 + i, y0 + j, legend[ch])
 
 
 # ---- the knitted blanket over the sill's edge

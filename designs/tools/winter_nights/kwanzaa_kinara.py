@@ -23,7 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, N, noise  # noqa: E402
+from winter_kit import M, C, N, noise, sprite, smoothstep  # noqa: E402
 import indoors  # noqa: E402
 
 SLUG = 'kwanzaa-kinara'
@@ -159,11 +159,11 @@ def candlelight(face, strength=0.9, radius=26, fill=0.11):
                 continue
             fx, fy = flame_at(i)
             d = math.hypot(x - fx, (y - fy) * 1.15)
-            s += share * fill * strength * smooth((y - 4) / 40)
+            s += share * fill * strength * smoothstep((y - 4) / 40)
             if d < radius:
                 s += share * strength * (1 - d / radius) ** 1.4 * GLOWS[i](k)
         if face:
-            s *= smooth((y - 27) / 15)
+            s *= smoothstep((y - 27) / 15)
         return s
     return f
 
@@ -172,11 +172,6 @@ def warmth(face):
     """The same light as a 0..1 tint of candle gold."""
     f = candlelight(face, strength=0.13, radius=24, fill=0.0)
     return lambda x, y, k: min(0.9, f(x, y, k))
-
-
-def smooth(t):
-    t = max(0.0, min(1.0, t))
-    return t * t * (3 - 2 * t)
 
 
 # ---- the room
@@ -269,13 +264,6 @@ def table(v):
             if y < MAT_FRONT + 2:
                 st = 3.0
             pl.put(x, y, M('timber', st, 0.7))
-
-
-def sprite(v, x0, y0, rows, legend):
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch in legend:
-                v.base.put(x0 + i, y0 + j, legend[ch])
 
 
 BASKET = [".n...........",

@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import winter_kit as wk  # noqa: E402
-from winter_kit import M, C, noise  # noqa: E402
+from winter_kit import M, C, noise, smoothstep  # noqa: E402
 import indoors  # noqa: E402
 
 SLUG = 'snow-globe'
@@ -149,11 +149,6 @@ def rho(x, y):
 
 def interior(x, y):
     return rho(x, y) <= GR - 0.6 and y < COLLAR_Y
-
-
-def smooth(t):
-    t = max(0.0, min(1.0, t))
-    return t * t * (3 - 2 * t)
 
 
 # ---- light
@@ -431,7 +426,7 @@ def swirl_frames(n, homes, hidden, seed=12, spin=0.42, tau=5.0):
             if k <= t_l or k >= t_e:
                 continue
             p = (k - t_l) / (t_e - t_l)
-            w = smooth(p / 0.22) * min(1.0, max(0.0, 1 - (p - 0.3) / 0.7))
+            w = smoothstep(p / 0.22) * min(1.0, max(0.0, 1 - (p - 0.3) / 0.7))
             a = th + turn
             sx = GX + ro * math.cos(a)
             sy = SWIRL_CY + SWIRL_SQUASH * ro * math.sin(a)
