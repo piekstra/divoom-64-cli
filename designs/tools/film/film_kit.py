@@ -669,7 +669,7 @@ def reflection(v, n, region, axis_y, strength=0.6, streak=0.5, seed=8, source=No
             g = v.base.get(x, y) or v.back.get(x, y)
             under = v.colour(g, x, y, k) if g else '#000000'
             fade = max(0.0, 1 - d / 24)
-            f[(x, y)] = mix(under, c, strength * fade * weight[(x, y)] * (0.55 + 0.45 * lum3(c)))
+            f[(x, y)] = mix(under, c, min(1.0, strength * fade * weight[(x, y)] * (0.55 + 0.45 * glow3(c))))
         out.append(f)
     return out
 
@@ -677,6 +677,11 @@ def reflection(v, n, region, axis_y, strength=0.6, streak=0.5, seed=8, source=No
 def lum3(c):
     r, g, b = rgb(c)
     return (0.3 * r + 0.59 * g + 0.11 * b) / 255
+
+
+def glow3(c):
+    """How bright a light is, by its strongest channel (a red neon counts as bright)."""
+    return max(rgb(c)) / 255
 
 
 # ---- smoke
