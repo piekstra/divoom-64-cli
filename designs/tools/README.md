@@ -32,6 +32,7 @@ Commands below are run from the repository root with that Python.
 | `landscape/` | The landscape designs: one script per design (`alpine_lake.py` draws `@alpine-lake`), `landkit.py` and `lib.py` underneath them all, a kit for each collection (`coasts_kit.py`, `mountains_kit.py`, `countryside_kit.py`, `forests_kit.py`, `water_kit.py`, `places_kit.py`, `night_kit.py`), and `hearth_kit.py`, the room `hearth.py` and `hearth_christmas.py` share |
 | `landscape/review.py`, `landscape/sheet.py` | Review sheets of built designs |
 | `coffee/` | The coffee designs, one café at sunrise: `espresso_pull.py`, `latte_art.py`, `matcha_latte.py`, `ube_latte.py`, and `coffee_kit.py` underneath them (materials lit by the sunbeam and a candle, the window, tiles, counter, glassware, steam, motes). The latte-art close-ups, one cup from straight above with the pattern poured in it: `latte_heart.py`, `latte_rosetta.py`, `latte_tulip.py`, `latte_swan.py`, `latte_teddy.py`, and `latte_kit.py` underneath them (the cup and saucer, the pattern as a milk field, the pull-through, the pitcher and etching pick, and the settle that sinks the art back into the crema to close the loop). Not yet in `export.py`'s `MEMBERS` |
+| `portraits/` | Close-up animal portraits: one script per design (`tuxedo_cat.py`, `cocker_spaniel.py`), and `portrait_kit.py`, which they share |
 | `seasonal/spring/` | `spring.py`, `summer.py`, `easter.py`, `st_patricks.py`, their `lib.py`, and `analyze.py` |
 | `seasonal/autumn/` | `autumn.py`, `halloween.py`, `independence_day.py` (`@fourth-of-july`), `thanksgiving.py`, their `lib.py`, `burst.py` (firework bursts) and `sheet.py` |
 | `seasonal/winter/` | `winter.py`, `new_year.py`, `valentines.py`, their `lib.py`, and `analyze.py` |
@@ -166,6 +167,35 @@ generators in each collection show them in use.
 
 To build a new design in, add its name to a collection in `MEMBERS` in
 `export.py`, then export it as below.
+
+## Portraits
+
+A portrait is a pet's head and shoulders against a studio backdrop. Its
+generator paints the animal in model space, where (0, 0) is the midpoint
+between the eyes, and `portrait_kit` draws that model through two views:
+the art version large, filling the frame, and the face smaller and lower,
+ear tips at y 26, the head rising from the bottom edge with the clock and
+date above it. Each version is two layers: the backdrop (`bg`) and the
+animal (`anim`, one drawing per frame, so eyes, ears and tongue move on the
+head without tripping the spacing check).
+
+The kit has what the next portrait needs: heads shaped as height fields and
+lit by one key and one rim light (`dome`, `smax`, `normals`, `lambert`,
+`gloss` for a glossy coat), fur ramps with strand breakup (`Fur`,
+`strands`, `locks` for long wavy hair), eyes drawn from small pixel
+patterns with catchlights and blinks (`Iris`, `eye`), tapered strokes for
+tails (`stroke`), whole-pixel sway that keeps a texture from shimmering
+(`Canvas.paste`), and the backdrop (`studio`).
+
+```sh
+python3 designs/tools/portraits/tuxedo_cat.py          # build and check
+python3 designs/tools/portraits/tuxedo_cat.py quick    # frames at 8x, drawn in Python, no build
+python3 designs/tools/portraits/portrait_kit.py tuxedo-cat                     # every frame at 4x
+python3 designs/tools/portraits/portrait_kit.py contact out.png tuxedo-cat cocker-spaniel
+```
+
+The portraits are not yet in `export.py`'s `MEMBERS`, so `regenerate.py`
+does not know them: run a portrait's own script, as above.
 
 ## Rebuild the built-in scenes and GIFs
 
