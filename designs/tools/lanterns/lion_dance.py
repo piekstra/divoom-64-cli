@@ -9,18 +9,21 @@ their legs showing in red trousers to match, with fur cuffs and soft black shoes
 dances on four red poles with brass plates, two for each stand, in front of a hall whose
 grey-blue brick wall and tiled roof run across the back, red lanterns hung under its
 eaves. Below the leap, the band in the troupe's black jackets with gold collars and red
-sashes: a drummer behind the big red drum, sticks going, and a cymbal player beside it.
-A string of firecrackers lies on the paving at each side. On the face a big red lantern
-hangs in each top corner beside the clock; in the art version a string of them hangs
-across the sky, open in the middle where the lion leaps.
+sashes: a drummer behind the big red drum, sticks going, and a cymbal player standing
+clear of the poles between the right-hand pair. A string of firecrackers lies on the
+paving outside each outer pole. On the face a big red lantern hangs in each top corner
+beside the clock; in the art version a string of lanterns crosses the sky, big ones at
+the ends and small ones further in, high enough for the lion to turn beneath them.
 
 The story, 20 frames at 200 ms, the second half the first one mirrored: on the left poles
 the lion crouches and gathers itself as the drum rolls, springs, turns in the air to face
-out at the top of its leap (both sticks raised), comes down on the right poles facing back
-the way it came, and lands as the drum and cymbals crash and the firecrackers there go off
-in a small burst; it tosses its head one way and the other, blinks, and gathers itself to
-leap back. On the face the poles are short and the whole leap stays below the date; in the
-art version the poles stand tall and it leaps high into the sky between the lanterns.
+out at the top of its leap, its legs tucked under its head and its cloth and tail flung
+out to one side (both sticks and the cymbals raised), comes down on the right poles facing
+back the way it came, and lands as the drum and cymbals crash and the firecrackers there
+go off in a small burst; it tosses its head one way and the other, blinks, and gathers
+itself to leap back. On the face the poles are short and the whole leap stays below the
+date; in the art version the poles stand tall and it leaps high into the sky between the
+lanterns.
 """
 import math
 import os
@@ -210,40 +213,40 @@ def lion_side(pose, eyes='look', mouth=False, head_off=(0, 0, 0)):
     return px
 
 
-# The lion turning in the air, seen from the front: its head, the front performer's legs
-# tucked under it and the rear performer's showing either side.
-FRONT_LEGS = ['.rr.ss...ss.rr.',
-              '.rr.ss...ss.rr.',
-              '.cc.CC...CC.cc.',
-              '.kk.KK...KK.kk.']
-FRONT_LEGEND = {'r': M('silk', 3.4, 0.7), 's': M('silk', 5.0, 0.7), 'c': M('paper', 5.6, 0.8),
-                'C': M('paper', 7.2, 0.8), 'k': M('ink', 2.0, 0.6), 'K': M('ink', 3.0, 0.6)}
-
-
-# the cloth swinging round behind the head as it turns, its fur hem and the tail's tuft
-FLARE = ['Wg..',
-         'RGRw',
-         'GRGW',
-         'RGR.',
-         'WWw.']
-FLARE_LEGEND = {'W': M('paper', 8.0, 0.9), 'w': M('paper', 6.6, 0.8), 'R': M('silk', 5.4, 0.8),
-                'G': M('gilt', 5.6, 0.8), 'g': M('gilt', 4.2, 0.8)}
+# The lion turning in the air, seen from the front: its head, and under it the front
+# performer's legs tucked up, knees out wide, in the trousers' red.
+FRONT_LEGS = ['..sRRr...rRRs..',
+              '.sRRRc...cRRRs.',
+              '..scC.....Ccs..',
+              '..kKk.....kKk..']
+FRONT_LEGEND = {'s': M('silk', 4.0, 0.7), 'R': M('silk', 6.2, 0.7), 'r': M('silk', 5.0, 0.7),
+                'c': M('paper', 6.0, 0.8), 'C': M('paper', 7.6, 0.8), 'k': M('ink', 2.0, 0.6),
+                'K': M('ink', 3.0, 0.6)}
+# Behind the head the cloth swings out to one side as it turns, drawn as the side poses
+# draw it (facing right, its neck at x 13 behind the head, its rump at x 0), with the tail
+# flung out past the rump and the rear performer's legs tucked under the cloth, only
+# their shoes and cuffs peeking out below its hem.
+FLARE_BODY = ((0, -17), (13, -14), (0, -11), (13, -8))
+FLARE_TAIL = (-3, -18)
+FLARE_LEGS = [((3, -10), (5, -9), (3, -8)), ((7, -9), (9, -8), (7, -7))]
 
 
 def lion_front(eyes='front', mouth=False, flare=1):
-    """The lion facing out, its feet's soles on row -1 and its head's middle at x 7; its
+    """The lion facing out, its shoes' soles on row -1 and its head's middle at x 7; its
     cloth swings out behind the head on the side `flare` (+1 right, -1 left)."""
+    side = {}
+    draw_leg(side, *FLARE_LEGS[0], True)
+    draw_body(side, FLARE_BODY, FLARE_TAIL)
+    draw_leg(side, *FLARE_LEGS[1], False)
     px = {}
-    for j, row in enumerate(FLARE):
-        for i, ch in enumerate(row):
-            if ch in FLARE_LEGEND:
-                x = 14 + i if flare > 0 else 0 - i
-                px[(x, j - 11)] = FLARE_LEGEND[ch]
+    for (x, y), p in side.items():
+        # the cloth's neck at x 13 sits behind the head's edge (x 13 or x 1)
+        px[(26 - x if flare > 0 else x - 12, y)] = p
     for j, row in enumerate(FRONT_LEGS):
         for i, ch in enumerate(row):
             if ch in FRONT_LEGEND:
                 px[(i, j - len(FRONT_LEGS))] = FRONT_LEGEND[ch]
-    draw_head(px, 0, -len(FRONT_LEGS) - 1 + 2, eyes, mouth)
+    draw_head(px, 0, -len(FRONT_LEGS) - 1, eyes, mouth)
     return px
 
 
@@ -256,7 +259,7 @@ STEPS = [
     ('crouch', 'look', False, (0, 0, 0), 0, 0),
     ('crouch', 'look', False, (0, 1, 0), 0, 0),
     ('launch', 'look', True, (0, 0, 0), 3, 2),
-    ('front', 'front', True, (0, 0, 0), None, 6),
+    ('front', 'front', False, (0, 0, 0), None, 4),
     ('reach', 'look', False, (0, 0, 0), 3, 5),
     ('land', 'look', True, (0, 0, 0), 0, 0),
     ('stand', 'look', True, (1, -1, 1), 0, 0),
@@ -271,7 +274,7 @@ POLES = [6, 22, 40, 56]           # each pole's left column (two wide)
 # top: the row of the poles' plates; rise: how high the lion is off them at each step of
 # STEPS (on the face it stays below the date; in the art version it leaps into the sky)
 FACE = dict(top=49, rise=[s[5] for s in STEPS])
-ART = dict(top=36, rise=[0, 0, 0, 4, 13, 5, 0, 0, 0, 0])
+ART = dict(top=36, rise=[0, 0, 0, 4, 10, 5, 0, 0, 0, 0])
 
 
 def lay(v):
@@ -394,8 +397,8 @@ def drum(v):
     lk.sprite(v, DRUM_X, DRUM_TOP, DRUM, DRUM_LEGEND)
 
 
-# The band, in the troupe's black jackets with gold collars and red sashes, drawn plainly:
-# the drummer behind the drum facing out, and the cymbal player beside it facing the drum.
+# The band, in the troupe's black jackets with gold collars and red sashes, drawn plainly
+# and facing out: the drummer behind the drum, and the cymbal player off to its right.
 BAND_LEGEND = {'h': M('ink', 2.0, 0.6), 'H': M('ink', 4.0, 0.7), 'f': M('skin', 5.8, 0.8),
                'F': M('skin', 4.4, 0.7), 'J': M('ink', 4.0, 0.8), 'j': M('ink', 7.0, 0.8),
                'B': M('gilt', 6.6, 0.8), 'R': M('silk', 6.0, 0.8), 'T': M('ink', 2.6, 0.6),
@@ -422,34 +425,47 @@ ARM = {2: [(3, 5, 'j'), (2, 4, 'j'), (2, 3, 'k'), (1, 2, 's'), (1, 1, 's'), (0, 
 LEFT = [0, 0, 1, 2, 2, 1, 0, 0, 1, 1]
 RIGHT = [1, 1, 0, 2, 2, 1, 0, 1, 1, 0]
 
-CYMBALS = ['..HHH..',
-           '.hhhhh.',
-           '.ffhhh.',
-           '.fffh..',
-           '..fF...',
-           '.jBJJj.',
-           'jJBJJJj',
-           '.RRRRj.',
-           '.jJJJj.',
-           '.TT.TT.',
-           '.TT.TT.',
-           '.TT.TT.',
-           'SS.SS..']
-CYMBALS_X, CYMBALS_Y = 42, 50
-# the cymbals: apart (one up, one low, held face on) or clashed together, with a glint
+# The cymbal player stands on the paving between the right-hand poles, clear of them and
+# of the drummer, facing out: drawn without arms, which each beat adds.
+CYMBALS = ['....HHH....',
+           '...hhhhh...',
+           '...hfffh...',
+           '....fFf....',
+           '.....F.....',
+           '...jJBJj...',
+           '...jJBJj...',
+           '...jRRRj...',
+           '...jJJJj...',
+           '...TT.TT...',
+           '...TT.TT...',
+           '...TT.TT...',
+           '..SSS.SSS..']
+CYMBALS_X, CYMBALS_Y = 43, 50
+
+
 def _disc(cx, cy, hot='C'):
     """A cymbal held face on: a small brass disc, its boss lit."""
     return [(cx, cy - 1, 'c'), (cx - 1, cy, 'c'), (cx, cy, hot), (cx + 1, cy, 'c'), (cx, cy + 1, 'c')]
 
 
-CLASH = {'open': [(1, 5, 'j'), (0, 4, 'k')] + _disc(-2, 3) + [(1, 7, 'j'), (0, 8, 'k')] + _disc(-2, 9),
-         'shut': [(1, 6, 'j'), (0, 6, 'k'), (1, 7, 'j'), (0, 7, 'k'),
-                  (-1, 4, 'c'), (-1, 5, 'c'), (-1, 6, 'C'), (-1, 7, 'C'), (-1, 8, 'c'), (-1, 9, 'c'),
-                  (-2, 5, 'c'), (-2, 8, 'c')],
-         'clash': [(1, 6, 'j'), (0, 6, 'k'), (1, 7, 'j'), (0, 7, 'k'),
-                   (-1, 4, 'c'), (-1, 5, 'C'), (-1, 6, 'x'), (-1, 7, 'x'), (-1, 8, 'C'), (-1, 9, 'c'),
-                   (-2, 5, 'c'), (-2, 8, 'c'), (-3, 6, 'C'), (-3, 7, 'c')]}
-CYMBAL_BEAT = ['open', 'open', 'shut', 'open', 'open', 'open', 'clash', 'shut', 'open', 'open']
+def _pair(pts):
+    """Arm pixels for the left side and their mirror on the right."""
+    w = len(CYMBALS[0]) - 1
+    return pts + [(w - x, y, ch) for (x, y, ch) in pts]
+
+
+# the cymbals held out at the chest, raised high, or brought together in front of it,
+# damped (shut) or struck (clash, with a glint)
+_TOGETHER = [(2, 6, 'j'), (3, 6, 'k'), (8, 6, 'j'), (7, 6, 'k'),
+             (4, 5, 'c'), (5, 5, 'C'), (6, 5, 'c'), (4, 6, 'C'), (5, 6, 'C'), (6, 6, 'C'),
+             (4, 7, 'c'), (5, 7, 'C'), (6, 7, 'c')]
+CLASH = {'open': _pair([(3, 5, 'k')] + _disc(1, 5)),
+         'up': _pair([(2, 5, 'j'), (1, 4, 'k')] + _disc(1, 2)),
+         'shut': _TOGETHER,
+         'clash': _TOGETHER + [(5, 6, 'x'), (4, 5, 'C'), (6, 7, 'C')]}
+# held out as the lion crouches (a damp on the roll), raised as it springs and turns,
+# struck as it lands
+CYMBAL_BEAT = ['open', 'open', 'shut', 'up', 'up', 'up', 'clash', 'shut', 'open', 'open']
 
 
 def stamp(px, x0, y0, rows):
@@ -487,11 +503,12 @@ def cymbal_frames(v):
 
 def corner_lanterns(v):
     """On the face a red lantern hangs in each top corner beside the clock; in the art
-    version a string of them hangs across the sky, open in the middle where the lion leaps."""
+    version a string of them crosses the sky, small ones further in, hung high so the lion
+    turns beneath them."""
     n = v.n
     frames = [dict() for _ in range(n)]
     if v.art:
-        hang = [(4, 0.0, 'M', 1), (14, 0.3, 'M', 1), (49, 0.8, 'M', 1), (59, 0.5, 'M', 1)]
+        hang = [(3, 0.0, 'M', 1), (14, 0.3, 'XS', 0), (49, 0.8, 'XS', 0), (60, 0.5, 'M', 1)]
         x0, y0, x1, sag = -4, 0, 67, 2.0
     else:
         hang = [(5, 0.0, 'L', 2), (59, 0.5, 'L', 2)]
@@ -513,7 +530,7 @@ def corner_lanterns(v):
 # ---- firecrackers: a short string on the paving each side, which goes off once as the
 # lion lands on that side: a flash, sparks and red paper flying, then a puff of smoke that
 # rises and thins. One small burst a side a loop, never a strobe.
-CRACKERS = {'right': (55, 61, 6), 'left': (8, 61, 16)}       # centre and the frame it goes off
+CRACKERS = {'right': (59, 61, 6), 'left': (4, 61, 16)}       # centre and the frame it goes off
 SPARK = ['#FFF8E0', '#FFE07A', '#FFAE3A', '#E2602A']           # white-hot .. ember
 SMOKE = ['#6A6070', '#4E4858', '#3A3646']
 # each frame of a burst after it goes off: (dx, dy, colour)
@@ -529,15 +546,14 @@ BURST = [
 
 
 def cracker_strings(v):
-    """The strings on the paving: red crackers braided on a fuse, a few spent ones beside."""
+    """The strings on the paving outside the outer poles, red crackers braided on a fuse
+    running off the panel's edge, a few spent ones beside."""
     for side, (cx, cy, _) in CRACKERS.items():
         d = 1 if side == 'right' else -1
-        for i in range(-2, 6):
-            x = cx + d * i
-            v.base.put(x, cy + 1, M('silk', 6.4 if i % 2 else 4.6, 0.8))
-        v.base.put(cx + d * 6, cy + 1, M('gilt', 6.0, 0.8))
-        for (dx, dy) in ((-4, 0), (-6, 1), (7, 0), (2, 2)):
-            v.base.put(cx + d * dx, cy + dy, M('silk', 4.0, 0.7))
+        marks = [(i, 1, M('silk', 6.4 if i % 2 else 4.6, 0.8)) for i in range(-2, 5)]
+        marks += [(dx, dy, M('silk', 4.0, 0.7)) for (dx, dy) in ((-4, 0), (2, 2))]
+        for (dx, dy, p) in marks:
+            lk.put(v, cx + d * dx, cy + dy, p)
 
 
 def cracker_frames(v):
@@ -547,7 +563,8 @@ def cracker_frames(v):
         for j, burst in enumerate(BURST):
             k = (k0 + j) % v.n
             for (dx, dy, c) in burst:
-                frames[k][(cx + d * dx, cy + dy)] = c
+                if 0 <= cx + d * dx < N:
+                    frames[k][(cx + d * dx, cy + dy)] = c
 
         def fl(k, k0=k0):
             return {0: 1.0, 1: 0.45}.get((k - k0) % v.n, 0.0)
