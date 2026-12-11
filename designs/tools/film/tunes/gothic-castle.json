@@ -1,0 +1,28 @@
+{"tunes": [
+ {"id": "gothic-castle", "title": "The Night Coach", "bpm": 88, "swing": 0.0,
+  "voices": {
+   "lead": {"wave": "saw", "env": [0.1, 0.4, 0.75, 0.35], "vol": 0.38, "vibrato": 0.28, "echo": 0.35, "pan": 0.1},
+   "harpsichord": {"wave": "pulse12", "env": "pluck", "vol": 0.5, "echo": 0.2, "pan": -0.3},
+   "organ": {"wave": "pulse50", "env": "organ", "vol": 0.09, "pan": 0.3},
+   "drone": {"wave": "triangle", "env": "organ", "vol": 0.22},
+   "hoofs": {"wave": "noise", "vol": 0.55, "pan": -0.1}
+  },
+  "patterns": {
+   "I": {"drone": "E2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . - .",
+         "organ": "E3 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . .",
+         "hoofs": "?t . ?h ?h ?t . ?h ?h ?t . ?h ?h ?t . ?h ?h | t . ?h ?h t . ?h ?h T . ?h h t . ?h ?h",
+         "harpsichord": ". . . . . . . . . . . . . . . . | . . . . . . . . E3 . B3 E4 G4 . B4 E5"},
+   "A": {"lead": "G5 . . . . . F#5 . E5 . . . B4 . . . | C5 . . . . . B4 . A#4 . . . ~B4 . . . | E5 . . . . . F#5 . G5 . . . B5 . . . | C6 . . . . . . . B5 . A5 . - . . . | A5 . . . . . G5 . F5 . . . C5 . . . | D#5 . . . . . F#5 . ~A5 . . . . . . . | G5 . . . . . . . . . F#5 . E5 . . . | F#5 . . . . . . . . . - . . . . .",
+         "harpsichord": "E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | A3 . E4 A4 C5 . A4 E4 A3 . E4 A4 E5 . C5 A4 | F3 . C4 F4 A4 . F4 C4 F3 . C4 F4 C5 . A4 F4 | B3 . D#4 F#4 A4 . F#4 D#4 B3 . D#4 F#4 B4 . A4 F#4 | E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | B3 . D#4 F#4 A4 . F#4 D#4 B3 . D#4 F#4 B4 . A4 F#4",
+         "organ": "G3 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . . | C4 . . . . . . . . . . . . . . . | A3 . . . . . . . . . . . . . . . | D#4 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . . | D#4 . . . . . . . . . . . . . . .",
+         "drone": "E2 . . . . . . . . . . . . . - . | E2 . . . . . . . . . . . . . - . | E2 . . . . . . . . . . . . . - . | A2 . . . . . . . . . . . . . - . | F2 . . . . . . . . . . . . . - . | B2 . . . . . . . . . . . . . - . | E2 . . . . . . . . . . . . . - . | B2 . . . . . . . . . . . . . - .",
+         "hoofs": "!t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . h h T h T h"},
+   "B": {"lead": "E5 . . . . . G5 . ~C6 . . . . . . . | B5 . . . . . A5 . G5 . . . D5 . . . | C6 . . . . . B5 . A5 . . . E5 . . . | G5 . . . . . F#5 . E5 . . . - . . . | F5 . . . . . A5 . ~C6 . . . . . . . | B5 . . . . . A5 . B5 . . . G5 . . . | A5 . . . . . G5 . F#5 . . . C5 . . . | B4 . . . . . D#5 . F#5 . . . ~A5 . . .",
+         "harpsichord": "C3 . G3 C4 E4 . C4 G3 C3 . G3 C4 G4 . E4 C4 | G3 . D4 G4 B4 . G4 D4 G3 . D4 G4 D5 . B4 G4 | A3 . E4 A4 C5 . A4 E4 A3 . E4 A4 E5 . C5 A4 | E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | F3 . C4 F4 A4 . F4 C4 F3 . C4 F4 C5 . A4 F4 | E3 . B3 E4 G4 . E4 B3 E3 . B3 E4 B4 . G4 E4 | F#3 . C4 E4 A4 . E4 C4 F#3 . C4 E4 C5 . A4 E4 | B3 . D#4 F#4 A4 . F#4 D#4 B3 . D#4 F#4 B4 . A4 F#4",
+         "organ": "E3 . . . . . . . . . . . . . . . | B3 . . . . . . . . . . . . . . . | C4 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . . | A3 . . . . . . . . . . . . . . . | G3 . . . . . . . . . . . . . . . | C4 . . . . . . . . . . . . . . . | D#4 . . . . . . . . . . . . . . .",
+         "drone": "C3 . . . . . . . . . . . . . - . | G2 . . . . . . . . . . . . . - . | A2 . . . . . . . . . . . . . - . | E2 . . . . . . . . . . . . . - . | F2 . . . . . . . . . . . . . - . | E2 . . . . . . . . . . . . . - . | F#2 . . . . . . . . . . . . . - . | B2 . . . . . . . . . . . . . - .",
+         "hoofs": "!t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . ?h h t . ?h ?h | !t . ?h h t . ?h ?h T . h h T h T h"}
+  },
+  "intro": ["I"],
+  "order": ["A", "B"]}
+]}
