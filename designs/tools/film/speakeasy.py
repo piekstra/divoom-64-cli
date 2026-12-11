@@ -213,7 +213,6 @@ def doorway(v, kinds):
     return fan
 
 
-#        012345678901234567
 DOOR = ["eeeeeeeeeeeeeeeeee",
         "dpppdpppddpppdpppd",
         "dpopdpopddpopdpopd",
@@ -302,7 +301,6 @@ def cat_frames(v):
 
 CAR_AT = (32, 41)
 #       0         1         2         3
-#      0123456789012345678901234567890
 CAR = [".....KKKKKKKKKKKKKKK...........",
        "....KkkkkkkkkkkkkkkkK..........",
        "....bbbbbbbbbbbbbbbbb..........",
@@ -375,7 +373,6 @@ def car(v, kinds):
 
 # ---- the party
 
-#          01234567890
 HORN = ["..hh.hh....",
         "..hhhhhh...",
         ".hhhhhhhhh.",
