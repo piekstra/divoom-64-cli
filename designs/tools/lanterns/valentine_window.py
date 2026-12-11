@@ -149,14 +149,16 @@ def skyline_y(x):
 
 def far_town(v):
     """The art version only: the town's further roofs dark against the wet haze its lights
-    make above the street, a gable, a chimney here and there, a few windows still lit."""
+    make above the street, a gable, a chimney here and there, a few windows still lit.
+    Returns the silhouette's pixels."""
     rnd = random.Random(21)
-    for y in range(8, 27):
-        t = ((y - 8) / 18.0) ** 1.4
+    for y in range(6, 27):
+        t = ((y - 6) / 20.0) ** 0.8
         for x in range(N):
-            v.back.put(x, y, C(mix(v.back.get(x, y)[1], '#3E2C64', 0.75 * t)))
+            v.back.put(x, y, C(mix(v.back.get(x, y)[1], '#4A3672', 0.8 * t)))
     x = -2
     lit = []
+    roofs = set()
     while x < N:
         w = rnd.randint(6, 10)
         h = rnd.randint(12, 19)
@@ -170,11 +172,13 @@ def far_town(v):
             for y in range(ridge, skyline_y(xx)):
                 c = '#1E1838' if y > ridge else '#2C2448'
                 v.base.put(xx, y, C(mix(c, '#5A1E56', haze(xx, y))))
+                roofs.add((xx, y))
         if kind == 'flat' and rnd.random() < 0.7:
             cxm = x + rnd.randint(1, w - 2)
             for y in (h - 2, h - 1):
                 if 0 <= cxm < N:
                     v.base.put(cxm, y, C(mix('#1E1838', '#5A1E56', haze(cxm, y))))
+                    roofs.add((cxm, y))
         for _ in range(rnd.randint(1, 2)):
             wx, wy = rnd.randint(x + 2, x + w - 3), rnd.randint(h + 3, h + 7)
             if 0 <= wx < N and wy + 2 < skyline_y(wx):
@@ -183,6 +187,12 @@ def far_town(v):
     for (wx, wy) in lit:
         v.base.put(wx, wy, C(mix('#1E1838', lk.WINDOW[3], 0.7)))
         v.base.put(wx, wy + 1, C(mix('#1E1838', lk.WINDOW[4], 0.55)))
+    return roofs
+
+
+def around(pixels, r):
+    """The pixels within r (in x and in y) of any of `pixels`."""
+    return {(x + dx, y + dy) for (x, y) in pixels for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
 
 
 def haze(x, y):
@@ -193,11 +203,10 @@ def haze(x, y):
 
 def outside(v):
     """Sky, rooftops, shopfronts and the wet street, into the backdrop and the base: dim
-    and soft, seen through wet glass at night. Returns the street's pixels."""
+    and soft, seen through wet glass at night. Returns the far roofs' pixels (art only)."""
     lk.sky(v, lk.night_sky(horizon=40), glow_at=(58, 31, 15, '#4A1A48') if not v.art else (56, 28, 28, '#6A2462'),
            stars=0)
-    if v.art:
-        far_town(v)
+    roofs = far_town(v) if v.art else set()
     out = set()
     for x in range(N):
         top = skyline_y(x)
@@ -206,7 +215,7 @@ def outside(v):
                 v.base.put(x, y, street_px(x, y, top))
                 out.add((x, y))
     reflections(v, out)
-    return out
+    return roofs
 
 
 def loaves():
@@ -751,7 +760,7 @@ def steam_frames(v, n, cups):
 def paint(v):
     n = v.n
     pt = Painter(v)
-    outside(v)
+    roofs = outside(v)
     awning(v)
     ledge(v, pt)
     table(v, pt)
@@ -761,6 +770,10 @@ def paint(v):
     candle(v, pt)
     glass = {(x, y) for y in range(WIN_TOP, LEDGE) for x in range(N)} - pt.room
     room = pt.room
+    # in the art version, clear wet sky round the far roofs so their silhouettes read: no
+    # falling rain, beads or old streaks there, only the few drops running past
+    clear = around(roofs, 2) & {(x, y) for y in range(WIN_TOP, STREET - 10) for x in range(N)}
+    wet = glass - clear
 
     # the light: the candle on the room's things, the neon on the street and a little in
     fx, fy = CANDLE
@@ -780,8 +793,8 @@ def paint(v):
         v.lights.append(only(where, li.add()))
         v.tints.append((only(where, li.spill()), li.colour))
 
-    wet_streaks(v, glass, 14 if v.art else 8, seed=8)
-    beads(v, glass, 44 if v.art else 16, seed=4)
+    wet_streaks(v, wet, 8, seed=8)
+    beads(v, wet, 24 if v.art else 16, seed=4)
     v.anim('neon', neon_frames(v, n), role='light', lit=False)
     v.anim('flame', flame_frames(n), role='light', lit=False)
     rise = 18 if v.art else 12
@@ -792,9 +805,10 @@ def paint(v):
     tracks = [(3, 6, LEDGE - 1, 0, 6), (8, 15, LEDGE - 1, 10, 5), (57, 6, LEDGE - 1, 6, 4),
               (62, 13, LEDGE - 1, 15, 7), (23, 29, LEDGE - 1, 13, 5), (41, 28, LEDGE - 1, 3, 8)]
     if v.art:
-        tracks += [(16, 6, LEDGE - 1, 9, 5), (28, 5, LEDGE - 1, 16, 6), (46, 7, LEDGE - 1, 2, 5),
-                   (36, 9, LEDGE - 1, 11, 7)]
-    rain = falling_rain(v, n, glass, 40 if v.art else 24)
+        # as many as the face, two of them down the middle of the glass
+        tracks = [(3, 6, LEDGE - 1, 0, 6), (61, 10, LEDGE - 1, 15, 7), (16, 6, LEDGE - 1, 9, 5),
+                  (46, 7, LEDGE - 1, 2, 5), (28, 5, LEDGE - 1, 16, 6), (36, 9, LEDGE - 1, 11, 7)]
+    rain = falling_rain(v, n, wet, 22 if v.art else 24)
     drops = running_drops(v, n, glass, tracks)
     for k in range(n):
         rain[k].update(drops[k])
