@@ -1,5 +1,5 @@
 {"tunes": [
- {"id": "dance-pad", "title": "Glow Step", "bpm": 128, "swing": 0,
+ {"id": "dance-pad", "title": "Glow Step", "bpm": 120, "swing": 0,
   "voices": {
    "lead": {"wave": "pulse25", "env": [0.005, 0.18, 0.55, 0.12], "vol": 0.55, "vibrato": 0.2, "echo": 0.25},
    "harm": {"wave": "pulse12", "env": [0.005, 0.15, 0.5, 0.1], "vol": 0.4, "pan": 0.3, "vibrato": 0.1, "echo": 0.2},

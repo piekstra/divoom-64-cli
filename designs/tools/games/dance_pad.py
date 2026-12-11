@@ -11,7 +11,8 @@ side of her head. Each one that reaches the top is struck white and throws four 
 lands on its pad: the pad lights, its colour runs up her outline and across the steel, and both
 woofers thump. She steps left, forward, right, and back (hand on her hip, a finger to the ceiling,
 turning to grin at us over her shoulder), crouches, and jumps onto left and right together as two
-arrows strike at once, arms up in a V; then she turns back to the screen for the next phrase. Her
+arrows strike at once, arms up in a V; then she turns back to the screen for the next phrase. Every
+step lands on a beat of her tune: one every four frames of 125 ms is 120 bpm, the jump on frame 0. Her
 pigtails swing the other way from each move. A mirror ball hangs in the corner of the face, its
 tiles catching the light in turn. The art version is the whole boombox: its carry handle over the
 top, tweeters over the woofers, and a taller screen with the score line along its top, where the
@@ -27,7 +28,7 @@ from games_kit import M, C, N, mix, outlined  # noqa: E402
 
 SLUG = 'dance-pad'
 FRAMES = 20
-SPEED = 150
+SPEED = 125
 META = {"title": "Dance Machine", "category": "gadget",
         "description": "A dance machine shaped like a giant boombox: arrows rise up its screen and a cheerful "
                        "dancer hits every step on the glowing floor pads. #dancegame #arcade #pixelart"}
@@ -161,13 +162,15 @@ for name, a in (('lift_r', 'lift_l'), ('step_r', 'step_l'), ('groove_l', 'groove
     POSES[name] = {k.replace('_l', '_R').replace('_r', '_l').replace('_R', '_r'): (-x, y)
                    for k, (x, y) in POSES[a].items()}
 
-# The steps: the frame each lands, the pads it lands on. Arrows reach the top of the screen then.
-STEPS = [(2, 'L'), (6, 'U'), (10, 'R'), (14, 'D'), (18, 'L'), (18, 'R')]
+# The steps: the frame each lands, the pads it lands on. Arrows reach the top of the screen then. A step
+# every 4 frames of 125 ms is one beat at 120 bpm, and frame 0 is the tune's first beat, so every step
+# lands on a beat: left, up, right, down, and the jump onto left and right together on frame 0.
+STEPS = [(4, 'L'), (8, 'U'), (12, 'R'), (16, 'D'), (0, 'L'), (0, 'R')]
 # (pose, bob) each frame; LOOK: the frames she looks back at us over her shoulder, grinning
-PLAN = [('jump', 0), ('lift_l', 0), ('step_l', 1), ('step_l', 0), ('groove', 1), ('lift_u', 0), ('step_u', 1),
-        ('step_u', 0), ('groove_l', 1), ('lift_r', 0), ('step_r', 1), ('step_r', 0), ('groove', 1), ('lift_d', 0),
-        ('step_d', 1), ('step_d', 0), ('crouch', 0), ('air', 0), ('jump', 1), ('jump', 0)]
-LOOK = {14, 15, 16, 17, 18, 19, 0}
+PLAN = [('jump', 1), ('jump', 0), ('jump', 0), ('lift_l', 0), ('step_l', 1), ('step_l', 0), ('groove', 1),
+        ('lift_u', 0), ('step_u', 1), ('step_u', 0), ('groove_l', 1), ('lift_r', 0), ('step_r', 1), ('step_r', 0),
+        ('groove', 1), ('lift_d', 0), ('step_d', 1), ('step_d', 0), ('crouch', 0), ('air', 0)]
+LOOK = {16, 17, 18, 19, 0, 1, 2}
 
 
 SCALE = 1.1         # the poses are drawn for a dancer 25 px tall; she stands a little taller
@@ -625,7 +628,7 @@ def mirror_ball(v):
 def ball_glints():
     """Three tiles of the ball catching the light in turn, as it turns."""
     out = [dict() for _ in range(FRAMES)]
-    for (x, y, start, c) in ((3, 7, 1, '#FFFFFF'), (6, 11, 8, '#FFC8EC'), (7, 6, 14, '#C8F8FF')):
+    for (x, y, start, c) in ((3, 7, 3, '#FFFFFF'), (6, 11, 10, '#FFC8EC'), (7, 6, 16, '#C8F8FF')):
         for k, f in enumerate(gk.glint(FRAMES, x, y, start, colour=c, dim=mix(c, '#8890B0', 0.4))):
             out[k].update(f)
     return out
