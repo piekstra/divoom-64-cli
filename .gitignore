@@ -12,3 +12,6 @@
 /designs/build/
 /.venv/
 __pycache__/
+
+# Cloudflare wrangler cache (holds the account email)
+.wrangler/

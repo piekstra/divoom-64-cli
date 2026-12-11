@@ -1558,6 +1558,11 @@ pub enum AuthCmd {
     /// delete the stored GIPHY key and the bearer token of `pixoo mcp --http`.
     /// A server already running keeps the token it started with.
     Logout(LogoutArgs),
+    /// Read the stored Divoom session from the keychain past every cache and
+    /// say whether macOS had to ask (auth-key/v1). The first command to run
+    /// after an install; `--no-dialog` says whether a scheduled job could
+    /// read it without anyone at the screen.
+    Key(pk_cli_auth::key::KeyArgs),
 }
 
 /// Where the GIPHY key comes from, given the keychain read (`None` when the
@@ -8554,6 +8559,19 @@ fn custom_cmd(
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
     let store = crate::secrets::store();
     match cmd {
+        AuthCmd::Key(args) => {
+            let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> = std::sync::Arc::new(store);
+            let code =
+                pk_cli_auth::key::check_item(&keys, crate::gallery::SESSION_ACCOUNT, args, |_| {
+                    Ok(())
+                })?
+                .emit(cli.common.json);
+            if code != 0 {
+                // The report is the one document; an error would be another.
+                std::process::exit(code);
+            }
+            Ok(())
+        }
         AuthCmd::Status => {
             let from_env =
                 std::env::var(crate::secrets::GIPHY_ENV).is_ok_and(|v| !v.trim().is_empty());
