@@ -279,15 +279,16 @@ def bed():
 
 
 def cup(v, x0, base):
-    """One cup, waiting: a handmade beaker in a sea-blue glaze, its foot bare clay."""
+    """One cup, waiting: a handmade beaker in a sea-blue glaze, its foot bare clay.
+    A capital is a step of the glaze (A 0, B 1 ...), a small letter one of the clay's."""
     pl = v.base
-    rows = ['.6777665..',
-            '62222225..',
-            '55665443..',
-            '546554336.',
-            '54654433.5',
-            '54654433.5',
-            '544543335.',
+    rows = ['.GHHHGGF..',
+            'GCCCCCCF..',
+            'FFGGFEED..',
+            'FEGFFEDDG.',
+            'FEGFEEDD.F',
+            'FEGFEEDD.F',
+            'FEEFEDDDF.',
             '.dddccb...']
     clay = {'d': 4.6, 'c': 3.6, 'b': 2.4}
     for j, row in enumerate(rows):
@@ -295,7 +296,7 @@ def cup(v, x0, base):
             if c == '.':
                 continue
             y = base - len(rows) + 1 + j
-            pl.put(x0 + i, y, M('pastry', clay[c], 0.4) if c in clay else M('glaze', int(c), 0.5))
+            pl.put(x0 + i, y, M('pastry', clay[c], 0.4) if c in clay else M('glaze', ord(c) - ord('A'), 0.5))
 
 
 def plant(v):
