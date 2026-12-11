@@ -99,17 +99,15 @@ def ramp_at(stops, y):
 
 
 def disc(px, x0, y0, r, colour, a):
-    """A light out of focus: an even disc, a little brighter at its rim; the large ones let more of
-    the street through."""
+    """A light out of focus: a soft disc the street shows through, fading at its rim."""
     pts = {(x, y) for y in range(int(y0 - r) - 1, int(y0 + r) + 2) for x in range(int(x0 - r) - 1, int(x0 + r) + 2)
            if math.hypot(x - x0, y - y0) <= r + 0.2}
     near = r > 2.4
     fill = mix('#000000', colour, 0.3 + 0.65 * a)
-    rim = mix(mix('#000000', colour, 0.45 + 0.55 * a), '#FFFFFF', 0.12 if near else 0.2)
     for (x, y) in pts:
         if (x, y) in px:
             edge = any((x + dx, y + dy) not in pts for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            px[(x, y)] = mix(px[(x, y)], rim if edge else fill, 0.78 if near else 0.86)
+            px[(x, y)] = mix(px[(x, y)], fill, (0.28 if edge else 0.5) if near else (0.42 if edge else 0.66))
 
 
 def lantern(px, x0, y0, rx, ry, kind, k=0):
