@@ -573,59 +573,73 @@ def beads(glass, count, seed=4):
     return out
 
 
-def rainfall(n, area, count, seed=5, speed=4, length=3, slant=0.25, avoid=(), calm_ok=False):
+def rainfall(n, area, count, seed=5, speed=4, length=3, slant=0.25, avoid=(), calm_ok=False,
+             head=0.85, tail=0.35, floor=None, landed=None, even=False):
     """Rain falling through `area` (x0, y0, x1, y1 inclusive): streaks `length` px long
-    dropping `speed` px a frame, leaning `slant` px across per px down, each looping
+    dropping `speed` px a frame, leaning `slant` px across per px down, fading from
+    `head` at the drop to `tail` at the top of its streak (falling light), each looping
     over n frames (n * speed should be at least the area's height, or some streaks
     never reach its foot). A streak on or beside an `avoid` pixel is cut there; on the face
-    none falls beside the clock unless calm_ok. Returns n frames of {(x, y): alpha}."""
+    none falls beside the clock unless calm_ok. With `floor` (y_lo, y_hi) each streak lands
+    at its own y in that band and is drawn no lower; pass a list as `landed` to collect
+    each landing as (frame, x, y), to splash there; `even` spreads the streaks' times evenly
+    over the loop, so they land at a steady rate. Returns n frames of {(x, y): alpha}."""
     rnd = random.Random(seed)
     x0, y0, x1, y1 = area
     h = y1 - y0 + 1
     lap = n * speed
     near = {(a + dx, b + dy) for (a, b) in avoid for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     out = [dict() for _ in range(n)]
+    slots = [int((j + 0.5) * lap / count) for j in range(count)]
+    random.Random(seed + 1).shuffle(slots)
     for i in range(count):
         fx = x0 + (i + rnd.random()) * (x1 - x0 + 1) / count
         ph = rnd.randrange(lap)
+        if even:
+            ph = slots[i]
+        foot = rnd.randint(*floor) if floor else y1
         for k in range(n):
             s = (ph + k * speed) % lap
             if s > h + length + 2:
                 continue
+            if landed is not None and floor and y0 + s - speed < foot <= y0 + s:
+                xl = int(round(fx + (foot - y0) * slant)) - int(lap * slant) // 2
+                landed.append((k, x0 + (xl - x0) % (x1 - x0 + 1), foot))
             for t in range(length):
                 yy = y0 + s - t
                 xx = int(round(fx + (s - t) * slant)) - int(lap * slant) // 2
                 xx = x0 + (xx - x0) % (x1 - x0 + 1)
-                if not (y0 <= yy <= y1) or (xx, yy) in near:
+                if not (y0 <= yy <= min(y1, foot)) or (xx, yy) in near:
                     continue
                 if not calm_ok and near_calm(xx, yy):
                     continue
-                out[k][(xx, int(yy))] = 0.85 - 0.25 * t
+                out[k][(xx, int(yy))] = head - (head - tail) * t / max(1, length - 1)
     return out
 
 
-def splashes(n, points, seed=6, every=1):
-    """Rain landing: at each point, once a loop at its own time, a bright dot, then two
-    droplets thrown up either side, then nothing. Returns n frames of {(x, y): alpha}."""
+def splashes(n, points, seed=6, every=1, at=None):
+    """Rain landing: at each point, once a loop at its own time (or at frame `at[i]` for
+    point i), a bright dot, then two droplets thrown up either side, then nothing.
+    Returns n frames of {(x, y): alpha}."""
     rnd = random.Random(seed)
     out = [dict() for _ in range(n)]
-    for (x, y) in points:
+    for i, (x, y) in enumerate(points):
         for e in range(every):
-            k0 = (rnd.randrange(n) + e * n // every) % n
+            k0 = ((at[i] if at else rnd.randrange(n)) + e * n // every) % n
             out[k0][(x, y)] = 0.9
             out[(k0 + 1) % n].update({(x - 1, y - 1): 0.6, (x + 1, y - 1): 0.6})
             out[(k0 + 2) % n].update({(x - 2, y): 0.3, (x + 2, y): 0.3})
     return out
 
 
-def ripples(n, points, seed=7, size=3):
+def ripples(n, points, seed=7, size=3, at=None):
     """Rings spreading on a puddle: at each point a ring widens over a few frames and
-    fades, once a loop at its own time. Rings are flattened (seen at a low angle).
-    Returns n frames of {(x, y): alpha}."""
+    fades, once a loop at its own time (or at frame `at[i]` for point i). Rings are
+    flattened (seen at a low angle). Returns n frames of {(x, y): alpha}."""
     rnd = random.Random(seed)
     out = [dict() for _ in range(n)]
-    for (x, y) in points:
-        k0 = rnd.randrange(n)
+    for i, (x, y) in enumerate(points):
+        k0 = at[i] if at else rnd.randrange(n)
         for r in range(size + 1):
             k = (k0 + r) % n
             a = 0.8 * (1 - r / (size + 1))

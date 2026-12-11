@@ -224,39 +224,35 @@ def lamp(v):
 
 # ---- the man
 
-FIGURE = ["....kkkK...",
-          "...kkkkkK..",
-          "...bbbbbb..",
-          ".rrrrrrrrR.",
-          "...ffffF...",
-          "...ffffF...",
-          "..cfffFce..",
-          "..ccccccC..",
-          ".ssssssssS.",
-          "sssssssssSS",
-          "sdsssssdsSS",
-          "sdsssssdsSS",
-          "sdsssssdsSS",
-          "sBBBBBBBBSS",
-          "sdsssssdsSS",
-          ".ssssssssS.",
-          ".ssssssssS.",
-          ".sssssssssS",
-          "ssssssssssS",
-          "sssss.ssssS",
-          "..ll..llL..",
-          "..ll..llL..",
-          "..ll..llL..",
-          ".mmm..mmmM."]
+# near black, with the lamp along his right side: bright on the hat and shoulder, dimmer down the coat
+FIGURE = ["....hhhhR...",
+          "...hhhhhhR..",
+          "...bbbbbbR..",
+          ".hhhhhhhhhRR",
+          "....ffffF...",
+          "....fffFFe..",
+          "...lfffll...",
+          "..lllslllR..",
+          ".sssslssssR.",
+          "sssssslsssR.",
+          "sdssslsssdR.",
+          "sdssslsssdsr",
+          "sdssslsssdsr",
+          "sdBBBBBBBdsr",
+          "sdssslsssdsr",
+          "sdssslsssdr.",
+          ".ssssslsssr.",
+          ".ssssslssssr",
+          ".ssssslssssr",
+          "sssssslssssr",
+          "..hh...hhr..",
+          "..hh...hhr..",
+          "..hh...hhr..",
+          ".hhh...hhhr."]
 FIGURE_LEGEND = {
-    'k': M('felt', 0.6, 0.9), 'K': M('felt', 3.6, 0.9), 'b': M('felt', 0.2, 0.9),
-    'r': M('felt', 0.8, 0.9), 'R': M('felt', 4.0, 0.9),
-    'f': M('skin', 0.5, 0.8), 'F': M('skin', 3.6, 0.9),
-    'c': M('gabardine', 0.8, 0.9), 'C': M('gabardine', 4.4, 0.9), 'e': C('#FF7A2C'),
-    's': M('gabardine', 0.6, 0.9), 'S': M('gabardine', 4.2, 0.9), 'd': M('gabardine', 0.2, 0.9),
-    'B': M('gabardine', 0.3, 0.9),
-    'l': M('suit', 0.6, 0.9), 'L': M('suit', 3.0, 0.9),
-    'm': M('leather', 0.6, 0.9), 'M': M('leather', 3.4, 0.9),
+    'h': C('#0A090C'), 'b': C('#262029'), 'f': C('#1E1517'), 'F': C('#A06A42'), 'e': C('#FF7A2C'),
+    's': C('#15141B'), 'd': C('#0B0A0F'), 'l': C('#2B2932'), 'B': C('#070609'),
+    'R': C('#ECBC7C'), 'r': C('#9C6E42'),
 }
 FIG_AT = (25, 37)
 
@@ -301,6 +297,24 @@ def tube_cols(tubes):
 
 # ---- the picture
 
+RINGS = [(44, 60), (50, 61), (39, 59)]      # where drops ring the front puddle, and when
+RING_AT = [1, 6, 11]
+
+
+def landings(lands, cone, pud, near_fig):
+    """Where rain shows landing on the lit pool: a splash every other frame, where a streak
+    lands, each as far as it can be from the one before. Returns the splash frames."""
+    cands = [(k, x, y) for k, x, y in lands
+             if in_pool(x, y) and (x, y) in cone and (x, y) not in pud and (x, y) not in near_fig]
+    chosen = []
+    for f in range(0, FRAMES, 2):
+        here = [c for c in cands if c[0] in (f, f + 1)]
+        if here:
+            last = chosen[-1] if chosen else (0, 0, 0)
+            chosen.append(max(here, key=lambda c: (abs(c[1] - last[1]) + 2 * abs(c[2] - last[2]), c)))
+    return fk.splashes(FRAMES, [(x, y) for _, x, y in chosen], at=[k for k, _, _ in chosen])
+
+
 def paint(v):
     """The alley, its light and its moving things, into v (the face or the art version)."""
     regions = sky_and_walls(v)
@@ -318,14 +332,13 @@ def paint(v):
     pool = fk.glow(cx, cy, hw + 2, 2.5, squash=hw / (hh + 1))
     wall_glow = fk.glow(lx, ly + 2, 12, 2.2, squash=0.8)
     cone = {(x, y) for x in range(64) for y in range(64) if in_cone(x, y)} - set(fig)
-    rim = {p for p, ch in fig.items() if ch.isupper() and ch not in 'B'}
     def haze(x, y):
         """The cone's light in the rain: brightest under the bulb, thinning toward the pool."""
         if (x, y) not in cone:
             return 0.0
         return 1.7 - 0.9 * min(1.0, (y - ly) / (cy - ly))
     v.lights.append(lambda x, y, k: haze(x, y) + pool(x, y, k) * (1 if (x, y) in regions['ground'] else 0)
-                    + (wall_glow(x, y, k) if (x, y) in regions['right'] else 0.0) + (0.6 if (x, y) in rim else 0.0))
+                    + (wall_glow(x, y, k) if (x, y) in regions['right'] else 0.0))
     v.tints.append((lambda x, y, k: 0.22 * haze(x, y), '#7A6A48'))
     v.tints.append((lambda x, y, k: 0.12 * (pool(x, y, k) + (wall_glow(x, y, k) if (x, y) in regions['right'] else 0.0)),
                     fk.GLOW['lamp']))
@@ -356,11 +369,12 @@ def paint(v):
                                     source=held), role='light', lit=False)
     # rain in the cone, splashing on the pool and ringing the puddles; faint all over in the art
     near_fig = {(x + dx, y + dy) for (x, y) in fig for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-    fall = fk.rainfall(FRAMES, (26, ly + 2, 63, 62), 40, seed=5, speed=4, length=3, slant=0.12)
+    lands = []
+    fall = fk.rainfall(FRAMES, (26, ly + 2, 63, 62), 36, seed=5, speed=4, length=4, slant=0.12,
+                       head=0.85, tail=0.12, floor=(cy - hh, cy), landed=lands, even=True)
     fall = [{p: a for p, a in f.items() if p in cone and p not in near_fig} for f in fall]
-    land = [p for p in sorted(cone) if in_pool(*p) and p not in pud and p not in near_fig][::23]
-    spl = fk.splashes(FRAMES, land, seed=6)
-    rings = fk.ripples(FRAMES, [(44, 60), (50, 61), (39, 59)], seed=7, size=2)
+    spl = landings(lands, cone, pud, near_fig)
+    rings = fk.ripples(FRAMES, RINGS, size=2, at=RING_AT)
     rings = [{p: a for p, a in f.items() if p in pud} for f in rings]
     rain = []
     for k in range(FRAMES):
@@ -371,12 +385,13 @@ def paint(v):
                     f[p] = max(f.get(p, 0.0), a)
         rain.append(f)
     if v.art:
-        dim = fk.rainfall(FRAMES, (0, 0, 63, 63), 40, seed=9, speed=4, length=3, slant=0.12, calm_ok=True)
+        dim = fk.rainfall(FRAMES, (0, 0, 63, 63), 40, seed=9, speed=4, length=4, slant=0.12, calm_ok=True,
+                          head=0.85, tail=0.12)
         for k in range(FRAMES):
             for p, a in dim[k].items():
                 if p not in cone and p not in near_fig and p not in tubes:
                     rain[k][p] = max(rain[k].get(p, 0.0), 0.28 * a)
-    v.anim('rain', fk.over(v, rain, '#F6EAD2'), lit=False)
+    v.anim('rain', fk.over(v, rain, '#E8C88C'), lit=False)                  # warm: the lamp's light in it
 
 
 if __name__ == '__main__':
