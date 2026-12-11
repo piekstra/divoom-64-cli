@@ -72,7 +72,7 @@
    "about": "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."
   },
   {
-   "id": "arcade-night",
+   "id": "games-arcade-night",
    "title": "Games: Arcade Night",
    "about": "An arcade after closing, and a game of our own for each arcade genre."
   },
@@ -2409,7 +2409,7 @@
     "retro",
     "pixelart"
    ],
-   "collection": "arcade-night",
+   "collection": "games-arcade-night",
    "category": "creative",
    "face_gif": "gallery/arcade-after-hours.gif",
    "frames": 20,
@@ -2432,7 +2432,7 @@
     "retro",
     "pixelart"
    ],
-   "collection": "arcade-night",
+   "collection": "games-arcade-night",
    "category": "creative",
    "face_gif": "gallery/platformer-fox.gif",
    "frames": 20,
@@ -2455,7 +2455,7 @@
     "retro",
     "pixelart"
    ],
-   "collection": "arcade-night",
+   "collection": "games-arcade-night",
    "category": "creative",
    "face_gif": "gallery/star-shooter.gif",
    "frames": 20,
@@ -2478,7 +2478,7 @@
     "retro",
     "pixelart"
    ],
-   "collection": "arcade-night",
+   "collection": "games-arcade-night",
    "category": "creative",
    "face_gif": "gallery/brick-breaker.gif",
    "frames": 20,
@@ -2501,7 +2501,7 @@
     "octopus",
     "pixelart"
    ],
-   "collection": "arcade-night",
+   "collection": "games-arcade-night",
    "category": "creative",
    "face_gif": "gallery/pinball-table.gif",
    "frames": 20,

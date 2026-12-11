@@ -57,7 +57,7 @@ COLLECTIONS = [
     ("coffee-bar", "Coffee Bar", "The café counter and its cups: an espresso pull, latte art, matcha and ube, and coffee brewed round the world."),
     ("portraits", "Animal portraits", "Close-up portraits of cats and dogs."),
     ("film-after-dark", "Film: After Dark", "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."),
-    ("arcade-night", "Games: Arcade Night", "An arcade after closing, and a game of our own for each arcade genre."),
+    ("games-arcade-night", "Games: Arcade Night", "An arcade after closing, and a game of our own for each arcade genre."),
     ("brioche", "Brioche", "The loaf in the Brioche Pixels picture, fresh out of the oven."),
 ]
 
@@ -88,7 +88,7 @@ MEMBERS = {
     "portraits": ["tuxedo-cat", "cocker-spaniel"],
     "film-after-dark": ["noir-office", "noir-alley", "heist-vault", "night-train-mystery", "spy-rooftop",
                         "house-on-the-hill", "drive-in", "gothic-castle", "mad-lab", "speakeasy"],
-    "arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table"],
+    "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table"],
     "brioche": ["hello-brioche"],
 }
 

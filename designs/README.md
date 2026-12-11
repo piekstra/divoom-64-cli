@@ -32,7 +32,7 @@ draws them and says how to change one or make your own.
 - [Coffee Bar](#coffee-bar)
 - [Animal portraits](#portraits)
 - [Film: After Dark](#film-after-dark)
-- [Games: Arcade Night](#arcade-night)
+- [Games: Arcade Night](#games-arcade-night)
 - [Brioche](#brioche)
 - [Playlists](#playlists)
 
@@ -203,7 +203,7 @@ Film genres at night: noir, the heist, the mystery train, the spy, the haunted h
 <tr><td align="center" valign="top"><img src="gallery/speakeasy.gif" width="120" alt="Speakeasy, clock face"> <img src="gallery/speakeasy-art.gif" width="120" alt="Speakeasy, art version"><br><b>Speakeasy</b><br><code>@speakeasy</code><br><code>@speakeasy-art</code></td></tr>
 </table>
 
-<a id="arcade-night"></a>
+<a id="games-arcade-night"></a>
 
 ## Games: Arcade Night
 
