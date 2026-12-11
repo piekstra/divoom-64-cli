@@ -352,8 +352,17 @@ BASS_LEGEND = {
     'K': M('vinyl', 1.2, 0.4), 's': M('ivory', 2.6, 0.7),
     'r': M('ivory', 4.0, 0.9), 'p': M('vinyl', 0.8, 0.4), 'o': C('#120604'), 'e': M('chrome', 3.0, 0.7),
 }
-HEAD = [".SS", ".PPq", ".PPq", ".PP"]      # the scroll, the pegbox and the tuners on its far side (rows 29-32)
-HEAD_LEGEND = {'S': M('wood', 4.8, 1.0), 'P': M('wood', 2.4, 0.7), 'q': M('brass', 3.8, 0.9)}
+# the scroll: a tight dark curl over a one-pixel pegbox, set below his crown and to the side of
+# his face, so his head is the only round lit shape up there; one pale catch of light on the
+# curl's top, and a tuning key out to each side of the pegbox as single pixels (rows 30-33)
+SCROLL = [
+    # 31
+    "..Lc",   # 30
+    "..cc",   # 31
+    ".pc.",   # 32
+    "..cp",   # 33
+]
+SCROLL_LEGEND = {'L': M('ivory', 5.6, 0.4), 'c': M('wood', 0.6, 0.12), 'p': M('brass', 2.4, 0.4)}
 assert all(len(r) == 13 for r in BASS) and all(len(r) == 14 for r in BASSIST)
 
 
@@ -367,12 +376,12 @@ def bass_group(k):
     for (x, y), ch in grid(26, 38, BASS).items():
         out[(x, y)] = BASS_LEGEND[ch]
     # the neck, its top leaning with the player
-    for y in range(33, 38):
+    for y in range(34, 38):
         dx = s if y <= 34 else 0
         out[(32 + dx, y)] = M('ivory', 2.6, 0.7)
         out[(33 + dx, y)] = M('vinyl', 1.4, 0.5)
-    for (x, y), ch in grid(31, 29, HEAD).items():
-        out[(x + s, y)] = HEAD_LEGEND[ch]
+    for (x, y), ch in grid(31, 30, SCROLL).items():
+        out[(x + s, y)] = SCROLL_LEGEND[ch]
     # the left hand high on the neck
     out[(32, 35)] = M('skin_deep', 3.8, 0.9)
     out[(33, 35)] = M('skin_deep', 2.6, 0.6)
@@ -517,9 +526,9 @@ def drink(v):
 
 LISTENER = [
     # 8    13   18   23
-    "......Rrrr........",   # 51 the back of a listener's head, rimmed by the stage light
-    ".....rhhhhr.......",   # 52
-    ".....hhhhhhr......",   # 53
+    "......eEEE........",   # 51 the back of a listener's head, a thin warm rim along its top
+    ".....qhhhhE.......",   # 52 from the stage light up to his right
+    ".....hhhhhhe......",   # 53
     ".....hhhhhhh......",   # 54
     ".....hhhhhhh......",   # 55
     "......hhhhh.......",   # 56
@@ -531,7 +540,8 @@ LISTENER = [
     "cccccccccccccccccc",   # 62
     "cccccccccccccccccc",   # 63
 ]
-LISTENER_LEGEND = {'h': C('#0A0608'), 'c': C('#0D0A10'), 'r': C('#6A3E28'), 'R': C('#9A6038')}
+LISTENER_LEGEND = {'h': C('#0A0608'), 'c': C('#0D0A10'), 'r': C('#6A3E28'),
+                   'E': C('#C47E48'), 'e': C('#8C5634'), 'q': C('#4A2A1C')}
 
 
 def listener(v):
