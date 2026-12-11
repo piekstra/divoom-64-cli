@@ -2,8 +2,9 @@
 
 A small round marble café table stands against a deep window ledge, seen from the chair.
 On it a single red rose stands in a slim glass bud vase between two cream china cups on
-their saucers, a heart drawn in the foam of one, and a votive candle burns in a
-rose-tinted glass in front of the vase. Beyond the big plate glass the street is wet and
+their saucers, a heart drawn in the foam of each, and a votive candle burns in a
+rose-tinted glass in front of the vase. A string of small warm bulbs hangs inside the
+window from its head. Beyond the big plate glass the street is wet and
 dark: the warm windows of a bakery across the way, a dark doorway, and in the next shop's
 window a neon heart, just the shape, glowing pink. Its light and the bakery's gold run
 down the wet road in streaks and catch in the raindrops on the glass. The scalloped edge
@@ -11,11 +12,13 @@ of the café's own awning hangs across the top of the window.
 
 The story: rain falls past the street and drops run down the glass, one and then
 another, gone into the ledge; the candle flickers gently, steam curls up from both
-cups, and the neon heart hums slowly, a breath of brightness each loop, never a
-stutter. On the face the upper glass behind the clock is the plain night sky over the
-rooftops, the rain and the drops kept to the side panes and the glass under the date.
-The art version fills the upper glass: the town's further roofs in the wet haze, the
-neon's glow hanging in the air, rain falling and drops running over the whole window."""
+cups, the neon heart hums slowly, a breath of brightness each loop, never a stutter,
+and each bulb breathes once a loop, never with its neighbours. On the face the upper
+glass behind the clock is the plain night sky over the rooftops, the rain and the drops
+kept to the side panes and the glass under the date, and only the strand's two end
+loops show, in the top corners. The art version fills the upper glass: the strand in
+four loops across the top, the town's further roofs in the wet haze, the neon's glow
+hanging in the air, rain falling and drops running down the window."""
 import math
 import os
 import random
@@ -49,6 +52,9 @@ lk.register_ramps({
     # coffee with milk: the crema in the cups
     'vw_crema':  ['#1A0C08', '#28140C', '#3A1E10', '#4E2A16', '#64381C', '#7C4824', '#94582C', '#AC6A36',
                   '#C27E42', '#D69452', '#E8AC68'],
+    # milk foam on the coffee, warm cream
+    'vw_foam':   ['#1C140E', '#2C2018', '#3E3024', '#544232', '#6C5642', '#866C54', '#A08468', '#B89C7E',
+                  '#CCB294', '#DCC6AA', '#E8D6BE', '#F2E4D0'],
     # the awning's wine-red canvas
     'vw_awning': ['#100408', '#1A060C', '#260A12', '#340E18', '#44121E', '#561826', '#6A1E2E', '#7E2636',
                   '#942E40', '#AA384A'],
@@ -397,18 +403,26 @@ HANDLE = ['HH.',
           '..h',
           '.h.',
           'h..']
-HEART_FOAM = ['WW.WW', 'WWWWW', '.WWW.', '..W..']
+# the heart drawn in each cup's foam, dark on the pale foam, centred on the cup's middle column
+HEART_FOAM = ['HH.HH',
+              'HHHHH',
+              '.HHH.',
+              '..H..']
+MOUTH = (7.0, 4.0)      # the rim's half width and half height, round the cup's middle
+FOAM = (5.8, 3.0)       # the coffee's surface inside it: six rows, the heart and a ring of foam
 
 
-def cup(v, pt, cx, rim_y, handle, heart):
-    """A cream china cup on its saucer, seen a little from above: the rim's ellipse round
-    the coffee, the inside of the far wall lit above it, the bowl curving in below, a loop
-    handle on the `handle` side (-1 left, 1 right), the saucer under it with its lit rim;
-    a heart drawn in the foam if `heart`, a round of foam if not. Lit on the side toward
-    the candle."""
+def cup(v, pt, cx, rim_y, handle):
+    """A cream china cup on its saucer, seen from a little above: the rim's ellipse round
+    the coffee, its far side lit, the bowl curving in below, a loop handle on the `handle`
+    side (-1 left, 1 right), the saucer under it with its lit rim. In the coffee, a heart
+    in dark crema with pale foam all round it, the foam a tone darker at its edge and the
+    china rim a tone lighter again, so heart, foam and cup read as three things. Lit on the
+    side toward the candle."""
     toward = -handle
     ccx = cx + 0.5
-    rx, ry = 6.6, 3.0
+    rx, ry = MOUTH
+    fx, fy = FOAM
     body_h = 8
     sy = rim_y + body_h + 0.5
     # the saucer
@@ -429,7 +443,7 @@ def cup(v, pt, cx, rim_y, handle, heart):
     # the bowl
     for y in range(rim_y, rim_y + body_h):
         t = (y - rim_y) / (body_h - 1.0)
-        hw = rx - 0.2 - 2.1 * t ** 2.2
+        hw = 6.4 - 2.1 * t ** 2.2
         for x in range(cx - 7, cx + 8):
             u = (x + 0.5 - ccx) / hw
             if abs(u) > 1.0:
@@ -446,29 +460,97 @@ def cup(v, pt, cx, rim_y, handle, heart):
         for i, ch in enumerate(row):
             if ch in 'Hh':
                 pt.put(hx + i, rim_y + 1 + j, M('vw_china', 7.6 if ch == 'H' else 6.0, 0.9))
-    # the rim and the coffee inside it
-    for y in range(int(rim_y - ry - 1), int(rim_y + ry + 2)):
-        for x in range(cx - 7, cx + 8):
-            e = ((x + 0.5 - ccx) / rx) ** 2 + ((y + 0.5 - rim_y) / ry) ** 2
-            if e > 1.0:
+    # the rim, and the foam inside it
+    heart = {(cx - 2 + i, rim_y - 2 + j) for j, row in enumerate(HEART_FOAM) for i, ch in enumerate(row)
+             if ch == 'H'}
+    for y in range(int(rim_y - ry - 1), int(rim_y + ry + 1)):
+        for x in range(cx - 8, cx + 9):
+            dx, dy = x + 0.5 - ccx, y + 0.5 - rim_y
+            if (dx / rx) ** 2 + (dy / ry) ** 2 > 1.0:
                 continue
-            u = (x + 0.5 - ccx) / rx
-            inner = ((x + 0.5 - ccx) / (rx - 1.0)) ** 2 + ((y + 0.5 - rim_y) / (ry - 0.9)) ** 2
+            u = dx / rx
+            inner = (dx / fx) ** 2 + (dy / fy) ** 2
             if inner > 1.0:
-                st = 8.8 + 1.0 * u * toward + (0.6 if y + 0.5 < rim_y else 0.0)
+                st = 9.6 + 0.8 * u * toward + (0.4 if dy < 0 else 0.0)        # the china rim
                 pt.put(x, y, M('vw_china', st, 0.9))
+            elif (x, y) in heart:
+                pt.put(x, y, M('vw_crema', 3.0 + 0.4 * u * toward, 0.6))       # the heart
             else:
-                ring = inner > 0.8
-                pt.put(x, y, M('vw_crema', (5.0 if ring else 3.6) + 0.6 * u * toward, 0.8))
-    if heart:
-        for j, row in enumerate(HEART_FOAM):
-            for i, ch in enumerate(row):
-                if ch == 'W':
-                    pt.put(cx - 2 + i, rim_y - 2 + j, M('vw_china', 10.0 - 0.4 * j, 0.8))
-    else:
-        for (dx, dy, st) in ((-1, -1, 9.0), (0, -1, 9.6), (1, -1, 9.2), (-1, 0, 8.4), (0, 0, 9.0), (1, 0, 8.6),
-                             (2, -1, 7.6), (-2, -1, 7.4)):
-            pt.put(cx + dx, rim_y + dy, M('vw_china', st, 0.8))
+                edge = any((x + ex + 0.5 - ccx) ** 2 / fx ** 2 + (y + ey + 0.5 - rim_y) ** 2 / fy ** 2 > 1.0
+                           for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                st = (7.4 if edge else 8.8) + 0.6 * u * toward                 # the foam, its edge darker
+                pt.put(x, y, M('vw_foam', st, 0.8))
+
+
+# ---- the café's string of lights
+
+# hung inside the window from its head, just under the awning: (left end, right end) of each
+# loop. The face shows only the two end loops, in the side panes; the art version hangs two
+# more across the top of the glass.
+LOOPS_FACE = [(-1, 11), (53, 65)]
+LOOPS_ART = LOOPS_FACE + [(11, 32), (32, 53)]
+HANG_Y, SAG = 4, 5
+BULB = ('#FFF0C8', '#EEB868')       # a bulb's warm white core, brightest .. resting
+BULB_GLASS = '#E09A48'              # the amber glass under the core
+BULB_SPILL = '#FFB860'              # the light it throws on the wet glass round it
+
+
+def strand(loops):
+    """The wire's pixels and the bulbs' places (each hangs from the wire, its core one row
+    below it) for the given loops."""
+    wire, bulbs = set(), []
+    for (x0, x1) in loops:
+        mid, half = (x0 + x1) / 2.0, (x1 - x0) / 2.0
+        def wy(x):
+            return HANG_Y + SAG * (1 - ((x - mid) / half) ** 2)
+        prev = None
+        for x in range(x0, x1 + 1):
+            y = int(round(wy(x)))
+            ys = [y] if prev is None else range(min(y, prev), max(y, prev) + 1) if abs(y - prev) > 1 else [y]
+            for yy in ys:
+                wire.add((x, yy))
+            prev = y
+        count = int(round((x1 - x0) / 4.2))
+        for i in range(count):
+            bx = int(round(x0 + (i + 0.5) * (x1 - x0) / count))
+            bulbs.append((bx, int(round(wy(bx))) + 1))
+    return {p for p in wire if 0 <= p[0] < N}, [b for b in bulbs if 0 <= b[0] < N]
+
+
+def string_lights(v, pt):
+    """The wire (dark, catching a little warm light near each bulb) and each bulb's amber
+    glass under its core, into the base. Returns the bulbs' cores."""
+    wire, bulbs = strand(LOOPS_ART if v.art else LOOPS_FACE)
+    for (x, y) in wire:
+        near = min(abs(x - bx) + abs(y - by) for (bx, by) in bulbs)
+        pt.put(x, y, C('#5C4232' if near <= 1 else '#3C2C2A'))
+    for (bx, by) in bulbs:
+        pt.put(bx, by, C(BULB[1]))
+        pt.put(bx, by + 1, C(BULB_GLASS))
+    return bulbs
+
+
+def bulb_spill(v, bulbs, glass):
+    """Each bulb's faint warm light on the wet glass round it. Into the base."""
+    for (bx, by) in bulbs:
+        for y in range(by - 2, by + 4):
+            for x in range(bx - 2, bx + 3):
+                d = math.hypot(x - bx, (y - by - 0.5) * 0.9)
+                if (x, y) in glass and v.free(x, y) and d < 2.8:
+                    v.base.put(x, y, C(mix(under(v, x, y), BULB_SPILL, 0.26 * (1 - d / 2.8))))
+
+
+def bulb_frames(v, n, bulbs):
+    """The bulbs' cores frame by frame: each breathes once a loop between its resting warm
+    gold and warm white, each at its own point in the breath, so they never brighten
+    together. On the face a bulb near the clock's space keeps still."""
+    out = [dict() for _ in range(n)]
+    for i, (bx, by) in enumerate(bulbs):
+        ph = (i * 0.618) % 1.0
+        for k in range(n):
+            t = 0.5 + 0.5 * math.sin(2 * math.pi * (k / n + ph)) if may_move(v, bx, by) else 0.5
+            out[k][(bx, by)] = mix(BULB[1], BULB[0], t)
+    return out
 
 
 # ---- the rose in its vase
@@ -765,9 +847,10 @@ def paint(v):
     ledge(v, pt)
     table(v, pt)
     rose_and_vase(v, pt, *VASE)
-    cup(v, pt, LEFT_CUP[0], LEFT_CUP[1], -1, True)
-    cup(v, pt, RIGHT_CUP[0], RIGHT_CUP[1], 1, False)
+    cup(v, pt, LEFT_CUP[0], LEFT_CUP[1], -1)
+    cup(v, pt, RIGHT_CUP[0], RIGHT_CUP[1], 1)
     candle(v, pt)
+    bulbs = string_lights(v, pt)
     glass = {(x, y) for y in range(WIN_TOP, LEDGE) for x in range(N)} - pt.room
     room = pt.room
     # in the art version, clear wet sky round the far roofs so their silhouettes read: no
@@ -795,11 +878,13 @@ def paint(v):
 
     wet_streaks(v, wet, 8, seed=8)
     beads(v, wet, 24 if v.art else 16, seed=4)
+    bulb_spill(v, bulbs, glass)
     v.anim('neon', neon_frames(v, n), role='light', lit=False)
     v.anim('flame', flame_frames(n), role='light', lit=False)
+    v.anim('bulbs', bulb_frames(v, n, bulbs), role='light', lit=False)
     rise = 18 if v.art else 12
-    steam = steam_frames(v, n, ((LEFT_CUP[0], LEFT_CUP[1] - 4, rise, 0.0),
-                                (RIGHT_CUP[0], RIGHT_CUP[1] - 4, rise, 0.35)))
+    steam = steam_frames(v, n, ((LEFT_CUP[0], LEFT_CUP[1] - 5, rise, 0.0),
+                                (RIGHT_CUP[0], RIGHT_CUP[1] - 5, rise, 0.35)))
     v.anim('steam', steam, lit=False)
     # (x, top, bottom, the frame it forms, frames it waits): staggered, two or three running at once
     tracks = [(3, 6, LEDGE - 1, 0, 6), (8, 15, LEDGE - 1, 10, 5), (57, 6, LEDGE - 1, 6, 4),
