@@ -4,26 +4,25 @@ A convertible of our own, seen from behind, drives a neon grid highway toward a 
 striped sun sinking at the horizon. The sky runs from the night's plum at the top, where
 the clock sits on the series' calm sky with a few dim stars in the corners beside it,
 through violet and magenta to a hot pink at the horizon; three dark gaps band the sun's
-lower half. Wireframe mountains in cyan neon stand either side of it, and palms line the
-road, near-black silhouettes lit pink along their tops by the sunset. The highway is a
-magenta grid with cyan edges and white lane dashes, and the whole of it runs toward the
-viewer.
+lower half. Wireframe mountains in cyan neon stand either side of it, their feet lost in
+the sunset's pink haze, and five palms stand on the horizon either side of the road:
+near-black silhouettes against the haze, lit pink along their upper fronds, with the sky
+open between them. The highway is a magenta grid with cyan edges and white lane dashes,
+and the whole of it runs toward the viewer.
 
 The car is a generic 80s convertible: a long flat trunk, two wide tail lights glowing red,
 a chrome bumper, the folded top under its cover, and two people in it seen from behind, the
 driver at the left and a passenger whose long hair and gold scarf stream out in the wind.
 
-The loop: the grid's lines and the lane dashes run toward the viewer and the palms pass on
-both sides, all moving exactly one palm's spacing a loop, so frame 15 runs into frame 0;
-the tail lights breathe once a loop and one slow ripple runs down the scarf. The palms are
-anti-aliased and blurred by their speed, so the nearest glide out past the panel's edges
-instead of flickering: no pixel changes faster than twice a second. The art version fills
+The loop: the grid's lines and the lane dashes run toward the viewer, moving exactly one
+line's spacing a loop, so frame 15 runs into frame 0; the tail lights breathe once a loop
+and one slow ripple runs down the scarf. The palms, far off on the horizon, stand still,
+and no pixel changes faster than twice a second. The art version fills
 the sky over the sun: more stars, twinkling slowly, three long thin clouds lit pink from
 below, and a shooting star once a loop (frames 5 to 9).
 """
 import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,19 +33,17 @@ SLUG = 'synthwave-drive'
 FRAMES = 16
 SPEED = 150          # a frame is a sixteenth note at the tune's 100 bpm: the loop is one bar
 META = {"title": "Synthwave Drive", "category": "creative",
-        "description": "A convertible drives a neon grid highway toward a striped sunset sun, past palms "
-                       "and wireframe mountains. #synthwave #retrowave #pixelart"}
+        "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms "
+                       "and wireframe mountains on the horizon. #synthwave #retrowave #pixelart"}
 
 # ---- the view: a camera low over the road, looking at the vanishing point
 
 VX, VY = 31.5, 39.5          # the vanishing point: the horizon is between rows 39 and 40
 LANE = 1.25                  # the car's lane lines run out LANE px a row below the horizon
 EDGE = 3 * LANE              # the road's edges (three lanes)
-PALM_AT = 4.6                # the palms stand out this far
-PALM_H = 2.4                 # and are this tall, px a row below the horizon
 GRID_X = LANE / 3            # the grid's lines running away, between the lanes
 LINES = 1                    # grid lines that pass a pixel each loop
-TRAVEL = 0.05                # how far the world moves a loop, in 1/depth: one palm's spacing
+TRAVEL = 0.05                # how far the world moves a loop, in 1/depth: one line's spacing
 GAP = TRAVEL / LINES         # the grid's line spacing, in 1/depth
 DASHES = 1                   # lane dashes a loop
 
@@ -87,6 +84,15 @@ INNER_R = [((59, 18), (63, 39.5)), ((59, 18), (53, 39.5)), ((48, 27), (53, 39.5)
            ((53, 30), (58, 39.5))]
 
 
+HAZE = '#B23C8C'      # the sunset's haze along the mountains' feet, where the palms stand
+
+
+def haze(y):
+    """How far into the haze a row of the mountains is: none above row 28, all of it at the
+    horizon; the wireframe's lines fade into it, so the palms stand against a smooth glow."""
+    return smoothstep((y - 28) / (VY - 28)) ** 0.8
+
+
 def ridge_y(pts, x):
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         if x0 <= x <= x1:
@@ -112,11 +118,14 @@ def mountains(v):
             tops[x] = t
             for y in range(int(math.ceil(t)), int(VY) + 1):
                 h = (y - t) / max(1.0, VY - t)
-                mk.put(v, x, y, C(mix('#2E1C66', '#8A3088', smoothstep(h) ** 1.3)))
+                body = mix('#2E1C66', '#7A2C84', smoothstep(h) ** 1.3)
+                mk.put(v, x, y, C(mix(body, HAZE, haze(y))))
         for a, b in inner:
             for (x, y) in line_px(a, b):
                 if x in tops and y > tops[x] + 1.2 and y <= VY:
-                    mk.put(v, x, y, C(mix('#6656D8', '#B04CA8', (y - tops[x]) / max(1, VY - tops[x]))))
+                    line = mix('#6656D8', '#B04CA8', (y - tops[x]) / max(1, VY - tops[x]))
+                    p = v.base.get(x, y)
+                    mk.put(v, x, y, C(mix(line, p[1], haze(y) ** 0.6)) if p else C(line))
         ridge = set()
         for a, b in zip(pts, pts[1:]):
             ridge |= {(x, y) for (x, y) in line_px(a, b) if 0 <= x < N and y <= VY}
@@ -208,88 +217,80 @@ def ground(k):
     return out
 
 
-# ---- the palms
+# ---- the palms: still silhouettes on the horizon either side of the road
 
-PALM_NEAR, PALM_FAR = '#06020A', '#2A0C3A'     # a palm's silhouette, near and in the haze
-PALM_EDGE = '#F04C9E'                          # the sunset behind it, along its edges toward the sun
+# Three palms drawn by hand, each foot at the bottom row: fronds arching up and over and
+# drooping at their tips, the sky open between them. r: the sunset along the upper fronds'
+# tops; a: the silhouette; b: its shadowed underside; t: a lighter ring on the trunk.
+PALM_BIG = [            # its foot is column 6
+    "........r......",
+    "..rrr...a.rrr..",
+    ".r...a.a.a...r.",
+    "a....abbba....a",
+    "....aabbbaa....",
+    "...a.abbba.a...",
+    "..a....b....a..",
+    "..a....a....a..",
+    ".......t.......",
+    "......a........",
+    "......a........",
+    "......t........",
+    "......a........",
+    ".....ba........",
+    ".....ba........",
+]
+PALM_MID = [            # its foot is column 4
+    "......r....",
+    ".rrr.a.rrr.",
+    "r...aba...r",
+    "...abbba...",
+    "..a..b..a..",
+    ".a...a...a.",
+    ".....t.....",
+    "....a......",
+    "....a......",
+    "....t......",
+    "....a......",
+]
+PALM_SMALL = [          # its foot is column 3
+    ".rr.r.rr.",
+    "r..aba..r",
+    "..abbba..",
+    ".a..a..a.",
+    "....t....",
+    "...a.....",
+    "...a.....",
+    "...a.....",
+]
+PALM_FOOT = {'big': (PALM_BIG, 6), 'mid': (PALM_MID, 4), 'small': (PALM_SMALL, 3)}
+PALM_TONES = {'r': C('#FF7EAA'), 'a': C('#1E0C28'), 'b': C('#110618'), 't': C('#2E1638')}
+# (which, foot x, foot y, mirrored): the big ones at the panel's edges stand a little nearer,
+# their feet on the plain and their crowns leaning out; the small one at the left stands
+# against the sun's foot; the gaps between them keep the sun and the mountains clear
+PALMS = [('big', 2, 43, True), ('mid', 13, 40, False), ('small', 20, 39, False),
+         ('small', 51, 39, True), ('big', 61, 43, False)]
+for spr, _ in PALM_FOOT.values():
+    assert len({len(r) for r in spr}) == 1
 
 
-def palm_place(side, i, t):
-    """Where the i-th palm on a side stands at time t (in frames): its depth below the horizon
-    and the foot of its trunk, or None when it is too far or past the panel."""
-    off = 0.5 if side < 0 else 0.0
-    w = TRAVEL * (i + off + 1 - t / FRAMES)
-    if w <= 0:
-        return None
-    d = 1.0 / w
-    if d < 2.6 or d > 16:
-        return None
-    x0 = VX + side * PALM_AT * d
-    if x0 - 0.6 * PALM_H * d > N + 2 or x0 + 0.6 * PALM_H * d < -3:
-        return None
-    return d, x0, VY + d
-
-
-def palm_coverage(k):
-    """Every palm's coverage in frame k, anti-aliased and blurred by its motion: the faster
-    a palm moves, the longer it is blurred, far ones crisp and the nearest over three frames.
-    {(x, y): [coverage, haze x coverage, lit edge x coverage]}."""
-    acc = {}
-    for side in (-1, 1):
-        jit = 4 if side > 0 else 7
-        for i in range(-1, 16):
-            here = palm_place(side, i, k)
-            if here is None and palm_place(side, i, k + 0.5) is None and palm_place(side, i, k - 0.5) is None:
-                continue
-            d = here[0] if here else 16
-            speed = PALM_AT * d * d * TRAVEL / FRAMES          # px a frame across the panel
-            spread = min(1.5, max(0.375, 1.6 * speed))
-            count = max(4, int(round(spread * 10)))
-            moments = [k + spread * (2 * j / (count - 1) - 1) for j in range(count)]
-            for t in moments:
-                pl = palm_place(side, i, t)
-                if pl is None:
+def palms(v):
+    """Paint the palms, still in every frame; returns the pixels they cover, which the grid
+    passes behind."""
+    cover = set()
+    for (which, fx, fy, mirrored) in PALMS:
+        spr, foot = PALM_FOOT[which]
+        w = len(spr[0])
+        if mirrored:
+            foot = w - 1 - foot
+        for j, row in enumerate(spr):
+            for i, ch in enumerate(row[::-1] if mirrored else row):
+                x, y = fx - foot + i, fy - len(spr) + 1 + j
+                if ch == '.' or not (0 <= x < N and 0 <= y < N):
                     continue
-                dd, x0, y0 = pl
-                haze = smoothstep(1 - (dd - 2.6) / 5.0)
-                cov = mk.palm(x0, y0, PALM_H * dd, lean=side * 0.14, jitter=random.Random(jit))
-                for (x, y), c in cov.items():
-                    lit = max(0.0, c - cov.get((x, y - 1), 0.0))     # its top edge, toward the sun
-                    a = acc.setdefault((x, y), [0.0, 0.0, 0.0])
-                    a[0] += c / len(moments)
-                    a[1] += haze * c / len(moments)
-                    a[2] += lit * (1 - haze) / len(moments)
-    return acc
-
-
-def palms(v, hidden, grounds):
-    """The palms either side of the road, every frame: almost black, the sunset glowing pink
-    along their tops, far ones fading into the haze, mixed over what is under them (grounds:
-    the grid in each frame). Each pixel's coverage is smoothed over its neighbouring frames
-    (a quarter, a half, a quarter), so where crowns cross at the panel's edges nothing
-    flickers, while a slow far palm is unchanged."""
-    raw = [palm_coverage(k) for k in range(FRAMES)]
-    keys = set().union(*raw)
-    zero = [0.0, 0.0, 0.0]
-    out = []
-    for k in range(FRAMES):
-        f = {}
-        for (x, y) in keys:
-            if not (0 <= x < N and 0 <= y < N) or (x, y) in hidden:
-                continue
-            if not v.art and near_calm(x, y):
-                continue
-            a, b, c3 = (raw[(k + j) % FRAMES].get((x, y), zero) for j in (-1, 0, 1))
-            c, hz, lit = (0.25 * a[i] + 0.5 * b[i] + 0.25 * c3[i] for i in range(3))
-            if c < 0.1:
-                continue
-            haze = hz / c
-            under = grounds[k].get((x, y)) or mk.under(v, x, y)
-            body = mix(PALM_NEAR, PALM_FAR, 0.7 * haze)
-            col = mix(body, PALM_EDGE, min(0.45, 0.5 * lit / c))
-            f[(x, y)] = mix(under, col, min(1.0, c * 1.5))
-        out.append(f)
-    return out
+                assert not near_calm(x, y), (which, x, y)        # clear of the clock, both versions
+                v.base.put(x, y, PALM_TONES[ch])
+                cover.add((x, y))
+    return cover
 
 
 # ---- the car: a generic 80s convertible from behind, 30 px wide
@@ -440,13 +441,12 @@ def paint(v):
     stars(v, FACE_STARS + (ART_STARS if v.art else []))
     sun(v)
     mountains(v)
-    hidden = car(v)
+    hidden = car(v) | palms(v)
     breath = mk.hum(FRAMES, depth=0.3, cycles=1, seed=2, speed_ms=SPEED)
     for (x, y) in (TAIL_LEFT, TAIL_RIGHT):
         mk.light(v, x, y, 9, 2.5, tint='red', tint_share=0.35, levels=breath, squash=1.6)
     frames = [ground(k) for k in range(FRAMES)]
     v.anim('ground', [{p: c for p, c in f.items() if p not in hidden} for f in frames], role='bg', lit=True)
-    v.anim('palms', palms(v, hidden, frames), role='bg', lit=False)
     v.anim('tail', tail_lights(v, breath), role='light', lit=False)
     v.anim('scarf', scarf(FRAMES), lit=False)
     if v.art:
