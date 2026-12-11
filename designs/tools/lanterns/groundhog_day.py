@@ -540,52 +540,61 @@ def groundhog_frames(n):
 # ---- its shadow
 
 SHADOW_DIR = (1.0, 0.05)          # along the snow, away from the sun
-SHADOW_LEN = 1.38                 # px of shadow per px of height
-SHADOW_W = 0.52                   # how much of its width lies across the shadow
+SHADOW_LEN = 1.38                 # px of shadow per px of its height above the snow
 SHADOW_CORE = 4.4                 # the snow step in the shadow, and along its edge
 SHADOW_EDGE = 5.4
 
+# The shadow's own outline, drawn for the read rather than cast from the sprite (whose ears,
+# cast both sides of a stretched head, made a fish's tail). Measured in px along the shadow
+# from the tip of its head (a) and across it (t, + down the panel): a round head, a neck
+# notch, and a body widest by the burrow; in the surprise two raised paws on the top edge.
+SH_HEAD = (5.0, 5.2, 4.6)                     # centre a, half-length, half-width
+SH_BODY = (34.0, 25.5, 6.0)                   # an egg, at its widest from a = 34 to the burrow
+SH_PAWS = [(13.2, -4.3, 1.5, 1.4), (17.6, -5.6, 1.5, 1.4)]   # a, t, half-length, half-width
+
+
+def shadow_shape(a, t, paws):
+    """Whether (a, t) lies in the shadow's outline."""
+    ca, ra, rt = SH_HEAD
+    if ((a - ca) / ra) ** 2 + (t / rt) ** 2 <= 1:
+        return True
+    ca, ra, rt = SH_BODY
+    if ((max(0.0, ca - a)) / ra) ** 2 + (t / rt) ** 2 <= 1:
+        return True
+    return paws and any(((a - pa) / qa) ** 2 + ((t - pt) / qt) ** 2 <= 1 for (pa, pt, qa, qt) in SH_PAWS)
+
 
 def shadow_masks(casts, n):
-    """Each frame's set of snow pixels in the groundhog's shadow: its outline as we see it
-    (the part above the snow) laid down on the snow along SHADOW_DIR from where it stands,
-    its height stretched long by the low sun and its width lying across the shadow, so the
-    shadow has its head, ears and, in the surprise, its raised paws."""
+    """Each frame's set of snow pixels in the groundhog's shadow, laid along SHADOW_DIR from
+    where it stands: as long as the part of it above the snow (times SHADOW_LEN), so it grows
+    as it pops up and shrinks as it ducks, and its paws show while it holds them up."""
     bx, by = GH_X, HOLE[1] + 1.5
     d = math.hypot(*SHADOW_DIR)
     dx, dy = SHADOW_DIR[0] / d, SHADOW_DIR[1] / d
-    px_, py_ = -dy, dx
-    outline = {}
     out = []
     for k in range(n):
         m = set()
         if casts[k]:
             pose, top = casts[k]
-            if pose not in outline:
-                # its outline less the tuft on the crown, which the low sun would stretch to a spike
-                outline[pose] = {q for q in groundhog(P[pose]) if q[1] > 0}
-            for y in range(int(by) - 8, N):
+            tip = (by - top) * SHADOW_LEN             # the head's tip, px from where it stands
+            paws = P[pose].get('arms') == 'up'
+            for y in range(int(by) - 10, N):
                 for x in range(GH_X - 10, N):
                     qx, qy = x + 0.5 - bx, y + 0.5 - by
-                    h = (qx * dx + qy * dy) / SHADOW_LEN
-                    u = (qx * px_ + qy * py_) / SHADOW_W
-                    if h < 0:
+                    along = qx * dx + qy * dy
+                    if along < 0:
                         continue
-                    if (int(math.floor(u)), int(math.floor(by - h - top))) in outline[pose]:
+                    if shadow_shape(tip - along, qy * dx - qx * dy, paws):
                         m.add((x, y))
         out.append(tidy(m))
     return out
 
 
 def tidy(m):
-    """A shadow's pixels with its one-pixel gaps closed and its specks (under five pixels)
-    dropped, so it lies on the snow as one clean shape."""
-    nb = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
-    grown = {(x + a, y + b) for (x, y) in m for (a, b) in nb}
-    closed = {p for p in grown if all((p[0] + a, p[1] + b) in grown for (a, b) in nb)}
-    closed |= m
+    """A shadow's pixels less any specks (under five pixels) the snow's edge cuts off, so it
+    lies on the snow as one clean shape."""
     out, seen = set(), set()
-    for p in closed:
+    for p in m:
         if p in seen:
             continue
         part, todo = [], [p]
@@ -595,7 +604,7 @@ def tidy(m):
             part.append(q)
             for (a, b) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 r = (q[0] + a, q[1] + b)
-                if r in closed and r not in seen:
+                if r in m and r not in seen:
                     seen.add(r)
                     todo.append(r)
         if len(part) >= 5:
