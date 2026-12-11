@@ -339,7 +339,7 @@ def bridge(P):
 
 # ---- the valley
 
-ROAD_Y = 60                       # the row the wheels roll on
+ROAD_Y = 59                       # the row the wheels roll on
 # the far pines' half widths, row by row from the tip
 SMALL = {4: (0, 0, 1, 1), 5: (0, 0, 1, 1, 2), 6: (0, 0, 1, 1, 2, 2), 8: (0, 0, 1, 1, 2, 1, 2, 2),
          9: (0, 0, 1, 1, 1, 2, 1, 2, 2)}
@@ -383,24 +383,25 @@ def valley(P):
     for (cx, base, h, w) in ((10, 52, 9, 5), (16, 51, 6, 4), (22, 52, 8, 5), (29, 52, 6, 4), (33, 52, 8, 4),
                              (41, 52, 4, 3), (52, 53, 5, 3)):
         pine(P, cx, base, h, w, 0.6, fog=5.0)
-    # a grassy bank along the road's far side
+    # a meadow along the road's far side, rolling up into the mist, tufted
     for x in range(64):
-        top = 56.6 + 0.9 * math.sin(x * 0.55) + 0.8 * noise(x, 8, 3)
+        top = 53.6 + 1.5 * math.sin(x * 0.21 + 0.6) + 0.5 * math.sin(x * 0.6) + 0.5 * noise(x, 8, 3)
         for y in range(int(round(top)), 60):
-            P.put(x, y, M('wood', 5.6 if y <= top + 0.5 else 4.8), 1.0)
+            tuft = noise(x, y, 11) > 0.8 and noise(x, y + 1, 11) <= 0.8
+            P.put(x, y, M('wood', 7.0 if y <= top + 0.5 else 6.6 if tuft else 5.7), 1.0)
     for x in range(64):
         mid = 60.0 - 2.4 * max(0.0, (x - 46) / 12) ** 2
-        for y in range(55, 63):
-            d = abs(y - mid)
-            if d <= 1.6:
+        for y in range(54, 63):
+            d = abs(y - mid + 0.5)
+            if d <= 2.6:
                 rut = y == int(mid) and noise(x // 3, 1, 3) > 0.45
-                P.put(x, y, M('road', 4.4 if rut or d > 1.2 else 5.4, 1.0), 1.6)
+                P.put(x, y, M('road', 4.6 if rut or d > 2.2 else 5.8, 1.0), 1.6)
     front = set()
     for cx, base, h, w in ((0, 64, 24, 12), (6, 67, 16, 10), (63, 65, 25, 12), (57, 67, 16, 10),
                            (14, 68, 8, 6), (49, 68, 8, 6)):
         front |= set(pine(P, cx, base, h, w, 0.2, rim=3.4))
     for x in range(64):
-        top = 62.2 + 0.7 * math.sin(x * 0.9) + 0.8 * noise(x, 3, 2)
+        top = 62.6 + 0.5 * math.sin(x * 0.9) + 0.6 * noise(x, 3, 2)
         for y in range(int(top), 64):
             P.put(x, y, M('wood', 0.2))
             front.add((x, y))
@@ -409,55 +410,43 @@ def valley(P):
 
 # ---- the coach
 
-# the coach and its driver, facing right, a lantern on a bracket beside him
-COACH = ["........k...",
-         "..rrrrr.kk..",
-         ".ccccccckk.L",
-         "..cwwc.ckd.d",
-         "..cwwccccdd.",
-         "..cccccc.ddd",
-         ".oocccoo....",
-         "o..o.o..o...",
-         "o..o.o..o...",
-         ".oo...oo...."]
-SPOKES = [[(1, 7), (2, 8), (6, 7), (7, 8)], [(2, 7), (1, 8), (7, 7), (6, 8)]]
-# two horses abreast at a gallop, the far one a neck ahead and a shade paler: four poses, drawn
-# from 11 px right of the coach's edge and two rows down
-HORSES = [["........h..i..",
-           ".......hhhiii.",
-           "......hh.hi.i.",
-           "h.hhhhhhiii...",
-           ".hhhhhhhii....",
-           "..hh.hhhii....",
-           "...hh.hi.ii...",
-           "..h..h..i.i..."],
-          ["..............",
-           "........h..i..",
-           ".......hhhiii.",
-           "h.hhhhhh.hi.i.",
-           ".hhhhhhhiii...",
-           "..hh.hhhii....",
-           ".hh.h...hhii..",
-           "h..h......h.i."],
-          ["..............",
-           "........h..i..",
-           ".......hhhiii.",
-           "hhhhhhhh.hi.i.",
-           "..hhhhhhiii...",
-           ".hhh..hhiii...",
-           "hh.h....hh.ii.",
-           "h.........h..i"],
-          ["........h..i..",
-           ".......hhhiii.",
-           "......hh.hi.i.",
-           ".hhhhhhhiii...",
-           "h.hhhhhhii....",
-           "..hhh.hhhii...",
-           "..h.h..h.hi...",
-           "..h..h.h..hi.."]]
-COACH_C = {'k': '#0A0B10', 'r': '#2A3438', 'c': '#080A0E', 'w': '#D08A34', 'L': LANTERN, 'd': '#101418',
-           'h': '#070A0D', 'i': '#2B3A39', 'o': '#080A0E', 's': '#1A2426'}
-START, STEP = -18, 4              # the coach's left edge as its run starts, and how far it goes a frame
+# the coach and its driver, facing right, a lantern on a bracket before him
+COACH = [".........k...",
+         ".rrrrrr.kkk..",
+         "rrrrrrrr.f...",
+         ".cccccc.kk.L.",
+         ".cwwcwwckkd..",
+         ".cwwcwwccd...",
+         ".ooggggggoo..",
+         "o..occcco..dd",
+         "o..o....o..o.",
+         ".oo......oo.."]
+SPOKES = [[(1, 7), (2, 8), (9, 7), (10, 8)], [(2, 7), (1, 8), (10, 7), (9, 8)]]
+# a horse at a gallop: the body, then four poses of the legs. Two run abreast, the far one a
+# neck ahead and paler.
+HORSE = ["..........h...",
+         "..........hhh.",
+         ".........hhhhh",
+         "..thhhhhhhh...",
+         ".tthhhhhhhh...",
+         ".t.hhhhhhh...."]
+LEGS = [[".hhh.....hhh..",
+         "hh.........hh.",
+         "h............h"],
+        ["..hhh....hh...",
+         ".hh.......hh..",
+         ".h.........h.."],
+        ["...hhh..hhh...",
+         "....hh.hh.....",
+         ".....hh.h....."],
+        ["..hh.....hhh..",
+         "..hh......h.h.",
+         "...h......h..."]]
+TEAM = 13                         # the near horse's left edge, from the coach's
+COACH_C = {'k': '#0B0C12', 'f': '#B98A66', 'r': '#20262C', 'c': '#541C2A', 'w': '#F2AE4E', 'g': '#A87C34', 'L': LANTERN,
+           'd': '#1A1512', 'h': '#080B0E', 't': '#080B0E', 'o': '#0B0D10', 's': '#4A4A3E'}
+FAR = '#1C2829'
+START, STEP = -21, 4              # the coach's left edge as its run starts, and how far it goes a frame
 RUN0 = 12                         # the frame it starts its run
 
 
@@ -466,15 +455,30 @@ def coach_x(k):
 
 
 def coach(k, moonlight):
-    """{(x, y): colour} of the coach in frame k, its roof catching the moonlight."""
+    """{(x, y): colour} of the coach in frame k, its roof and the horses' backs catching the moon."""
     x0, y0 = coach_x(k), ROAD_Y - 9
     out = {}
-    for rows, ox, oy in ((COACH, 0, 0), (HORSES[k % 4], 11, 2)):
+
+    def put(rows, ox, oy, only=None):
         for j, row in enumerate(rows):
             for i, ch in enumerate(row):
                 if ch in COACH_C:
-                    c = COACH_C[ch]
-                    out[(x0 + ox + i, y0 + oy + j)] = mix(c, '#8CAA9C', 0.7 * moonlight) if ch == 'r' else c
+                    out[(x0 + ox + i, y0 + oy + j)] = only or COACH_C[ch]
+
+    put([row if j < 3 else '.' * 9 + row[9:] for j, row in enumerate(HORSE)], TEAM + 2, 0, FAR)
+    near = HORSE + LEGS[k % 4]
+    put(near, TEAM, 1)
+    for i in range(14):                                       # the near horse's lit edge
+        top = min((j for j, row in enumerate(HORSE) if row[i] == 'h'), default=None)
+        if top is not None:
+            p = (x0 + TEAM + i, y0 + 1 + top)
+            out[p] = mix(out[p], '#9CBCAC', 0.15 + 0.6 * moonlight)
+    put(COACH, 0, 0)
+    for i in range(8):
+        for j in (1, 2):
+            if COACH[j][i] == 'r' and (j == 1 or COACH[1][i] != 'r'):
+                p = (x0 + i, y0 + j)
+                out[p] = mix(out[p], '#9CBCAC', 0.15 + 0.6 * moonlight)
     for (i, j) in SPOKES[k % 2]:
         out[(x0 + i, y0 + j)] = COACH_C['s']
     return out
@@ -539,8 +543,8 @@ def paint(v):
         """The lantern's light, moving with the coach over the valley floor."""
         if k is None or (x, y) not in floor:
             return 0.0
-        d = math.hypot(x - coach_x(k) - 11.5, (y - ROAD_Y + 6.5) * 1.3)
-        return max(0.0, 1 - d / 9.5) ** 1.2
+        d = math.hypot(x - coach_x(k) - 14.0, (y - ROAD_Y + 3.0) * 1.25)
+        return max(0.0, 1 - d / 10.5) ** 1.2
 
     v.lights.append(lambda x, y, k: 1.6 * pool(x, y, k))
     v.tints.append((lambda x, y, k: 0.95 * pool(x, y, k), '#9A5410'))
