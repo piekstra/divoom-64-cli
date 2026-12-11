@@ -60,9 +60,9 @@ COLLECTIONS = [
     ("games-arcade-night", "Games: Arcade Night", "An arcade after closing, and a game of our own for each arcade genre."),
     ("brioche", "Brioche", "The loaf in the Brioche Pixels picture, fresh out of the oven."),
     ("lanterns-and-hearts", "Lanterns and Hearts", "The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mardi Gras and Valentine's, by lantern light."),
-    ("cities-after-dark", "Cities after Dark", "Cities at dusk and night: side streets, rooftops, harbours and trams, lit by windows and street lamps."),
+    ("cities-after-dark", "Cities after Dark", "Cities at dusk and night, lit by windows, street lamps and shop signs."),
     ("music-late-night-radio", "Music I: Late Night Radio",
-     "Music genres late at night: a synthwave drive, a jazz club, a blues porch, a record shop and more, each lit by its own music."),
+     "Music genres late at night, each scene lit by its own music."),
 ]
 
 MEMBERS = {

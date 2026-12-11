@@ -245,7 +245,7 @@ The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mard
 
 ## Cities after Dark
 
-Cities at dusk and night: side streets, rooftops, harbours and trams, lit by windows and street lamps.
+Cities at dusk and night, lit by windows, street lamps and shop signs.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td></tr>
@@ -255,7 +255,7 @@ Cities at dusk and night: side streets, rooftops, harbours and trams, lit by win
 
 ## Music I: Late Night Radio
 
-Music genres late at night: a synthwave drive, a jazz club, a blues porch, a record shop and more, each lit by its own music.
+Music genres late at night, each scene lit by its own music.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/synthwave-drive.gif" width="120" alt="Synthwave Drive, clock face"> <img src="gallery/synthwave-drive-art.gif" width="120" alt="Synthwave Drive, art version"><br><b>Synthwave Drive</b><br><code>@synthwave-drive</code><br><code>@synthwave-drive-art</code></td></tr>
