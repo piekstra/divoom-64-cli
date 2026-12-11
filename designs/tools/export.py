@@ -54,8 +54,11 @@ COLLECTIONS = [
     ("places", "Deserts and places", "Deserts, savanna and famous places."),
     ("night", "Night", "Stars, moonlight, city lights and a quiet garden."),
     ("winter-nights", "Winter Nights", "Snowy nights and the holidays from the solstice to New Year's Day."),
-    ("coffee-bar", "Coffee Bar", "The café counter and its cups: an espresso pull, latte art, matcha and ube."),
+    ("coffee-bar", "Coffee Bar", "The café counter and its cups: an espresso pull, latte art, matcha and ube, and coffee brewed round the world."),
     ("portraits", "Animal portraits", "Close-up portraits of cats and dogs."),
+    ("film-after-dark", "Film: After Dark", "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."),
+    ("games-arcade-night", "Games: Arcade Night", "An arcade after closing, and a game of our own for each arcade genre."),
+    ("brioche", "Brioche", "The loaf in the Brioche Pixels picture, fresh out of the oven."),
 ]
 
 MEMBERS = {
@@ -81,8 +84,12 @@ MEMBERS = {
                       "christmas-morning", "kwanzaa-kinara", "quebec-winter", "skating-pond", "sledding-hill",
                       "cocoa-window", "new-year-countdown", "first-sunrise"],
     "coffee-bar": ["espresso-pull", "latte-art", "matcha-latte", "ube-latte", "latte-heart", "latte-rosetta",
-                   "latte-swan", "latte-teddy", "latte-tulip"],
+                   "latte-swan", "latte-teddy", "latte-tulip", "moka-pot", "pour-over", "phin-drip", "turkish-coffee"],
     "portraits": ["tuxedo-cat", "cocker-spaniel"],
+    "film-after-dark": ["noir-office", "noir-alley", "heist-vault", "night-train-mystery", "spy-rooftop",
+                        "house-on-the-hill", "drive-in", "gothic-castle", "mad-lab", "speakeasy"],
+    "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table"],
+    "brioche": ["hello-brioche"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.

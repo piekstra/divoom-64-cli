@@ -1,0 +1,24 @@
+{"tunes": [
+ {"id": "noir-alley", "title": "Under the Lone Lamp", "bpm": 68, "swing": 0.12,
+  "voices": {
+   "lead": {"wave": "pulse12", "env": [0.08, 0.6, 0.55, 0.5], "vol": 0.5, "vibrato": 0.3, "echo": 0.45, "pan": 0.2},
+   "pad": {"wave": "triangle", "env": "pad", "vol": 0.22, "arp": 6, "pan": -0.3},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.22},
+   "brushes": {"wave": "noise", "vol": 0.3}
+  },
+  "patterns": {
+   "I": {"pad": "D3:min7 . . . . . . . . . . . . . . .",
+         "bass": "D2 . . . . . . . . . . . A1 . . .",
+         "brushes": "?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h"},
+   "A": {"lead": "A4 . . . . . . . . . . . E5 . . . | F5 . . . . . . . E5 . D5 . - . . . | . . . . D5 . . . . . F5 . A5 . . . | ~G5 . . . . . . . F5 . . . - . . . | Bb4 . . . . . . . A4 . . . D5 . . . | C5 . . . . . . . Bb4 . A4 . - . . . | . . . . C#5 . . . E5 . . . G5 . . . | F5 . . . . . . . E5 . . . - . . .",
+         "pad": "D3:min7 . . . . . . . . . . . . . . . | . . . . . . . . D3:min7 . . . . . . . | Bb2:maj7 . . . . . . . . . . . . . . . | . . . . . . . . Bb2:maj7 . . . . . . . | G2:min7 . . . . . . . . . . . . . . . | . . . . . . . . G2:min7 . . . . . . . | A2:sus4 . . . . . . . . . . . . . . . | . . . . . . . . A2:7 . . . . . . .",
+         "bass": "D2 . . . . . . . . . . . A1 . . . | D2 . . . . . . . . . . . C2 . . . | Bb1 . . . . . . . . . . . F2 . . . | Bb1 . . . . . . . . . . . D2 . . . | G1 . . . . . . . . . . . D2 . . . | G1 . . . . . . . . . . . Bb1 . . . | A1 . . . . . . . . . . . E2 . . . | A1 . . . . . . . . . . . C#2 . . .",
+         "brushes": "?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h"},
+   "B": {"lead": ". . . . A5 . . . . . G5 . F5 . . . | E5 . . . . . . . . . . . - . . . | . . . . F5 . . . E5 . D5 . C5 . . . | D5 . . . . . . . . . . . - . . . | . . . . Bb4 . . . D5 . . . G5 . . . | F5 . . . E5 . . . D5 . . . - . . . | C#5 . . . . . . . E5 . . . Bb4 . . . | A4 . . . . . . . . . . . - . . .",
+         "pad": "D3:min7 . . . . . . . . . . . . . . . | . . . . . . . . D3:min7 . . . . . . . | Bb2:maj7 . . . . . . . . . . . . . . . | . . . . . . . . Bb2:maj7 . . . . . . . | G2:min7 . . . . . . . . . . . . . . . | . . . . . . . . G2:min7 . . . . . . . | A2:sus4 . . . . . . . . . . . . . . . | . . . . . . . . A2:7 . . . . . . .",
+         "bass": "D2 . . . . . . . . . . . A1 . . . | D2 . . . . . . . . . . . C2 . . . | Bb1 . . . . . . . . . . . F2 . . . | Bb1 . . . . . . . . . . . D2 . . . | G1 . . . . . . . . . . . D2 . . . | G1 . . . . . . . . . . . Bb1 . . . | A1 . . . . . . . . . . . E2 . . . | A1 . . . . . . . . . . . C#2 . . .",
+         "brushes": "?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?h ?h s ?h ?h ?h | ?s ?h ?h ?h s ?h ?h ?h ?s ?h ?s ?h s ?s s ?h"}
+  },
+  "intro": ["I"],
+  "order": ["A", "B"]}
+]}

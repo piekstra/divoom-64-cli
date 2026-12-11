@@ -1,0 +1,28 @@
+{"tunes": [
+ {"id": "noir-office", "title": "Rain on the Blinds", "bpm": 64, "swing": 0.2,
+  "voices": {
+   "lead": {"wave": "pulse25", "env": [0.05, 0.5, 0.6, 0.3], "vol": 0.55, "vibrato": 0.35, "echo": 0.3, "pan": 0.15},
+   "piano": {"wave": "pulse50", "env": "pluck", "vol": 0.3, "arp": 36, "pan": -0.25},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.32},
+   "brushes": {"wave": "noise", "vol": 0.35}
+  },
+  "patterns": {
+   "I": {"piano": ". . . . C4:min7 . - . . . . . C4:min7 . - .",
+         "bass": "C2 . . . . . . . G1 . . . . . . .",
+         "brushes": "?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s"},
+   "A": {"lead": ". . . . . . G4 . Bb4 . C5 . . . Eb5 . | ~F5 . . . . . Eb5 . C5 . . . Bb4 . C5 . | C5 . . . . . . . . . . . - . . . | . . . . G4 . Bb4 . C5 . Eb5 . F5 . F#5 .",
+         "piano": ". . . . C4:min7 . - . . . . . C4:min7 . - . | . . . . F3:min7 . - . . . F3:min7 . - . . . | . . . . C4:min7 . - . . . . . C4:min7 . - . | . . . . C4:min7 . - . . . . . C4:7 . - .",
+         "bass": "C2 . . . Eb2 . . . G2 . . . E2 . . . | F2 . . . Ab2 . . . C3 . . . B2 . . . | C3 . . . Bb2 . . . G2 . . . Eb2 . . . | C2 . . . D2 . . . Eb2 . . . E2 . . .",
+         "brushes": "?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s"},
+   "B": {"lead": "!G5 . . . . . F5 . Eb5 . . . C5 . . . | Ab4 . . . . . . . - . . . F4 . Ab4 . | C5 . . . Bb4 . G4 . . . . . - . . . | . . . . . . . . Eb5 . . . C5 . Eb5 .",
+         "piano": ". . . . F3:min7 . - . . . . . F3:min7 . - . | . . . . F3:min7 . - . . . F3:min7 . - . . . | . . . . C4:min7 . - . . . . . C4:min7 . - . | . . . . C4:min7 . - . . . C4:min7 . - . . .",
+         "bass": "F2 . . . Ab2 . . . C3 . . . Ab2 . . . | F2 . . . Eb2 . . . D2 . . . Db2 . . . | C2 . . . Eb2 . . . G2 . . . Bb2 . . . | C3 . . . G2 . . . Bb2 . . . A2 . . .",
+         "brushes": "?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s"},
+   "C": {"lead": "~Gb5 . . . . . . . F5 . Eb5 . C5 . . . | B4 . . . . . . . D5 . . . F5 . . . | Eb5 . C5 . . . G4 . Ab4 . . . C5 . . . | B4 . . . . . . . . . . . - . . .",
+         "piano": ". . . . Ab3:7 . - . . . . . Ab3:7 . - . | . . . . G3:7 . - . . . . . G3:7 . - . | . . . . C4:min7 . - . . . . . Ab3:7 . - . | . . . . G3:7 . - . . . . . G3:aug . - .",
+         "bass": "Ab2 . . . C3 . . . Eb3 . . . Ab2 . . . | G2 . . . B2 . . . D3 . . . Db3 . . . | C3 . . . G2 . . . Ab2 . . . Eb2 . . . | G2 . . . F2 . . . D2 . . . B1 . . .",
+         "brushes": "?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s . s . ?s ?s | ?k . ?s . s . ?s ?s ?k . ?s ?s s ?s s ?s"}
+  },
+  "intro": ["I"],
+  "order": ["A", "B", "C"]}
+]}
