@@ -1,6 +1,6 @@
 """claw-machine: Claw Machine, a claw machine of our own seen from the front through its
 glass, in a dark arcade. A strip light under its top lights a heap of plush toys from
-above: a round yellow chick, a blue whale, a green frog, a honey bear, a violet star and a
+above: a round yellow chick, a blue whale, a green frog, a mint bear, a violet star and a
 pink heart, all our own. The claw rides its rail over from the chute, lowers over the heap
 and closes on the chick; it winds up, carries the chick over the chute and lets go, and the
 chick drops in. The chute's rim lights gold and the bulbs up the cabinet's posts all come
@@ -121,7 +121,7 @@ BEAR = plush(['.hb....bd.',
               'hbbmkkmbbd',
               '.bbbmmbbd.',
               '..dbbbbd..'],
-             {'h': '#F8C88C', 'b': '#D88C48', 'd': '#A45E28', 'm': '#FCE4C0', 'k': '#2C1408'}, '#4A240C')
+             {'h': '#C8FFEC', 'b': '#6ADCBC', 'd': '#34A48A', 'm': '#F0FFF8', 'k': '#0E2E28'}, '#0C3C34')
 STAR = plush(['....h....',
               '...hss...',
               'hhhsssssd',
