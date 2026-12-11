@@ -252,8 +252,9 @@ that `FileId` as `ClockImg` answered 0.
 **Deleting a post that a face's picture came from.** `DeleteGalleryV2` sends
 only the `GalleryId`, and the app checks nothing about faces using the
 drawing. Tried on 2026-12-10: a private test post deleted with `pixoo
-unpublish` still had its file served (200, the same 536 bytes) 15 minutes
-later. Whether Divoom removes it later is not known yet.
+unpublish` still had its file served (200, the same 536 bytes) 15 minutes,
+2 hours 46 minutes and 21 hours later. Whether Divoom purges such files
+after longer is not known.
 
 **Tried on 2026-12-08:** a 16-frame scene published from this CLI, with its
 panel-drawn clock and date, re-made as DIY Digital Clock (284):
