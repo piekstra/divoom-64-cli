@@ -3,13 +3,14 @@ picture: a long brass-framed glass case lit warm from inside, two croissants
 and three muffins on its glass shelf, a berry tart, a chocolate layer cake with
 a slice gone and two rows of macarons below. Behind it, cream cups warm upside
 down on top of the espresso machine, by its gauge and amber lamp. The back
-wall is a chalkboard with a cup chalked low at the left; a neon OPEN sign hangs
-in that corner, and in the other a brass pendant lamp over a small window
-where rain falls past the houses across the road. The story: the sign goes
-dark, sputters and comes on again, its red light spreading over the board,
-while the rain runs down the glass. The art version opens the window to the
-ceiling behind the lamp and writes the day's menu on the board where the clock
-was."""
+wall is a chalkboard with a cup chalked low at the left; a red neon OPEN sign
+glows in that corner, and in the other a brass pendant lamp hangs over a small
+window where rain falls past the houses across the road. The story: a draft
+from the door has set the lamp swaying a little; its warm light slides over
+the board and the window frame, and the bulb's glint runs along the case's
+glass top, while the rain runs down the glass. The art version opens the
+window to the ceiling behind the lamp and writes the day's menu on the board
+where the clock was."""
 import math
 import os
 import sys
@@ -21,8 +22,8 @@ from coffee_kit import M, C, mix, rgb, hexc  # noqa: E402
 SLUG = 'cafe-counter'
 N = 20
 META = {"title": "Morning Café", "category": "everyday",
-        "description": "A café opens on a rainy morning: the pastry case glows, cups warm on the machine and the "
-                       "OPEN sign flickers on. #coffee #cafe #pixelart"}
+        "description": "A café opens on a rainy morning: the pastry case glows, cups warm on the machine and a "
+                       "lamp sways by the rainy window under the OPEN sign's glow. #coffee #cafe #pixelart"}
 
 ck.register_ramps({
     # chalk on the board, berries, chocolate sponge, cream icing, a muffin's paper case
@@ -55,25 +56,30 @@ CUPS = (19, 28, 37, 46)   # the upturned cups' middles
 # it to the ceiling.
 WIN_FACE = (53, 24, 63, 35, None)
 WIN_ART = (53, 1, 63, 35, 17)
-LAMP = (58, 13)           # the pendant lamp: its middle column, the row of its shade's rim
+LAMP_X = 58               # the pendant lamp's middle column at rest
+LAMP_RIM = (16, 12)       # the row of its shade's rim on the face, and higher in the art version's window
+SWAY = 2.0                # how far its rim swings either way, in pixels
 
 SIGN_X = 3                # the neon letters' first column
 SIGN_Y = (3, 9, 15, 21)   # each letter's top row: O, P, E, N
 
 
-# ---- the story: the sign comes on
+# ---- the story: a draft from the door sets the lamp swaying
 
-START = 12                # the story's frame the loop opens on: the sign lit, the moment a still shows
-
-
-def story(k):
-    """The story's own frame for frame k of the loop."""
-    return (k + START) % N
+def sway(k):
+    """How far the lamp's rim stands from its rest in frame k: one slow swing a loop, at rest in frame 0."""
+    return SWAY * math.sin(2 * math.pi * k / N)
 
 
-def neon_level(k):
-    """How bright the OPEN sign is in frame k, 0..1. In the story's own frames: off, a sputter, then on."""
-    return {0: 0.0, 1: 0.0, 2: 1.0, 3: 0.1, 4: 0.6, 5: 0.15, 6: 1.0, 7: 0.75}.get(story(k), 1.0)
+def shift(k, y, rim):
+    """How far row y of the lamp (its rim on row rim) moves in frame k: it hangs from the ceiling, so
+    lower rows swing further."""
+    return int(round(sway(k) * (y + 2) / (rim + 2)))
+
+
+def lamp_at(k, rim):
+    """Where the bulb is across in frame k: a little past the rim's swing."""
+    return LAMP_X + sway(k) * (rim + 5) / (rim + 2)
 
 
 # ---- light
@@ -117,11 +123,9 @@ def neon_reach(x, y):
     return max(0.0, 1 - d / 10.0) ** 1.3
 
 
-def neon_tint(x, y, k):
-    """The sign's red on what it lights (the chains, the chalk), as bright as the sign in frame k."""
-    if k is None:
-        return 0.0
-    return neon_reach(x, y) * neon_level(k) * 1.2
+def neon_tint(x, y, k=None):
+    """The sign's red on what it lights: the chains, the chalk, the corner of the case."""
+    return neon_reach(x, y) * 1.2
 
 
 NEON_TINT = '#6A1C0C'
@@ -130,18 +134,23 @@ COOL_TINT = '#0C1626'
 
 # ---- the wall
 
-def wall_colour(x, y, art):
-    """The chalkboard: slate, dark at the ceiling, warmed by the case below it and round the lamp."""
+def wall_colour(x, y, art, lamp_x=LAMP_X):
+    """The chalkboard: slate, dark at the ceiling, warmed by the case below it and round the lamp
+    (hanging at lamp_x), reddened round the neon sign."""
     t = min(1.0, y / 40)
     g = [a + (b - a) * t for a, b in zip(rgb(WALL[0]), rgb(WALL[1]))]
     warm = max(0.0, 1 - math.hypot((x - 32) / 42, (y - 40) / 19)) ** 1.2
     g = [g[0] + 44 * warm, g[1] + 22 * warm, g[2] + 6 * warm]
-    cx, rim = LAMP
-    lamp = max(0.0, 1 - math.hypot((x - cx) / 7, (y - rim - 2) / 9)) ** 1.5
-    if y < rim - 4:
+    rim = LAMP_RIM[art]
+    lamp = max(0.0, 1 - math.hypot((x - lamp_x) / 5.5, (y - rim - 3) / 9)) ** 1.5
+    if y < rim - 3:
         lamp *= 0.4
-    g = [g[0] + 40 * lamp, g[1] + 24 * lamp, g[2] + 8 * lamp]
-    return hexc([round(v / 2) * 2 for v in g])
+    g = [g[0] + 46 * lamp, g[1] + 28 * lamp, g[2] + 9 * lamp]
+    c = hexc([round(v / 2) * 2 for v in g])
+    red = neon_reach(x, y)
+    if red > 0:
+        c = mix(c, '#D8402A', round(min(0.6, red * 0.7) * 16) / 16)
+    return c
 
 
 def wall(v):
@@ -151,21 +160,20 @@ def wall(v):
             v.back.put(x, y, C(wall_colour(x, y, v.art)))
 
 
-def neon_wall(v):
-    """The sign's red light on the board, frame by frame (only where it changes)."""
+def lamp_wall(v):
+    """The lamp's light on the board as it swings, frame by frame, where it differs from its rest.
+    The clock's space keeps the light of the lamp at rest."""
     out = [dict() for _ in range(N)]
-    for y in range(0, CASE_TOP):
-        for x in range(0, 12):
-            if v.base.get(x, y) is not None or ck.in_calm(x, y):
+    rim = LAMP_RIM[v.art]
+    for y in range(0, CASE_TOP + 1):
+        for x in range(46, 64):
+            if v.base.get(x, y) is not None or not v.free(x, y):
                 continue
-            a = neon_reach(x, y)
-            if a <= 0:
-                continue
-            base = wall_colour(x, y, v.art)
+            rest = wall_colour(x, y, v.art)
             for k in range(N):
-                lv = neon_level(k)
-                if lv > 0:
-                    out[k][(x, y)] = mix(base, '#D8402A', round(min(0.6, a * lv * 0.7) * 12) / 12)
+                c = wall_colour(x, y, v.art, lamp_at(k, rim))
+                if c != rest:
+                    out[k][(x, y)] = c
     return out
 
 
@@ -177,9 +185,7 @@ FONT = {
     'E': ["####", "#...", "###.", "#...", "####"],
     'N': ["#..#", "##.#", "#.##", "#..#", "#..#"],
 }
-NEON_ON = ('#F0624A', '#FF9C7C')       # the tube half lit, and full
-NEON_DIM = '#A23A2A'                   # catching, in the sputter
-NEON_OFF = '#4A2620'                   # dark glass
+NEON = '#FF9C7C'                       # the tubes, lit
 
 
 def neon_pixels():
@@ -193,24 +199,10 @@ def neon_pixels():
     return px
 
 
-def neon_frames():
-    """The letters, frame by frame: dark glass, catching, half lit or full."""
-    px = neon_pixels()
-    out = []
-    for k in range(N):
-        lv = neon_level(k)
-        d = {}
-        for (x, y) in px:
-            if lv >= 0.8:
-                d[(x, y)] = NEON_ON[1]
-            elif lv >= 0.5:
-                d[(x, y)] = NEON_ON[0]
-            elif lv > 0:
-                d[(x, y)] = NEON_DIM
-            else:
-                d[(x, y)] = NEON_OFF
-        out.append(d)
-    return out
+def neon_sign(v):
+    """The OPEN sign, lit all morning: its tubes over the red they throw on the board."""
+    for (x, y) in neon_pixels():
+        v.base.put(x, y, C(NEON))
 
 
 def sign_hangers(v):
@@ -292,10 +284,18 @@ def window(v):
 RAIN = ('#C8D2E0', '#9CA8BC', '#7C889E', '#626E84')
 
 
+RAIN_PHASE = 12           # which of the rain's own frames the loop opens on: the seam falls on a quiet step
+
+
 def rain_frames(art):
     """Rain falling past the window, and drops running down the glass. The streaks fall 4 rows a frame
     and drift a column every fourth row, so in 20 frames they fall four 20-row tiles and drift two
     widths of the glass: the loop closes."""
+    out = _rain(art)
+    return out[RAIN_PHASE:] + out[:RAIN_PHASE]
+
+
+def _rain(art):
     glass = set(glass_pixels(art))
     out = [dict() for _ in range(N)]
     streaks = ((0, 0), (6, 7), (3, 14), (8, 3), (1, 10), (5, 17))
@@ -325,35 +325,79 @@ def rain_frames(art):
     return out
 
 
-def pendant(v):
-    """A brass dome lamp hanging on its cord in the corner, the bulb lit under it."""
-    pl = v.base
-    cx, rim = LAMP
-    for y in range(0, rim - 4):
-        pl.put(cx, y, M('graphite', 4.0 if y % 3 else 5.0, 0.6))
-    rows = {rim - 4: (-1, 1), rim - 3: (-2, 2), rim - 2: (-3, 3), rim - 1: (-4, 4)}
+def lamp_pixels(rim):
+    """The lamp at rest, {(x, y): pixel}: its cord, a brass dome, the lit rim inside it and the bulb."""
+    cx = LAMP_X
+    px = {}
+    for y in range(0, rim - 3):
+        px[(cx, y)] = M('graphite', 4.0 if y % 3 else 5.0, 0.6)
+    rows = {rim - 3: (-1, 1), rim - 2: (-2, 2), rim - 1: (-3, 3)}
     for y, (a, b) in rows.items():
         for x in range(cx + a, cx + b + 1):
-            st = 5.6 if x < cx - 1 else 4.0 if x < cx + 2 else 2.6
-            if y == rim - 4:
+            st = 5.8 if x < cx - 1 else 4.2 if x < cx + 1 else 2.8
+            if y == rim - 3:
                 st += 0.8
-            pl.put(x, y, M('brass', st, 0.6))
-    for x in range(cx - 4, cx + 5):
-        pl.put(x, rim, C('#FFD27A') if abs(x - cx) < 3 else M('brass', 6.8, 0.8))
-    pl.put(cx - 1, rim + 1, C('#FFD898'))
-    pl.put(cx, rim + 1, C('#FFF6DA'))
-    pl.put(cx + 1, rim + 1, C('#FFD898'))
-    pl.put(cx, rim + 2, C('#FFE6A8'))
+            px[(x, y)] = M('brass', st, 0.6)
+    for x in range(cx - 3, cx + 4):
+        px[(x, rim)] = C('#FFD27A') if abs(x - cx) < 2 else M('brass', 6.8, 0.8)
+    px[(cx - 1, rim + 1)] = C('#FFD898')
+    px[(cx, rim + 1)] = C('#FFF6DA')
+    px[(cx + 1, rim + 1)] = C('#FFD898')
+    px[(cx, rim + 2)] = C('#FFE6A8')
+    return px
 
 
-def lamp_glow(x, y, k=None):
-    """The pendant's light: round the bulb, and a cone falling from it."""
-    cx, rim = LAMP
+def lamp_frames(v):
+    """The pendant swinging on its cord: each row moved as far as the swing takes it in that frame."""
+    rim = LAMP_RIM[v.art]
+    px = lamp_pixels(rim)
+    out = []
+    for k in range(N):
+        d = {}
+        for (x, y), p in px.items():
+            d[(x + shift(k, y, rim), y)] = v.colour(p, x, y, 0)
+        out.append(d)
+    return out
+
+
+def lamp_glow(art):
+    """The pendant's light (a light source for the version): round the bulb, and a cone falling from
+    it, wherever the swing has it."""
+    rim = LAMP_RIM[art]
+
+    def f(x, y, k=None):
+        return lamp_light(x, y, lamp_at(k or 0, rim), rim)
+    return f
+
+
+def lamp_light(x, y, cx, rim):
     if y <= rim:
         return 0.0
     d = math.hypot(x - cx, (y - rim) * 0.7)
     cone = abs(x - cx) <= 2 + (y - rim) * 0.45
     return (max(0.0, 1 - d / 20) * (1.0 if cone else 0.45)) * 2.4
+
+
+def glint(v):
+    """The bulb caught in the case's glass top, sliding along it as the lamp swings."""
+    out = []
+    for k in range(N):
+        gx = int(round(LAMP_X - 2 + sway(k) * 1.5))
+        d = {}
+        for (x, c) in ((gx - 1, '#E0D8C4'), (gx, '#FFF4DA'), (gx + 1, '#E0D8C4')):
+            if v.base.get(x, CASE_TOP) is not None:
+                d[(x, CASE_TOP)] = c
+        out.append(d)
+    return out
+
+
+def clear_of(frames, avoid):
+    """frames with every pixel that touches (8-neighbour) a pixel of avoid's same frame left out."""
+    out = []
+    for f, a in zip(frames, avoid):
+        near = {(x + dx, y + dy) for (x, y) in a for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        out.append({p: c for p, c in f.items() if p not in near})
+    return out
 
 
 # ---- the machine behind the case
@@ -631,7 +675,7 @@ def paint(v):
     wall(v)
     sign_hangers(v)
     window(v)
-    pendant(v)
+    neon_sign(v)
     chalk_cup(v)
     machine(v)
     case_body(v)
@@ -641,13 +685,16 @@ def paint(v):
         menu(v)
     v.lights.append(case_glow)
     v.lights.append(ceiling)
-    v.lights.append(lamp_glow)
+    v.lights.append(lamp_glow(v.art))
     v.tints.append((window_cool, COOL_TINT))
     v.tints.append((neon_tint, NEON_TINT))
     v.tints.append((spill, SPILL))
-    v.anim('neonwall', neon_wall(v), role='light', lit=False)
-    v.anim('neon', neon_frames(), lit=False)
-    v.anim('rain', rain_frames(v.art), lit=False)
+    for name, frames in (('lampwall', lamp_wall(v)), ('glint', glint(v))):
+        if any(frames):
+            v.anim(name, frames, role='light', lit=False)
+    lamp = lamp_frames(v)
+    v.anim('lamp', lamp, lit=False)
+    v.anim('rain', clear_of(rain_frames(v.art), lamp), lit=False)
 
 
 if __name__ == '__main__':
