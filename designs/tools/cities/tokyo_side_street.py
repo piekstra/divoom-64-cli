@@ -10,7 +10,8 @@ panel, their light humming slowly. Between the houses a lane runs back to a lit 
 red and white lanterns along its eaves, potted plants at its walls, wires slung across
 it. A concrete utility pole stands at the right with its transformer, its wires and a
 street lamp on an arm. A white paper lantern hangs from our side's eave in the top
-left. The wet street holds every light as a broken streak.
+left, glowing softly on the sky. A potted plant stands by the machines. The wet street
+holds every light as a broken streak.
 
 On our side, on a stone step in the bottom left, a calico cat sits: the one living
 thing, and the loop's small story. Its tail curls and uncurls, it lifts a paw and
@@ -31,8 +32,8 @@ SLUG = 'tokyo-side-street'
 FRAMES = 20
 SPEED = 200
 META = {"title": "Tokyo Side Street", "category": "nature",
-        "description": "A calico cat washes a paw on a step in a lantern-lit Tokyo side street at night, "
-                       "beside a noren doorway and two humming vending machines. #tokyo #nightcity #pixelart"}
+        "description": "A calico cat washes its paw on a step in a lantern-lit Tokyo side street at night, "
+                       "across from a noren doorway and two humming vending machines. #tokyo #nightcity #pixelart"}
 
 # The design's own materials: the cat's fur and the noren's indigo cloth.
 ck.register_ramps({
@@ -304,6 +305,7 @@ def right_house(v):
             seam = (x - x0) % 4 == 3
             put(v, x, y, M('plaster', 3.4 - 0.6 * (x == x0) - (0.5 if seam else 0), 0.7))
     cx, cy = ck.lit_window(v, 42, 31, 50, 36, frame='wood', curtains='indigo', sill='plaster')
+    plant(v, 39, BASE - 1, tall=7, wide=1, seed=7)                         # a pot by the machines
     for x in range(x0, POLE):
         put(v, x, GROUND - 2, M('zinc', 3.8, 0.9))                          # a tin canopy over the machines
         put(v, x, GROUND - 1, M('zinc', 1.6, 0.9))
@@ -593,7 +595,7 @@ def paint(v):
     v.anim('reflection', ck.wet_reflection(v, FRAMES, region, BASE + 1, look=11, reach=9, strength=0.65, streak=0.85,
                                            gloss=puddles, source=seen, axis=ground_row(parts)),
            role='light', lit=False)
-    v.anim('lantern-white', wf, lit=False)
+    v.anim('lantern-white', ck.halo(v, wf, ck.LANTERN['white'][2], 0.22), lit=False)
     v.anim('lantern-red', rf, lit=False)
     v.anim('cat', cat_frames(v, (1, STEP[2] - len(SIT))), lit=False)
 
