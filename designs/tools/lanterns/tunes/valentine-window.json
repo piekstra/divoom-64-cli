@@ -1,0 +1,37 @@
+{"tunes": [
+ {"id": "valentine-window", "title": "Two Cups, One Candle", "bpm": 76, "swing": 0.3,
+  "voices": {
+   "trumpet": {"wave": "pulse12", "env": [0.03, 0.3, 0.7, 0.18], "vol": 0.6, "vibrato": 0.15, "echo": 0.15, "pan": 0.1, "grid": 2},
+   "epiano": {"wave": "sine", "env": [0.003, 0.9, 0.3, 0.5], "vol": 0.38, "arp": 16, "echo": 0.2, "pan": -0.25, "grid": 2},
+   "bass": {"wave": "triangle", "env": [0.005, 0.3, 0.55, 0.12], "vol": 0.32, "grid": 2},
+   "brush": {"wave": "noise", "vol": 0.45, "pan": 0.2, "grid": 2},
+   "rain": {"wave": "noise", "vol": 0.32, "pan": -0.35, "grid": 2}
+  },
+  "patterns": {
+   "I": {"epiano": "Db4:maj7 . . . . . . . . . . . - . . . | Eb4:min7 . . . . . . . Ab3:7 . . . - . . .",
+         "bass": "Db2 . . . . . . . . . . . . . . . | Eb2 . . . . . . . Ab1 . . . . . . .",
+         "rain": "O . . . . . ?h . . . O . . ?h . . | . . O . . . . ?h O . . . . . ?h ."},
+   "A": {"trumpet": ". . . . F4 . Ab4 . C5 . . . Bb4 . Ab4 . | F4 . . . . . . . - . Db5 . C5 . Bb4 . | Gb4 . . . Bb4 . Db5 . F5 . . . Eb5 . Db5 . | C5 . . . . . . . - . . . . . . .",
+         "epiano": "Db4:maj7 . . - . . Db4:maj7 . . . - . . . . . | Bb3:min7 . . - . . Bb3:min7 . . . - . . . . . | Eb4:min7 . . - . . Eb4:min7 . . . - . . . . . | Ab3:7 . . - . . Ab3:7 . . . - . . . . .",
+         "bass": "Db2 . . . F2 . . . Ab2 . . . C3 . . . | Bb1 . . . Db2 . . . F2 . . . D2 . . . | Eb2 . . . Gb2 . . . Bb2 . . . A2 . . . | Ab2 . . . Gb2 . . . Eb2 . . . D2 . . .",
+         "brush": "h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . s .",
+         "rain": "O . . . . . . ?h . . O . . . . . | . . . ?h O . . . . . . . . ?h . . | O . . . . ?h . . . . O . . . . ?h | . . ?h . . . O . . . . . ?h . . ."},
+   "A2": {"trumpet": ". . . . F4 . Ab4 . C5 . . . Bb4 . Ab4 . | Ab4 . . . . . C5 . D5 . . . F5 . Ab5 . | Gb5 . . . . . F5 . Eb5 . . . Db5 . Bb4 . | C5 . . . . . Eb5 . Db5 . . . . . - .",
+          "epiano": "Db4:maj7 . . - . . Db4:maj7 . . . - . . . . . | F3:min7 . . - . . . . Bb3:7 . . - . . . . | Eb4:min7 . . - . . Eb4:min7 . . . - . . . . . | Ab3:sus4 . . - . . . . Ab3:7 . . - . . . .",
+          "bass": "Db2 . . . F2 . . . Ab2 . . . C3 . . . | F2 . . . Ab2 . . . Bb1 . . . D2 . . . | Eb2 . . . Gb2 . . . Bb2 . . . A2 . . . | Ab2 . . . Gb2 . . . Eb2 . . . F2 . . .",
+          "brush": "h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . s .",
+          "rain": ". . O . . . . . ?h . . . O . . . | ?h . . . . . O . . . . ?h . . . . | . . . . O . . ?h . . . . . O . . | ?h . . . . . . . O . . . ?h . . ."},
+   "B": {"trumpet": "Bb4 . . . Db5 . F5 . . . . . Eb5 . Db5 . | A4 . . . Db5 . . . E5 . . . Db5 . . . | C5 . . . Ab4 . . . D5 . . . F5 . . . | Eb5 . . . Gb5 . . . F5 . . . Eb5 . C5 .",
+         "epiano": "Gb3:maj7 . . - . . Gb3:maj7 . . . - . . . . . | Gb3:min . . - . . Gb3:min . . . - . . . . . | F3:min7 . . - . . . . Bb3:7 . . - . . . . | Eb3:min7 . . - . . . . Ab3:7 . . - . . . .",
+         "bass": "Gb1 . . . Bb1 . . . Db2 . . . F2 . . . | Gb2 . . . A1 . . . Db2 . . . E2 . . . | F2 . . . Ab2 . . . Bb1 . . . D2 . . . | Eb2 . . . Gb2 . . . Ab1 . . . C2 . . .",
+         "brush": "h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . s .",
+         "rain": "O . . . . . ?h . . . . . O . . . | . . ?h . . . . . O . . . . . ?h . | . . . . O . . . . ?h . . . . . . | O . . . . . . ?h . . . O . . . ."},
+   "A3": {"trumpet": ". . . . F4 . Ab4 . C5 . . . Eb5 . F5 . | Ab5 . . . . . F5 . Db5 . . . C5 . Bb4 . | Gb4 . . . Bb4 . Eb5 . C5 . . . Bb4 . Ab4 . | Db5 . . . . . . . . . . . - . . .",
+          "epiano": "Db4:maj7 . . - . . Db4:maj7 . . . - . . . . . | Bb3:min7 . . - . . Bb3:min7 . . . - . . . . . | Eb4:min7 . . - . . . . Ab3:7 . . - . . . . | Db4:maj7 . . . . . . . . . . . - . . .",
+          "bass": "Db2 . . . F2 . . . Ab2 . . . C3 . . . | Bb2 . . . Ab2 . . . F2 . . . D2 . . . | Eb2 . . . Bb1 . . . Ab1 . . . C2 . . . | Db2 . . . . . . . Ab1 . . . . . . .",
+          "brush": "h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . h . h . . . s . h . | h . . . s . . . ?h . . . . . . .",
+          "rain": ". . . ?h . . O . . . . . . ?h . . | O . . . . . . . ?h . . . O . . . | . . ?h . . . . . O . . . . . ?h . | O . . . . . ?h . . . . . O . . ."}
+  },
+  "intro": ["I"],
+  "order": ["A", "A2", "B", "A3"]}
+]}
