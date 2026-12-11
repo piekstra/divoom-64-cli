@@ -1,0 +1,33 @@
+{"tunes": [
+ {"id": "mad-lab", "title": "Do Not Pull the Lever", "bpm": 132, "swing": 0.16,
+  "voices": {
+   "theremin": {"wave": "sine", "env": [0.05, 0.3, 0.85, 0.25], "vol": 0.62, "vibrato": 0.45, "echo": 0.35, "pan": 0.15},
+   "bubbles": {"wave": "pulse12", "env": "pluck", "vol": 0.65, "echo": 0.25, "pan": -0.3},
+   "stab": {"wave": "pulse25", "env": "stab", "vol": 0.3, "arp": 40, "pan": 0.3},
+   "buzz": {"wave": "saw", "env": "organ", "vol": 0.24, "arp": 56, "pan": -0.1},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.6},
+   "drums": {"wave": "noise", "vol": 0.36}
+  },
+  "patterns": {
+   "I": {"bubbles": "D4 - . . F4 - . . A4 - . . D5 - . . | D4 - F4 - A4 - D5 - F4 A4 D5 F5 A5 - . .",
+         "bass": "D2 . - . A1 . - . D2 . - . A1 . - . | D2 . - . A1 . - . D2 . - . A1 . - .",
+         "drums": ". . . . ?h . . . . . . . ?h . . . | . . . . ?h . . . b . . . b . b ."},
+   "A": {"theremin": "D5 . . . ~F5 . . . ~E5 . ~Eb5 . ~D5 . . . | ~A4 . . . . . . . - . . . A4 . ~C#5 . | ~Eb5 . . . ~G5 . . . ~F5 . ~E5 . ~Eb5 . . . | ~C#5 . . . ~E5 . . . . . - . . . . . | D5 . . . ~F5 . . . ~A5 . ~G#5 . ~A5 . . . | ~Bb5 . . . . . ~A5 . ~G5 . ~F5 . ~E5 . . . | ~C#5 . . . ~E5 . . . ~G5 . ~F5 . ~E5 . ~C#5 . | ~D5 . . . . . . . - . . . . . . .",
+         "bubbles": ". . . . . . . . . . . . . . . . | . . . . . . . . D5 F5 A5 D6 - . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . C#5 E5 G5 A5 - . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . D5 - A4 - F4 - D4 -",
+         "stab": ". . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . Eb4:maj - . . Eb4:maj - . . Eb4:maj - . . Eb4:maj - | . . A3:7 - . . A3:7 - . . A3:7 - . . A3:7 - | . . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . G3:min - . . G3:min - . . Bb3:maj - . . Bb3:maj - | . . A3:7 - . . A3:7 - . . A3:7 - . . A3:7 - | . . D4:min - . . D4:min - . . . . . . . .",
+         "bass": "D2 . - . A1 . - . D2 . - . A1 . - . | D2 . - . A1 . - . F2 . - . A1 . - . | Eb2 . - . Bb1 . - . Eb2 . - . Bb1 . - . | A1 . - . C#2 . - . E2 . - . C#2 . - . | D2 . - . A1 . - . D2 . - . A1 . - . | G1 . - . D2 . - . Bb1 . - . D2 . - . | A1 . - . E2 . - . G1 . - . A1 . - . | D2 . - . A1 . - . D2 . - . . . . .",
+         "drums": "k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h ?h k . ?h k s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . b . b . b ."},
+   "B": {"bubbles": "G4 - Bb4 - D5 - Bb4 - G5 . . - F#5 - G5 - | F5 - D5 - A4 - D5 - F5 . - . . . . . | E5 - C#5 - A4 - C#5 - G5 . . - F#5 - G5 - | F5 - E5 - Eb5 - D5 - - . . . . . . . | G4 - Bb4 - D5 - G5 - Bb5 . . - A5 - Bb5 - | A5 - F5 - D5 - F5 - A5 . - . . . . . | G#5 - F5 - D5 - Bb4 - D5 - F5 - G#5 - Bb5 - | A5 . - . E5 . - . C#5 . - . A4 . - .",
+         "theremin": ". . . . . . . . . . . . . . . . | . . . . . . . . D5 . ~F5 . ~E5 . ~D5 . | - . . . . . . . . . . . . . . . | . . . . . . . . A5 . ~G#5 . ~A5 . . . | - . . . . . . . . . . . . . . . | . . . . . . . . D6 . ~C#6 . ~C6 . ~A5 . | ~Bb5 . . . ~G#5 . . . ~F5 . . . ~D5 . . . | ~C#5 . . . . . . . - . . . . . . .",
+         "stab": ". . G3:min - . . G3:min - . . G3:min - . . G3:min - | . . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . A3:7 - . . A3:7 - . . A3:7 - . . A3:7 - | . . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . G3:min - . . G3:min - . . G3:min - . . G3:min - | . . D4:min - . . D4:min - . . D4:min - . . D4:min - | . . Bb3:7 - . . Bb3:7 - . . Bb3:7 - . . Bb3:7 - | . . A3:7 - . . A3:7 - . . A3:7 - . . . .",
+         "bass": "G1 . - . D2 . - . G1 . - . D2 . - . | D2 . - . A1 . - . D2 . - . A1 . - . | A1 . - . E2 . - . A1 . - . E2 . - . | D2 . - . A1 . - . F2 . - . D2 . - . | G1 . - . D2 . - . Bb1 . - . D2 . - . | D2 . - . A1 . - . D2 . - . A1 . - . | Bb1 . - . F2 . - . D2 . - . F2 . - . | A1 . - . C#2 . - . E2 . - . G2 . - .",
+         "drums": "k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . b . s . b . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . b . s . b . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h . k . ?h . s . ?h . | k . ?h . s . ?h ?h k . ?h k s . ?h . | k . ?h . s . ?h . T . T . t . t ."},
+   "C": {"theremin": "D4 . . . . . . . ~Eb4 . . . . . . . | ~E4 . . . . . . . ~F4 . . . . . . . | ~F#4 . . . . . . . ~G4 . . . . . . . | ~G#4 . . . . . . . ~A4 . . . . . . . | ~Bb4 . . . ~B4 . . . ~C5 . . . ~C#5 . . . | ~D5 . . . ~E5 . . . ~F5 . . . ~G#5 . . . | !~A5 . . . ~Bb5 . ~A5 . ~C6 . ~Bb5 . ~A5 . ~C6 . | ~D4 . . . . . - . . . . . . . . .",
+         "buzz": "D2:oct . - . . . . . Eb2:oct . - . . . . . | E2:oct . - . . . . . F2:oct . - . . . . . | F#2:oct . - . F#2:oct . - . G2:oct . - . G2:oct . - . | G#2:oct . - . G#2:oct . - . A2:oct . - . A2:oct . - . | Bb2:dim - Bb2:dim - B2:dim - B2:dim - C3:dim - C3:dim - C#3:dim - C#3:dim - | D3:dim . D3:dim . E3:dim . E3:dim . F3:dim . F3:dim . G#3:dim . G#3:dim . | !A3:dim . - !C4:dim . - !A3:dim . . - !Eb4:dim . - !C4:dim . - | - . . . . . . . . . . . . . . .",
+         "bubbles": "D4 - . . A4 - . . Eb4 - . . A4 - . . | E4 - . . Bb4 - . . F4 - . . B4 - . . | F#4 - A4 - C5 - A4 - G4 - Bb4 - C#5 - Bb4 - | G#4 - B4 - D5 - B4 - A4 - C5 - Eb5 - C5 - | Bb4 C#5 E5 G5 B4 D5 F5 G#5 C5 Eb5 F#5 A5 C#5 E5 G5 Bb5 | D5 F5 G#5 B5 E5 G5 Bb5 C#6 F5 G#5 B5 D6 G#5 B5 D6 F6 | - . . . . . . . . . . . . . . . | . . . . . . . . D6 - . . . . A4 -",
+         "bass": "D2 . . . - . . . Eb2 . . . - . . . | E2 . . . - . . . F2 . . . - . . . | F#2 . - . F#2 . - . G2 . - . G2 . - . | G#2 . - . G#2 . - . A2 . - . A2 . - . | Bb1 . - . B1 . - . C2 . - . C#2 . - . | D2 . - . E2 . - . F2 . - . G#2 . - . | A1 . . . . . . . A1 . . . . . . . | D2 . - . . . . . . . . . . . . .",
+         "drums": "k . . . ?h . . . k . . . ?h . . . | k . . . ?h . . . k . . . ?h . ?h . | k . ?h . k . ?h . k . ?h . k . ?h . | k . ?h . k . ?h . k . ?h . k . ?h ?h | k . ?s . k . ?s . k . ?s . k . ?s ?s | k s ?s s k s ?s s T T T T t t S S | !c . h C . h c . . C . h c . h h | k . . . . . . . !x . ?C . . . b ."}
+  },
+  "intro": ["I"],
+  "order": ["A", "B", "C"]}
+]}
