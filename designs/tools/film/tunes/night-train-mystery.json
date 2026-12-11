@@ -1,0 +1,37 @@
+{"tunes": [
+ {"id": "night-train-mystery", "title": "The Dark Compartment", "bpm": 124, "swing": 0,
+  "voices": {
+   "lead": {"wave": "pulse25", "env": [0.01, 0.3, 0.6, 0.15], "vol": 0.5, "vibrato": 0.3, "echo": 0.25, "pan": 0.1},
+   "ostinato": {"wave": "pulse12", "env": "pluck", "vol": 0.4, "pan": -0.3},
+   "bass": {"wave": "triangle", "env": "bass", "vol": 0.6},
+   "whistle": {"wave": "pulse50", "env": [0.09, 0.3, 0.75, 0.45], "vol": 0.24, "arp": 60, "echo": 0.4, "pan": 0.4},
+   "chug": {"wave": "noise", "vol": 0.46, "pan": 0.1},
+   "rail": {"wave": "noise", "vol": 0.4, "pan": -0.15}
+  },
+  "patterns": {
+   "I": {"ostinato": ". . . . . . . . . . . . . . . . | D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 .",
+         "bass": ". . . . . . . . . . . . . . . . | D2 . D2 D2 . . A2 . D2 . D2 D2 . . A2 .",
+         "chug": "!s . . . s . . . !s . . . s . ?s . | !s . ?s . s . ?s . !s ?h ?s ?h s ?h ?s h",
+         "rail": ". . . . . . . . . . . . . . . . | !t . . t . . . . !t . . t . . . .",
+         "whistle": ". . . . D5:min . . . . . . - . . D5:min . | . . . . - . . . . . . . . . . ."},
+   "A": {"lead": ". . A4 . Bb4 . A4 . D5 . . E5 . F5 . . | E5 . . . . . C#5 . - . . . . . . . | . . A4 . Bb4 . A4 . E5 . . F5 . G5 . . | ~F5 . . . . . C#5 . - . . . . . . . | . . D5 . Eb5 . D5 . A5 . . G#5 . A5 . . | F5 . . . D5 . . . Bb4 . . . - . . . | . . G5 . F5 . Eb5 . Bb4 . . Eb5 . G5 . . | ~A5 . . . G5 . E5 . C#5 . . . - . . .",
+         "ostinato": "D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 . | C#4 . A3 . E4 . A3 . C#4 . A3 . E4 . A3 . | D4 . Bb3 . G4 . Bb3 . D4 . Bb3 . G4 . Bb3 . | C#4 . A3 . E4 . A3 . C#4 . A3 . E4 . A3 . | D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 . | D4 . Bb3 . F4 . Bb3 . D4 . Bb3 . F4 . Bb3 . | Eb4 . Bb3 . G4 . Bb3 . Eb4 . Bb3 . G4 . Bb3 . | E4 . C#4 . G4 . C#4 . E4 . C#4 . G4 . C#4 .",
+         "bass": "D2 . D2 D2 . . A2 . D2 . D2 D2 . . A2 . | A2 . A2 A2 . . E2 . A2 . A2 A2 . . E2 . | G2 . G2 G2 . . D2 . G2 . G2 G2 . . D2 . | A2 . A2 A2 . . E2 . A2 . A2 A2 . . E2 . | D2 . D2 D2 . . A2 . D2 . D2 D2 . . A2 . | Bb2 . Bb2 Bb2 . . F2 . Bb2 . Bb2 Bb2 . . F2 . | Eb2 . Eb2 Eb2 . . Bb2 . Eb2 . Eb2 Eb2 . . Bb2 . | A2 . A2 A2 . . E2 . A2 . A2 A2 . . E2 .",
+         "chug": "!s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h",
+         "rail": "!t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . .",
+         "whistle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . D5:min . . . . . - ."},
+   "B": {"lead": "!A5 . . . . . G#5 . A5 . . F5 . D5 . . | A5 . . . . . G#5 . A5 . . E5 . C#5 . . | A5 . . . . . G5 . A5 . . F5 . C5 . . | ~B5 . . . A5 . F5 . D5 . . . - . . . | . . D5 . F5 . Bb5 . A5 . . G5 . F5 . . | . . D5 . G5 . Bb5 . A5 . . G5 . D5 . . | Eb5 . G5 . Bb5 . . . A5 . G5 . Eb5 . . . | E5 . . F5 . . G5 . . G#5 . . !A5 - . .",
+         "ostinato": "D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 . | D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 . | D4 . A3 . F4 . A3 . D4 . A3 . F4 . A3 . | D4 . B3 . F4 . B3 . D4 . B3 . F4 . B3 . | D4 . Bb3 . F4 . Bb3 . D4 . Bb3 . F4 . Bb3 . | D4 . Bb3 . G4 . Bb3 . D4 . Bb3 . G4 . Bb3 . | Eb4 . Bb3 . G4 . Bb3 . Eb4 . Bb3 . G4 . Bb3 . | E4 . C#4 . G4 . C#4 . E4 . C#4 . G4 - . .",
+         "bass": "D2 . D2 D2 . . A2 . D2 . D2 D2 . . A2 . | C#2 . C#2 C#2 . . A2 . C#2 . C#2 C#2 . . A2 . | C2 . C2 C2 . . A2 . C2 . C2 C2 . . A2 . | B1 . B1 B1 . . F2 . B1 . B1 B1 . . F2 . | Bb1 . Bb1 Bb1 . . F2 . Bb1 . Bb1 Bb1 . . F2 . | G2 . G2 G2 . . D2 . G2 . G2 G2 . . D2 . | Eb2 . Eb2 Eb2 . . Bb2 . Eb2 . Eb2 Eb2 . . Bb2 . | A2 . A2 A2 . . E2 . A2 . A2 A2 A2 - . .",
+         "chug": "!s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h s ?h ?s h | !s ?h ?s ?h s ?h ?s ?h !s ?h ?s ?h !s . . .",
+         "rail": "!t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t . . . . | !t . . t . . . . !t . . t !k . . ."},
+   "H": {"lead": ". . . . . . . . . . . . . . . . | . . . . . . . . ?D5 . . . ?Eb5 . . . | ?D5 . . . - . . . . . . . ?G#4 . . . | ?A4 . . . . . . . - . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
+         "ostinato": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | ?D4 . ?A3 . ?F4 . ?A3 . ?D4 . ?A3 . ?F4 . ?A3 . | C#4 . A3 . E4 . A3 . C#4 . A3 . E4 . A3 .",
+         "bass": ". . . . . . . . . . . . . . . . | D2 . . . . . . . - . . . . . . . | Eb2 . . . . . . . - . . . . . . . | A1 . . . . . . . - . . . . . . . | D2 . . . . . . . D2 . . . . . . . | A2 . A2 . . . E2 . A2 . A2 A2 . . E2 .",
+         "chug": ". . . . . . . . ?b . . . ?h . . . | ?b . . . ?h . . . ?b . . . ?h . . . | ?b . . . ?h . . . ?b . . . ?h . . . | ?b . . . ?h . . . ?b . . . ?h . . . | s . . . ?s . . . s . . . ?s . s . | s . ?s . s . ?s . !s ?h ?s ?h s ?h ?s h",
+         "rail": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . ?t . . ?t . . . . | ?t . . ?t . . . . t . . t . . . . | !t . . t . . . . !t . . t . . . .",
+         "whistle": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . D5:min . . . . . . . | . . - . D5:min . . . . . . . . . - . | . . . . . . . . . . . . . . . ."}
+  },
+  "intro": ["I"],
+  "order": ["A", "B", "H"]}
+]}
