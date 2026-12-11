@@ -1,6 +1,6 @@
 # Designs
 
-107 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+125 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -34,6 +34,9 @@ draws them and says how to change one or make your own.
 - [Film: After Dark](#film-after-dark)
 - [Games: Arcade Night](#games-arcade-night)
 - [Brioche](#brioche)
+- [Lanterns and Hearts](#lanterns-and-hearts)
+- [Cities after Dark](#cities-after-dark)
+- [Music I: Late Night Radio](#music-late-night-radio)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -177,7 +180,7 @@ The café counter and its cups: an espresso pull, latte art, matcha and ube, and
 <tr><td align="center" valign="top"><img src="gallery/ube-latte.gif" width="120" alt="Ube Latte, clock face"> <img src="gallery/ube-latte-art.gif" width="120" alt="Ube Latte, art version"><br><b>Ube Latte</b><br><code>@ube-latte</code><br><code>@ube-latte-art</code></td><td align="center" valign="top"><img src="gallery/latte-heart.gif" width="120" alt="Latte Heart, clock face"> <img src="gallery/latte-heart-art.gif" width="120" alt="Latte Heart, art version"><br><b>Latte Heart</b><br><code>@latte-heart</code><br><code>@latte-heart-art</code></td><td align="center" valign="top"><img src="gallery/latte-rosetta.gif" width="120" alt="Latte Rosetta, clock face"> <img src="gallery/latte-rosetta-art.gif" width="120" alt="Latte Rosetta, art version"><br><b>Latte Rosetta</b><br><code>@latte-rosetta</code><br><code>@latte-rosetta-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/latte-swan.gif" width="120" alt="Latte Swan, clock face"> <img src="gallery/latte-swan-art.gif" width="120" alt="Latte Swan, art version"><br><b>Latte Swan</b><br><code>@latte-swan</code><br><code>@latte-swan-art</code></td><td align="center" valign="top"><img src="gallery/latte-teddy.gif" width="120" alt="Latte Teddy, clock face"> <img src="gallery/latte-teddy-art.gif" width="120" alt="Latte Teddy, art version"><br><b>Latte Teddy</b><br><code>@latte-teddy</code><br><code>@latte-teddy-art</code></td><td align="center" valign="top"><img src="gallery/latte-tulip.gif" width="120" alt="Latte Tulip, clock face"> <img src="gallery/latte-tulip-art.gif" width="120" alt="Latte Tulip, art version"><br><b>Latte Tulip</b><br><code>@latte-tulip</code><br><code>@latte-tulip-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/moka-pot.gif" width="120" alt="Moka Pot, clock face"> <img src="gallery/moka-pot-art.gif" width="120" alt="Moka Pot, art version"><br><b>Moka Pot</b><br><code>@moka-pot</code><br><code>@moka-pot-art</code></td><td align="center" valign="top"><img src="gallery/pour-over.gif" width="120" alt="Pour-Over, clock face"> <img src="gallery/pour-over-art.gif" width="120" alt="Pour-Over, art version"><br><b>Pour-Over</b><br><code>@pour-over</code><br><code>@pour-over-art</code></td><td align="center" valign="top"><img src="gallery/phin-drip.gif" width="120" alt="Vietnamese Iced Coffee, clock face"> <img src="gallery/phin-drip-art.gif" width="120" alt="Vietnamese Iced Coffee, art version"><br><b>Vietnamese Iced Coffee</b><br><code>@phin-drip</code><br><code>@phin-drip-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/turkish-coffee.gif" width="120" alt="Turkish Coffee, clock face"> <img src="gallery/turkish-coffee-art.gif" width="120" alt="Turkish Coffee, art version"><br><b>Turkish Coffee</b><br><code>@turkish-coffee</code><br><code>@turkish-coffee-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/turkish-coffee.gif" width="120" alt="Turkish Coffee, clock face"> <img src="gallery/turkish-coffee-art.gif" width="120" alt="Turkish Coffee, art version"><br><b>Turkish Coffee</b><br><code>@turkish-coffee</code><br><code>@turkish-coffee-art</code></td><td align="center" valign="top"><img src="gallery/cafe-counter.gif" width="120" alt="Morning Café, clock face"> <img src="gallery/cafe-counter-art.gif" width="120" alt="Morning Café, art version"><br><b>Morning Café</b><br><code>@cafe-counter</code><br><code>@cafe-counter-art</code></td><td align="center" valign="top"><img src="gallery/affogato.gif" width="120" alt="Affogato, clock face"> <img src="gallery/affogato-art.gif" width="120" alt="Affogato, art version"><br><b>Affogato</b><br><code>@affogato</code><br><code>@affogato-art</code></td></tr>
 </table>
 
 <a id="portraits"></a>
@@ -211,7 +214,8 @@ An arcade after closing, and a game of our own for each arcade genre.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/arcade-after-hours.gif" width="120" alt="Arcade After Hours, clock face"> <img src="gallery/arcade-after-hours-art.gif" width="120" alt="Arcade After Hours, art version"><br><b>Arcade After Hours</b><br><code>@arcade-after-hours</code><br><code>@arcade-after-hours-art</code></td><td align="center" valign="top"><img src="gallery/platformer-fox.gif" width="120" alt="Fox Run, clock face"> <img src="gallery/platformer-fox-art.gif" width="120" alt="Fox Run, art version"><br><b>Fox Run</b><br><code>@platformer-fox</code><br><code>@platformer-fox-art</code></td><td align="center" valign="top"><img src="gallery/star-shooter.gif" width="120" alt="Star Shooter, clock face"> <img src="gallery/star-shooter-art.gif" width="120" alt="Star Shooter, art version"><br><b>Star Shooter</b><br><code>@star-shooter</code><br><code>@star-shooter-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/brick-breaker.gif" width="120" alt="Brick Breaker, clock face"> <img src="gallery/brick-breaker-art.gif" width="120" alt="Brick Breaker, art version"><br><b>Brick Breaker</b><br><code>@brick-breaker</code><br><code>@brick-breaker-art</code></td><td align="center" valign="top"><img src="gallery/pinball-table.gif" width="120" alt="Pinball Table, clock face"> <img src="gallery/pinball-table-art.gif" width="120" alt="Pinball Table, art version"><br><b>Pinball Table</b><br><code>@pinball-table</code><br><code>@pinball-table-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/brick-breaker.gif" width="120" alt="Brick Breaker, clock face"> <img src="gallery/brick-breaker-art.gif" width="120" alt="Brick Breaker, art version"><br><b>Brick Breaker</b><br><code>@brick-breaker</code><br><code>@brick-breaker-art</code></td><td align="center" valign="top"><img src="gallery/pinball-table.gif" width="120" alt="Pinball Table, clock face"> <img src="gallery/pinball-table-art.gif" width="120" alt="Pinball Table, art version"><br><b>Pinball Table</b><br><code>@pinball-table</code><br><code>@pinball-table-art</code></td><td align="center" valign="top"><img src="gallery/hedge-maze-chase.gif" width="120" alt="Hedge Maze, clock face"> <img src="gallery/hedge-maze-chase-art.gif" width="120" alt="Hedge Maze, art version"><br><b>Hedge Maze</b><br><code>@hedge-maze-chase</code><br><code>@hedge-maze-chase-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/street-brawler.gif" width="120" alt="Neon Brawl, clock face"> <img src="gallery/street-brawler-art.gif" width="120" alt="Neon Brawl, art version"><br><b>Neon Brawl</b><br><code>@street-brawler</code><br><code>@street-brawler-art</code></td><td align="center" valign="top"><img src="gallery/top-down-racer.gif" width="120" alt="Top-Down Racer, clock face"> <img src="gallery/top-down-racer-art.gif" width="120" alt="Top-Down Racer, art version"><br><b>Top-Down Racer</b><br><code>@top-down-racer</code><br><code>@top-down-racer-art</code></td><td align="center" valign="top"><img src="gallery/dance-pad.gif" width="120" alt="Dance Machine, clock face"> <img src="gallery/dance-pad-art.gif" width="120" alt="Dance Machine, art version"><br><b>Dance Machine</b><br><code>@dance-pad</code><br><code>@dance-pad-art</code></td></tr>
 </table>
 
 <a id="brioche"></a>
@@ -222,6 +226,39 @@ The loaf in the Brioche Pixels picture, fresh out of the oven.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/hello-brioche.gif" width="120" alt="Hello, I'm Brioche, clock face"> <img src="gallery/hello-brioche-art.gif" width="120" alt="Hello, I'm Brioche, art version"><br><b>Hello, I'm Brioche</b><br><code>@hello-brioche</code><br><code>@hello-brioche-art</code></td></tr>
+</table>
+
+<a id="lanterns-and-hearts"></a>
+
+## Lanterns and Hearts
+
+The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mardi Gras and Valentine's, by lantern light.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/lantern-street.gif" width="120" alt="Lantern Street, clock face"> <img src="gallery/lantern-street-art.gif" width="120" alt="Lantern Street, art version"><br><b>Lantern Street</b><br><code>@lantern-street</code><br><code>@lantern-street-art</code></td><td align="center" valign="top"><img src="gallery/groundhog-day.gif" width="120" alt="Groundhog Day, clock face"> <img src="gallery/groundhog-day-art.gif" width="120" alt="Groundhog Day, art version"><br><b>Groundhog Day</b><br><code>@groundhog-day</code><br><code>@groundhog-day-art</code></td><td align="center" valign="top"><img src="gallery/lion-dance.gif" width="120" alt="Lion Dance, clock face"> <img src="gallery/lion-dance-art.gif" width="120" alt="Lion Dance, art version"><br><b>Lion Dance</b><br><code>@lion-dance</code><br><code>@lion-dance-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/red-envelopes.gif" width="120" alt="Red Envelopes, clock face"> <img src="gallery/red-envelopes-art.gif" width="120" alt="Red Envelopes, art version"><br><b>Red Envelopes</b><br><code>@red-envelopes</code><br><code>@red-envelopes-art</code></td><td align="center" valign="top"><img src="gallery/firecracker-gate.gif" width="120" alt="Firecracker Gate, clock face"> <img src="gallery/firecracker-gate-art.gif" width="120" alt="Firecracker Gate, art version"><br><b>Firecracker Gate</b><br><code>@firecracker-gate</code><br><code>@firecracker-gate-art</code></td><td align="center" valign="top"><img src="gallery/year-of-the-goat.gif" width="120" alt="Year of the Goat, clock face"> <img src="gallery/year-of-the-goat-art.gif" width="120" alt="Year of the Goat, art version"><br><b>Year of the Goat</b><br><code>@year-of-the-goat</code><br><code>@year-of-the-goat-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/ramadan-lanterns.gif" width="120" alt="Ramadan Lanterns, clock face"> <img src="gallery/ramadan-lanterns-art.gif" width="120" alt="Ramadan Lanterns, art version"><br><b>Ramadan Lanterns</b><br><code>@ramadan-lanterns</code><br><code>@ramadan-lanterns-art</code></td><td align="center" valign="top"><img src="gallery/mardi-gras-parade.gif" width="120" alt="Mardi Gras, clock face"> <img src="gallery/mardi-gras-parade-art.gif" width="120" alt="Mardi Gras, art version"><br><b>Mardi Gras</b><br><code>@mardi-gras-parade</code><br><code>@mardi-gras-parade-art</code></td><td align="center" valign="top"><img src="gallery/love-letters.gif" width="120" alt="Love Letters, clock face"> <img src="gallery/love-letters-art.gif" width="120" alt="Love Letters, art version"><br><b>Love Letters</b><br><code>@love-letters</code><br><code>@love-letters-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/penguin-pebble.gif" width="120" alt="The Pebble, clock face"> <img src="gallery/penguin-pebble-art.gif" width="120" alt="The Pebble, art version"><br><b>The Pebble</b><br><code>@penguin-pebble</code><br><code>@penguin-pebble-art</code></td></tr>
+</table>
+
+<a id="cities-after-dark"></a>
+
+## Cities after Dark
+
+Cities at dusk and night, lit by windows, street lamps and shop signs.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td></tr>
+</table>
+
+<a id="music-late-night-radio"></a>
+
+## Music I: Late Night Radio
+
+Music genres late at night, each scene lit by its own music.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/synthwave-drive.gif" width="120" alt="Synthwave Drive, clock face"> <img src="gallery/synthwave-drive-art.gif" width="120" alt="Synthwave Drive, art version"><br><b>Synthwave Drive</b><br><code>@synthwave-drive</code><br><code>@synthwave-drive-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>

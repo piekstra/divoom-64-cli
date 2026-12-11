@@ -80,6 +80,21 @@
    "id": "brioche",
    "title": "Brioche",
    "about": "The loaf in the Brioche Pixels picture, fresh out of the oven."
+  },
+  {
+   "id": "lanterns-and-hearts",
+   "title": "Lanterns and Hearts",
+   "about": "The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mardi Gras and Valentine's, by lantern light."
+  },
+  {
+   "id": "cities-after-dark",
+   "title": "Cities after Dark",
+   "about": "Cities at dusk and night, lit by windows, street lamps and shop signs."
+  },
+  {
+   "id": "music-late-night-radio",
+   "title": "Music I: Late Night Radio",
+   "about": "Music genres late at night, each scene lit by its own music."
   }
  ],
  "designs": [
@@ -2123,6 +2138,52 @@
    }
   },
   {
+   "template": "cafe-counter",
+   "title": "Morning Café",
+   "description": "A café opens on a rainy morning: the pastry case glows, cups warm on the machine and a lamp sways by the rainy window under the OPEN sign's glow.",
+   "tags": [
+    "coffee",
+    "cafe",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/cafe-counter.gif",
+   "frames": 20,
+   "speed_ms": 170,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "cafe-counter-art",
+    "title": "Morning Café",
+    "description": "A café opens on a rainy morning: the pastry case glows, cups warm on the machine and a lamp sways by the rainy window under the OPEN sign's glow.",
+    "gif": "gallery/cafe-counter-art.gif"
+   }
+  },
+  {
+   "template": "affogato",
+   "title": "Affogato",
+   "description": "A shot of espresso is poured over a scoop of vanilla ice cream and melts into swirls in a short glass.",
+   "tags": [
+    "coffee",
+    "affogato",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/affogato.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "affogato-art",
+    "title": "Affogato",
+    "description": "A shot of espresso is poured over a scoop of vanilla ice cream and melts into swirls in a short glass.",
+    "gif": "gallery/affogato-art.gif"
+   }
+  },
+  {
    "template": "tuxedo-cat",
    "title": "Tuxedo Cat",
    "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
@@ -2516,6 +2577,98 @@
    }
   },
   {
+   "template": "hedge-maze-chase",
+   "title": "Hedge Maze",
+   "description": "A mouse races through a moonlit hedge maze eating crumbs while three cats keep watch.",
+   "tags": [
+    "maze",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "games-arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/hedge-maze-chase.gif",
+   "frames": 20,
+   "speed_ms": 140,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "hedge-maze-chase-art",
+    "title": "Hedge Maze",
+    "description": "A mouse races through a moonlit hedge maze eating crumbs while three cats keep watch.",
+    "gif": "gallery/hedge-maze-chase-art.gif"
+   }
+  },
+  {
+   "template": "street-brawler",
+   "title": "Neon Brawl",
+   "description": "Two friendly fighters trade a punch and a kick on a neon street at night, then bump gloves while the crowd cheers behind the fence.",
+   "tags": [
+    "fightinggame",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "games-arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/street-brawler.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "street-brawler-art",
+    "title": "Neon Brawl",
+    "description": "Two friendly fighters trade a punch and a kick on a neon street at night, then bump gloves while the crowd cheers behind the fence.",
+    "gif": "gallery/street-brawler-art.gif"
+   }
+  },
+  {
+   "template": "top-down-racer",
+   "title": "Top-Down Racer",
+   "description": "Two tiny cars drift round a twisting night circuit, trading the lead and leaving tyre marks, as the chequered flag waves at the line.",
+   "tags": [
+    "racing",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "games-arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/top-down-racer.gif",
+   "frames": 20,
+   "speed_ms": 140,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "top-down-racer-art",
+    "title": "Top-Down Racer",
+    "description": "Two tiny cars drift round a twisting night circuit, trading the lead and leaving tyre marks, as the chequered flag waves at the line.",
+    "gif": "gallery/top-down-racer-art.gif"
+   }
+  },
+  {
+   "template": "dance-pad",
+   "title": "Dance Machine",
+   "description": "A dance machine shaped like a giant boombox: arrows rise up its screen and a cheerful dancer hits every step on the glowing floor pads.",
+   "tags": [
+    "dancegame",
+    "arcade",
+    "pixelart"
+   ],
+   "collection": "games-arcade-night",
+   "category": "gadget",
+   "face_gif": "gallery/dance-pad.gif",
+   "frames": 20,
+   "speed_ms": 125,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "dance-pad-art",
+    "title": "Dance Machine",
+    "description": "A dance machine shaped like a giant boombox: arrows rise up its screen and a cheerful dancer hits every step on the glowing floor pads.",
+    "gif": "gallery/dance-pad-art.gif"
+   }
+  },
+  {
    "template": "hello-brioche",
    "title": "Hello, I'm Brioche",
    "description": "Dough rises in a night oven, and on the ding a loaf of brioche pops out to say hello.",
@@ -2537,6 +2690,282 @@
     "title": "Hello, I'm Brioche",
     "description": "Dough rises in a night oven, and on the ding a loaf of brioche pops out to say hello.",
     "gif": "gallery/hello-brioche-art.gif"
+   }
+  },
+  {
+   "template": "lantern-street",
+   "title": "Lantern Street",
+   "description": "Rows of red lanterns sway over a narrow street of lit shopfronts at dusk on the eve of the Lunar New Year.",
+   "tags": [
+    "lunarnewyear",
+    "lanterns",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/lantern-street.gif",
+   "frames": 20,
+   "speed_ms": 170,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "lantern-street-art",
+    "title": "Lantern Street",
+    "description": "Rows of red lanterns sway over a narrow street of lit shopfronts at dusk on the eve of the Lunar New Year.",
+    "gif": "gallery/lantern-street-art.gif"
+   }
+  },
+  {
+   "template": "groundhog-day",
+   "title": "Groundhog Day",
+   "description": "A groundhog pops out of its snowy burrow at sunrise, sees its long shadow on the snow and ducks back in.",
+   "tags": [
+    "groundhogday",
+    "winter",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/groundhog-day.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "groundhog-day-art",
+    "title": "Groundhog Day",
+    "description": "A groundhog pops out of its snowy burrow at sunrise, sees its long shadow on the snow and ducks back in.",
+    "gif": "gallery/groundhog-day-art.gif"
+   }
+  },
+  {
+   "template": "lion-dance",
+   "title": "Lion Dance",
+   "description": "A red and gold lion leaps from pole to pole over the drum on a lantern-lit night of the Lunar New Year.",
+   "tags": [
+    "lunarnewyear",
+    "liondance",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/lion-dance.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "lion-dance-art",
+    "title": "Lion Dance",
+    "description": "A red and gold lion leaps from pole to pole over the drum on a lantern-lit night of the Lunar New Year.",
+    "gif": "gallery/lion-dance-art.gif"
+   }
+  },
+  {
+   "template": "red-envelopes",
+   "title": "Red Envelopes",
+   "description": "Red envelopes, glossy mandarins and a steaming plate of dumplings on a table by the window on the eve of the Lunar New Year.",
+   "tags": [
+    "lunarnewyear",
+    "redenvelope",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/red-envelopes.gif",
+   "frames": 16,
+   "speed_ms": 180,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "red-envelopes-art",
+    "title": "Red Envelopes",
+    "description": "Red envelopes, glossy mandarins and a steaming plate of dumplings on a table by the window on the eve of the Lunar New Year.",
+    "gif": "gallery/red-envelopes-art.gif"
+   }
+  },
+  {
+   "template": "firecracker-gate",
+   "title": "Firecracker Gate",
+   "description": "A string of red firecrackers crackles under the eaves of a courtyard gate with red lacquered doors and lanterns, red paper drifting down to the step.",
+   "tags": [
+    "lunarnewyear",
+    "firecrackers",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/firecracker-gate.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "firecracker-gate-art",
+    "title": "Firecracker Gate",
+    "description": "A string of red firecrackers crackles under the eaves of a courtyard gate with red lacquered doors and lanterns, red paper drifting down to the step.",
+    "gif": "gallery/firecracker-gate-art.gif"
+   }
+  },
+  {
+   "template": "year-of-the-goat",
+   "title": "Year of the Goat",
+   "description": "A wild goat stands on a mountain ledge on the first night of the Year of the Goat as paper lanterns rise past it from the valley.",
+   "tags": [
+    "lunarnewyear",
+    "yearofthegoat",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/year-of-the-goat.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "year-of-the-goat-art",
+    "title": "Year of the Goat",
+    "description": "A wild goat stands on a mountain ledge on the first night of the Year of the Goat as paper lanterns rise past it from the valley.",
+    "gif": "gallery/year-of-the-goat-art.gif"
+   }
+  },
+  {
+   "template": "ramadan-lanterns",
+   "title": "Ramadan Lanterns",
+   "description": "Pierced brass lanterns glow on a balcony under the young crescent moon, dates and tea laid out for iftar and the city's lights below.",
+   "tags": [
+    "ramadan",
+    "lanterns",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/ramadan-lanterns.gif",
+   "frames": 20,
+   "speed_ms": 190,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "ramadan-lanterns-art",
+    "title": "Ramadan Lanterns",
+    "description": "Pierced brass lanterns glow on a balcony under the young crescent moon, dates and tea laid out for iftar and the city's lights below.",
+    "gif": "gallery/ramadan-lanterns-art.gif"
+   }
+  },
+  {
+   "template": "mardi-gras-parade",
+   "title": "Mardi Gras",
+   "description": "A float with a giant smiling sun creeps at night under the lacy iron balconies of two old townhouses, beads flying up to their rails and a brass band marching ahead.",
+   "tags": [
+    "mardigras",
+    "parade",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/mardi-gras-parade.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "mardi-gras-parade-art",
+    "title": "Mardi Gras",
+    "description": "A float with a giant smiling sun creeps at night under the lacy iron balconies of two old townhouses, beads flying up to their rails and a brass band marching ahead.",
+    "gif": "gallery/mardi-gras-parade-art.gif"
+   }
+  },
+  {
+   "template": "love-letters",
+   "title": "Love Letters",
+   "description": "A red mailbox so stuffed with valentines its flap won't close, a heart fluttering out of it under a street lamp on a snowy evening.",
+   "tags": [
+    "valentinesday",
+    "loveletters",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/love-letters.gif",
+   "frames": 20,
+   "speed_ms": 190,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "love-letters-art",
+    "title": "Love Letters",
+    "description": "A red mailbox so stuffed with valentines its flap won't close, a heart fluttering out of it under a street lamp on a snowy evening.",
+    "gif": "gallery/love-letters-art.gif"
+   }
+  },
+  {
+   "template": "penguin-pebble",
+   "title": "The Pebble",
+   "description": "A gentoo penguin sets a smooth pebble at his partner's feet with a bow on an ice floe in falling snow at dusk.",
+   "tags": [
+    "valentinesday",
+    "penguins",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/penguin-pebble.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "penguin-pebble-art",
+    "title": "The Pebble",
+    "description": "A gentoo penguin sets a smooth pebble at his partner's feet with a bow on an ice floe in falling snow at dusk.",
+    "gif": "gallery/penguin-pebble-art.gif"
+   }
+  },
+  {
+   "template": "tokyo-side-street",
+   "title": "Tokyo Side Street",
+   "description": "A calico cat washes its paw on a step in a lantern-lit Tokyo side street at night, across from a noren doorway and two humming vending machines.",
+   "tags": [
+    "tokyo",
+    "nightcity",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/tokyo-side-street.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "tokyo-side-street-art",
+    "title": "Tokyo Side Street",
+    "description": "A calico cat washes its paw on a step in a lantern-lit Tokyo side street at night, across from a noren doorway and two humming vending machines.",
+    "gif": "gallery/tokyo-side-street-art.gif"
+   }
+  },
+  {
+   "template": "synthwave-drive",
+   "title": "Synthwave Drive",
+   "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
+   "tags": [
+    "synthwave",
+    "retrowave",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/synthwave-drive.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "synthwave-drive-art",
+    "title": "Synthwave Drive",
+    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
+    "gif": "gallery/synthwave-drive-art.gif"
    }
   }
  ]
