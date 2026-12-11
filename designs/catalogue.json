@@ -59,12 +59,22 @@
   {
    "id": "coffee-bar",
    "title": "Coffee Bar",
-   "about": "The café counter and its cups: an espresso pull, latte art, matcha and ube."
+   "about": "The café counter and its cups: an espresso pull, latte art, matcha and ube, and coffee brewed round the world."
   },
   {
    "id": "portraits",
    "title": "Animal portraits",
    "about": "Close-up portraits of cats and dogs."
+  },
+  {
+   "id": "film-after-dark",
+   "title": "Film: After Dark",
+   "about": "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."
+  },
+  {
+   "id": "arcade-night",
+   "title": "Games: Arcade Night",
+   "about": "An arcade after closing, and a game of our own for each arcade genre."
   },
   {
    "id": "brioche",
@@ -2021,6 +2031,98 @@
    }
   },
   {
+   "template": "moka-pot",
+   "title": "Moka Pot",
+   "description": "A moka pot gurgles on a blue gas flame in a small kitchen as the window brightens at dawn.",
+   "tags": [
+    "coffee",
+    "mokapot",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/moka-pot.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "moka-pot-art",
+    "title": "Moka Pot",
+    "description": "A moka pot gurgles on a blue gas flame in a small kitchen as the window brightens at dawn.",
+    "gif": "gallery/moka-pot-art.gif"
+   }
+  },
+  {
+   "template": "pour-over",
+   "title": "Pour-Over",
+   "description": "A copper kettle pours a slow circle over the coffee, and the sun glows ruby through the glass below.",
+   "tags": [
+    "coffee",
+    "pourover",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/pour-over.gif",
+   "frames": 20,
+   "speed_ms": 170,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "pour-over-art",
+    "title": "Pour-Over",
+    "description": "A copper kettle pours a slow circle over the coffee, and the sun glows ruby through the glass below.",
+    "gif": "gallery/pour-over-art.gif"
+   }
+  },
+  {
+   "template": "phin-drip",
+   "title": "Vietnamese Iced Coffee",
+   "description": "A steel phin drips dark coffee onto condensed milk at a street café as a scooter's lights pass.",
+   "tags": [
+    "coffee",
+    "vietnam",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/phin-drip.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "phin-drip-art",
+    "title": "Vietnamese Iced Coffee",
+    "description": "A steel phin drips dark coffee onto condensed milk at a street café as a scooter's lights pass.",
+    "gif": "gallery/phin-drip-art.gif"
+   }
+  },
+  {
+   "template": "turkish-coffee",
+   "title": "Turkish Coffee",
+   "description": "A copper cezve foams in glowing hot sand under a glass mosaic lamp, beside a little cup and squares of lokum.",
+   "tags": [
+    "coffee",
+    "turkishcoffee",
+    "pixelart"
+   ],
+   "collection": "coffee-bar",
+   "category": "everyday",
+   "face_gif": "gallery/turkish-coffee.gif",
+   "frames": 20,
+   "speed_ms": 170,
+   "clock": "#FFE8C8",
+   "date": "#E8B27C",
+   "art": {
+    "template": "turkish-coffee-art",
+    "title": "Turkish Coffee",
+    "description": "A copper cezve foams in glowing hot sand under a glass mosaic lamp, beside a little cup and squares of lokum.",
+    "gif": "gallery/turkish-coffee-art.gif"
+   }
+  },
+  {
    "template": "tuxedo-cat",
    "title": "Tuxedo Cat",
    "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
@@ -2066,6 +2168,351 @@
     "title": "Cocker Spaniel",
     "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
     "gif": "gallery/cocker-spaniel-art.gif"
+   }
+  },
+  {
+   "template": "noir-office",
+   "title": "The Detective's Office",
+   "description": "Neon through the blinds lays red bars across a detective at his desk at night.",
+   "tags": [
+    "noir",
+    "rain",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/noir-office.gif",
+   "frames": 16,
+   "speed_ms": 150,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "noir-office-art",
+    "title": "The Detective's Office",
+    "description": "Neon through the blinds lays red bars across a detective at his desk at night.",
+    "gif": "gallery/noir-office-art.gif"
+   }
+  },
+  {
+   "template": "noir-alley",
+   "title": "Rain-Slick Alley",
+   "description": "A man in a trench coat waits at the edge of a streetlamp's light in a rainy alley under a red neon hotel sign.",
+   "tags": [
+    "noir",
+    "rain",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/noir-alley.gif",
+   "frames": 16,
+   "speed_ms": 140,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "noir-alley-art",
+    "title": "Rain-Slick Alley",
+    "description": "A man in a trench coat waits at the edge of a streetlamp's light in a rainy alley under a red neon hotel sign.",
+    "gif": "gallery/noir-alley-art.gif"
+   }
+  },
+  {
+   "template": "heist-vault",
+   "title": "The Vault Job",
+   "description": "Red laser beams sweep a dark bank vault while the dial clicks round and the round steel door swings open on gold.",
+   "tags": [
+    "heist",
+    "vault",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/heist-vault.gif",
+   "frames": 20,
+   "speed_ms": 190,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "heist-vault-art",
+    "title": "The Vault Job",
+    "description": "Red laser beams sweep a dark bank vault while the dial clicks round and the round steel door swings open on gold.",
+    "gif": "gallery/heist-vault-art.gif"
+   }
+  },
+  {
+   "template": "night-train-mystery",
+   "title": "Night Train",
+   "description": "A sleeper train crosses a snowy viaduct by moonlight, and one compartment window goes dark.",
+   "tags": [
+    "mystery",
+    "train",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/night-train-mystery.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "night-train-mystery-art",
+    "title": "Night Train",
+    "description": "A sleeper train crosses a snowy viaduct by moonlight, and one compartment window goes dark.",
+    "gif": "gallery/night-train-mystery-art.gif"
+   }
+  },
+  {
+   "template": "spy-rooftop",
+   "title": "Rooftop Rendezvous",
+   "description": "Two spies trade a briefcase on a city rooftop at night as a searchlight sweeps over them.",
+   "tags": [
+    "spy",
+    "noir",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/spy-rooftop.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "spy-rooftop-art",
+    "title": "Rooftop Rendezvous",
+    "description": "Two spies trade a briefcase on a city rooftop at night as a searchlight sweeps over them.",
+    "gif": "gallery/spy-rooftop-art.gif"
+   }
+  },
+  {
+   "template": "house-on-the-hill",
+   "title": "The House on the Hill",
+   "description": "A crooked old mansion on a hill in a lightning storm, one window lit, and bats leaving the tower.",
+   "tags": [
+    "haunted",
+    "storm",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/house-on-the-hill.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "house-on-the-hill-art",
+    "title": "The House on the Hill",
+    "description": "A crooked old mansion on a hill in a lightning storm, one window lit, and bats leaving the tower.",
+    "gif": "gallery/house-on-the-hill-art.gif"
+   }
+  },
+  {
+   "template": "drive-in",
+   "title": "Drive-In Double Feature",
+   "description": "A cowboy, then a flying saucer: finned cars watch a double feature under the stars at a 1950s drive-in.",
+   "tags": [
+    "drivein",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/drive-in.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "drive-in-art",
+    "title": "Drive-In Double Feature",
+    "description": "A cowboy, then a flying saucer: finned cars watch a double feature under the stars at a 1950s drive-in.",
+    "gif": "gallery/drive-in-art.gif"
+   }
+  },
+  {
+   "template": "gothic-castle",
+   "title": "Gothic Castle",
+   "description": "A coach hurries by lantern light through a misty forest full of eyes, under a castle on a crag and a moon sliding behind clouds.",
+   "tags": [
+    "gothic",
+    "castle",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/gothic-castle.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "gothic-castle-art",
+    "title": "Gothic Castle",
+    "description": "A coach hurries by lantern light through a misty forest full of eyes, under a castle on a crag and a moon sliding behind clouds.",
+    "gif": "gallery/gothic-castle-art.gif"
+   }
+  },
+  {
+   "template": "mad-lab",
+   "title": "The Laboratory",
+   "description": "Two Tesla coils charge up and throw a violet arc across a mad scientist's lab, over a bench of bubbling flasks.",
+   "tags": [
+    "laboratory",
+    "science",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/mad-lab.gif",
+   "frames": 20,
+   "speed_ms": 150,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "mad-lab-art",
+    "title": "The Laboratory",
+    "description": "Two Tesla coils charge up and throw a violet arc across a mad scientist's lab, over a bench of bubbling flasks.",
+    "gif": "gallery/mad-lab-art.gif"
+   }
+  },
+  {
+   "template": "speakeasy",
+   "title": "Speakeasy",
+   "description": "A peephole slides open, then a green door: gold light, a saxophone and a party spill into a 1920s alley.",
+   "tags": [
+    "speakeasy",
+    "jazz",
+    "pixelart"
+   ],
+   "collection": "film-after-dark",
+   "category": "creative",
+   "face_gif": "gallery/speakeasy.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#EEF0F6",
+   "date": "#FF7A8A",
+   "art": {
+    "template": "speakeasy-art",
+    "title": "Speakeasy",
+    "description": "A peephole slides open, then a green door: gold light, a saxophone and a party spill into a 1920s alley.",
+    "gif": "gallery/speakeasy-art.gif"
+   }
+  },
+  {
+   "template": "arcade-after-hours",
+   "title": "Arcade After Hours",
+   "description": "Three arcade machines play on by themselves in a dark arcade after closing, their screens lighting the carpet while a cat sleeps on a stool.",
+   "tags": [
+    "arcade",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/arcade-after-hours.gif",
+   "frames": 20,
+   "speed_ms": 160,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "arcade-after-hours-art",
+    "title": "Arcade After Hours",
+    "description": "Three arcade machines play on by themselves in a dark arcade after closing, their screens lighting the carpet while a cat sleeps on a stool.",
+    "gif": "gallery/arcade-after-hours-art.gif"
+   }
+  },
+  {
+   "template": "platformer-fox",
+   "title": "Fox Run",
+   "description": "A little fox runs and leaps across mossy floating platforms in an autumn forest at dusk, catching gems under a harvest moon.",
+   "tags": [
+    "platformer",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/platformer-fox.gif",
+   "frames": 20,
+   "speed_ms": 120,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "platformer-fox-art",
+    "title": "Fox Run",
+    "description": "A little fox runs and leaps across mossy floating platforms in an autumn forest at dusk, catching gems under a harvest moon.",
+    "gif": "gallery/platformer-fox-art.gif"
+   }
+  },
+  {
+   "template": "star-shooter",
+   "title": "Star Shooter",
+   "description": "A little ship weaves under a swooping line of glowing space jellyfish, popping two and gathering a power cell, beside a teal ringed planet.",
+   "tags": [
+    "spaceshooter",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/star-shooter.gif",
+   "frames": 20,
+   "speed_ms": 130,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "star-shooter-art",
+    "title": "Star Shooter",
+    "description": "A little ship weaves under a swooping line of glowing space jellyfish, popping two and gathering a power cell, beside a teal ringed planet.",
+    "gif": "gallery/star-shooter-art.gif"
+   }
+  },
+  {
+   "template": "brick-breaker",
+   "title": "Brick Breaker",
+   "description": "A glowing pearl breaks a rainbow wall of gem bricks in a sea grotto, and the star from a falling power-up grows them back.",
+   "tags": [
+    "brickbreaker",
+    "retro",
+    "pixelart"
+   ],
+   "collection": "arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/brick-breaker.gif",
+   "frames": 20,
+   "speed_ms": 140,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "brick-breaker-art",
+    "title": "Brick Breaker",
+    "description": "A glowing pearl breaks a rainbow wall of gem bricks in a sea grotto, and the star from a falling power-up grows them back.",
+    "gif": "gallery/brick-breaker-art.gif"
+   }
+  },
+  {
+   "template": "pinball-table",
+   "title": "Pinball Table",
+   "description": "A pinball table from above: the flipper snaps, and the ball knocks off the glowing eyes of a painted octopus and rolls home down the lane.",
+   "tags": [
+    "pinball",
+    "octopus",
+    "pixelart"
+   ],
+   "collection": "arcade-night",
+   "category": "creative",
+   "face_gif": "gallery/pinball-table.gif",
+   "frames": 20,
+   "speed_ms": 130,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "pinball-table-art",
+    "title": "Pinball Table",
+    "description": "A pinball table from above: the flipper snaps, and the ball knocks off the glowing eyes of a painted octopus and rolls home down the lane.",
+    "gif": "gallery/pinball-table-art.gif"
    }
   },
   {

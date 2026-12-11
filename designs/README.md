@@ -1,6 +1,6 @@
 # Designs
 
-88 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+107 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -31,6 +31,8 @@ draws them and says how to change one or make your own.
 - [Winter Nights](#winter-nights)
 - [Coffee Bar](#coffee-bar)
 - [Animal portraits](#portraits)
+- [Film: After Dark](#film-after-dark)
+- [Games: Arcade Night](#arcade-night)
 - [Brioche](#brioche)
 - [Playlists](#playlists)
 
@@ -168,12 +170,14 @@ Snowy nights and the holidays from the solstice to New Year's Day.
 
 ## Coffee Bar
 
-The café counter and its cups: an espresso pull, latte art, matcha and ube.
+The café counter and its cups: an espresso pull, latte art, matcha and ube, and coffee brewed round the world.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/espresso-pull.gif" width="120" alt="Espresso Pull, clock face"> <img src="gallery/espresso-pull-art.gif" width="120" alt="Espresso Pull, art version"><br><b>Espresso Pull</b><br><code>@espresso-pull</code><br><code>@espresso-pull-art</code></td><td align="center" valign="top"><img src="gallery/latte-art.gif" width="120" alt="Latte Art, clock face"> <img src="gallery/latte-art-art.gif" width="120" alt="Latte Art, art version"><br><b>Latte Art</b><br><code>@latte-art</code><br><code>@latte-art-art</code></td><td align="center" valign="top"><img src="gallery/matcha-latte.gif" width="120" alt="Matcha Latte, clock face"> <img src="gallery/matcha-latte-art.gif" width="120" alt="Matcha Latte, art version"><br><b>Matcha Latte</b><br><code>@matcha-latte</code><br><code>@matcha-latte-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/ube-latte.gif" width="120" alt="Ube Latte, clock face"> <img src="gallery/ube-latte-art.gif" width="120" alt="Ube Latte, art version"><br><b>Ube Latte</b><br><code>@ube-latte</code><br><code>@ube-latte-art</code></td><td align="center" valign="top"><img src="gallery/latte-heart.gif" width="120" alt="Latte Heart, clock face"> <img src="gallery/latte-heart-art.gif" width="120" alt="Latte Heart, art version"><br><b>Latte Heart</b><br><code>@latte-heart</code><br><code>@latte-heart-art</code></td><td align="center" valign="top"><img src="gallery/latte-rosetta.gif" width="120" alt="Latte Rosetta, clock face"> <img src="gallery/latte-rosetta-art.gif" width="120" alt="Latte Rosetta, art version"><br><b>Latte Rosetta</b><br><code>@latte-rosetta</code><br><code>@latte-rosetta-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/latte-swan.gif" width="120" alt="Latte Swan, clock face"> <img src="gallery/latte-swan-art.gif" width="120" alt="Latte Swan, art version"><br><b>Latte Swan</b><br><code>@latte-swan</code><br><code>@latte-swan-art</code></td><td align="center" valign="top"><img src="gallery/latte-teddy.gif" width="120" alt="Latte Teddy, clock face"> <img src="gallery/latte-teddy-art.gif" width="120" alt="Latte Teddy, art version"><br><b>Latte Teddy</b><br><code>@latte-teddy</code><br><code>@latte-teddy-art</code></td><td align="center" valign="top"><img src="gallery/latte-tulip.gif" width="120" alt="Latte Tulip, clock face"> <img src="gallery/latte-tulip-art.gif" width="120" alt="Latte Tulip, art version"><br><b>Latte Tulip</b><br><code>@latte-tulip</code><br><code>@latte-tulip-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/moka-pot.gif" width="120" alt="Moka Pot, clock face"> <img src="gallery/moka-pot-art.gif" width="120" alt="Moka Pot, art version"><br><b>Moka Pot</b><br><code>@moka-pot</code><br><code>@moka-pot-art</code></td><td align="center" valign="top"><img src="gallery/pour-over.gif" width="120" alt="Pour-Over, clock face"> <img src="gallery/pour-over-art.gif" width="120" alt="Pour-Over, art version"><br><b>Pour-Over</b><br><code>@pour-over</code><br><code>@pour-over-art</code></td><td align="center" valign="top"><img src="gallery/phin-drip.gif" width="120" alt="Vietnamese Iced Coffee, clock face"> <img src="gallery/phin-drip-art.gif" width="120" alt="Vietnamese Iced Coffee, art version"><br><b>Vietnamese Iced Coffee</b><br><code>@phin-drip</code><br><code>@phin-drip-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/turkish-coffee.gif" width="120" alt="Turkish Coffee, clock face"> <img src="gallery/turkish-coffee-art.gif" width="120" alt="Turkish Coffee, art version"><br><b>Turkish Coffee</b><br><code>@turkish-coffee</code><br><code>@turkish-coffee-art</code></td></tr>
 </table>
 
 <a id="portraits"></a>
@@ -184,6 +188,30 @@ Close-up portraits of cats and dogs.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td></tr>
+</table>
+
+<a id="film-after-dark"></a>
+
+## Film: After Dark
+
+Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/noir-office.gif" width="120" alt="The Detective's Office, clock face"> <img src="gallery/noir-office-art.gif" width="120" alt="The Detective's Office, art version"><br><b>The Detective's Office</b><br><code>@noir-office</code><br><code>@noir-office-art</code></td><td align="center" valign="top"><img src="gallery/noir-alley.gif" width="120" alt="Rain-Slick Alley, clock face"> <img src="gallery/noir-alley-art.gif" width="120" alt="Rain-Slick Alley, art version"><br><b>Rain-Slick Alley</b><br><code>@noir-alley</code><br><code>@noir-alley-art</code></td><td align="center" valign="top"><img src="gallery/heist-vault.gif" width="120" alt="The Vault Job, clock face"> <img src="gallery/heist-vault-art.gif" width="120" alt="The Vault Job, art version"><br><b>The Vault Job</b><br><code>@heist-vault</code><br><code>@heist-vault-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/night-train-mystery.gif" width="120" alt="Night Train, clock face"> <img src="gallery/night-train-mystery-art.gif" width="120" alt="Night Train, art version"><br><b>Night Train</b><br><code>@night-train-mystery</code><br><code>@night-train-mystery-art</code></td><td align="center" valign="top"><img src="gallery/spy-rooftop.gif" width="120" alt="Rooftop Rendezvous, clock face"> <img src="gallery/spy-rooftop-art.gif" width="120" alt="Rooftop Rendezvous, art version"><br><b>Rooftop Rendezvous</b><br><code>@spy-rooftop</code><br><code>@spy-rooftop-art</code></td><td align="center" valign="top"><img src="gallery/house-on-the-hill.gif" width="120" alt="The House on the Hill, clock face"> <img src="gallery/house-on-the-hill-art.gif" width="120" alt="The House on the Hill, art version"><br><b>The House on the Hill</b><br><code>@house-on-the-hill</code><br><code>@house-on-the-hill-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/drive-in.gif" width="120" alt="Drive-In Double Feature, clock face"> <img src="gallery/drive-in-art.gif" width="120" alt="Drive-In Double Feature, art version"><br><b>Drive-In Double Feature</b><br><code>@drive-in</code><br><code>@drive-in-art</code></td><td align="center" valign="top"><img src="gallery/gothic-castle.gif" width="120" alt="Gothic Castle, clock face"> <img src="gallery/gothic-castle-art.gif" width="120" alt="Gothic Castle, art version"><br><b>Gothic Castle</b><br><code>@gothic-castle</code><br><code>@gothic-castle-art</code></td><td align="center" valign="top"><img src="gallery/mad-lab.gif" width="120" alt="The Laboratory, clock face"> <img src="gallery/mad-lab-art.gif" width="120" alt="The Laboratory, art version"><br><b>The Laboratory</b><br><code>@mad-lab</code><br><code>@mad-lab-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/speakeasy.gif" width="120" alt="Speakeasy, clock face"> <img src="gallery/speakeasy-art.gif" width="120" alt="Speakeasy, art version"><br><b>Speakeasy</b><br><code>@speakeasy</code><br><code>@speakeasy-art</code></td></tr>
+</table>
+
+<a id="arcade-night"></a>
+
+## Games: Arcade Night
+
+An arcade after closing, and a game of our own for each arcade genre.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/arcade-after-hours.gif" width="120" alt="Arcade After Hours, clock face"> <img src="gallery/arcade-after-hours-art.gif" width="120" alt="Arcade After Hours, art version"><br><b>Arcade After Hours</b><br><code>@arcade-after-hours</code><br><code>@arcade-after-hours-art</code></td><td align="center" valign="top"><img src="gallery/platformer-fox.gif" width="120" alt="Fox Run, clock face"> <img src="gallery/platformer-fox-art.gif" width="120" alt="Fox Run, art version"><br><b>Fox Run</b><br><code>@platformer-fox</code><br><code>@platformer-fox-art</code></td><td align="center" valign="top"><img src="gallery/star-shooter.gif" width="120" alt="Star Shooter, clock face"> <img src="gallery/star-shooter-art.gif" width="120" alt="Star Shooter, art version"><br><b>Star Shooter</b><br><code>@star-shooter</code><br><code>@star-shooter-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/brick-breaker.gif" width="120" alt="Brick Breaker, clock face"> <img src="gallery/brick-breaker-art.gif" width="120" alt="Brick Breaker, art version"><br><b>Brick Breaker</b><br><code>@brick-breaker</code><br><code>@brick-breaker-art</code></td><td align="center" valign="top"><img src="gallery/pinball-table.gif" width="120" alt="Pinball Table, clock face"> <img src="gallery/pinball-table-art.gif" width="120" alt="Pinball Table, art version"><br><b>Pinball Table</b><br><code>@pinball-table</code><br><code>@pinball-table-art</code></td></tr>
 </table>
 
 <a id="brioche"></a>
