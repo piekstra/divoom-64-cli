@@ -193,10 +193,10 @@ def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, kee
 
 # ---- the sky
 
-def sky(v, stops=SKY_DUSK, x0=0, x1=N - 1, y0=0, y1=N - 1, stars=0, seed=7, glow_at=None):
-    """Paint the sky into the backdrop: the stops' gradient, `stars` dim still stars (none
-    near the clock on the face), and glow_at (x, y, radius, colour), a soft patch of light
-    (the sun gone down, a town's glow) mixed in. Returns the stars' places."""
+def sky(v, stops=SKY_DUSK, x0=0, x1=N - 1, y0=0, y1=N - 1, stars=0, seed=7, glow_at=None, star_y=34):
+    """Paint the sky into the backdrop: the stops' gradient, `stars` dim still stars above
+    row star_y (none near the clock on the face), and glow_at (x, y, radius, colour), a soft
+    patch of light (the sun gone down, a town's glow) mixed in. Returns the stars' places."""
     rnd = random.Random(seed)
     for y in range(y0, y1 + 1):
         base = stops_colour(stops, y)
@@ -212,7 +212,7 @@ def sky(v, stops=SKY_DUSK, x0=0, x1=N - 1, y0=0, y1=N - 1, stars=0, seed=7, glow
     tries = 0
     while len(placed) < stars and tries < stars * 40:
         tries += 1
-        x, y = rnd.randint(x0, x1), rnd.randint(y0, min(y1, 34))
+        x, y = rnd.randint(x0, x1), rnd.randint(y0, min(y1, star_y))
         if not v.art and near_calm(x, y):
             continue
         if any(abs(x - a) < 3 and abs(y - b) < 3 for a, b in placed):
@@ -381,9 +381,9 @@ def lantern(x, y, size='M', lean=0.0, lean_tassel=None, cord=0, lit=0):
     """A lantern hanging from (x, y), the top of its cord (`cord` px long), as {(x, y): colour}.
     lean: how far it swings, as the sine of the angle its cord hangs at. The lantern keeps
     upright and moves as one piece by its middle's distance below (x, y) times lean (a
-    shear would break a shape this small); the cord slants to it. lean_tassel: the tassel's
-    own lean (it lags the swing), on the sizes with a tassel of more than a pixel, kept
-    within a pixel of the body. lit: 1 or 2 steps brighter (a breath), 0 as drawn."""
+    shear would break a shape this small); the cord slants to it. lean_tassel: the lean the
+    tassel follows (the swing a moment earlier, so it trails), on 'L' and 'M', kept within
+    a pixel of the body. lit: 1 or 2 steps brighter (a breath), 0 as drawn."""
     rows = LANTERN_SIZES[size]
     w = len(rows[0])
     body = [j for j, r in enumerate(rows) if any(c.isdigit() for c in r)]
@@ -392,8 +392,8 @@ def lantern(x, y, size='M', lean=0.0, lean_tassel=None, cord=0, lit=0):
     trow = _TASSEL_ROWS[size]
     tdx = dx
     if lean_tassel is not None and size in ('L', 'M'):
-        rt = cord + (trow + len(rows)) / 2
-        tdx = max(dx - 1, min(dx + 1, int(math.floor(rt * lean_tassel + 0.5))))
+        # the tassel trails the body: where the body was a moment ago, never a pixel further
+        tdx = max(dx - 1, min(dx + 1, int(math.floor(rmid * lean_tassel + 0.5))))
     out = {}
     for i in range(cord):
         out[(x + int(math.floor(dx * (i + 0.5) / max(1, cord) + 0.5)), y + i)] = ramp_colour('ink', 3)
@@ -418,8 +418,8 @@ def sway(n, amp, r, cycles=1, phase=0.0, speed_ms=None):
 def gust(n, start, amp, r, period=8, decay=5.0, lo=None, hi=None, speed_ms=None):
     """A gust's swing per frame for lantern(): still until frame `start`, then a swing that
     dies away, `amp` px at the body's middle (r px below the cord's top) at first, one swing
-    each `period` frames. Still again by the loop's end, so the seam is calm: it refuses a
-    swing that has not died down by then. lo, hi: the most it may move each way, in px (to
+    each `period` frames. Still again for the loop's last two frames, so the seam is calm
+    (a trailing tassel included): it refuses a swing that has not died down by then. lo, hi: the most it may move each way, in px (to
     keep a lantern in a corner clear of the clock). Give speed_ms to have it refuse a swing
     faster than MAX_HZ."""
     _check_hz(n / period, n, speed_ms, 'gust')
@@ -432,8 +432,10 @@ def gust(n, start, amp, r, period=8, decay=5.0, lo=None, hi=None, speed_ms=None)
         if hi is not None:
             v = min(abs(hi), v)
         px.append(v)
-    if abs(px[-1]) >= 0.5 or abs(px[0]) >= 0.5:
-        raise ValueError(f'gust from frame {start} has not died down by frame {n - 1}: {px[-1]:.2f} px')
+    # still at the seam, the trailing tassel too (it follows the swing a frame or two late)
+    if max(abs(v) for v in px[-2:] + px[:1]) >= 0.43:
+        raise ValueError(f'gust from frame {start} has not died down by frame {n - 2}: '
+                         f'{px[-2]:.2f}, {px[-1]:.2f} px')
     return [v / max(1.0, r) for v in px]
 
 
