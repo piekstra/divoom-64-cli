@@ -1,0 +1,122 @@
+{
+ "tunes": [
+  {
+   "id": "record-shop",
+   "title": "Last Bin Before Closing",
+   "bpm": 96,
+   "swing": 0.1,
+   "voices": {
+    "horn": {
+     "wave": "saw",
+     "env": [
+      0.03,
+      0.25,
+      0.7,
+      0.12
+     ],
+     "vol": 0.36,
+     "vibrato": 0.2,
+     "echo": 0.15,
+     "pan": 0.15
+    },
+    "horn2": {
+     "wave": "pulse50",
+     "env": [
+      0.03,
+      0.25,
+      0.65,
+      0.12
+     ],
+     "vol": 0.12,
+     "vibrato": 0.15,
+     "pan": -0.15
+    },
+    "clav": {
+     "wave": "pulse12",
+     "env": [
+      0.002,
+      0.1,
+      0.12,
+      0.04
+     ],
+     "vol": 0.62,
+     "pan": -0.3,
+     "arp": 48
+    },
+    "organ": {
+     "wave": "pulse25",
+     "env": "organ",
+     "vol": 0.13,
+     "pan": 0.3,
+     "arp": 30
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": [
+      0.004,
+      0.3,
+      0.55,
+      0.06
+     ],
+     "vol": 0.58
+    },
+    "drums": {
+     "wave": "noise",
+     "vol": 0.44
+    }
+   },
+   "patterns": {
+    "I": {
+     "drums": "k . h . s . h k . k h . s . h ?s | k . h . s . h k . k h . s s S S",
+     "bass": "A1 . . . . . . . . . A1 . . . . . | A1 . . . . . . . . . . . E2 . G2 G#2",
+     "clav": ". . . . . . . . . . . . . . . . | . . A3:min7 - . A3:min7 - . . . A3:min7 - . A3:min7 - ."
+    },
+    "A": {
+     "horn": ". . . . . . . . E4 . G4 . A4 . . C5 | ~D5 . . . C5 . A4 . G4 . . . A4 . - . | . . . . . . . . F#4 . A4 . C5 . . D5 | ~E5 . . . D5 . C5 . B4 . . . - . . .",
+     "clav": ". . A3:min7 - . A3:min7 - . . . A3:min7 - . A3:min7 - . | . . A3:min7 - . ?A3:min7 - . . . A3:min7 - . ?A3:min7 - . | . . D4:7 - . D4:7 - . . . D4:7 - . D4:7 - . | . . D4:7 - . ?D4:7 - . . . E3:7 - . ?E3:7 - .",
+     "bass": "A1 . . A2 . A1 . . G1 . A1 . C2 . D#2 E2 | A1 . . A2 . A1 . . E2 . G2 . A2 . G2 E2 | D2 . . D3 . D2 . . C2 . D2 . F#2 . A2 C3 | D2 . . D3 . D2 . . E2 . . E3 . D3 . G#2",
+     "drums": "k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o . | k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o ."
+    },
+    "A2": {
+     "horn": "A4 . . C5 . . D5 . E5 . . . D5 . C5 . | D5 . . . C5 . A4 . G4 . A4 . - . . . | F#4 . A4 . C5 . . . D5 . . . E5 . F#5 . | G5 . . . F#5 . D5 . E5 . . . - . . .",
+     "horn2": "F#4 . . A4 . . B4 . C5 . . . B4 . A4 . | B4 . . . A4 . F#4 . E4 . F#4 . - . . . | D4 . F#4 . A4 . . . B4 . . . C5 . D5 . | E5 . . . D5 . B4 . G#4 . . . - . . .",
+     "clav": ". . A3:min7 - . A3:min7 - . . . A3:min7 - . A3:min7 - . | . . A3:min7 - . ?A3:min7 - . . . A3:min7 - . ?A3:min7 - . | . . D4:7 - . D4:7 - . . . D4:7 - . D4:7 - . | . . D4:7 - . ?D4:7 - . . . E3:7 - . ?E3:7 - .",
+     "bass": "A1 . . A2 . A1 . . G1 . A1 . C2 . D#2 E2 | A1 . . A2 . A1 . . E2 . G2 . A2 . G2 E2 | D2 . . D3 . D2 . . C2 . D2 . F#2 . A2 C3 | D2 . . D3 . D2 . . E2 . . E3 . D3 . G#2",
+     "drums": "k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o . | k . h . s . h k . k h . s . h ?s | k . h . s . h k . k s ?s S . S S"
+    },
+    "B": {
+     "horn": "A5 . . . . . . . G5 . . . E5 . . . | D5 . . . . . . . B4 . . . D5 . . . | G5 . . . . . . . F#5 . E5 . . . D5 . | E5 . . . D5 . . . B4 . . . G#4 . - .",
+     "horn2": "F5 . . . . . . . E5 . . . C5 . . . | B4 . . . . . . . G4 . . . B4 . . . | E5 . . . . . . . D5 . C5 . . . B4 . | B4 . . . G#4 . . . E4 . . . D4 . - .",
+     "organ": "F3:maj7 . . . . . . . . . . . . . . . | G3:maj . . . . . . . . . . . . . . . | E3:min7 . . . . . . . . . . . . . . . | E3:7 . . . . . . . . . . . . . . .",
+     "clav": ". . F3:maj7 - . ?F3:maj7 - . . . F3:maj7 - . ?F3:maj7 - . | . . G3:maj - . ?G3:maj - . . . G3:maj - . ?G3:maj - . | . . E3:min7 - . ?E3:min7 - . . . E3:min7 - . ?E3:min7 - . | . . E3:7 - . E3:7 - . . . E3:7 - . E3:7 - .",
+     "bass": "F1 . . F2 . . C2 . F1 . . A1 . C2 . E2 | G1 . . G2 . . D2 . G1 . . B1 . D2 . G2 | E2 . . B1 . . E2 . G2 . . E2 . D2 . B1 | E2 . . E2 . . G#2 . B2 . . D3 . B2 . G#2",
+     "drums": "k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o . | k . h . s . h k . k h . s . h ?s | k . h . s . h k . k s ?s S . S S"
+    },
+    "A3": {
+     "horn": ". . . . . . . . E4 . G4 . A4 . . C5 | ~D5 . . . C5 . A4 . G4 . . . A4 . - . | . . . . . . . . F#4 . A4 . C5 . . D5 | ~E5 . . . D5 . C5 . A4 . G4 . E4 . . .",
+     "horn2": ". . . . . . . . C4 . E4 . F#4 . . A4 | ~B4 . . . A4 . F#4 . E4 . . . F#4 . - . | . . . . . . . . D4 . F#4 . A4 . . B4 | ~C5 . . . B4 . A4 . E4 . D4 . B3 . . .",
+     "organ": "A3:min7 . . . . . . . . . . . . . . . | A3:min7 . . . . . . . . . . . . . . . | D3:7 . . . . . . . . . . . . . . . | D3:7 . . . . . . . E3:7 . . . . . . .",
+     "clav": ". . A3:min7 - . A3:min7 - . . . A3:min7 - . A3:min7 - . | . . A3:min7 - . ?A3:min7 - . . . A3:min7 - . ?A3:min7 - . | . . D4:7 - . D4:7 - . . . D4:7 - . D4:7 - . | . . D4:7 - . ?D4:7 - . . . E3:7 - . ?E3:7 - .",
+     "bass": "A1 . . A2 . A1 . . G1 . A1 . C2 . D#2 E2 | A1 . . A2 . A1 . . E2 . G2 . A2 . G2 E2 | D2 . . D3 . D2 . . C2 . D2 . F#2 . A2 C3 | D2 . . D3 . D2 . . E2 . . E3 . D3 . G#2",
+     "drums": "k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o . | k . h . s . h k . k h . s . h ?s | k . h ?s s . h . k . h k s . o ."
+    },
+    "C": {
+     "horn": ". . . . . . . . . . . . . . . . | . . . . . . . . E5 - . E5 - . . .",
+     "horn2": ". . . . . . . . . . . . . . . . | . . . . . . . . C5 - . C5 - . . .",
+     "bass": "A1 . . A2 . A1 . . G1 . A1 . C2 . D#2 E2 | A1 . . . . . . . . . . . E2 . G2 G#2",
+     "drums": "k . h ?s s . h k . k h ?s s . h . | k . h . s . h k . k s . S S S S"
+    }
+   },
+   "intro": [
+    "I"
+   ],
+   "order": [
+    "A",
+    "A2",
+    "B",
+    "A3",
+    "C"
+   ]
+  }
+ ]
+}
