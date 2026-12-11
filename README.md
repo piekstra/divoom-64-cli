@@ -778,6 +778,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
 | `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community`, and the GIPHY key |
+| `auth key [--no-dialog]` | Read the stored Divoom session from the keychain and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on
