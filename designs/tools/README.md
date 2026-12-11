@@ -198,8 +198,8 @@ python3 designs/tools/portraits/portrait_kit.py tuxedo-cat                     #
 python3 designs/tools/portraits/portrait_kit.py contact out.png tuxedo-cat cocker-spaniel
 ```
 
-The portraits are not yet in `export.py`'s `MEMBERS`, so `regenerate.py`
-does not know them: run a portrait's own script, as above.
+A design not yet in `export.py`'s `MEMBERS` is unknown to `regenerate.py`:
+run its own script, as above.
 
 ## Rebuild the built-in scenes and GIFs
 
