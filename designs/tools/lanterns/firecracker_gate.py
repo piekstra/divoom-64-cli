@@ -2,8 +2,8 @@
 crackling under its eaves.
 
 The gate of our own, seen straight on: a roof of blue-grey glazed tiles with a ridge whose
-ends sweep up into forked swallowtails and eaves turned up at their tips; under the eaves a
-beam painted green with gold dots and a grey brick wall, and in it red lacquered double
+ends curl up into small forks and eaves whose corners turn up in short solid tips; under the
+eaves a beam painted green with gold dots and a grey brick wall, and in it red lacquered double
 doors in a dark frame, each leaf with rows of brass studs, a ring knocker on a round brass
 plate by the seam, and a square of red paper turned on its point with a gold mark (never a
 character). Red couplet strips with gold marks hang on the wall either side of the frame and
@@ -20,10 +20,10 @@ string is never used up; no pixel flashes again within four frames (600 ms). A p
 smoke rises off the crackle in slow billows, and some pops throw a shred of red paper that
 flutters down to the paving or the step. The lanterns sway a pixel each way once a loop in
 the stirred air, their light moving with them. On the face the roof sits low, its ridge
-under the date and its swallowtails in the top corners, and the smoke gathers under the
-eave; in the art version the roof stands tall with its full ridge and a band of pierced
-tiles against a starry sky (a new moon: the New Year begins at the dark of the moon), and
-the smoke rises past the eave's tip into it.
+and the forks at its ends under the date, the sky behind the clock running clear to both
+edges, and the smoke gathers under the eave; in the art version the roof stands tall with
+its full ridge and a band of pierced tiles against a starry sky (a new moon: the New Year
+begins at the dark of the moon), and the smoke rises past the eave's tip into it.
 
 Helpers of its own a kit could use: the comfort() check (the fastest any one pixel flashes,
 and how much the total brightness moves frame to frame), the pop scheduler (SLOTS and
@@ -88,12 +88,26 @@ def ridge_row(v):
     return 19 if v.art else 26
 
 
-def eave_row(x):
-    """The row of the eaves' front edge at column x: level across the middle, swept up at
+# The roof's corners, column by column from the outermost (x 0, mirrored to x 59) in to the
+# last column before the ridge's end (x 6): the row of the hip's lit top edge, then the row
+# of the eaves' front. The front turns up 3 px at the face's corners and 4 px at the tall
+# roof's; the hip comes down from the ridge's end to meet it, so each corner is one solid
+# upturned tip as thick as the roof's edge, its top lit by the sky.
+CORNER = {False: ((28, 29, 30, 29, 29, 28, 28), (31, 32, 33, 34, 34, 34, 34)),
+          True: ((26, 27, 28, 27, 26, 24, 22), (30, 31, 32, 33, 34, 34, 34))}
+
+
+def corner(x):
+    """Column x's place among the corner columns counted in from the nearer end, or None."""
+    c = min(x, mirror(x))
+    return c if 0 <= c < 7 else None
+
+
+def eave_row(v, x):
+    """The row of the eaves' front edge at column x: level across the middle, turned up at
     the tips."""
-    d = dist(x)
-    lift = 3.4 * max(0.0, (d - 23.5) / 5.5) ** 2
-    return int(round(EAVE - lift))
+    c = corner(x)
+    return EAVE if c is None else CORNER[v.art][1][c]
 
 
 def half_width(v, y):
@@ -125,39 +139,38 @@ def tile(d, y, R):
 
 
 def roof(v):
+    """The roof, column by column: tiles from the ridge (or, at the corners, from the hip's
+    edge) down to a row of round tile ends at the eaves' front."""
     R = ridge_row(v)
     rr = ridge_rows(v)
-    for y in range(R + rr, EAVE + 1):
-        hw = half_width(v, y)
-        for x in range(N):
-            d = dist(x)
-            if d > hw or y >= eave_row(x):
-                continue
-            p = tile(d, y, R)
-            if d > hw - 1.2:
-                p = M('tile', 5.6, 0.0)               # the hip ridge's lit edge
-            elif d > hw - 2.2:
-                p = M('tile', 2.0, 0.0)               # its shadow on the tiles
-            lk.put(v, x, y, p)
-    # the eaves' front: a row of round tile ends, turned up at the tips
     for x in range(N):
         d = dist(x)
         if d > HW_EAVE + 0.6:
             continue
-        y = eave_row(x)
+        c = corner(x)
+        bottom = eave_row(v, x)
+        top = R + rr if c is None else CORNER[v.art][0][c]
+        # at a corner, the column's top and any of its side the sky meets (above the next
+        # column out) is the hip's lit edge, and the tile under the top its shadow
+        out = CORNER[v.art][0][c - 1] if c else top
+        for y in range(top, bottom):
+            p = tile(d, y, R)
+            if c is not None and (y == top or y < out):
+                p = M('tile', 6.0, 0.0)
+            elif c is not None and y == top + 1:
+                p = M('tile', 2.0, 0.0)
+            lk.put(v, x, y, p)
+        # the eaves' front: a row of round tile ends
         cap = int(math.floor(d)) % 3 == 0
-        lk.put(v, x, y, M('tile', 6.6 if cap else 4.2, 0.9))
+        lk.put(v, x, bottom, M('tile', 6.6 if cap else 4.2, 0.9))
         # the eave's underside, in shadow, down to the wall, and along the wall's top a
         # beam painted green with gold dots, as gates' beams are
-        for yy in range(y + 1, WALL_TOP):
+        for yy in range(bottom + 1, WALL_TOP):
             if yy == WALL_TOP - 1 and d <= HW_EAVE - 2.5:
                 dot = int(math.floor(d)) % 4 == 2
                 lk.put(v, x, yy, M('gilt', 4.8, 0.6) if dot else M('jade', 3.2, 0.7))
             else:
                 lk.put(v, x, yy, M('teak', 0.8, 0.5))
-        # above a turned-up tip, the eave's lifted front shows its depth
-        if y < EAVE - 1:
-            lk.put(v, x, y - 1, M('tile', 5.6, 0.9))
     # the ridge, its top lit by the sky; on the tall roof a band of pierced tiles along it
     for x in range(N):
         d = dist(x)
@@ -168,49 +181,22 @@ def roof(v):
             pierced = int(math.floor(d)) % 4 == 1
             lk.put(v, x, R + 1, M('tile', 6.4 if pierced else 3.4, 0.8))
         lk.put(v, x, R + rr - 1, M('tile', 2.4, 0.6))
-    swallowtails(v, R)
+    ridge_ends(v, R, rr)
 
 
-# A ridge end sweeping up into a forked swallowtail, the left one, drawn up and out from the
-# ridge's end (the sprite's last row is the ridge's top row, its right edge the ridge's end):
-# H lit edge, m tile, d shadow. The tall roof's is longer.
-TAIL = ['H.H....',
-        'Hm.....',
-        'Hm.....',
-        '.Hm....',
-        '.Hm....',
-        '..Hm...',
-        '...Hmm.',
-        '....Hmm',
-        '.....dm']
-TAIL_ART = ['H..H.....',
-            'Hm.H.....',
-            'Hmm......',
-            '.Hm......',
-            '.Hm......',
-            '.Hmm.....',
-            '..Hm.....',
-            '..Hmm....',
-            '...Hmm...',
-            '....Hmmm.',
-            '.....Hmmm',
-            '.......dm']
-TAIL_STEP = {'H': 6.2, 'm': 4.0, 'd': 2.4}
+# The ridge's ends: the ridge runs one column on and curls up into a small fork, the left one
+# as (x, y from the ridge's top row, step), H lit by the sky. The face's rises 2 px above the
+# ridge, so the sky behind the clock runs clear to both edges; the tall roof's 3 px.
+FLICK = [(6, 0, 6.2), (6, 1, 2.4), (5, -1, 6.2), (6, -1, 4.0), (4, -2, 6.2), (6, -2, 6.2)]
+FLICK_ART = [(5, 0, 6.2), (6, 0, 6.2), (6, 1, 4.0), (6, 2, 2.4), (4, -1, 6.2), (5, -1, 4.0),
+             (6, -1, 4.0), (3, -2, 6.2), (4, -2, 4.0), (6, -2, 6.2)]
 
 
-def swallowtails(v, R):
-    rows = TAIL_ART if v.art else TAIL
-    left_end = int(GX - HW_RIDGE)            # x 7
-    h = len(rows)
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch == '.':
-                continue
-            x = left_end - (len(row) - 1) + i
-            y = R - (h - 2) + j
-            p = M('tile', TAIL_STEP[ch], 0.8)
-            lk.put(v, x, y, p)
-            lk.put(v, mirror(x), y, p)
+def ridge_ends(v, R, rr):
+    for (x, dy, st) in (FLICK_ART if v.art else FLICK):
+        p = M('tile', st, 0.0)
+        lk.put(v, x, R + dy, p)
+        lk.put(v, mirror(x), R + dy, p)
 
 
 # ---- the wall, the doorway and the step
@@ -456,13 +442,15 @@ def burst(x, y, s, age):
 
 
 def crackle_light(plist):
-    """The crackle's flash on the wall round the string, following the pops up it."""
+    """The crackle's flash on the wall round the string, following the pops up it. Kept soft
+    (strength 0.75) so the wall beside the string, which brightens as each run passes,
+    rises under 8 L* between runs and never reads as a blink."""
     ys = [0.0] * FRAMES
     top = None
     for (k, x, y, s) in plist:
         top = y if top is None or y > top + 6 else min(top, y)     # a new run starts low
         ys[k] = float(top)
-    return lk.Light([float(FX)] * FRAMES, ys, 6.5, 1.0, None, tint=0.55, colour='#7A3A10')
+    return lk.Light([float(FX)] * FRAMES, ys, 6.5, 0.75, None, tint=0.45, colour='#7A3A10')
 
 
 def under(v, x, y, k, cache={}):
