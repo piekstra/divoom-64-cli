@@ -58,7 +58,8 @@ What the kit offers, beyond paint_kit (M, C, Plane, Version, glow, flicker, spac
 - neon(): a neon tube's pixels and halo, humming with hum();
 - LANTERN_SIZES and paper_lantern(): a paper lantern (red, white or amber) with lacquered
   caps, in sizes from 'L' (7 px wide) to 'dot'; swinging_lantern() hangs one on a cord and
-  swings it, lantern_light() is the light it gives, moving with it;
+  swings it, lantern_light() is the light it gives, moving with it, and halo() a soft ring
+  of its light on the sky round it (kept off the clock);
 - catenary() and cable(): overhead wires that sag between two points, drawn two pixels
   thick with a lit underside so they never read as scratches on the sky;
 - build(slug, paint, meta, n, speed_ms): paint the face and the art version, write and
@@ -756,6 +757,32 @@ def swinging_lantern(n, x, y, size='M', colour='red', cord=2, amp=1.0, cycles=1,
         dx = int(math.floor(rmid * leans[k] + 0.5))
         centres.append((x + dx, y + rmid))
     return frames, centres
+
+
+def halo(v, frames, colour, strength=0.25, floor=0.6):
+    """A soft ring of light round a moving lit thing (a lantern against the sky): for each
+    frame, the pixels touching its lit pixels (brighter than `floor` in their strongest
+    channel, so not its cord or caps) mixed toward `colour` over what is beneath them, half
+    as much on the diagonals. On the face no ring pixel comes within a pixel of the clock's
+    space. Returns the frames with their rings, for the same `anim` layer."""
+    x0, y0, x1, y1 = CALM
+    out = []
+    for k, f in enumerate(frames):
+        g = dict(f)
+        lit = [p for p, c in f.items() if max(rgb(c)) / 255.0 > floor]
+        for (x, y) in lit:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    p = (x + dx, y + dy)
+                    if p in g or not (0 <= p[0] < N and 0 <= p[1] < N):
+                        continue
+                    if not v.art and x0 - 1 <= p[0] <= x1 + 1 and y0 - 1 <= p[1] <= y1 + 1:
+                        continue
+                    q = v.base.get(*p) or v.back.get(*p)
+                    under = v.colour(q, p[0], p[1], k) if q else '#000000'
+                    g[p] = mix(under, colour, strength * (0.5 if dx and dy else 1.0))
+        out.append(g)
+    return out
 
 
 def lantern_light(centres, radius, strength, colour='red', fl=None, tint=0.9, box=None, where=None):
