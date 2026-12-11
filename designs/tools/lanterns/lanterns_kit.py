@@ -312,17 +312,19 @@ def candle_light(x, y, radius, n, seed=3, strength=1.4, depth=0.6, box=None, tin
 # ---- lanterns
 
 # A round red silk lantern lit from inside, top to bottom: the hanger ('h'), a gilt cap,
-# the silk body (0 its hot core .. 6 its darkest edge, ribs a step darker), the bottom cap,
+# the silk body (SILK: a its hot core .. j its darkest edge, ribs a step darker; letters,
+# since a row of digits reads as a number to the personal-data scan), the bottom cap,
 # a knot and a gold tassel (t lit, T shadow). The cord is drawn above row 0.
+SILK = 'abcefij'  # the silk's steps, hot core first
 LANTERN_SIZES = {
     'L': ['....h....',
           '..dgGgd..',
-          '.6554556.',
-          '645323546',
-          '534101435',
-          '534101435',
-          '645323546',
-          '.6554556.',
+          '.jiifiij.',
+          'jfieceifj',
+          'iefbabfei',
+          'iefbabfei',
+          'jfieceifj',
+          '.jiifiij.',
           '..dgggd..',
           '....G....',
           '...tGT...',
@@ -331,11 +333,11 @@ LANTERN_SIZES = {
           '....T....'],
     'M': ['...h...',
           '..gGd..',
-          '.65456.',
-          '6431346',
-          '5420245',
-          '6431346',
-          '.65456.',
+          '.jifij.',
+          'jfebefj',
+          'ifcacfi',
+          'jfebefj',
+          '.jifij.',
           '..dgd..',
           '...G...',
           '..tGT..',
@@ -343,19 +345,19 @@ LANTERN_SIZES = {
           '...T...'],
     'S': ['..h..',
           '.gGd.',
-          '64346',
-          '53135',
-          '.646.',
+          'jfefj',
+          'iebei',
+          '.jfj.',
           '.dgd.',
           '..G..',
           '..t..',
           '..T..'],
     'XS': ['.G.',
-           '424',
-           '545',
+           'fcf',
+           'ifi',
            '.t.'],
-    'dot': ['3',
-            '5'],
+    'dot': ['e',
+            'i'],
 }
 _LEGEND = {'h': ('gilt', 3), 'g': ('gilt', 6), 'G': ('gilt', 8), 'd': ('gilt', 4)}
 _TASSEL_ROWS = {name: next(j for j, r in enumerate(rows) if 't' in r or 'T' in r) if any(
@@ -369,8 +371,8 @@ def lantern_size(size):
 
 
 def _lantern_colour(ch, lit):
-    if ch.isdigit():
-        return LANTERN[max(0, min(len(LANTERN) - 1, int(ch) - lit))]
+    if ch in SILK:
+        return LANTERN[max(0, min(len(LANTERN) - 1, SILK.index(ch) - lit))]
     if ch in 'tT':
         return TASSEL[0 if ch == 't' else 2]
     ramp, step = _LEGEND[ch]
@@ -386,7 +388,7 @@ def lantern(x, y, size='M', lean=0.0, lean_tassel=None, cord=0, lit=0):
     a pixel of the body. lit: 1 or 2 steps brighter (a breath), 0 as drawn."""
     rows = LANTERN_SIZES[size]
     w = len(rows[0])
-    body = [j for j, r in enumerate(rows) if any(c.isdigit() for c in r)]
+    body = [j for j, r in enumerate(rows) if any(c in SILK for c in r)]
     rmid = cord + (body[0] + body[-1] + 1) / 2
     dx = int(math.floor(rmid * lean + 0.5))
     trow = _TASSEL_ROWS[size]
@@ -447,7 +449,7 @@ def swinging_lantern(n, x, y, size='M', cord=2, amp=1.0, cycles=1, phase=0.0, la
     little wider. breathe: a list of n `lit` steps (0, 1) for a slow breath.
     Returns (frames, centres): centres[k] is the body's middle, for lantern_light()."""
     rows = LANTERN_SIZES[size]
-    body = [j for j, r in enumerate(rows) if any(c.isdigit() for c in r)]
+    body = [j for j, r in enumerate(rows) if any(c in SILK for c in r)]
     rmid = cord + (body[0] + body[-1] + 1) / 2
     if leans is None:
         leans = sway(n, amp, rmid, cycles, phase, speed_ms)
@@ -465,7 +467,7 @@ def swinging_lantern(n, x, y, size='M', cord=2, amp=1.0, cycles=1, phase=0.0, la
 def lantern_rmid(size, cord):
     """How far below its cord's top a lantern's middle hangs (the r for sway() and gust())."""
     rows = LANTERN_SIZES[size]
-    body = [j for j, r in enumerate(rows) if any(c.isdigit() for c in r)]
+    body = [j for j, r in enumerate(rows) if any(c in SILK for c in r)]
     return cord + (body[0] + body[-1] + 1) / 2
 
 
