@@ -3,7 +3,7 @@
 A wet city rooftop at night. Two men in overcoats and hats face each other in the middle,
 before a low parapet and a skyline of dark buildings with chimney stacks and a few lit
 windows. A wooden water tower stands on its legs at the left; at the right the next building
-rises past the roof, with the back of a neon sign on top and, in front of it, a searchlight
+rises past the roof, with a radio mast on top and, in front of it, a searchlight
 that turns all the way round once a loop. The roof's puddles hold the sky and the beam.
 
 The searchlight is the one strong light, and its turn is the loop. It comes round from the
@@ -225,23 +225,20 @@ def next_building(v):
     return px
 
 
-def sign(v):
-    """A neon sign on the next building's roof, seen from behind: a steel lattice, black
-    against the red its tubes throw on the air on the far side."""
-    x0, x1, y0, y1 = 57, 62, 4, 26
-    for y in range(0, 28):
-        for x in range(54, N):
-            d = math.hypot(max(x0 - x, 0, x - x1), max(y0 + 2 - y, 0, y - 20))
-            if d < 4:
-                v.back.put(x, y, C(mix(fk.stops_colour(SKY, y), '#C4142E', 0.5 * (1 - d / 4) ** 1.4)))
-    for y in range(y0, y1 + 1):
-        for x in (x0, x1):
-            v.base.put(x, y, C('#07070D'))
-    for y in range(y0, y0 + 21, 5):                      # rails, a diagonal in each bay
-        for x in range(x0, x1 + 1):
-            v.base.put(x, y, C('#07070D'))
-        for i in range(1, 5) if y < y0 + 20 else ():
-            v.base.put(x0 + i if (y - y0) % 10 else x1 - i, y + i, C('#07070D'))
+def mast(v):
+    """A radio mast on the next building's roof, a red lamp at its tip."""
+    x, tip = 60, 9
+    for y in range(tip - 3, tip + 4):
+        for xx in range(x - 3, x + 4):
+            d = math.hypot(xx - x, y - tip)
+            if 0 < d < 3.2:
+                v.back.put(xx, y, C(mix(fk.stops_colour(SKY, y), '#C4142E', 0.45 * (1 - d / 3.2))))
+    for y in range(tip + 1, 27):
+        v.base.put(x, y, C('#07070D'))
+    for y, half in ((14, 1), (19, 2)):
+        for xx in range(x - half, x + half + 1):
+            v.base.put(xx, y, C('#07070D'))
+    v.base.put(x, tip, C('#FF4A52'))
 
 
 def lamp_frame(k):
@@ -401,7 +398,7 @@ def paint(v):
     coping, brick = parapet(v)
     roof_px = roof(v)
     tower = water_tower(v)
-    sign(v)
+    mast(v)
     wall = next_building(v)
     near = coping | brick | roof_px | tower | wall
     figs = [men(k) for k in range(n)]
