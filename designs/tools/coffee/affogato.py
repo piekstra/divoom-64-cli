@@ -2,10 +2,13 @@
 short, heavy glass, on a dark green marble table in the low gold sun of a late
 afternoon.
 
-The glass stands left of middle: a ball of vanilla sitting in it, its crown
-above the rim, a long spoon leaning out over the rim at the left, the sun
-hard on the glass's left wall and rim. Coffee from earlier shots has left
-stains down the scoop's right side, and a latte-coloured pool in the bottom.
+The glass stands left of middle, a short tumbler: its rim an ellipse (the
+back lip hidden behind the scoop), a solid highlight down its left wall and a
+thinner one at the right, and a thick clear base that shows the marble
+upside down, the sun caught in it. A ball of vanilla sits in a pool of coffee
+in it, its crown above the rim, a pale ring of melt where it meets the
+coffee's elliptical surface; a long spoon leans out over the rim at the left.
+Coffee from earlier shots has left stains down the scoop's right side.
 A small white cup hangs at the scoop's upper right, below the date, with the
 shot in it; the cup's own saucer waits on the marble at the right.
 
@@ -16,9 +19,11 @@ The loop (20 frames at 180 ms):
          catches it; a dark puddle spreads on top and three runs of fresh
          coffee, crema at their heads, run down the scoop's right side
   7-11   the scoop's foot melts into the pool: its lower edge billows down,
-         and two curls of cream roll out into the coffee
+         two ribbons of cream sweep out into the coffee (open hooks, never
+         closed rings), and the surface darkens at the right as the shot
+         reaches it
   11-15  the cup tips back upright and the stream thins and stops
-  12-19  the fresh coffee dries back to the old stains and the curls fade
+  12-19  the fresh coffee dries back to the old stains and the ribbons fade
          through latte into the coffee, so frame 20 is frame 0
 
 The art version has no clock to keep clear: the cup is lifted high for a
@@ -57,11 +62,12 @@ CHROME = ck.RAMPS['chrome']
 # ---- where things stand (the face; the art version lifts the cup)
 
 GX = 27                     # the glass's middle column
-RIM_Y, RIM_RY = 41, 2.3     # its rim: an ellipse round (GX, RIM_Y)
-TOP_HALF, FOOT_HALF = 12.6, 11.4
-BASE_Y, FOOT_RY = 63, 1.2   # its foot's lowest row, and how round the foot is
-INNER_FLOOR = 60            # the top of its thick base, inside
-POOL_TOP = 52               # the coffee's surface
+RIM_Y, RIM_RY = 41, 2.8     # its rim: an ellipse round (GX, RIM_Y)
+TOP_HALF, FOOT_HALF = 12.6, 11.6
+BASE_Y, FOOT_RY = 62, 1.6   # its foot's lowest row (the front of it), and how round the foot is
+WALL = 1.3                  # how thick its walls are
+POOL_Y, POOL_RY = 51.0, 3.0     # the coffee's surface: an ellipse in the same view as the rim
+FLOOR_Y, FLOOR_RY = 57.0, 2.6   # the glass's inner floor: the top of its thick base
 TABLE_Y = 54                # the marble's far edge, against the wall
 
 SX, SY = 27.0, 45.8         # the scoop's middle
@@ -394,7 +400,7 @@ def runs(k, art):
         path = []
         x = tx + dx
         y = scoop_top(int(round(x))) or ty
-        while y < POOL_TOP:
+        while y < (waterline(int(round(x))) or POOL_Y):
             p = (int(round(x)), y)
             if in_scoop(*p) and (not path or path[-1] != p):
                 path.append(p)
@@ -422,46 +428,69 @@ def puddle(k, art):
     return out
 
 
-# ---- the glass
+# ---- the glass: a short, heavy tumbler
 
 def half(y):
+    """The glass's half-width at row y: it narrows a little toward its foot."""
     t = (y - RIM_Y) / (BASE_Y - RIM_Y)
     return TOP_HALF + (FOOT_HALF - TOP_HALF) * max(0.0, t)
 
 
-def rim_arc(x, sign):
-    q = 1 - ((x - GX) / (TOP_HALF + 0.4)) ** 2
+def arc(cx, cy, rx, ry, x, sign):
+    """The row of an ellipse's back (sign -1) or front (+1) edge at column x, or None off it."""
+    q = 1 - ((x - cx) / rx) ** 2
     if q < 0:
         return None
-    return RIM_Y + sign * RIM_RY * math.sqrt(q)
+    return cy + sign * ry * math.sqrt(q)
+
+
+def rim_arc(x, sign):
+    return arc(GX, RIM_Y, TOP_HALF, RIM_RY, x, sign)
+
+
+def pool_arc(x, sign):
+    return arc(GX, POOL_Y, half(POOL_Y) - WALL, POOL_RY, x, sign)
+
+
+def floor_arc(x, sign):
+    return arc(GX, FLOOR_Y, half(FLOOR_Y) - WALL - 0.4, FLOOR_RY, x, sign)
 
 
 def foot_arc(x):
-    q = 1 - ((x - GX) / (FOOT_HALF + 0.3)) ** 2
-    if q < 0:
-        return None
-    return BASE_Y - FOOT_RY + FOOT_RY * math.sqrt(q)
-
-
-def floor_arc(x):
-    hw = FOOT_HALF - 2.0
-    q = 1 - ((x - GX) / hw) ** 2
-    if q < 0:
-        return INNER_FLOOR + 0.0
-    return INNER_FLOOR + 1.0 * math.sqrt(q)
+    """The foot's front edge: the glass's lowest row at column x."""
+    return arc(GX, BASE_Y - FOOT_RY, FOOT_HALF, FOOT_RY, x, 1)
 
 
 def in_glass(x, y):
-    """Inside the glass's outline (below its back rim, above its foot)."""
-    if y < RIM_Y - RIM_RY - 0.5 or y > BASE_Y:
-        return False
+    """Inside the glass's outline: below its back rim, between its walls, above its foot."""
     if y <= RIM_Y:
         b = rim_arc(x, -1)
-        return b is not None and y >= b - 0.5
-    if abs(x - GX) > half(y) + 0.5:
+        return b is not None and y >= b - 0.45
+    if abs(x - GX) > half(y) + 0.45:
         return False
     f = foot_arc(x)
-    return f is not None and y <= f + 0.5
+    return f is not None and y <= f + 0.45
+
+
+# Where the coffee's surface cuts the scoop: a circle this wide round the scoop's middle
+R_CUT = RX * math.sqrt(1 - ((POOL_Y - SY) / RY_LOW) ** 2)
+
+
+def waterline(x):
+    """The row where the scoop goes under the coffee at column x (the front of that circle);
+    None where the scoop is out of the coffee all the way down."""
+    q = R_CUT ** 2 - (x - SX) ** 2
+    if q < 0:
+        return None
+    return POOL_Y + POOL_RY / (half(POOL_Y) - WALL) * math.sqrt(q)
+
+
+def scoop_shows(x, y):
+    """Is the scoop what we see at (x, y), above the coffee?"""
+    if not in_scoop(x, y):
+        return False
+    w = waterline(x)
+    return w is None or y < w
 
 
 def bloom(k):
@@ -474,57 +503,66 @@ def bloom(k):
     return 1 - ease((k - 11) / 9)
 
 
-# The cream rolling out of the scoop's foot where the fresh coffee runs in, curling back on itself:
-# (centre, radius at its start and end, angle at its start, how far round it turns, frame it starts, strength)
-CURLS = (((32.4, 56.0), 2.9, 1.3, -math.pi / 2, 1.55 * math.pi, 7, 0.95),
-         ((21.2, 56.4), 2.3, 1.1, -math.pi / 2, -1.4 * math.pi, 9, 0.8))
+# Ribbons of melted cream drawn out of the scoop's foot into the coffee: open hooks and S-bends
+# that never close on themselves. (the points they pass through, the frame they start, strength)
+RIBBONS = ((((31.4, 53.6), (33.2, 54.9), (33.9, 56.5), (32.3, 57.7), (29.4, 58.1), (26.6, 57.7)), 7, 0.95),
+           (((22.8, 53.6), (21.5, 54.9), (20.6, 56.4), (20.4, 57.8)), 9, 0.8))
 
 
-def curl_points(curl, upto):
-    (cx, cy), r0, r1, a0, turn, _, _ = curl
-    pts = []
-    for i in range(61):
-        t = i / 60
-        if t > upto:
+def ribbon_points(pts, upto):
+    """Points along a smooth curve through pts (Catmull-Rom), the first `upto` (0..1) of it."""
+    out = []
+    ext = [pts[0]] + list(pts) + [pts[-1]]
+    segs = len(pts) - 1
+    for i in range(segs * 12 + 1):
+        u = i / (segs * 12)
+        if u > upto + 1e-9:
             break
-        r, a = r0 + (r1 - r0) * t, a0 + turn * t
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return pts
+        j = min(segs - 1, int(u * segs))
+        t = u * segs - j
+        p0, p1, p2, p3 = ext[j], ext[j + 1], ext[j + 2], ext[j + 3]
+        out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t
+                                + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
+    return out
+
+
+RIBBON_PTS = [ribbon_points(r[0], 1.0) for r in RIBBONS]
 
 
 def cream_at(x, y, k):
     """How much melted cream is in the coffee at (x, y) in frame k, 0..1."""
     b = bloom(k)
-    # the latte cloud under the scoop: its lower edge billows down as the cream melts in
-    edge = 54.6 + 0.7 * math.sin(0.7 * x + 0.5) + b * (1.4 + 0.6 * math.sin(0.9 * x + 1.7 * b))
-    g = 0.62 * ease((edge - y) / 2.2)
-    for curl in CURLS:
-        k0, strength = curl[5], curl[6]
-        if k < k0 or b <= 0:
+    g = 0.0
+    w = waterline(x)
+    if w is not None:
+        # the cloud under the scoop: its lower edge billows down as the cream melts in
+        edge = w + 0.8 + 0.6 * math.sin(0.7 * x + 0.5) + b * (1.3 + 0.6 * math.sin(0.9 * x + 1.7 * b))
+        g = 0.62 * ease((edge - y) / 2.2) * ease((R_CUT - 1.0 - abs(x - SX)) / 1.6)
+    if b <= 0:
+        return g
+    for (pts, k0, strength), every in zip(RIBBONS, RIBBON_PTS):
+        if k < k0:
             continue
-        pts = curl_points(curl, min(1.0, (k - k0 + 1) / 4))
-        if not pts:
-            continue
-        dist = min(math.hypot(x - px, y - py) for px, py in pts)
-        if dist < 0.62:
-            g = max(g, strength * b)                  # fading back through latte to coffee as b falls
-        elif dist < 1.15:
-            g = max(g, 0.5 * strength * b)
+        grown = every[:max(1, int(len(every) * min(1.0, (k - k0 + 1) / 4)))]
+        dist, i = min((math.hypot(x - px, y - py), i) for i, (px, py) in enumerate(grown))
+        s = strength * b * (1 - 0.45 * i / len(every))    # thinning toward its tail
+        if dist < 0.6:
+            g = max(g, s)                             # fading back through latte to coffee as b falls
+        elif dist < 1.1 and i < 0.7 * len(every):
+            g = max(g, 0.5 * s)
     return g
 
 
 def coffee_at(x, y, k):
-    """The coffee pooled in the glass, cream melting into it."""
-    depth = y - POOL_TOP
-    n = (x - GX) / 11.5
-    if depth <= 0:
-        return CREMA[6] if n < -0.3 else CREMA[5] if n < 0.4 else CREMA[3]
-    t = depth / max(1, INNER_FLOOR - POOL_TOP)
-    c = mix(COFFEE[4], COFFEE[2], t)
+    """The coffee in the glass below its surface, seen through the front wall, cream melting into it."""
+    top, bottom = pool_arc(x, 1), floor_arc(x, 1)
+    t = 0.5 if top is None or bottom is None else (y - top) / max(1.0, bottom - top)
+    n = (x - GX) / (half(y) - WALL)
+    c = mix(COFFEE[4], COFFEE[2], max(0.0, min(1.0, t)))
     if n > 0.5:
         c = mix(c, COFFEE[1], 0.35)
-    elif n < -0.5:
-        c = mix(c, '#C4621E', 0.5 * min(1.0, (-n - 0.5) * 2.5))      # the low sun glowing through it
+    elif n < -0.45:
+        c = mix(c, '#C4621E', 0.5 * min(1.0, (-n - 0.45) * 2.2))      # the low sun glowing through it
     g = cream_at(x, y, k)
     if g > 0.85:
         return mix(c, '#F2E2C4', 0.9)
@@ -537,12 +575,39 @@ def coffee_at(x, y, k):
     return c
 
 
-FINGERS = {20: 2, 23: 1, 28: 2, 31: 1}     # where the scoop's foot melts down into the coffee, and how far
+def surface_at(x, y, k):
+    """The coffee's top, round the scoop: crema, lit at the left, a pale ring of melt where the
+    scoop sits in it, a bright edge along its front; fresh coffee darkens it at the right while
+    the shot runs in."""
+    n = (x - GX) / (half(POOL_Y) - WALL)
+    c = '#B87A40' if n < -0.6 else '#A06432' if n < -0.1 else '#87522A' if n < 0.45 else '#6E4122'
+    if n > 0.15:
+        c = mix(c, COFFEE[4], 0.6 * bloom(k))
+    if any(scoop_shows(x + dx, y + dy) for dx, dy in ((-1, 0), (1, 0), (0, -1))):
+        c = mix(c, '#D8BC90', 0.5)                    # the melt ringing the scoop
+    pf, pb = pool_arc(x, 1), pool_arc(x, -1)
+    if pf is not None and y > pf - 1.0:
+        c = mix(c, '#E0A868', 0.45 if n < 0 else 0.25)    # its front edge against the glass
+    if pb is not None and y < pb + 0.8 and n < -0.55:
+        c = '#F4D49C'                                 # the sun's glint on the far side of the coffee
+    return c
 
 
-def melt_row(x):
-    """The row the scoop's foot dissolves into the coffee at, column x."""
-    return POOL_TOP + 1 + FINGERS.get(x, 0)
+def base_at(x, y, behind):
+    """The glass's thick clear base: the marble behind it seen upside down and squeezed, a band of
+    amber light where the coffee sits on it, the sun caught in its left side, its bright front edge."""
+    n = (x - GX) / FOOT_HALF
+    src = (int(round(GX - (x - GX) * 0.65)), min(63, y + 2))
+    c = mix(behind(*src), '#B4C8BE', 0.35)
+    fl = floor_arc(x, 1) or FLOOR_Y
+    if y < fl + 1.0:
+        c = mix(c, '#E8A860', 0.6 if n < 0.3 else 0.32)          # light through the coffee into the glass
+    elif -0.8 < n < -0.48:
+        c = mix(c, '#FFF0C0', 0.75)                              # the low sun caught in the glass
+    ft = foot_arc(x)
+    if ft is not None and y > ft - 1.0:
+        c = mix(c, '#F0F6F0' if n < 0.2 else '#B4C0BA', 0.65 if n < 0.2 else 0.5)    # its front edge
+    return c
 
 
 def rim_distance(x, y):
@@ -554,52 +619,48 @@ def rim_distance(x, y):
 
 
 def glass_lines(d):
-    """The glass over what is in it: a pale edge down each side, the rim's ellipse, the
-    thick foot catching the light, and hard highlights where the sun strikes it."""
+    """The glass over what is in it: its walls, its rim's ellipse, and hard highlights where
+    the sun strikes it."""
     def over(p, c, a):
-        d[p] = mix(d.get(p, '#000000'), c, a)
-    for y in range(RIM_Y, BASE_Y):
-        hw = half(y)
-        x0, x1 = int(round(GX - hw)), int(round(GX + hw))
-        if in_glass(x0, y):
-            over((x0, y), '#DCE4DA', 0.42)
-        if in_glass(x1, y):
-            over((x1, y), '#AEB8B0', 0.26)
-    # the rim: a thin ellipse, pale where it crosses the wall, faint across the scoop
+        if p in d:
+            d[p] = mix(d[p], c, a)
+    # the walls, seen edge on: paler at the lit left
+    for y in range(RIM_Y, BASE_Y + 1):
+        x0, x1 = int(round(GX - half(y))), int(round(GX + half(y)))
+        over((x0, y), '#D6E0D8', 0.5)
+        over((x1, y), '#9AA8A0', 0.38)
+    # the rim: front lip and back lip, the back one hidden behind the scoop
     for y in range(int(RIM_Y - RIM_RY) - 1, int(RIM_Y + RIM_RY) + 2):
         for x in range(int(GX - TOP_HALF) - 1, int(GX + TOP_HALF) + 2):
-            if rim_distance(x, y) > 0.5:
+            r = rim_distance(x, y)
+            if r > 0.95:
                 continue
+            a = 1.0 if r < 0.45 else (0.95 - r) / 0.5
             n = (x - GX) / TOP_HALF
-            if y < RIM_Y - 0.3:
+            if y < RIM_Y - 0.4:
                 if not in_scoop(x, y):
-                    over((x, y), '#E8EEE4', 0.42)
-            elif in_scoop(x, y) and y < melt_row(x):
-                over((x, y), '#FFFFFF', 0.2 if n > -0.5 else 0.38)
+                    over((x, y), '#E4ECE2', 0.55 * a)
+            elif scoop_shows(x, y):
+                over((x, y), '#FFFFFF', 0.25 * a)
             else:
-                over((x, y), '#F4F8F0', 0.75 if n < 0 else 0.55)
-    for x in range(int(GX - TOP_HALF), int(GX + TOP_HALF) + 1):
-        n = (x - GX) / TOP_HALF
-        fa = foot_arc(x)
-        if fa is not None:
-            over((x, int(round(fa))), '#C8D2CA', 0.32)
-        fl = floor_arc(x)
-        if abs(n) < 0.8:
-            over((x, int(round(fl)) + 1), '#FFD890', 0.3 if n < 0 else 0.16)   # light caught in the thick foot
-    # the sun caught hard on the rim at the left
-    gx0 = int(round(GX - TOP_HALF)) + 2
-    d[(gx0, RIM_Y + 1)] = '#FFFFFF'
-    over((gx0 - 1, RIM_Y + 1), '#FFF4D8', 0.6)
-    over((gx0 + 1, RIM_Y + 1), '#FFF4D8', 0.6)
-    # the hard highlights: a long one down the left, broken twice, a short one at the right
-    for y in range(RIM_Y + 2, BASE_Y - 1):
-        if y in (47, 55, 56):
-            continue
-        put(d, GX - half(y) + 2, y, '#FBFDF6')
-    for y in range(RIM_Y + 3, RIM_Y + 8):
-        over((int(round(GX + half(y))) - 2, y), '#F4F8F0', 0.6)
-    for y in (BASE_Y - 3, BASE_Y - 2):
-        over((int(round(GX + half(y))) - 3, y), '#F4F8F0', 0.5)
+                over((x, y), '#F6FAF2', (0.9 if n < 0 else 0.62) * a)
+    for x in range(int(GX - TOP_HALF) + 1, int(GX + TOP_HALF)):
+        fa = rim_arc(x, 1)
+        over((x, int(round(fa)) + 1), '#7C8A84', 0.22)          # the lip's thickness, under it
+    # the sun hard on the front of the rim, at the left
+    gx0 = int(round(GX - 0.78 * TOP_HALF))
+    gy0 = int(round(rim_arc(gx0, 1)))
+    d[(gx0, gy0)] = '#FFFFFF'
+    over((gx0 - 1, gy0), '#FFF4D8', 0.7)
+    over((gx0 + 1, gy0), '#FFF4D8', 0.7)
+    # the hard highlights: a long solid one down the left wall, a thinner shorter one at the right
+    for y in range(RIM_Y + 2, int(floor_arc(GX - half(RIM_Y) + 3, 1) or BASE_Y - 3)):
+        x0 = int(round(GX - half(y)))
+        d[(x0 + 2, y)] = '#FBFDF4'
+        if RIM_Y + 4 <= y <= POOL_Y + 2:
+            over((x0 + 3, y), '#FFFFFF', 0.3)
+    for y in range(RIM_Y + 3, int(POOL_Y) + 3):
+        over((int(round(GX + half(y))) - 2, y), '#F4F8F0', 0.55)
 
 
 def picture(k, art, behind):
@@ -613,25 +674,36 @@ def picture(k, art, behind):
             if not in_glass(x, y):
                 continue
             fr = rim_arc(x, 1)
-            front = fr is None or y > fr
-            melt = melt_row(x)
-            if in_scoop(x, y) and y < melt:
-                c = ck.ramp_colour('affo_vanilla', scoop_step(x, y) - (0.9 if front else 0))
-                if y >= melt - 2:
-                    c = mix(c, '#C89C6C', 0.3 * (y - melt + 3))      # melting into the coffee
-            elif y >= floor_arc(x):
-                c = mix(COFFEE[4], behind(x, y), 0.45)
-            elif y >= POOL_TOP:
-                c = coffee_at(x, y, k)
+            front = fr is None or y > fr                # seen through the front wall
+            pb, pf = pool_arc(x, -1), pool_arc(x, 1)
+            ff = floor_arc(x, 1) or FLOOR_Y
+            if scoop_shows(x, y):
+                c = ck.ramp_colour('affo_vanilla', scoop_step(x, y) - (0.5 if front else 0))
+                w = waterline(x)
+                if w is not None and y >= w - 1.5:
+                    c = mix(c, '#C89C6C', 0.45)                       # melting where it meets the coffee
             elif not front:
-                c = mix(behind(x, y), COFFEE[2], 0.55)               # down into the glass, beside the scoop
+                c = mix(behind(x, y), '#241812', 0.35)                # down into the open glass
+            elif y > ff:
+                c = base_at(x, y, behind)
+            elif pb is None or y < pb:
+                c = mix(behind(x, y), '#2A2420', 0.22)                # the empty glass above the coffee
+                if x == int(round(GX + half(y))) - 1 and y > RIM_Y + 3:
+                    c = mix(c, COFFEE[5], 0.45)                       # an old run of coffee down the inside
+            elif y <= pf:
+                c = surface_at(x, y, k)
             else:
-                c = mix(behind(x, y), '#30241C', 0.3)                # the wall, through the glass
-                if x == int(round(GX + half(y))) - 1 and y > RIM_Y + 2:
-                    c = mix(c, COFFEE[5], 0.5)                       # coffee run down inside the glass
+                c = coffee_at(x, y, k)
             if front:
-                c = mix(c, '#B8C4BC', 0.08)                          # through the glass
+                c = mix(c, '#C8D6CE', 0.07)                           # the glass's own faint tint
             d[(x, y)] = c
+    # ---- the glass's shadow on the marble right under its foot
+    for x in range(int(GX - FOOT_HALF), int(GX + FOOT_HALF) + 1):
+        ft = foot_arc(x)
+        if ft is not None:
+            for y in range(int(round(ft)) + 1, 64):
+                if (x, y) not in d:
+                    d[(x, y)] = mix(behind(x, y), '#030806', 0.55 if abs(x - GX) < FOOT_HALF - 2 else 0.3)
     # ---- the scoop above the rim
     for y in range(int(SY - RY) - 2, RIM_Y + 1):
         for x in range(int(SX - RX) - 2, int(SX + RX) + 3):
