@@ -419,9 +419,9 @@ def gust(n, start, amp, r, period=8, decay=5.0, lo=None, hi=None, speed_ms=None)
     """A gust's swing per frame for lantern(): still until frame `start`, then a swing that
     dies away, `amp` px at the body's middle (r px below the cord's top) at first, one swing
     each `period` frames. Still again for the loop's last two frames, so the seam is calm
-    (a trailing tassel included): it refuses a swing that has not died down by then. lo, hi: the most it may move each way, in px (to
-    keep a lantern in a corner clear of the clock). Give speed_ms to have it refuse a swing
-    faster than MAX_HZ."""
+    (a trailing tassel included): it refuses a swing that has not died down by then.
+    lo, hi: the most it may move each way, in px (to keep a lantern in a corner clear of
+    the clock). Give speed_ms to have it refuse a swing faster than MAX_HZ."""
     _check_hz(n / period, n, speed_ms, 'gust')
     px = []
     for k in range(n):
