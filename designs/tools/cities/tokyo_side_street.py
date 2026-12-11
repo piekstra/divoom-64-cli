@@ -481,9 +481,11 @@ LICK2 = ["............",
          ".OoooWwwkkL.",
          ".OOoWWwpwkLo",
          "..OOOooooOo."]
-# what changes on a sitting pose: its right ear turned out toward the machines, and the
-# tip of its tail, lifting and curling
-EAR = {(8, 0): '.', (9, 0): 'w', (7, 1): 'w', (8, 1): 'w', (9, 1): 'q', (10, 1): 'w'}
+# what changes on a sitting pose: its right ear turning out toward the machines (we see its
+# back, so the pink goes) and turned flat to the side, and the tip of its tail, lifting and
+# curling
+EAR = [{}, {(8, 0): '.', (9, 0): 'W', (7, 1): 'w', (8, 1): 'W', (9, 1): 'w'},
+       {(8, 0): '.', (7, 1): 'w', (8, 1): 'W', (9, 1): 'W', (10, 1): 'w'}]
 TAIL = [{}, {(11, 11): '.', (11, 10): 'o'}, {(11, 11): '.', (11, 10): 'o', (11, 9): 'O'}]
 # the story, frame by frame: (pose, eyes, ear turned, tail). The tail curls, the paw comes
 # up and is washed, the ear turns to the machines as their hum swells (loudest at 15), and
@@ -491,17 +493,16 @@ TAIL = [{}, {(11, 11): '.', (11, 10): 'o'}, {(11, 11): '.', (11, 10): 'o', (11, 
 STORY = [(SIT, 'e', 0, 0), (SIT, 'e', 0, 0), (SIT, 'e', 0, 1), (SIT, 'e', 0, 2),
          (SIT, 'e', 0, 1), (LIFT, 'e', 0, 0), (LICK, 'h', 0, 0), (LICK2, 'h', 0, 0),
          (LICK, 'h', 0, 0), (LICK2, 'h', 0, 0), (LIFT, 'e', 0, 0), (SIT, 'e', 0, 0),
-         (SIT, 'e', 0, 0), (SIT, 'e', 1, 0), (SIT, 'e', 1, 0), (SIT, 'e', 1, 0),
-         (SIT, 'e', 0, 0), (SIT, 'h', 0, 0), (SIT, 'c', 0, 0), (SIT, 'h', 0, 0)]
+         (SIT, 'e', 0, 0), (SIT, 'e', 1, 0), (SIT, 'e', 2, 0), (SIT, 'e', 2, 0),
+         (SIT, 'e', 1, 0), (SIT, 'h', 0, 0), (SIT, 'c', 0, 0), (SIT, 'h', 0, 0)]
 
 
 def cat_pose(k):
     """The cat's sprite rows in frame k."""
     pose, eyes, ear, tail = STORY[k]
     rows = [list(r) for r in pose]
-    if ear:
-        for (i, j), ch in EAR.items():
-            rows[j][i] = ch
+    for (i, j), ch in EAR[ear].items():
+        rows[j][i] = ch
     for (i, j), ch in TAIL[tail].items():
         rows[j][i] = ch
     if eyes != 'e':
