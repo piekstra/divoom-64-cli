@@ -12,13 +12,14 @@ Three wooden crates of records stand along the front, two slats each, their reco
 spines a row of muted colours above the rims and a sleeve faced out in each: a mustard
 sleeve with a record peeking from it, a red one with a cream band, a teal one with a rust
 sun (plain shapes, never real album art). Behind them the counter runs to the right: a
-ginger cat asleep at its left end with her tail hanging over the edge, a walnut turntable
+grey tabby cat asleep at its left end, curled with her tail wrapped round and its tip
+hanging over the edge, a walnut turntable
 with a black record and a red label turning in the middle, the tonearm's headshell on its
 edge, and a small teal desk lamp at the right end whose warm light falls on the record.
 Above the counter two posters of plain shapes hang on the wall; a third, a gig poster with
 a black disc, hangs in the top-left corner beside the clock. At the right edge stands the
-listening booth: a wooden cabinet with a glass door lit warm from a bulb inside, a pair of
-headphones on a hook and a stool, with a speaker on its roof in the top-right corner. A
+listening booth: a wooden cabinet with a glass door lit warm from a shaded bulb inside, a
+pair of dark headphones on a hook seen three-quarter with a cord hanging, and a stool, with a speaker on its roof in the top-right corner. A
 stack of records lies on the floor in front of the counter. On the face the shop's dark
 upper wall (the kit's calm dark) runs off the top edge behind the clock.
 
@@ -68,8 +69,9 @@ mk.register_ramps({
                      '#585E72', '#6A7084', '#7E8498'],
     'shop_plum':    ['#0E060C', '#180A14', '#240F1E', '#301428', '#3E1A34', '#4C2140', '#5C2A4E', '#6C345C',
                      '#7E406C', '#924E7E', '#A65E90'],
-    'shop_ginger':  ['#140804', '#220E06', '#32160A', '#44200E', '#582A12', '#6E3618', '#86441E', '#9E5426',
-                     '#B66630', '#CC7A3E', '#E09052'],
+    # the cat: a grey tabby
+    'shop_tabby':   ['#0A0A0C', '#141417', '#1F1F23', '#2B2B30', '#38383E', '#47474E', '#58585F', '#6B6B73',
+                     '#808089', '#9898A0', '#B2B2BA'],
 })
 
 # ---- the layout
@@ -134,7 +136,6 @@ POSTER_SUN = [             # a pink sun on teal over a cream band
     "ttpptt",
     "tttttt",
     "cccccc",
-    "tttttt",
 ]
 POSTER_SPLIT = [           # mustard and plum split on the diagonal
     "mmmmmP",
@@ -417,18 +418,19 @@ def lamp(v):
                 'B': C(mk.LAMP[0]), 'b': C(mk.LAMP[2]), 'a': M('brass', 3.4, 0.8), 'A': M('brass', 4.6, 1.0)})
 
 
-CAT_AT = (26, 36)
-CAT = [                    # curled asleep, her head at the left tucked down, her back lit
-    ".e.e.......",
-    ".EEEhhh....",
-    "EEEEhhhhh..",
-    "EEEgGGGGhg.",
-    "dEEgGGGgGGg",
-    ".dttttttGGg",
+CAT_AT = (26, 35)
+CAT = [                    # a grey tabby curled asleep: pointed ears, her head tucked at the left,
+    ".E..E......",         # stripes across her back, the lamp's light along its top, and her
+    ".EEEErrr...",         # tail wrapped round the front
+    "EEEEEGsGrr.",
+    "EEEEgGsGsGr",
+    ".EEgGGsGsGg",
+    "..gGGGGGGGg",
+    ".ttutttuttg",
 ]
-CAT_LEGEND = {'e': M('shop_ginger', 3.6, 0.7), 'E': M('shop_ginger', 5.0, 1.0), 'h': M('shop_ginger', 6.0, 1.0),
-              'G': M('shop_ginger', 4.4, 0.8), 'g': M('shop_ginger', 2.8, 0.5),
-              'd': M('shop_ginger', 2.2, 0.4), 't': M('shop_ginger', 5.4, 0.9)}
+CAT_LEGEND = {'E': M('shop_tabby', 6.2, 1.0), 'G': M('shop_tabby', 5.0, 0.8), 'g': M('shop_tabby', 3.2, 0.5),
+              's': M('shop_tabby', 2.4, 0.6), 'r': C('#E6C89C'), 't': M('shop_tabby', 5.8, 0.9),
+              'u': M('shop_tabby', 2.8, 0.6)}
 # her tail, hanging over the counter's edge: its pixels in each pose (resting, lifting, curled)
 TAIL = {0: [(27, 42), (27, 43), (27, 44), (27, 45), (28, 46)],
         1: [(27, 42), (27, 43), (27, 44), (28, 45), (29, 45)],
@@ -447,14 +449,14 @@ def tail_frames(v):
     for k in range(FRAMES):
         f = {}
         for i, (x, y) in enumerate(TAIL[TAIL_POSE[k]]):
-            f[(x, y)] = v.colour(M('shop_ginger', 4.4 if i < 3 else 5.6, 0.8), x, y, k)
+            f[(x, y)] = v.colour(M('shop_tabby', 5.6 if i < 3 else 3.0, 0.8), x, y, k)
         out.append(f)
     return out
 
 
 # ---- the listening booth
 
-GLASS_B = (57, 19, 62, 45)
+GLASS_B = (56, 19, 62, 45)
 
 
 def booth(v):
@@ -471,23 +473,33 @@ def booth(v):
     gx0, gy0, gx1, gy1 = GLASS_B
     for y in range(gy0, gy1 + 1):
         for x in range(gx0, gx1 + 1):
-            d = math.hypot((x - 59.5) * 1.3, y - gy0)
-            t = max(0.0, 1 - d / 27.0)
-            put(v, x, y, C(mix('#3E200E', '#FFD088', t ** 1.2)))
-    # the bulb inside, the hook and a pair of headphones hanging on it
-    put(v, 59, gy0, C(mk.LAMP[0]))
-    put(v, 60, gy0, C(mk.LAMP[1]))
-    phones = [
-        "...h..",
-        "..ss..",
-        ".s..s.",
-        "s....s",
-        "RR..RR",
-        "Rr..rR",
-        "RR..RR",
+            d = math.hypot((x - 59.5) * 0.7, y - gy0 - 1)
+            t = max(0.0, 1 - d / 28.0)
+            put(v, x, y, C(mix('#3E200E', '#F4BC6C', t ** 1.1)))
+    # a shaded bulb at the top, and a pair of headphones on a hook, seen three-quarter: a dark
+    # band, the near cup large, the far one small behind it, a cord hanging from the near cup
+    lamp_and_phones = [
+        "..SSSS.",
+        "..sBBs.",
+        ".......",
+        ".......",
+        "...h...",
+        "..bbb..",
+        ".b...b.",
+        ".b...b.",
+        ".CC..c.",
+        ".CC..c.",
+        ".KK....",
+        "..w....",
+        "..w....",
+        "...w...",
+        "...w...",
+        "....w..",
     ]
-    paint_grid(v, grid(57, 22, phones), {'h': C('#3A2414'), 's': C('#9A949E'), 'R': C('#6A1418'),
-                                         'r': C('#D8503C')})
+    paint_grid(v, grid(gx0, gy0, lamp_and_phones),
+               {'S': C('#2A1C14'), 's': C('#4A3220'), 'B': C(mk.LAMP[0]), 'h': C('#2A1A10'),
+                'b': C('#1E1410'), 'C': C('#4A1216'), 'c': C('#3A0E12'), 'K': C('#2A0A0C'),
+                'w': C('#2A1A12')})
     # a stool to sit on and listen
     stool = [
         ".tTTt.",
@@ -501,8 +513,8 @@ def booth(v):
     for y in range(gy1 + 1, y1 + 1):
         for x in range(gx0, gx1 + 1):
             put(v, x, y, M('wood', 3.8 if y == gy1 + 1 else 2.6, 0.7))
-    put(v, gx0, 41, M('brass', 7.0, 1.0))
-    put(v, gx0, 42, M('brass', 4.0, 1.0))
+    put(v, x0, 41, M('brass', 7.0, 1.0))          # the handle, on the door's edge
+    put(v, x0, 42, M('brass', 4.0, 1.0))
 
 
 def speaker(v):
