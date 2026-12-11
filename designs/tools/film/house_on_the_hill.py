@@ -11,15 +11,16 @@ cut-out with every left-hand edge lit, a dimmer frame, a last glow, and it is da
 On the flash a colony of bats bursts out of the belfry and wheels away across the sky, and
 when it is quiet somebody crosses the lit window.
 
-On the face the thunderhead is the dark behind the clock: it never changes, and its ragged
-edge, left, right and below, is what the flash lights. The bolt falls down the left-hand
-strip; the spire stands in the right-hand one. The art version has no clock to leave room
+On the face the storm's ceiling is the dark behind the clock: it runs off the top and the
+left of the panel, hangs lowest under the date and thins away over the spire, and its
+lobed underside is what the flash lights. Nothing changes behind the clock. The bolt drops
+out of the cloud at the left; the spire stands at the right. The art version has no clock to leave room
 for, so the house stands nearer the middle, its tower up in the storm clouds, and the bolt
 forks across the whole sky.
 
 Drawn flat on the panel: the house is built of letters (mansion()) that LEGEND turns into
 materials, the edges that catch the flash are found from its outline (rims()), and the
-lit sky is worked out from the distance to the bolt. One strike in a 3.6-second loop.
+lit sky is worked out from the distance to the bolt. One strike in a four-second loop.
 """
 import math
 import os
@@ -31,7 +32,7 @@ from film_kit import M, C, mix, noise  # noqa: E402
 
 SLUG = 'house-on-the-hill'
 FRAMES = 20
-SPEED = 180
+SPEED = 200
 META = {"title": "The House on the Hill", "category": "creative",
         "description": "A crooked old mansion on a hill in a lightning storm, one window lit, "
                        "and bats leaving the tower. #haunted #storm #pixelart"}
@@ -72,7 +73,7 @@ SPIRE = {5: (55, 55), 6: (55, 55), 7: (55, 55), 8: (56, 56), 9: (56, 57), 10: (5
          20: (57, 61), 21: (56, 62), 22: (56, 62), 23: (55, 62), 24: (54, 63)}
 # row: its left and right edges; the tip bent over like an old hat's
 GABLE = {28: (36, 36), 29: (36, 36), 30: (36, 37), 31: (36, 38), 32: (35, 38), 33: (35, 39), 34: (34, 40), 35: (33, 41),
-         36: (33, 41), 37: (32, 42), 38: (31, 43), 39: (31, 43), 40: (30, 44)}     # row: its edges, under a crooked point
+         36: (33, 41), 37: (32, 42), 38: (31, 43), 39: (31, 43), 40: (30, 44)}     # row: its edges; a crooked point
 # letter: (ramp, step in the dark, how squarely it faces the bolt)
 LEGEND = {
     'i': ('oldslate', 1.0, 0.2), 'r': ('oldslate', 2.1, 0.22), 'R': ('oldslate', 3.6, 0.6),
@@ -285,38 +286,43 @@ def gate(v, dx):
 
 # ---- the sky
 
-# the thunderhead, as ellipses: centre, half width, half height. On the face it is all that is behind
-# the clock and a ragged fringe past it; in the art version, a bank along the top and loose rags.
-FACE_CLOUD = [(32, 12, 22, 17), (12, 1, 8, 6), (10, 10, 5, 5), (13, 17, 7, 5), (9, 22, 5, 4), (15, 25, 7, 5),
-              (25, 27, 6, 3), (34, 26, 7, 3), (43, 26, 6, 3), (50, 24, 5, 5), (51, 3, 5, 6), (51, 12, 3, 6)]
+# The storm clouds, as ellipses: centre, half width, half height; a later one lies in front. The
+# face's are one ceiling behind the clock: it steps down from the left edge to its lowest under
+# the date, and back up to a wisp over the spire. The art version's are a bank along the top
+# and loose rags.
+FACE_CLOUD = [(26, 0, 26, 12), (24, 8, 27, 12), (28, 18, 18, 10),
+              (11.5, 23.5, 5, 5), (19, 26, 5, 5), (25.5, 25.5, 4, 3.2), (31.5, 25.5, 5, 5), (39, 25, 4.5, 4.2),
+              (44, 23.5, 4, 4), (47, 18, 4.5, 4.5), (49.5, 12, 4, 4), (50, 6.5, 4, 4),
+              (9, 17, 4.5, 4.5), (5, 10.5, 4.5, 5), (0.5, 7, 4, 4.5), (4, 1, 9, 7),
+              (53, 1, 3.5, 3.5), (58, 0.5, 4, 3.2), (63, 0, 3.5, 3.6)]
 ART_CLOUD = [(6, 0, 12, 7), (19, 1, 10, 9), (32, 0, 10, 6), (42, 0, 8, 7), (60, 0, 9, 8),
              (62, 17, 8, 3), (57, 19, 5, 2.4), (3, 18, 9, 3), (11, 20, 7, 2.4), (34, 21, 5, 2.4), (39, 22, 6, 2)]
 
 
-def in_cloud(art, x, y):
-    return any(((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1
-               for cx, cy, rx, ry in (ART_CLOUD if art else FACE_CLOUD))
+def billows(art, x, y):
+    """Where pixel (x, y) is in the clouds: None outside them, 'edge' on a billow's underside,
+    'body' in the dark of it."""
+    part = None
+    for cx, cy, rx, ry in (ART_CLOUD if art else FACE_CLOUD):
+        d = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+        if d <= 1:
+            part = 'body' if d < 0.8 or y < cy else 'edge'
+    return part
 
 
 def sky(v):
-    """The storm sky and the thunderhead in it. Returns the cloud's pixels: on the face they take
-    in everything that must stay still beside the clock."""
-    shapes = ART_CLOUD if v.art else FACE_CLOUD
+    """The storm sky and the cloud in it. Returns the cloud's pixels."""
     cloud = set()
     for y in range(64):
         for x in range(64):
             c = fk.stops_colour(SKY_ART if v.art else SKY, y)
             if not v.art and y < 34:
                 c = mix(c, '#2C4272', 0.75 * (1 - y / 34))    # the sky beside the cloud, so the spire shows against it
-            base = c
-            for cx, cy, rx, ry in shapes:
-                d = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
-                if d <= 1:
-                    cloud.add((x, y))
-                    c = mix(base, CLOUD, 0.8 if d < 0.8 or y < cy else 0.66)      # each billow a little lighter below
-            v.back.put(x, y, C(c))
-            if not v.art and fk.near_calm(x, y):
+            part = billows(v.art, x, y)
+            if part:
                 cloud.add((x, y))
+                c = mix(c, CLOUD, 0.8 if part == 'body' else 0.66)
+            v.back.put(x, y, C(c))
     return cloud
 
 
@@ -333,8 +339,8 @@ def lump(x, y, scale=7.0):
 
 # ---- the lightning
 
-FACE_BOLT = [[(6, -1), (3, 6), (6, 9), (2, 17), (5, 20), (3, 27), (7, 31), (4, 39), (6, 42), (4, 54)],
-             [(5, 20), (0, 25)], [(7, 31), (12, 34), (11, 36), (15, 40)]]
+FACE_BOLT = [[(2, 11), (4, 16), (2, 20), (6, 24), (2, 31), (6, 35), (3, 42), (6, 45), (4, 55)],
+             [(6, 24), (9, 28), (8, 30), (12, 34)], [(6, 35), (12, 39), (11, 41), (15, 45)]]
 ART_BOLT = [[(25, -1), (22, 6), (27, 11), (19, 19), (22, 22), (14, 30), (17, 33), (9, 43), (10, 54)],
             [(27, 11), (34, 14), (33, 17), (38, 20)], [(19, 19), (10, 22), (9, 25), (3, 29)],
             [(14, 30), (6, 34), (5, 37)]]
@@ -359,6 +365,22 @@ def flash(v, cloud, main, forks, rims):
     def quiet(x, y):
         return not v.art and fk.near_calm(x, y)
 
+    def depth(x, y):
+        """How many pixels in from the clear sky a pixel of cloud is (3: that or more)."""
+        for r in (1, 2):
+            if any((x + a, y + b) not in cloud for a in range(-r, r + 1) for b in range(-r, r + 1)
+                   if 0 <= x + a < 64 and 0 <= y + b < 64):
+                return r
+        return 3
+
+    def opening(x, y):
+        """How much of the flash a pixel of sky shows: all of it, but easing off toward the
+        clear sky beside the clock, which must stay as it is."""
+        q = (max(10, min(54, x)), min(27, y))
+        if v.art or q in cloud:
+            return 1.0
+        return min(1.0, max(abs(x - q[0]), abs(y - q[1])) / 4)
+
     dist = {}
     for x in range(64):
         for y in range(64):
@@ -382,16 +404,24 @@ def flash(v, cloud, main, forks, rims):
                         continue
                     under = v.back.get(x, y)[1]
                     if (x, y) in cloud:
-                        edge = any((x + a, y + b) not in cloud for a in (-1, 0, 1) for b in (-1, 0, 1)
-                                   if 0 <= x + a < 64 and 0 <= y + b < 64)
-                        a = max(0.3, 0.35 + 0.5 * near) if edge else 0.18 if v.art else 0.06
+                        deep = depth(x, y)
+                        if deep == 1:                       # its edge, the next pixel in, and the body
+                            a = max(0.3, 0.35 + 0.5 * near)
+                        elif v.art:
+                            a = 0.18
+                        else:
+                            off = max(0, 10 - x, y - 27, x - 54)          # pixels clear of the still part
+                            a = (0.24 if deep == 2 else 0.1) * (0.5 + near) * min(1.0, off / 4)
                         c = mix(under, '#A4C0EC' if lv > 0.9 else '#6E9AE4', lv * a)
                     else:
                         i = max(0, min(len(LIT) - 1, int(near * 5.5)))
                         c = LIT[i] if lv > 0.9 else DIM[i] if lv > 0.3 else mix(under, DIM[i], 0.45)
+                        c = mix(under, c, opening(x, y))
                     f[(x, y)] = c
             for (x, y) in forks | main:
                 if (x, y) in covered or quiet(x, y) or not (0 <= x < 64 and 0 <= y < 64):
+                    continue
+                if not v.art and (x, y) in cloud:                  # it drops out of the cloud's underside
                     continue
                 if lv > 0.9:
                     f[(x, y)] = BOLT[0] if (x, y) in main else BOLT[1]
