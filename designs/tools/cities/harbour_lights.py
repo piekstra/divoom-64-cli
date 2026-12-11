@@ -21,15 +21,14 @@ towers a window on the left goes dark slowly (frames 3-7) and comes back on (13-
 a window on the right lights (8-12) and goes out again (16-19).
 
 The face keeps the deep blue behind the clock and the date: the mountain's flank climbs
-into the top left corner under a full moon (the Lantern Festival's, the night before the
-post), the tallest tower into the top right. The art version fills that sky: the
-mountain's full ridge with its peaks, three more towers standing against it, the moon and
-a few stars.
+into the top left corner under a near-full moon, the tallest tower into the top right. The
+art version fills that sky: the mountain's full ridge with its peaks, three more towers
+standing against it, the moon and a few stars.
 
-Helpers of this design's own: ridge_line() and ridge() (the mountain), tower() (a tower
-of the wall, by style, with its band of light), tall_tower(), shore(), keyed() (a level
-from keyframes, looping), harbour_reflection() (the long rippling streaks a city's lights
-make on open water), junk_frames() (the junk from its hull and sail sprites), foam(),
+Helpers of this design's own: round_moon(), ridge_line() and ridge() (the mountain), tower()
+(a tower of the wall, by style, with its band of light), tall_tower(), shore(), keyed() (a
+level from keyframes, looping), harbour_reflection() (the long rippling streaks a city's
+lights make on open water), junk_frames() (the junk from its hull and sail sprites), foam(),
 sampan_frames(), on_water() (a boat's reflection and its lamp's light in place of the
 city's).
 """
@@ -66,9 +65,34 @@ BOB = [0] * 5 + [-1] * 10 + [0] * 5   # the junk lifts on a swell for frames 5-1
 
 # ---- the sky, the moon
 
+# The moon, near full: a plain round disc seven pixels across in pale cream (d), one faint
+# grey patch off its middle (s), and a soft halo a pixel wide round it.
+MOON_DISC = ["..ddd..",
+             ".ddddd.",
+             "ddddssd",
+             "dddddsd",
+             "ddddddd",
+             ".ddddd.",
+             "..ddd.."]
+MOON_AT = (2, 3)       # its top left corner: clear of the clock on the face
+
+
+def round_moon(v, x0, y0, rows=MOON_DISC, body='#F4EED6', patch='#DDD7C2', glow='#C8D0EC'):
+    """A round moon painted into the backdrop at (x0, y0) from `rows`, with a soft halo: the
+    sky a pixel out from the disc mixed toward `glow`, less on the diagonals."""
+    disc = {(x0 + i, y0 + j): (patch if ch == 's' else body)
+            for j, row in enumerate(rows) for i, ch in enumerate(row) if ch != '.'}
+    for (x, y) in {(x + dx, y + dy) for (x, y) in disc for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - set(disc):
+        side = any((x + dx, y + dy) in disc for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        sky_c = ck.stops_colour(ck.SKY_NIGHT, y)
+        put(v, x, y, C(mix(sky_c, glow, 0.24 if side else 0.12)), v.back)
+    for (x, y), c in disc.items():
+        put(v, x, y, C(c), v.back)
+
+
 def sky(v):
     ck.sky(v, ck.night_sky(horizon=40), stars=10 if v.art else 2, seed=23, star_y=22)
-    ck.moon(v, 5, 6, 3.0, halo=3)
+    round_moon(v, *MOON_AT)
 
 
 # ---- the mountain
@@ -457,12 +481,14 @@ def foam(k, dy):
 
 # ---- the sampan
 
-# A small sampan riding at the side, bow to the left: T the arched mat roof's lit edge, t
-# its shadowed edge, M and m the woven mat, L the lamp hung at its mouth, i the cabin under
-# the roof lit warm by it, R the gunwale lit, r the stern post, h the hull, k its bottom.
+# A small sampan riding at the side, bow to the left, under its arched mat canopy: T the
+# canopy's top edge, a tone lighter, M the canopy, m its underside curving down to the
+# eaves, i the cabin under it lit warm, L the lamp hung at its front eave, R the gunwale
+# lit, r the stern post, h the dark hull, k its bottom.
 SAMPAN = ["....TTTT....",
-          "...TMmMMt...",
-          "..LiiiiMt..r",
+          "..TTMMMMTT..",
+          ".TMMmmmmMMT.",
+          "LMiiiiiiiiMr",
           "RRRRRRRRRRRr",
           ".hhhhhhhhhh.",
           "..kkkkkkkk.."]
@@ -472,8 +498,8 @@ SBOB = [0, 0] + [-1] * 10 + [0] * 8    # it lifts on the swell after the junk, f
 
 def sampan_frames():
     """The sampan frame by frame, {(x, y): colour}, and its lamp's place in each frame."""
-    leg = {'T': ('wood', 6.4), 't': ('wood', 2.4), 'M': ('wood', 4.4), 'm': ('wood', 3.4), 'R': ('wood', 6.0),
-           'r': ('wood', 4.2), 'h': ('wood', 2.2), 'k': ('wood', 1.0)}
+    leg = {'T': ('wood', 6.8), 'M': ('wood', 5.2), 'm': ('wood', 4.0), 'R': ('wood', 5.6), 'r': ('wood', 4.2),
+           'h': ('wood', 1.6), 'k': ('wood', 0.8)}
     frames, lamps = [], []
     for k in range(FRAMES):
         top = SWL - len(SAMPAN) + 1 + SBOB[k]
@@ -484,7 +510,7 @@ def sampan_frames():
                     f[(SX + i, top + j)] = ck.LAMP[1]
                     lamps.append((SX + i, top + j))
                 elif ch == 'i':
-                    f[(SX + i, top + j)] = ck.WINDOW[4] if i < 4 else ck.WINDOW[5]
+                    f[(SX + i, top + j)] = ck.WINDOW[3] if i < 5 else ck.WINDOW[4]
                 elif ch in leg:
                     f[(SX + i, top + j)] = ck.ramp_colour(*leg[ch])
         frames.append(f)
@@ -558,25 +584,29 @@ def paint(v):
             f[(x, y)] = mix(f.get((x, y), water_base(x, y)), '#D8E4F0', a)
         refl[k] = {p: c for p, c in f.items() if p not in jf[k] and p not in sf[k] and 0 <= p[0] < 64}
     v.anim('reflections', refl, role='light', lit=False)
-    v.anim('sampan', ck.halo(v, sf, ck.LAMP[2], 0.2), lit=False)
 
     def behind(k, x, y):
         if (x, y) in refl[k]:
             return refl[k][(x, y)]
         return city(k, x, y) if y < WATER else water_base(x, y)
 
-    junk = ck.halo(v, jf, ck.LANTERN['red'][2], 0.25)
-    for k, f in enumerate(junk):
-        edge = {}
-        for (x, y) in jf[k]:
-            for (ex, ey) in ((x + 1, y), (x - 1, y), (x, y - 1)):
-                if (ex, ey) in f or not (0 <= ex < 64 and 0 <= ey < 64):
-                    continue
-                under = behind(k, ex, ey)
-                if under and max(rgb(under)) > 70:
-                    edge[(ex, ey)] = mix(under, '#03050A', 0.7)
-        f.update(edge)
-    v.anim('junk', junk, lit=False)
+    def outlined(frames, boat):
+        """A boat's frames (its lamp's halo included) with a dark pixel along its sides and
+        top wherever what is behind it is bright, so its outline stays crisp on the lights."""
+        for k, f in enumerate(frames):
+            edge = {}
+            for (x, y) in boat[k]:
+                for (ex, ey) in ((x + 1, y), (x - 1, y), (x, y - 1)):
+                    if (ex, ey) in f or not (0 <= ex < 64 and 0 <= ey < 64):
+                        continue
+                    under = behind(k, ex, ey)
+                    if under and max(rgb(under)) > 70:
+                        edge[(ex, ey)] = mix(under, '#03050A', 0.7)
+            f.update(edge)
+        return frames
+
+    v.anim('sampan', outlined(ck.halo(v, sf, ck.LAMP[2], 0.2), sf), lit=False)
+    v.anim('junk', outlined(ck.halo(v, jf, ck.LANTERN['red'][2], 0.25), jf), lit=False)
 
 
 if __name__ == '__main__':
