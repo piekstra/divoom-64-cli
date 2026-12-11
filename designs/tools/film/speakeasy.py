@@ -6,7 +6,7 @@ shaded lamp beside it and a black cat on a barrel keeping watch. At the curb a b
 sedan idles with its headlamps on, its exhaust puffing. In one loop the brass peephole
 slides open and a pair of eyes looks up and down the alley and winks; it shuts; then the
 door opens, and gold light falls in a wedge over the step, the wet cobbles and the car's
-flank, with a saxophone player in a straw hat in it, the fanlight flashing, and a few gold
+flank, with a saxophone player's silhouette in it, the fanlight flashing, and a few gold
 notes drifting out into the night. Then it eases shut and the alley falls back to
 lamplight. Frame 0 is the door open, frame 10 the eyes. The face keeps the wall plain
 behind the clock; the art version has the wall's upstairs window, its blind drawn on the
@@ -376,13 +376,13 @@ def car(v, kinds):
 # ---- the party
 
 #          01234567890
-HORN = ["..hhhh.....",
-        "..HHHH.....",
-        "hhhhhhhh...",
-        "..ffff.....",
-        "..fffff....",
-        "...ffss....",
-        "..wwd..s...",
+HORN = ["..hh.hh....",
+        "..hhhhhh...",
+        ".hhhhhhhhh.",
+        "..ddddd....",
+        "..dddddd...",
+        "...ddss....",
+        "..ddd..s...",
         ".dddde.s.SS",
         "dddaaaesSSS",
         "dddaaas.SS.",
@@ -397,8 +397,9 @@ PLAYER = [["..........."] + HORN + [".tttttt....",            # down on the beat
                   "..tt.tte...",
                   "..tt...te..",
                   ".ttt...tte."]]
-PLAYER_LEGEND = {'h': '#2A120A', 'H': '#C8402A', 'f': '#4A2416', 'd': '#220F0A', 'a': '#3E1C10', 't': '#2C140C',
-                 'e': '#8A4A1C', 'w': '#E8D8B0', 's': '#FFF6D0', 'S': '#FFF6D0'}
+# the player stands against the light: a silhouette, only the horn lit
+PLAYER_LEGEND = {'h': '#160B0C', 'd': '#1E0F10', 'a': '#321A16', 't': '#1A0D0E', 'e': '#8A4A1C', 's': '#FFF6D0',
+                 'S': '#FFF6D0'}
 
 
 def party(k):
