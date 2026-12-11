@@ -59,6 +59,10 @@ COLLECTIONS = [
     ("film-after-dark", "Film: After Dark", "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."),
     ("games-arcade-night", "Games: Arcade Night", "An arcade after closing, and a game of our own for each arcade genre."),
     ("brioche", "Brioche", "The loaf in the Brioche Pixels picture, fresh out of the oven."),
+    ("lanterns-and-hearts", "Lanterns and Hearts", "The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mardi Gras and Valentine's, by lantern light."),
+    ("cities-after-dark", "Cities after Dark", "Cities at dusk and night: side streets, rooftops, harbours and trams, lit by windows and street lamps."),
+    ("music-late-night-radio", "Music I: Late Night Radio",
+     "Music genres late at night: a synthwave drive, a jazz club, a blues porch, a record shop and more, each lit by its own music."),
 ]
 
 MEMBERS = {
@@ -84,12 +88,19 @@ MEMBERS = {
                       "christmas-morning", "kwanzaa-kinara", "quebec-winter", "skating-pond", "sledding-hill",
                       "cocoa-window", "new-year-countdown", "first-sunrise"],
     "coffee-bar": ["espresso-pull", "latte-art", "matcha-latte", "ube-latte", "latte-heart", "latte-rosetta",
-                   "latte-swan", "latte-teddy", "latte-tulip", "moka-pot", "pour-over", "phin-drip", "turkish-coffee"],
+                   "latte-swan", "latte-teddy", "latte-tulip", "moka-pot", "pour-over", "phin-drip", "turkish-coffee",
+                   "cafe-counter", "affogato"],
     "portraits": ["tuxedo-cat", "cocker-spaniel"],
     "film-after-dark": ["noir-office", "noir-alley", "heist-vault", "night-train-mystery", "spy-rooftop",
                         "house-on-the-hill", "drive-in", "gothic-castle", "mad-lab", "speakeasy"],
-    "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table"],
+    "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table",
+                           "hedge-maze-chase", "street-brawler", "top-down-racer", "dance-pad"],
     "brioche": ["hello-brioche"],
+    "lanterns-and-hearts": ["lantern-street", "groundhog-day", "lion-dance", "red-envelopes", "firecracker-gate",
+                            "year-of-the-goat", "ramadan-lanterns", "mardi-gras-parade", "love-letters",
+                            "penguin-pebble"],
+    "cities-after-dark": ["tokyo-side-street"],
+    "music-late-night-radio": ["synthwave-drive"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.

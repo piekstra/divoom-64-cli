@@ -4,7 +4,7 @@
 
 Runs each design's generator into the output folder (designs/build, or
 $PIXOO_DESIGNS): the landscape, portrait, Winter Nights, Coffee Bar, film,
-games and Brioche designs, which write their face and art version together, and the seasonal
+games, Brioche, Lanterns and Hearts, Cities after Dark and Music I designs, which write their face and art version together, and the seasonal
 faces, then the seasonal art versions, which are drawn over the finished
 faces. A name is a template, as in
 `pixoo show @fourth-of-july`, or an output folder (independence-day); with
@@ -56,7 +56,7 @@ SEASONAL_ART = "seasonal/art/seasonal_art.py"
 
 
 # The folders whose scripts each draw one design, named after it (alpine-lake: alpine_lake.py).
-COLLECTIONS = ("brioche", "coffee", "film", "games", "landscape", "portraits", "winter_nights")
+COLLECTIONS = ("brioche", "cities", "coffee", "film", "games", "landscape", "lanterns", "music", "portraits", "winter_nights")
 
 
 def generator(template):
