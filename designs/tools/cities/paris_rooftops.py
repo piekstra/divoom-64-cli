@@ -6,29 +6,40 @@ broken by dormers, chimney stacks on them carrying rows of terracotta pots. Beyo
 the roofs of the city lie hazy along the horizon, where the sky fades from blue through
 lavender to rose, and there, small, the iron lattice tower stands dark against the dusk
 before its lights come on: it carries no light at all, only two close tones of iron in
-the haze. Warm windows glow here and there against the cool zinc.
+the haze, and no light comes within two pixels of it (tower_clear() refuses one, and
+tower_check() confirms after the build that its pixels never change). The sparkle is the
+city's instead: below and beside the tower its windows and the lamps along a boulevard
+come on across the loop, and the evening star breathes low in the rose dusk.
 
 On the left, the nearest roof: a big dormer with a round pediment, lit gold, a couple
 standing in it against the lamp behind them, and below it the top floor's tall windows
-behind one wrought iron balcony running the whole front. Smoke curls from a pot on the
-chimney stack in the top left corner. Between, lower roofs with small dormers, two of
-them lit, and a stack against the rose. On the right, another roof with a lit dormer and
-its stack. In the foreground, our own zinc sill and a window box of red geraniums.
+behind one wrought iron balcony running the whole front, a string of warm bulbs swagged
+along it. Smoke curls from a pot on the chimney stack in the top left corner. Between,
+lower roofs with small dormers and roof windows, and a stack by the tower's right. On the
+right, another roof with a lit dormer and its stack. In the foreground, our own zinc sill
+and a window box of red geraniums.
 
 The loop's small story, frame by frame: the couple stand apart (0-3), she leans in (4),
 he leans in and their heads meet (5), she rests her head against his (6-12), and they
 draw apart the same way (13-14) and stand apart again (15-19). The lamp's light in their
 window breathes a little, as a flame's would, and the smoke curls up all the while.
+Around them the city twinkles: 17 lights in the far roofs and the lower roofs, each
+fading up and staying lit, glinting once and settling, or breathing (at most twice a
+loop), each at its own moment; a dark dormer in the lower roofs lights up; the bulbs on
+the balcony breathe in turn.
 
-The face keeps the deep blue behind the clock and the date, the smoke in the left column
-beside them. The art version fills that sky: a young crescent moon, the evening star, a
-few stars, two thin clouds catching the last rose light, and the smoke rising higher.
+The face keeps the deep blue behind the clock and the date unchanged, the smoke in the
+left column beside them. The art version fills that sky: a young crescent moon, a bright
+star and a few others, two thin clouds catching the last rose light, and the smoke rising
+higher.
 
 Helpers of this design's own: zinc_slope(), zinc_top() and gutter() for a mansard roof,
 chimney_stack() (a stack with a row of pots), dormer() and small_dormer(), facade() (a
 Haussmann front with a balcony), smoke() (a curling plume that never breaks into blobs),
-tower() and far_roofs().
+tower() and far_roofs(), city_lights() with level() (lights coming on, glinting and
+breathing), evening_star(), string_lights(), and tower_clear() and tower_check().
 """
+import json
 import math
 import os
 import random
@@ -43,7 +54,7 @@ FRAMES = 20
 SPEED = 200
 META = {"title": "Paris Rooftops", "category": "nature",
         "description": "A couple lean together in a lit dormer over the zinc rooftops of Paris at blue hour, "
-                       "the tower dark against the rose dusk. #paris #nightcity #pixelart"}
+                       "the city's lights coming on below the dark tower. #paris #nightcity #pixelart"}
 
 # The design's own materials: geranium petals, a painted window box.
 ck.register_ramps({
@@ -62,13 +73,12 @@ L_EAVE = 48         # its gutter
 DORMER = (4, 19)    # the couple's dormer, outer columns
 FACADE = 50         # the near building's front starts
 M_X0 = 24           # the roofs between: their left end
-M_TOP = 49          # their flat top
-M_EAVE = 55         # their gutter
+M_TOP = 52          # their flat top: the far city shows above it, below the tower
 R_X0 = 54           # the right roof's left end
 R_TOP = 35
 R_BRK = 37
 R_EAVE = 50
-BOX = (38, 50)      # our window box: its left end, its flowers' top row
+BOX = (38, 52)      # our window box: its left end, its flowers' top row
 SILL = 62           # our own sill
 
 
@@ -84,7 +94,7 @@ def sky(v):
     if v.art:
         clouds(v)
         ck.moon(v, 21, 10, 2.6, crescent=0.62, halo=2)
-        put(v, 38, 14, C('#F4F0FF'), v.back)                                 # the evening star
+        put(v, 38, 14, C('#F4F0FF'), v.back)                                 # a bright star
 
 
 # The art version's clouds: two long thin wisps high up, their undersides catching the last
@@ -162,8 +172,6 @@ def far_roofs(v):
                 c = mix(sky_at(v, xx, y), '#2E2A48', 0.66 + 0.04 * (y - top))
                 if y == top and abs(xx - TOWER_X) > 6:
                     c = mix(c, '#F4C4BC', 0.3)                                # (none at the tower's feet)
-                elif (xx - x) % 3 == 1 and (y - top) % 3 == 2 and rnd.random() > 0.72:
-                    c = mix(c, ck.WINDOW[3], 0.6)
                 put(v, xx, y, C(c))
         if rnd.random() > 0.45 and w >= 5:
             sx = x + rnd.randint(1, w - 3)
@@ -326,17 +334,15 @@ def near_roof(v):
 
 
 def mid_roofs(v):
-    """The roofs between: lower and further, two stacks with their pots against the haze,
-    small dormers, and the top floor of the front below, one window lit."""
+    """The roofs between, lower and nearer than the far city: a zinc slope running down behind
+    our sill, a small dormer lit and one dark (it lights in the loop), and a stack with its
+    pot against the haze by the tower's right. Returns the dark dormer's panes."""
     zinc_top(v, M_X0, R_X0, M_TOP, M_TOP)
-    zinc_slope(v, M_X0, R_X0, M_TOP + 2, M_EAVE - 1, step=3.4)
-    gutter(v, M_X0, R_X0, M_EAVE)
-    for x0, lit in ((32, True), (40, False)):
-        small_dormer(v, x0, M_TOP + 2, lit)
-    chimney_stack(v, 26, 30, 45, M_TOP - 1, [(26, 2), (29, 3)])
+    zinc_slope(v, M_X0, R_X0, M_TOP + 2, SILL - 1, step=3.4)
+    small_dormer(v, 26, M_TOP + 3, True)
+    small_dormer(v, 32, M_TOP + 3, False)
     chimney_stack(v, 51, 54, 46, M_TOP - 1, [(52, 2)])
-    lights = facade(v, M_X0, 40, M_EAVE + 2, 63, [(27, True), (34, False)])
-    return lights
+    return [(33, M_TOP + 4), (34, M_TOP + 4), (33, M_TOP + 5), (34, M_TOP + 5)]
 
 
 def right_roof(v):
@@ -355,16 +361,14 @@ def right_roof(v):
 # Our window box, on the zinc sill: geraniums in a painted box. R a petal in full light,
 # r a petal, d a petal in shadow, L a leaf in light, l a leaf, k a leaf in shadow, s a
 # stem, B the box's lit rim, b the box, D its shadow, Z the sill's lit edge, z the sill.
-BOX_ROWS = ["...rR.........Rr.......rR.",
-            "..rRRr..rR...rRRr.....rRRr",
-            "..rrrd.rRRr..rrrd..rR.rrrd",
-            "...dd..rrrd...dd..rRRr.dd.",
-            "...s.L..dd.L..s...rrrd.s..",
+BOX_ROWS = ["..rRr..rR....Rr.....rR....",
+            "..rrRd.rRRr.rRRr...rRRr.rR",
+            "...dd..rrrd.rrrd..rRrrd.rr",
+            "...sL...dd.L.dd.L.rrrd.s..",
             ".lLls.lLls.lLlsL.l.dd.lLl.",
             "lLLlllLLllkLLllLlLls.lLLll",
             "llkllklllkllkllklllklllkll",
             "kkBBBBBBBBBBBBBBBBBBBBBBBB",
-            "..bbbbbbbbbbbbbbbbbbbbbbbb",
             "..bbbbbbbbbbbbbbbbbbbbbbbb",
             "..DDDDDDDDDDDDDDDDDDDDDDDD",
             "ZZZZZZZZZZZZZZZZZZZZZZZZZZ",
@@ -494,26 +498,184 @@ def smoke(n, x, y, height, lean=-0.08, curl=1.3, wave=11.0, puff=4.0, limit=None
     return out
 
 
+# ---- the city's lights, the evening star, the string of bulbs
+
+# The city's lights coming on at dusk: single pixels in the far roofs and on the lower roofs,
+# below and beside the tower and never on it or within two pixels of it (tower_clear()
+# refuses one there). (x, y, kind, colour, when):
+#   'on'       fades up over two frames at frame `when`, stays lit, and fades down over two
+#              frames three frames before it comes on again: one change a loop;
+#   'glint'    lit low, flares at frame `when` and settles: one change a loop;
+#   'breathe'  breathes once a loop from phase `when` (0..1); 'breathe2' twice (0.5 Hz).
+# The street lamps along the boulevard below the tower come on one after another, and the
+# others each at their own moment, so they never all light together.
+CITY = [
+    (25, 46, 'on', 'window', 3),          # windows in the far roofs, left of the tower
+    (28, 48, 'breathe', 'window', 0.1),
+    (31, 45, 'on', 'window', 11),
+    (33, 48, 'glint', 'window', 7),
+    (26, 50, 'breathe2', 'window', 0.6),
+    (30, 51, 'on', 'window', 16),
+    (24, 48, 'glint', 'window', 17),
+    (29, 46, 'on', 'window', 7),
+    (35, 50, 'on', 'lamp', 1),            # the boulevard's lamps, below the tower
+    (39, 50, 'on', 'lamp', 5),
+    (43, 50, 'on', 'lamp', 9),
+    (47, 50, 'on', 'lamp', 13),
+    (41, 51, 'breathe', 'window', 0.45),  # windows below them
+    (50, 51, 'glint', 'window', 2),
+    (37, 55, 'on', 'window', 18),         # small windows in the lower roofs
+    (30, 60, 'breathe', 'window', 0.8),
+    (24, 57, 'glint', 'window', 12),
+]
+# each colour's levels: low, half, full, and a glint's flare
+LEVELS = {'window': (ck.WINDOW[5], ck.WINDOW[4], ck.WINDOW[3], ck.WINDOW[2]),
+          'lamp': (ck.LAMP[4], ck.LAMP[2], ck.LAMP[1], ck.LAMP[0])}
+HOLD = 13           # how many frames an 'on' light stays at full
+
+
+def level(kind, when, k, n=FRAMES):
+    """A city light's level in frame k: None (dark), 0 low, 1 half, 2 full, 3 flare."""
+    if kind == 'on':
+        r = (k - when) % n
+        if r <= 1:
+            return r
+        if r <= HOLD + 1:
+            return 2
+        return {HOLD + 2: 1, HOLD + 3: 0}.get(r)
+    if kind == 'glint':
+        r = (k - when) % n
+        return 3 if r == 0 else 2 if r == 1 else 1
+    cycles = 2 if kind == 'breathe2' else 1
+    b = 0.5 + 0.5 * math.sin(2 * math.pi * (cycles * k / n + when))
+    return 0 if b < 0.34 else 1 if b < 0.67 else 2
+
+
+def tower_pixels():
+    top = TOWER_BASE - len(TOWER) + 1
+    w = len(TOWER[0])
+    return {(TOWER_X - w // 2 + i, top + j) for j, row in enumerate(TOWER) for i, ch in enumerate(row) if ch != '.'}
+
+
+def tower_clear(points, margin=2):
+    """Refuse any light within `margin` pixels of the tower: it stays dark, with no glow on
+    it or round it."""
+    near = {(x + dx, y + dy) for (x, y) in tower_pixels()
+            for dx in range(-margin, margin + 1) for dy in range(-margin, margin + 1)}
+    bad = sorted(set(points) & near)
+    if bad:
+        raise ValueError(f'lights on or beside the tower at {bad[:6]}')
+
+
+def city_lights(dormer):
+    """The city's lights, frame by frame, and the dark dormer in the lower roofs lighting up
+    (fading up over two frames, lit for most of the loop). {(x, y): colour} per frame."""
+    tower_clear([(x, y) for (x, y, _, _, _) in CITY] + dormer)
+    out = []
+    for k in range(FRAMES):
+        f = {}
+        for (x, y, kind, colour, when) in CITY:
+            lv = level(kind, when, k)
+            if lv is not None:
+                f[(x, y)] = LEVELS[colour][lv]
+        lv = level('on', 6, k)
+        if lv is not None:
+            for p in dormer:
+                f[p] = LEVELS['window'][lv]
+        out.append(f)
+    return out
+
+
+# The evening star, low in the rose dusk to the left of the tower, well clear of the clock:
+# it breathes once a loop, a soft cross of light round it at its brightest.
+EVENING_STAR = (30, 36)
+
+
+def evening_star(v):
+    x, y = EVENING_STAR
+    tower_clear([(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)])
+    out = []
+    for k in range(FRAMES):
+        b = 0.5 + 0.5 * math.sin(2 * math.pi * (k / FRAMES + 0.3))
+        f = {(x, y): '#FFFFFF' if b > 0.67 else '#E4E6F6' if b > 0.34 else '#B8BEE0'}
+        if b > 0.67:
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                f[(x + dx, y + dy)] = mix(sky_at(v, x + dx, y + dy), '#E8ECFF', 0.3)
+        out.append(f)
+    return out
+
+
+# A string of bulbs along the balcony under the couple's dormer: swags hung from hooks just
+# above the rail, a bulb hanging every third pixel, warm white and amber in turn, each
+# breathing once a loop at its own moment.
+HOOKS = [(0, 54), (8, 54), (16, 54), (23, 54)]
+BULB_LEVELS = {'white': (ck.LAMP[2], ck.LAMP[1], ck.LAMP[0]), 'amber': (ck.LAMP[4], ck.LAMP[3], ck.LAMP[2])}
+
+
+def string_lights(v):
+    """The strand's wire into the scene; returns its bulbs' frames and their places."""
+    wire = []
+    for (x0, y0), (x1, y1) in zip(HOOKS, HOOKS[1:]):
+        for p in ck.catenary(x0, y0, x1, y1, 2.0):
+            if p not in wire:
+                wire.append(p)
+    for (x, y) in wire:
+        put(v, x, y, M('ink', 2.4, 1.0))
+    bulbs = []
+    for (x, y) in wire:
+        if x % 3 == 1 and all(b[0] != x for b in bulbs):
+            bulbs.append((x, max(yy for (xx, yy) in wire if xx == x) + 1))
+    out = []
+    for k in range(FRAMES):
+        f = {}
+        for i, (x, y) in enumerate(bulbs):
+            b = 0.5 + 0.5 * math.sin(2 * math.pi * (k / FRAMES + (i * 0.381) % 1.0))
+            f[(x, y)] = BULB_LEVELS['white' if i % 2 == 0 else 'amber'][0 if b < 0.34 else 1 if b < 0.67 else 2]
+        out.append(f)
+    return out, bulbs
+
+
 # ---- the picture
 
 def paint(v):
     sky(v)
     tower(v)
     far_roofs(v)
-    mid_lights = mid_roofs(v)
+    dark_dormer = mid_roofs(v)
     right_roof(v)
     win, tops, lights = near_roof(v)
     window_box(v)
     wx = (win[0] + win[2]) / 2
     ck.window_light(wx, (win[1] + win[3]) / 2, 11, 1.6, tint=0.7, box=win).apply(v)
-    for (lx, ly) in lights + mid_lights:
+    for (lx, ly) in lights:
         ck.window_light(lx, ly, 6, 1.2, tint=0.5).apply(v)
+    bulbs, _ = string_lights(v)
     v.anim('room', [room(win, k) for k in range(FRAMES)], role='light', lit=False)
+    v.anim('city', city_lights(dark_dormer), role='light', lit=False)
+    v.anim('evening-star', evening_star(v), role='light', lit=False)
+    v.anim('bulbs', bulbs, role='light', lit=False)
     v.anim('couple', couple_frames(win), lit=False)
     sx, sy = tops[1]
     side = None if v.art else (lambda x, y: x <= 9 or y > 28)
     v.anim('smoke', smoke(FRAMES, sx + 0.5, sy - 1, 24 if v.art else 17, limit=side), lit=False)
 
 
+def tower_check():
+    """The tower stays dark: render both versions, confirm each of its pixels is the same
+    colour in every frame, and print it with its brightest channel above the far roofs."""
+    from lib import render_frames
+    px = sorted(tower_pixels())
+    for name in ('scene.json', os.path.join('art', 'scene.json')):
+        with open(os.path.join(ck.DESIGNS, SLUG, name)) as f:
+            fr = render_frames(dict(json.load(f), device_text=[]))
+        moved = [p for p in px if any((g[p[1], p[0]] != fr[0][p[1], p[0]]).any() for g in fr)]
+        brightest = max(max(int(c) for c in fr[0][y, x]) for (x, y) in px if y < TOWER_BASE)
+        print(f'tower ({name}): {len(px)} px, {len(px) - len(moved)} unchanged in all {len(fr)} frames, '
+              f'brightest channel {brightest}' + (f'  CHANGED at {moved[:6]}' if moved else ''))
+        if moved:
+            raise SystemExit('the tower must stay dark')
+
+
 if __name__ == '__main__':
     ck.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    tower_check()
