@@ -147,31 +147,6 @@ CACTUS = ["..##..",
           "..##..",
           "..##.."]
 RIDER_X = 6
-# a smaller rider, where the picture is low (the face)
-PONY = ["......hhh..........",
-        "....hhhhhhh........",
-        "......hh...........",
-        ".....sss......m....",
-        ".....ssss....mm....",
-        ".....sssss..mmmm...",
-        ".....ss....mmmmmm..",
-        ".t...ss...mmm..mm..",
-        "tttbbsssbbmmm......",
-        "t.bbbbssbbbb.......",
-        "..bbbbbsbbbb......."]
-PONY_LEGS = [["..bb.....bbb.......",
-              ".bb........bb......",
-              "bb..........bb....."],
-             ["..bb.....bbb.......",
-              "..bb......bbb......",
-              "...b........b......"],
-             ["..bbb...bbb........",
-              "....bb.bb..........",
-              ".....b.b..........."],
-             ["..bb.....bb........",
-              ".bb......bb........",
-              ".b........b........"]]
-PONY_X = 6
 
 
 def western(j, h):
@@ -180,7 +155,7 @@ def western(j, h):
     out = {}
     floor = h - (2 if h < 22 else 3)                             # the first row of the ground
     low = h < 22
-    rider, legs, at = (PONY, PONY_LEGS, PONY_X) if low else (RIDER, LEGS, RIDER_X)
+    rider, legs, at = RIDER, LEGS, RIDER_X
     r = 8.8 if low else 10.4
     sun = (15.5, floor - 0.5 - r * 0.95)
     for y in range(h):
