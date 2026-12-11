@@ -2,13 +2,15 @@
 glass, in a dark arcade. A strip light under its top lights a heap of plush toys from
 above: a round yellow chick, a blue whale, a green frog, a mint bear, a violet star and a
 pink heart, all our own. The claw rides its rail over from the chute, lowers over the heap
-and closes on the chick; it winds up, carries the chick over the chute and lets go, and the
-chick drops in. The chute's rim lights gold and the bulbs up the cabinet's posts all come
-on, while another chick drops into the machine from the top and lands, squashing, on the
-heap where the first one sat. The joystick leans the way the claw goes, and the drop button
-lights while it goes down. On the face the machine stands under the clock with the dark
-arcade above it; the art version shows the whole machine, a row of toys deeper in its
-taller glass, under a lit sign: a neon claw holding a heart in a ring of chasing bulbs."""
+and closes on the chick, and lifts it a little way off the heap; as it rises the chick slips
+down out of the prongs and drops back onto the pile, squashing as it lands in its old place
+and bouncing once. The claw closes on nothing, winds up, carries on empty to the chute and
+opens over it out of habit, swinging to a stop where it started, and the chute's gold rim
+dims once, softly. The bulbs up the cabinet's posts keep up their slow chase. The joystick
+leans the way the claw goes, and the drop button lights while it goes down. On the face
+the machine stands under the clock with the dark arcade above it; the art version shows
+the whole machine, a row of toys deeper in its taller glass, under a lit sign: a neon claw
+holding a heart in a ring of chasing bulbs."""
 import os
 import sys
 
@@ -21,8 +23,9 @@ SLUG = 'claw-machine'
 FRAMES = 20
 SPEED = 180
 META = {"title": "Claw Machine", "category": "gadget",
-        "description": "A claw machine in a dark arcade: the claw lowers over a heap of plush toys, grabs a "
-                       "round yellow chick and drops it down the chute. #clawmachine #arcade #pixelart"}
+        "description": "A claw machine in a dark arcade: the claw lowers over a heap of plush toys and grabs the "
+                       "chick, which slips out of the claw and tumbles back onto the pile. "
+                       "#clawmachine #arcade #pixelart"}
 
 paint_kit.register_ramps({
     # the cabinet's laminate: candy pink
@@ -86,6 +89,16 @@ HELD = plush(['...hY....',
               '.yyyyyooO',
               '..ooooOO.',
               '..f...f..'], CHICK_PAL, CHICK_INK)
+# slipping and falling: its eyes wide
+STARTLED = plush(['...hY....',
+                  '..hYYyy..',
+                  '.hYkyykyo',
+                  'hYykyykyo',
+                  'hyyybbyyo',
+                  'yyyybyyoo',
+                  '.yyyyyooO',
+                  '..ooooOO.',
+                  '..f...f..'], CHICK_PAL, CHICK_INK)
 # landing: a row shorter and a pixel wider each side, on the same feet
 SQUASH = plush(['....hY.....',
                 '..hhYYyyy..',
@@ -210,6 +223,26 @@ CLAW = {
              '.W.........S.',
              '..W.......S..',
              '...WW...SS...'],
+    # the chick sliding out of it: the prongs' tips pushed apart, the chick's head still between them
+    'loose': ['.....SWS.....',
+              '....SWwWS....',
+              '....DsssD....',
+              '..WW.....SS..',
+              '.W.........S.',
+              'W...........S',
+              'W...........S',
+              'W...........S',
+              'W...........S',
+              '.W.........S.'],
+    # closed on nothing: the prongs meet, the one at the back showing between them
+    'shut': ['.....SWS.....',
+             '....SWwWS....',
+             '....DsssD....',
+             '...WW.m.SS...',
+             '..W...m...S..',
+             '..W...m...S..',
+             '...W..m..S...',
+             '....WWsSS....'],
 }
 CHROME = {'w': '#FFFFFF', 'W': '#D4DEF4', 's': '#8E9AC0', 'S': '#56607E', 'D': '#2A3048', 'm': '#3A4260'}
 CABLE = '#7A84A8'
@@ -232,37 +265,37 @@ def carriage(x, rail):
 
 # ---- the story
 
-DROP = 15          # the frame the claw lets go
-WIN = (16, 17, 18, 19)
-FALL = (17, 18, 19)
+DIM = {16: 0.3, 17: 0.6, 18: 0.6, 19: 0.3}   # the chute's rim dims once, softly, as nothing comes down it
 
 
 def story(m):
-    """frame: (carriage column, how far the claw swings left of it, how far down, the claw's state, holding the
-    chick). It trails a pixel behind the carriage as it goes, and swings on a pixel when it stops."""
+    """frame: (carriage column, how far the claw swings left of it, how far down, the claw's state, the
+    chick). It trails a pixel behind the carriage as it goes, and swings on a pixel when it stops. The
+    chick: on the heap, held, slipping down through the prongs, falling, landing squashed, or hopping
+    a pixel up as it bounces."""
     g, h = m.grab, m.home
     down = m.hero[1] - 2 - m.idle             # the claw's top row when its prongs are round the chick
     return {
-        0: (h, 0, 0, 'open', False),
-        1: (h - 6, -1, 0, 'open', False),
-        2: (g + 9, -1, 0, 'open', False),
-        3: (g + 2, -1, 0, 'open', False),
-        4: (g, 1, 0, 'open', False),
-        5: (g, 0, down // 3, 'open', False),
-        6: (g, 0, 2 * down // 3, 'open', False),
-        7: (g, 0, down, 'open', False),
-        8: (g, 0, down, 'grip', True),
-        9: (g, 0, 2 * down // 3, 'grip', True),
-        10: (g, 0, down // 3, 'grip', True),
-        11: (g, 0, 0, 'grip', True),
-        12: (g + 6, 1, 0, 'grip', True),
-        13: (g + 16, 1, 0, 'grip', True),
-        14: (h - 2, 1, 0, 'grip', True),
-        15: (h, -1, 0, 'open', False),
-        16: (h, 0, 0, 'open', False),
-        17: (h, 0, 0, 'open', False),
-        18: (h, 0, 0, 'open', False),
-        19: (h, 0, 0, 'open', False),
+        0: (h, 0, 0, 'open', 'heap'),           # over the chute, where it starts
+        1: (h - 6, -1, 0, 'open', 'heap'),      # rides over to the heap, trailing
+        2: (g + 9, -1, 0, 'open', 'heap'),
+        3: (g + 2, -1, 0, 'open', 'heap'),
+        4: (g, 1, 0, 'open', 'heap'),           # stops, and swings on a pixel
+        5: (g, 0, down // 3, 'open', 'heap'),   # goes down
+        6: (g, 0, 2 * down // 3, 'open', 'heap'),
+        7: (g, 0, down, 'open', 'heap'),
+        8: (g, 0, down, 'grip', 'held'),        # closes on the chick
+        9: (g, 0, down - 3, 'grip', 'held'),    # lifts it a little way off the heap
+        10: (g, 0, down - 6, 'grip', 'held'),
+        11: (g, 0, down - 8, 'loose', 'slip'),  # the chick slides down out of the prongs
+        12: (g, 0, 0, 'shut', 'fall'),          # the claw closes on nothing; the chick drops
+        13: (g + 6, 1, 0, 'shut', 'land'),      # lands, squashing, in its old place; the claw sets off empty
+        14: (g + 16, 1, 0, 'shut', 'hop'),      # bounces once
+        15: (h - 2, 1, 0, 'shut', 'heap'),
+        16: (h, -1, 0, 'open', 'heap'),         # opens over the chute out of habit, and swings to a stop
+        17: (h, 0, 0, 'open', 'heap'),
+        18: (h, 0, 0, 'open', 'heap'),
+        19: (h, 0, 0, 'open', 'heap'),
     }
 
 
@@ -275,23 +308,12 @@ def line(a, b):
 
 ACRYLIC = '#2C8CB0'
 CLEAR = 0.3          # how much of the acrylic's colour the chute's front adds
-
-
-def in_chute(px, m):
-    """Pixels going into the chute: behind its rim and its front edge, tinted by its acrylic, and gone
-    below the floor."""
-    x0, x1, rim = m.chute
-    out = {}
-    for (x, y), c in px.items():
-        if y > m.floor or (x0 <= x <= x1 and rim <= y and (y <= rim + 1 or x <= x0 + 1)):
-            continue
-        out[(x, y)] = add(c, ACRYLIC, CLEAR) if x0 <= x <= x1 and y > rim else c
-    return out
+RIM, RIM_LOW = '#FFD23C', '#7A5614'     # the chute rim's gold, and the dull gold it dims toward
 
 
 def joystick(k, m):
     """The joystick in front of the glass's foot, leaning the way the claw goes."""
-    lean = -1 if 1 <= k <= 3 else 1 if 12 <= k <= 14 else 0
+    lean = -1 if 1 <= k <= 3 else 1 if 13 <= k <= 15 else 0
     x, y = 11, m.lip
     d = {(x + (lean > 0), y): '#8E9AC0', (x + lean, y - 1): '#C4CCE4'}
     bx = x + lean
@@ -308,22 +330,16 @@ def action(v, m):
     hx, hy = m.hero
     out = []
     for k in range(FRAMES):
-        cx, swing, down, state, holding = st[k]
+        cx, swing, down, state, pose = st[k]
         x, y = cx - swing, m.idle + down
-        # the chick: held, dropping into the chute, a new one falling in, or on the heap
-        if holding:
-            chick = at(HELD, x - 5, y + 2)
-        elif k == DROP:
-            chick = in_chute(at(CHICK, x - 5, y + 6), m)
-        elif k == DROP + 1:
-            chick = in_chute(at(CHICK, x - 5, m.floor - 4), m)
-        elif k == FALL[-1]:
-            chick = at(SQUASH, hx - 1, hy + 3)
-        elif k in FALL:
-            top = {FALL[0]: hy - 16, FALL[1]: hy - 7}[k]
-            chick = clip(at(CHICK, hx, top), 0, m.rail + 2, N - 1, N - 1)
-        else:
-            chick = at(CHICK, hx, hy)
+        # the chick: held with its eyes shut, sliding down through the prongs, falling back, landing
+        # squashed on its own feet, a pixel up as it bounces, or sitting on the heap
+        chick = at(*{'held': (HELD, x - 5, y + 2),
+                     'slip': (STARTLED, x - 5, y + 5),
+                     'fall': (STARTLED, hx, hy - 2),
+                     'land': (SQUASH, hx - 1, hy + 1),
+                     'hop': (CHICK, hx, hy - 1),
+                     'heap': (CHICK, hx, hy)}[pose])
         # the cable, the prong at the back, the chick, and the claw's front
         d = {p: CABLE for p in line((cx, m.rail + 2), (x, y - 1)) if p[1] < y}
         d.update(claw(state, x, y, back=True))
@@ -391,7 +407,7 @@ def inside(v, m):
     for y in range(rim, m.floor + 1):
         for x in range(x0, x1 + 1):
             if y == rim:
-                p = C('#FFD23C')
+                p = C(RIM)
             elif y == rim + 1:
                 p = C('#A0600C')
             elif x == x0:
@@ -409,20 +425,17 @@ ARROW = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (1, 1), (2, 1), (3, 1), (2, 2)]
 
 
 def chute_lights(v, m):
-    """The chute's arrow, slow to blink, and when the chick drops in its rim flaring and two sparkles
-    over it."""
+    """The chute's arrow, slow to blink, dark as the claw comes home empty and opens; and its rim
+    dimming once, softly, as nothing comes down it."""
     x0, x1, rim = m.chute
-    on = gk.blink(FRAMES, 5, 5, start=WIN[0], speed_ms=SPEED)     # lit through the win, and half a loop on
+    on = gk.blink(FRAMES, 5, 5, start=0, speed_ms=SPEED)
     out = []
     for k in range(FRAMES):
-        d = {(x0 + 4 + i, rim + 5 + j): '#FFE23C' if on[k] or k in WIN else '#6A4410' for i, j in ARROW}
-        if k in WIN[:3]:
+        d = {(x0 + 4 + i, rim + 5 + j): '#FFE23C' if on[k] else '#6A4410' for i, j in ARROW}
+        if k in DIM:
             for x in range(x0, x1 + 1):
-                d[(x, rim)] = '#FFFCE0' if k < WIN[2] else '#FFF0A0'
+                d[(x, rim)] = mix(RIM, RIM_LOW, DIM[k])
         out.append(d)
-    for sx, sy, start in ((x0 + 3, rim - 3, WIN[0]), (x1 - 2, rim - 5, WIN[0])):
-        for k, f in enumerate(gk.glint(FRAMES, sx, sy, start, dim='#FFD23C')):
-            out[k].update(f)
     return out
 
 
@@ -457,11 +470,9 @@ def light(v, m):
 
 
 def bulbs(v, m):
-    """Bulbs up both posts, chasing; when the chick drops in they all come on."""
+    """Bulbs up both posts in a slow chase, the same all through the loop."""
     pts = [(3, y) for y in range(m.g0 + 1, m.lip, 3)] + [(60, y) for y in range(m.g0 + 1, m.lip, 3)]
-    chase = gk.bulbs(v, FRAMES, pts, colours=('m', 'y', 'c'), hold=2, of=2, dim=0.35)
-    win = gk.bulbs(v, FRAMES, pts, colours=('m', 'y', 'c'), hold=2, of=1, dim=0.35)
-    return [win[k] if k in WIN else chase[k] for k in range(FRAMES)]
+    return gk.bulbs(v, FRAMES, pts, colours=('m', 'y', 'c'), hold=2, of=2, dim=0.35)
 
 
 # ---- the art version's sign
