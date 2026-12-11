@@ -1,8 +1,8 @@
 //! The repository carries no personal data. This walks every tracked file
 //! (`git ls-files`) and looks for shapes, not a list of real values: LAN
 //! addresses, hardware addresses, e-mail addresses, and long digit runs such
-//! as device ids. Documentation addresses (RFC 5737) and the fixtures'
-//! dummy ids are the only ones allowed.
+//! as device ids. Documentation addresses (RFC 5737), the fixtures' dummy ids
+//! and `PUBLIC_ADDRESSES` are the only ones allowed.
 
 use std::process::Command;
 
@@ -116,6 +116,29 @@ fn scan(path: &str, text: &str) -> Vec<String> {
     found
 }
 
+/// Public pages of ours whose address carries a long number. Only the whole
+/// address is allowed; its number anywhere else is still a finding.
+const PUBLIC_ADDRESSES: [&str; 1] =
+    ["https://www.facebook.com/people/Brioche-Pixels/61597429771080/"];
+
+fn without_public_addresses(text: &str) -> String {
+    PUBLIC_ADDRESSES
+        .iter()
+        .fold(text.to_string(), |t, a| t.replace(a, ""))
+}
+
+#[test]
+fn a_public_address_is_allowed_and_its_number_alone_is_not() {
+    for address in PUBLIC_ADDRESSES {
+        let link = format!("<a href=\"{address}\">");
+        assert!(scan("site/index.html", &without_public_addresses(&link)).is_empty());
+        let id = address.trim_end_matches('/').rsplit('/').next().unwrap();
+        assert_eq!(scan("x.md", &without_public_addresses(id)).len(), 1);
+        let elsewhere = format!("https://example.com/{id}/");
+        assert_eq!(scan("x.md", &without_public_addresses(&elsewhere)).len(), 1);
+    }
+}
+
 /// A scene file with its sprites' pixel rows emptied. A row is one palette
 /// character per pixel, so a long run of one digit, or hex-looking letters, is
 /// a picture, not a number; every other field is still scanned.
@@ -218,7 +241,7 @@ fn tracked_files_carry_no_personal_data() {
         if path.starts_with("src/render/scenes/") {
             text = without_pixel_rows(&path, &text);
         }
-        for p in scan(&path, &text) {
+        for p in scan(&path, &without_public_addresses(&text)) {
             problems.push(format!("{path}: {p}"));
         }
     }
