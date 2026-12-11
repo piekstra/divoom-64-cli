@@ -96,13 +96,15 @@ def pulse(k):
 # ---- the light
 
 def sun_on_wall(x, y):
-    """The window's sun on the wall behind, 0..1: a low beam coming down from the left, one bar's shadow in it."""
+    """The window's sun on the wall behind, 0..1: two panes of light slanting down from the left,
+    dimmer the farther they reach, with the window bars' shadows between them."""
     t = y - 0.5 * x
-    if y >= COUNTER_Y or t < 29 or x > 52:
+    if y >= COUNTER_Y or t < 28 or t >= 51 or x > 50 or 38.5 <= t < 40.5 or 22 <= x < 24:
         return 0.0
-    if 39 <= t < 40.4:
-        return 0.3
-    return 0.45 if t < 29.9 else 0.95
+    a = 0.74 - 0.009 * x
+    if t < 29 or t >= 50:
+        a *= 0.5
+    return round(a * 16) / 16
 
 
 def ruby_glow(x, y, k):
@@ -115,7 +117,7 @@ def ruby_glow(x, y, k):
 
 # ---- the still picture
 
-SUNLIT = '#9E8A78'            # the slate wall in full sun
+SUNLIT = '#C08E5C'            # the slate wall in full sun
 
 
 def wall_colour(x, y):
