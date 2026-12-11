@@ -1,12 +1,13 @@
 """drive-in: Drive-In Double Feature, a picture of Film I: After Dark.
 
 A 1950s drive-in on a warm summer night, from behind the cars. The big screen glows
-under the clock and shows a little black-and-white western: the countdown leader wipes
-round 3, 2, 1, then a cowboy gallops past a cactus in front of the sun. Three finned
-cars stand in a row facing it, dark against the grass, their roofs and fins and chrome
-edged by the screen's light, tail lights red; a couple sits close in the middle one's
-back window, and she leans on his shoulder when the film starts. Speaker posts stand
-between the cars. On the right the projector's beam crosses the dark to the screen with
+under the clock and shows a black-and-white double feature: a cowboy gallops past a
+cactus in front of the sun, the countdown leader counts 3, 2, 1, and a flying saucer
+drifts over a sleeping town with its cone of light on; then a scratched frame while the
+reels change. Three finned cars stand in a row facing it, dark against the grass, their
+roofs and fins and chrome edged by the screen's light, tail lights red; a couple sits
+close in the middle one's back window, and her head goes to his shoulder when the saucer
+comes. Speaker posts stand between the cars. On the right the projector's beam crosses the dark to the screen with
 dust sparkling in it; on the left the snack bar's window is warm and its red EAT sign
 blinks over a teal tube. The screen's light on the cars, the grass and the beam follows
 what the film shows, frame by frame. The face keeps the sky plain behind the clock; the
@@ -28,10 +29,10 @@ from film_kit import M, C, mix, noise  # noqa: E402
 
 SLUG = 'drive-in'
 FRAMES = 20
-SPEED = 150
+SPEED = 200
 META = {"title": "Drive-In Double Feature", "category": "creative",
-        "description": "Finned cars watch an old western under the stars at a 1950s drive-in, the snack bar's "
-                       "neon sign blinking. #drivein #retro #pixelart"}
+        "description": "A cowboy, then a flying saucer: finned cars watch a double feature under the stars at "
+                       "a 1950s drive-in. #drivein #retro #pixelart"}
 
 fk.paint_kit.register_ramps({
     # the field the cars stand on: summer grass, dark until the screen lights it
@@ -81,9 +82,9 @@ DIGITS = {
 }
 
 
-def leader(digit, part, h):
-    """One frame of a countdown leader, W x h: the digit in a ring on a pale field with
-    cross hairs, the field darker behind the hand, which has swept `part` (0..1) of the
+def leader(digit, part, h, field=0.95):
+    """One frame of a countdown leader, W x h: the digit in a ring on a field of lightness
+    `field` with cross hairs, darker behind the hand, which has swept `part` (0..1) of the
     way round. Returns {(x, y): lightness}."""
     out = {}
     cx, cy = (W - 1) / 2, (h - 1) / 2
@@ -93,11 +94,11 @@ def leader(digit, part, h):
             dx, dy = x - cx, y - cy
             swept = (math.atan2(dx, -dy) / (2 * math.pi)) % 1.0 < part
             d = math.hypot(dx, dy)
-            l = 0.66 if swept else 0.95
+            l = field * (0.7 if swept else 1.0)
             if d > r + 0.6 and (abs(dy) <= 0.5 or abs(dx) <= 0.5):
-                l = 0.42 if swept else 0.60                      # the cross hairs, outside the ring
+                l *= 0.64                                        # the cross hairs, outside the ring
             if abs(d - r) <= 0.62:
-                l = 0.28                                         # the ring
+                l = 0.28 * field / 0.95                          # the ring
             out[(x, y)] = l
     rows = DIGITS[digit]
     x0, y0 = int(cx + 0.5) - 3, int(math.floor(cy - len(rows) / 2 + 0.5))
@@ -146,6 +147,31 @@ CACTUS = ["..##..",
           "..##..",
           "..##.."]
 RIDER_X = 6
+# a smaller rider, where the picture is low (the face)
+PONY = ["......hhh..........",
+        "....hhhhhhh........",
+        "......hh...........",
+        ".....sss......m....",
+        ".....ssss....mm....",
+        ".....sssss..mmmm...",
+        ".....ss....mmmmmm..",
+        ".t...ss...mmm..mm..",
+        "tttbbsssbbmmm......",
+        "t.bbbbssbbbb.......",
+        "..bbbbbsbbbb......."]
+PONY_LEGS = [["..bb.....bbb.......",
+              ".bb........bb......",
+              "bb..........bb....."],
+             ["..bb.....bbb.......",
+              "..bb......bbb......",
+              "...b........b......"],
+             ["..bbb...bbb........",
+              "....bb.bb..........",
+              ".....b.b..........."],
+             ["..bb.....bb........",
+              ".bb......bb........",
+              ".b........b........"]]
+PONY_X = 6
 
 
 def western(j, h):
@@ -153,17 +179,19 @@ def western(j, h):
     behind sliding by slowly and a cactus quickly. Returns {(x, y): lightness}."""
     out = {}
     floor = h - (2 if h < 22 else 3)                             # the first row of the ground
-    r = 8.2 if h < 22 else 10.4
-    sun = (RIDER_X + 9.5, floor - 0.5 - r * 0.95)
+    low = h < 22
+    rider, legs, at = (PONY, PONY_LEGS, PONY_X) if low else (RIDER, LEGS, RIDER_X)
+    r = 8.8 if low else 10.4
+    sun = (15.5, floor - 0.5 - r * 0.95)
     for y in range(h):
         for x in range(W):
-            l = 0.73 + 0.17 * y / floor
+            l = 0.71 + 0.17 * y / floor
             if math.hypot(x - sun[0], y - sun[1]) <= r:
                 l = 1.0
             out[(x, y)] = l
     for x in range(W):
         u = (x + 0.5 * j + 2) % 34
-        top = 6 if 22 <= u < 29 else 3 if 19 <= u < 32 else 4 if 3 <= u < 6 else 1
+        top = (4 if low else 6) if 22 <= u < 29 else 3 if 19 <= u < 32 else 4 if 3 <= u < 6 else 1
         for y in range(floor - top, floor):                      # the mesas
             out[(x, y)] = 0.54
         for y in range(floor, h):                                # the ground
@@ -178,30 +206,121 @@ def western(j, h):
             if ch == '#' and p in out:
                 out[p] = 0.3
     pose = (j + 3) % 4
-    y0 = floor + 1 - len(RIDER) - len(LEGS[0]) + (-1 if pose == 2 else 0)
-    for i, row in enumerate(RIDER + LEGS[pose]):
+    y0 = floor + 1 - len(rider) - len(legs[0]) + (-1 if pose == 2 else 0)
+    for i, row in enumerate(rider + legs[pose]):
         for k, ch in enumerate(row):
-            p = (RIDER_X + k, y0 + i)
+            p = (at + k, y0 + i)
             if ch != '.' and p in out:
                 out[p] = 0.0
-    for p in ((RIDER_X - 2 - j % 2, floor - 1), (RIDER_X - 4 - j % 2, floor)):      # dust behind the hooves
+    for p in ((at - 2 - j % 2, floor - 1), (at - 4 - j % 2, floor)):      # dust behind the hooves
         out[p] = 0.7
     return out
 
 
-COUNT = 3                                                        # frames to a number
-WESTERN = FRAMES - 3 * COUNT                                     # frames of western
+SAUCER = [".....hdddd.....",
+          "....hhddddd....",
+          "..wwwwwwwwwww..",
+          "mmmmmmmmmmmmmmm",
+          "..ulululululu.."]
+SAUCER_GREY = {'h': 1.0, 'd': 0.86, 'w': 0.8, 'm': 0.56, 'u': 0.16, 'l': 1.0}
+# the little town it comes to: houses, a water tower, a lit window or two
+TOWN = ["......................####......",
+        "......................####......",
+        "....#.................####...#..",
+        "...###......#..........##...###.",
+        "..#####....###...#.....##..#####",
+        ".#######..#####.###....##..#####",
+        "..#*#*#...#*##..###...####.#*#*#",
+        "################################"]
+TOWN_STARS = [(3, 2), (28, 1), (25, 6), (13, 1), (19, 0), (1, 10), (30, 9), (17, 9)]
+
+
+def saucer_x(j):
+    """The column the saucer's middle is over in frame j of its picture."""
+    return 9 + 2 * j
+
+
+def saucers(j, h):
+    """Frame j of the saucer picture, W x h: a flying saucer drifting right over a dark
+    little town at night, its cone of light whitening what it crosses. Returns
+    {(x, y): lightness}."""
+    out = {}
+    for y in range(h):
+        for x in range(W):
+            out[(x, y)] = 0.2 + 0.12 * y / h                     # the night, paler low down
+    for (x, y) in TOWN_STARS:
+        out[(x, y)] = 0.55
+    cx = saucer_x(j)
+    top = (1 if h < 22 else 4) + (1 if j % 4 in (1, 2) else 0)
+    foot = top + len(SAUCER)
+    for y in range(foot, h):
+        half = 2.5 + 4.5 * (y - foot) / (h - 1 - foot)
+        for x in range(W):
+            if abs(x - cx) <= half:
+                out[(x, y)] = 0.9 - 0.22 * (y - foot) / (h - 1 - foot)
+    for i, row in enumerate(TOWN):
+        y = h - len(TOWN) + i
+        half = 2.5 + 4.5 * (y - foot) / (h - 1 - foot)
+        for x, ch in enumerate(row):
+            if ch != '.':
+                inside = abs(x - cx) <= half
+                out[(x, y)] = (0.4 if inside else 0.09) if ch == '#' else 0.75
+    for i, row in enumerate(SAUCER):
+        for k, ch in enumerate(row):
+            p = (cx - 7 + k, top + i)
+            if ch == '.' or p not in out:
+                continue
+            l = SAUCER_GREY[ch]
+            if ch in 'ul':
+                l = SAUCER_GREY['l' if (k + j) % 4 == 1 else 'u']          # the lights run round its rim
+            out[p] = l
+    return out
+
+
+def reel_change(h):
+    """The frame between the two reels: grey film, a scratch down it, the changeover dot
+    burning in its corner. Returns {(x, y): lightness}."""
+    out = {}
+    for y in range(h):
+        for x in range(W):
+            edge = min(x, W - 1 - x, y, h - 1 - y)
+            out[(x, y)] = 0.54 - 0.07 * max(0, 3 - edge)
+        out[(9 + (y > h // 3), y)] = 0.85
+        if h // 4 < y < h - 4:
+            out[(21, y)] = 0.28
+    for y in range(h):
+        for x in range(W):
+            d = math.hypot(x - (W - 6), y - 5)
+            if d <= 2.3:
+                out[(x, y)] = 1.0 if d <= 1.5 else 0.7
+    return out
+
+
+WESTERN, COUNT, SCARE = 8, 3, 8                                  # frames of each; then one of reel change
 FIRST = 1                                                        # the loop starts this far into the western
 
 
-def film(k, h):
-    """What the screen shows at frame k: {(x, y): lightness}, W x h. The western runs
-    over the loop's seam, so the cuts fall inside it."""
+def reel(k):
+    """What is on the screen at frame k, and the frame of it: ('western', 3). The western
+    runs over the loop's seam, so the cuts fall inside the loop."""
     j = (k + FIRST) % FRAMES
-    if j < WESTERN:
+    for name, length in (('western', WESTERN), ('leader', COUNT), ('saucers', SCARE), ('change', 1)):
+        if j < length:
+            return name, j
+        j -= length
+
+
+def film(k, h):
+    """The screen's picture at frame k: {(x, y): lightness}, W x h. The leader darkens as
+    it counts, so the cut to the night picture after it is a small one."""
+    name, j = reel(k)
+    if name == 'western':
         return western(j, h)
-    j -= WESTERN
-    return leader('321'[j // COUNT], (j % COUNT + 0.5) / COUNT, h)
+    if name == 'leader':
+        return leader('321'[j], (0.3, 0.6, 0.88)[j], h, (0.90, 0.80, 0.72)[j])
+    if name == 'saucers':
+        return saucers(j, h)
+    return reel_change(h)
 
 
 def screen_light(h):
@@ -211,7 +330,15 @@ def screen_light(h):
         f = film(k, h)
         means.append(sum(f.values()) / len(f))
     lo, hi = min(means), max(means)
-    return [0.6 + 0.4 * (m - lo) / max(1e-6, hi - lo) for m in means]
+    return [0.36 + 0.56 * (m - lo) / max(1e-6, hi - lo) for m in means]
+
+
+def cone_light(x, k):
+    """The saucer's light on the cars at column x, 0..1, under wherever its cone is."""
+    name, j = reel(k)
+    if name != 'saucers':
+        return 0.0
+    return max(0.0, 1 - abs(x - PX0 - saucer_x(j)) / 13) ** 1.5
 
 
 LIGHT = screen_light(PY1 - FACE_TOP + 1)
@@ -381,11 +508,11 @@ CLOTHES = {'s': '#22304E', 'S': '#7E2238', 'q': '#FF6A88'}
 
 def couple():
     """The couple in the middle car's back window, frame by frame: her head goes down on
-    his shoulder while the western runs."""
+    his shoulder when the saucer comes."""
     x0, y0 = CARS[1][0] + 4, CAR_Y + 3
     out = []
     for k in range(FRAMES):
-        rows = LEAN if 2 <= (k + FIRST) % FRAMES < WESTERN + 1 else HEADS
+        rows = LEAN if reel(k)[0] in ('saucers', 'change') and reel(k) != ('saucers', 0) else HEADS
         f = {}
         for j, row in enumerate(rows):
             for i, ch in enumerate(row):
@@ -526,7 +653,7 @@ def paint(v):
     lamps = cars(v)
     others(v)
     L = LIGHT
-    v.lights.append(lambda x, y, k: (5.4 * L[k] if k is not None else 4.0) if y >= GROUND_Y else 0.0)
+    v.lights.append(lambda x, y, k: (5.4 * L[k] + 2.2 * cone_light(x, k) if k is not None else 4.0) if y >= GROUND_Y else 0.0)
     for (x, y) in lamps:
         red = fk.glow(x, y, 4.5, 1.0)
         v.tints.append((lambda x, y, k, red=red: 0.55 * red(x, y, k), '#B01828'))
