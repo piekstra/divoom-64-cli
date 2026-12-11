@@ -2,23 +2,24 @@
 
 Hong Kong's harbour at night, seen from the water's edge. Along the far shore a dense
 wall of towers stands shoulder to shoulder, lit window by window, warm homes and cool
-offices, a few with a plain strip of coloured light along a roof or down a corner (no
+offices, three with a plain strip of coloured light, two teal crowns and a pink corner (no
 letters, no signs, no beams). Behind them the green ridges of the island's mountain lie
 dark under the deep blue sky, a road's lamps strung along the near flank. The promenade's
-lamps line the sea wall, and the black water below is full of the city's light, every
-tower running down it as a long streak of short coloured dashes.
+lamps line the sea wall, and on the calm black water below the brightest towers run down
+as long, steady streaks of their colour, with plain dark water between them.
 
-In front, a traditional junk sails across the harbour: a high-sterned wooden hull, its
-deck rail lit, and three red batten sails, ribbed and fanned, lit from the deck below,
-with its own red lantern hanging at the stern. At the side a small sampan rides, its
-lamp lit under its arched mat roof.
+In front, a traditional junk rides the harbour: a high-sterned wooden hull, its deck rail
+lit, and three red batten sails, ribbed and fanned, lit from the deck below, with its own
+red lantern hanging at the stern.
 
-The loop's small story, frame by frame (20 frames at 200 ms): the junk sails on, the
-water curling white at its bow and flecks of foam streaming away behind its stern a pixel
-a frame; it lifts on a swell (frames 5-14) and settles (15-4), and the sampan lifts after
-it (2-11). The reflections shimmer as ripples run toward us, twice a loop. Up in the
-towers a window on the left goes dark slowly (frames 3-7) and comes back on (13-17), and
-a window on the right lights (8-12) and goes out again (16-19).
+The loop's small story, frame by frame (20 frames at 200 ms): the junk holds its course
+on the still water, the water curling white at its bow and flecks of foam streaming away
+behind its stern a pixel a frame, its reflection swaying a pixel aside and back once a
+loop. Three slow ripples cross the water toward us, each one spacing a loop, so every
+streak breaks only where a ripple's trough lies across it, a row at a time, and each pixel
+is crossed once a loop. Up in the towers a window on the left goes dark slowly (frames
+3-7) and comes back on (13-17), and a window on the right lights (8-12) and goes out again
+(16-19).
 
 The face keeps the deep blue behind the clock and the date: the mountain's flank climbs
 into the top left corner under a near-full moon, the tallest tower into the top right. The
@@ -27,9 +28,9 @@ standing against it, the moon and a few stars.
 
 Helpers of this design's own: round_moon(), ridge_line() and ridge() (the mountain), tower()
 (a tower of the wall, by style, with its band of light), tall_tower(), shore(), keyed() (a
-level from keyframes, looping), harbour_reflection() (the long rippling streaks a city's
-lights make on open water), junk_frames() (the junk from its hull and sail sprites), foam(),
-sampan_frames(), on_water() (a boat's reflection and its lamp's light in place of the
+level from keyframes, looping), richer(), in_trough() (the slow ripples), harbour_reflection()
+(the steady streaks a city's lights make on calm water), junk() (the junk from its hull and
+sail sprites), foam(), on_water() (a boat's reflection and its lamp's light in place of the
 city's).
 """
 import math
@@ -60,7 +61,6 @@ WALL = 41           # the sea wall's lit top; its face is 42
 WATER = 43          # the water's first row
 WL = 58             # the junk's waterline
 JX = 9              # the junk's stern (its hull's first column); the bow is to the right
-BOB = [0] * 5 + [-1] * 10 + [0] * 5   # the junk lifts on a swell for frames 5-14
 
 
 # ---- the sky, the moon
@@ -145,22 +145,22 @@ def ridge(v):
 # (homes: warm windows in a grid), 'floors' (offices: whole floors lit, cool or warm white by
 # tower), 'slab' (a long block: columns of windows), 'glass' (dark glass, few lights). band: a
 # plain strip of coloured light with no letters, along its roof ('crown') or down its corner
-# ('edge'), or None.
+# ('edge'), or None. Three in all, the tallest tower's crown with them: two teal, one pink.
 TOWERS_FACE = [
     # the back row, hazier, against the ridge, showing where the front row is low
     (17, 21, 30, 'floors', 1, 0.3, None), (36, 40, 29, 'slab', 3, 0.3, None), (47, 51, 28, 'floors', 5, 0.3, None),
     # the front row, shoulder to shoulder
     (0, 4, 24, 'grid', 11, 0.0, ('crown', 'teal')), (5, 10, 28, 'floors', 12, 0.0, None),
-    (11, 14, 32, 'floors', 13, 0.0, None), (15, 17, 28, 'grid', 14, 0.0, ('crown', 'teal')),
-    (18, 22, 34, 'slab', 15, 0.0, None), (23, 26, 30, 'floors', 16, 0.0, ('edge', 'amber')),
-    (27, 29, 27, 'glass', 17, 0.0, ('edge', 'blue')), (30, 34, 32, 'grid', 18, 0.0, ('crown', 'pink')),
+    (11, 14, 32, 'floors', 13, 0.0, None), (15, 17, 28, 'grid', 14, 0.0, None),
+    (18, 22, 34, 'slab', 15, 0.0, None), (23, 26, 30, 'floors', 16, 0.0, None),
+    (27, 29, 27, 'glass', 17, 0.0, None), (30, 34, 32, 'grid', 18, 0.0, None),
     (35, 38, 30, 'floors', 19, 0.0, None), (39, 43, 34, 'grid', 20, 0.0, None),
-    (44, 46, 27, 'floors', 21, 0.0, ('crown', 'green')), (47, 50, 32, 'slab', 22, 0.0, ('edge', 'pink')),
+    (44, 46, 27, 'floors', 21, 0.0, None), (47, 50, 32, 'slab', 22, 0.0, ('edge', 'pink')),
     (51, 53, 35, 'grid', 23, 0.0, None),
 ]
 # The art version: the same wall, and taller towers standing against the ridge where the clock is.
 TOWERS_ART = [
-    (19, 23, 19, 'floors', 31, 0.25, ('crown', 'blue')), (33, 37, 22, 'grid', 32, 0.25, None),
+    (19, 23, 19, 'floors', 31, 0.25, None), (33, 37, 22, 'grid', 32, 0.25, None),
     (26, 29, 25, 'slab', 33, 0.25, None),
 ]
 
@@ -187,18 +187,18 @@ def tower(v, x0, x1, top, style, seed, haze, band, bottom=SHORE - 1):
         for x in range(x0 + 1, x1):
             r = noise(x, y, seed)
             if style == 'grid':
-                if (y - top) % 2 == 1 and r > 0.33:
+                if (y - top) % 2 == 1 and r > 0.55:
                     lit[(x, y)] = ck.COOL[2] if r > 0.95 else ck.WINDOW[1 + int(noise(x, y, seed + 50) * 2.99)]
             elif style == 'floors':
                 warm = noise(seed, 3, 70) > 0.5
-                if (y - top) % 2 == 1 and noise(0, y, seed) > 0.2 and r > 0.12:
+                if (y - top) % 2 == 1 and noise(0, y, seed) > 0.35 and r > 0.3:
                     pal = ck.WINDOW if warm else ck.COOL
                     lit[(x, y)] = pal[1] if r > 0.75 else pal[2] if r > 0.4 else pal[3]
             elif style == 'slab':
-                if (x - x0) % 2 == 1 and (y - top) % 3 != 0 and r > 0.2:
+                if (x - x0) % 2 == 1 and (y - top) % 3 != 0 and r > 0.47:
                     lit[(x, y)] = ck.WINDOW[1] if r > 0.75 else ck.WINDOW[2]
             elif style == 'glass':
-                if (y - top) % 3 == 2 and r > 0.5 and not (band and band[0] == 'edge' and x == x0 + 1):
+                if (y - top) % 3 == 2 and r > 0.67 and not (band and band[0] == 'edge' and x == x0 + 1):
                     lit[(x, y)] = ck.COOL[3]
     for (x, y), c in lit.items():
         paint(x, y, c)
@@ -217,13 +217,13 @@ def tower(v, x0, x1, top, style, seed, haze, band, bottom=SHORE - 1):
 
 def tall_tower(v):
     """The tallest tower, in the top right corner, and a lower one at its foot: a slim shaft
-    with two setbacks, lit floor by floor, a pale edge on its left, and a plain blue band of
+    with two setbacks, lit floor by floor, a pale edge on its left, and a plain teal band of
     light round its crown. Generic: no fins, no mast, no bracing."""
     lit = {}
     lit.update(tower(v, 53, 57, 20, 'grid', 46, 0.0, None))
     lit.update(tower(v, 57, 63, 12, 'floors', 44, 0.0, None))
     lit.update(tower(v, 58, 63, 8, 'floors', 45, 0.0, None, bottom=11))
-    lit.update(tower(v, 59, 62, 5, 'glass', 43, 0.0, ('crown', 'blue'), bottom=7))
+    lit.update(tower(v, 59, 62, 5, 'glass', 43, 0.0, ('crown', 'teal'), bottom=7))
     for y in range(13, SHORE - 1):
         put(v, 57, y, C(ck.ramp_colour('glass', 5.0 if y % 4 else 6.4)))
     return lit
@@ -293,66 +293,70 @@ def water(v):
             put(v, x, y, C(water_base(x, y)))
 
 
-def harbour_reflection(n, source, region, floor=0.4, mirror=1.5, seed=3):
-    """The city's lights on open water, as long streaks of short dashes of their colour.
-    The water lies in ripples that run toward the viewer twice a loop: on a crest a pixel
-    holds the lights mirrored above it (`mirror` rows of the city to a row of water, mixed
-    over a window three columns wide and seven rows tall), and, as the ripples carry a light
-    a long way toward us, something of all the lights in its column, so every lit tower runs
-    down the water as a streak of its colour; in a trough the water is dark. Coloured light
-    (a crown, an edge) counts for more than white, so the bands run down in their colours.
-    Each pair of columns has its own strength and rides its own ripples, so the streaks
-    stand apart and their dashes stagger. Where little light falls a pixel stays dark more
-    often, so a streak thins with its source and fades with distance. Some rows of a streak
-    jog a pixel aside and back once a loop. source(k, x,
-    y): the colour above the water in frame k (None off the picture). Returns n frames of
-    {(x, y): colour}."""
-    out = []
-    for k in range(n):
-        f = {}
-        cache = {}
+RIPPLES = 3      # the slow ripples' troughs on the water at a time
+STREAK_CUT = 0.45   # how bright a column of the city must be, against the brightest, to run down the water
 
-        def lights(sx, rows):
-            key = (sx, rows[0], rows[-1])
-            if key not in cache:
-                acc, wsum = [0.0, 0.0, 0.0], 0.0
-                for j in rows:
-                    for i, wi in ((sx - 1, 0.5), (sx, 1.0), (sx + 1, 0.5)):
-                        c = source(k, i, j)
-                        if c is None:
-                            continue
-                        g = max(rgb(c)) / 255.0
-                        if g > floor:
-                            sat = (max(rgb(c)) - min(rgb(c))) / max(1, max(rgb(c)))
-                            w = wi * (g - floor) / (1 - floor) * (1 + 2.0 * max(0.0, sat - 0.45))
-                            acc = [a + w * b for a, b in zip(acc, rgb(c))]
-                            wsum += w
-                cache[key] = (ck.hexc([a / wsum for a in acc]), wsum) if wsum else (None, 0.0)
-            return cache[key]
 
-        for (x, y) in region:
-            d = y - WATER
-            # each pair of columns rides its own ripples, so the dashes stagger down a streak
-            ph = noise(x // 2, 0, seed + 1) + 0.25 * noise(x // 2, d // 3, seed + 4)
-            crest = math.sin(2 * math.pi * (d / 2.6 - 2 * k / n + ph))
-            if crest < -0.25:
+def richer(c, f):
+    """Colour c with its difference from its own grey scaled by f: city light on dark water
+    keeps its hue where a straight mix toward the water would grey it."""
+    r = rgb(c)
+    g = sum(r) / 3.0
+    return ck.hexc([min(255, max(0, g + (a - g) * f)) for a in r])
+
+
+def in_trough(x, y, k, n=FRAMES):
+    """Whether a slow ripple's trough lies across (x, y) in frame k. RIPPLES of them lie on the
+    water at a time, closer together far off, bending gently across it, and each drifts toward
+    us by one spacing a loop: a pixel is crossed once a loop, and lies in a trough for two to
+    five frames (longer far off, where the ripples are slow)."""
+    span = 64 - WATER
+    d = y - WATER
+    u0, u1 = RIPPLES * (d / span) ** 0.85, RIPPLES * ((d + 1) / span) ** 0.85
+    g = (k / n + 0.1 * math.sin(x / 6.0)) % 1.0
+    return any(u0 <= g + m < u1 for m in range(RIPPLES + 1))
+
+
+def harbour_reflection(n, source, region, floor=0.4, mirror=1.5):
+    """The city's lights on calm water: long, steady streaks straight down from the brightest
+    towers, and plain dark water between them. Every column of the city counts its lights
+    (coloured light, a crown or an edge, more than white); one at least STREAK_CUT as bright as
+    the brightest runs down the water, longer and brighter the brighter it is, fading as it
+    comes toward us. Each pixel of a streak holds the lights mirrored above it (`mirror` rows
+    of the city to a row of water, over seven rows), or the column's own colour where those
+    are dark, and keeps it; only the slow ripples' troughs (in_trough()) break a streak, a row
+    at a time. source(x, y): the colour above the water (None off the picture). Returns n
+    frames of {(x, y): colour}."""
+    def lights(x, rows):
+        acc, wsum = [0.0, 0.0, 0.0], 0.0
+        for j in rows:
+            c = source(x, j)
+            if c is None:
                 continue
-            w = math.sin(2 * math.pi * (k / n + noise(5, y, seed)) + 0.8 * d)
-            sx = x + ((1 if w > 0 else -1) if abs(w) > 0.8 - 0.015 * d else 0)
-            sy = WATER - 1 - int(d * mirror)
-            near, an = lights(sx, range(sy - 3, sy + 4))
-            far, af = lights(sx, range(0, WATER))
-            colour = near if an > 0.6 else far
-            if colour is None:
-                continue
-            col = 0.3 + 0.7 * ck.smoothstep((noise(sx // 2, 7, seed) - 0.2) / 0.5)
-            level = col * (an + 0.12 * af) / 2.4 * max(0.0, 1 - d / 30.0)
-            if level < 0.12 + 0.5 * noise(x, y, seed + 2):
-                continue
-            br = 0.5 + 0.3 * min(1.0, level) + (0.12 if crest > 0.6 else 0.0)
-            f[(x, y)] = mix(water_base(x, y), colour, min(0.9, br))
-        out.append(f)
-    return out
+            g = max(rgb(c)) / 255.0
+            if g > floor:
+                sat = (max(rgb(c)) - min(rgb(c))) / max(1, max(rgb(c)))
+                w = (g - floor) / (1 - floor) * (1 + 2.0 * max(0.0, sat - 0.45))
+                acc = [a + w * b for a, b in zip(acc, rgb(c))]
+                wsum += w
+        return (ck.hexc([a / wsum for a in acc]), wsum) if wsum else (None, 0.0)
+
+    column = {x: lights(x, range(0, WATER)) for x in range(64)}
+    top = max(w for _, w in column.values())
+    streaks = {}
+    for (x, y) in region:
+        own, w = column[x]
+        s = (w / top - STREAK_CUT) / (1 - STREAK_CUT)
+        if own is None or s < 0:
+            continue
+        d = y - WATER
+        if d >= 6 + 15 * s ** 0.7 + 2 * noise(x, 0, 66):
+            continue
+        near, an = lights(x, range(WATER - 1 - int(d * mirror) - 3, WATER - int(d * mirror) + 3))
+        colour = richer(near if an > 0.6 else own, 1.6)
+        br = (0.24 + 0.46 * s ** 1.5) * (1 - 0.5 * d / (64 - WATER))
+        streaks[(x, y)] = mix(water_base(x, y), colour, br)
+    return [{p: c for p, c in streaks.items() if not in_trough(*p, k, n)} for k in range(n)]
 
 
 # ---- the junk
@@ -411,41 +415,36 @@ HULL = ["RRRRRr.....................",
         ".....kkkkkkkkkkkkkkkkkkk..."]
 
 
-def junk_frames(v):
-    """The junk frame by frame, as {(x, y): colour}: hull, sails, masts and the lantern at
-    its stern; and the lantern's middle in each frame (for its light on the water)."""
+def junk():
+    """The junk as {(x, y): colour}: hull, sails, masts and the lantern at its stern; and the
+    lantern's middle (for its light on the water). It rides steady on the calm water."""
     sail_leg = {'Y': ('wood', 2.6), 'c': ('harbour_sail', 5.4), 'C': ('harbour_sail', 7.0),
                 'd': ('harbour_sail', 3.6), 'm': ('wood', 3.4)}
     hull_leg = {'R': ('wood', 8.4), 'r': ('wood', 5.6), 'g': ('harbour_sail', 3.2), 'h': ('wood', 2.6),
                 'H': ('wood', 1.6), 'k': ('wood', 0.8)}
-    frames, lanterns = [], []
-    for k in range(FRAMES):
-        dy = BOB[k]
-        f = {}
-        top = WL - len(HULL) + 1 + dy
-        for rows, sx, sy in SAILS:
-            for j, row in enumerate(rows):
-                for i, ch in enumerate(row):
-                    if ch in sail_leg:
-                        ramp, st = sail_leg[ch]
-                        if ramp == 'harbour_sail':
-                            st -= 0.06 * (len(rows) - j)                  # darker up the sail
-                        f[(JX + sx + i, WL - sy + j + dy)] = ck.ramp_colour(ramp, st)
-            mx = JX + sx + rows[-1].index('m')
-            for y in range(WL - sy + len(rows) + dy, top + 3):              # the mast down to the deck
-                if (mx, y) not in f:
-                    f[(mx, y)] = ck.ramp_colour(*sail_leg['m'])
-        for j, row in enumerate(HULL):
+    f = {}
+    top = WL - len(HULL) + 1
+    for rows, sx, sy in SAILS:
+        for j, row in enumerate(rows):
             for i, ch in enumerate(row):
-                if ch == '.':
-                    continue
-                f[(JX + i, top + j)] = ck.WINDOW[2] if ch == 'w' else ck.ramp_colour(*hull_leg[ch])
-        lx, ly = JX - 2, WL - 16 + len(MIZZEN) - 1 + dy                 # from the mizzen boom's end
-        for p, c in ck.paper_lantern(lx, ly, 'S', 'red').items():
-            f[p] = c
-        lanterns.append((lx, ly + 3))
-        frames.append(f)
-    return frames, lanterns
+                if ch in sail_leg:
+                    ramp, st = sail_leg[ch]
+                    if ramp == 'harbour_sail':
+                        st -= 0.06 * (len(rows) - j)                  # darker up the sail
+                    f[(JX + sx + i, WL - sy + j)] = ck.ramp_colour(ramp, st)
+        mx = JX + sx + rows[-1].index('m')
+        for y in range(WL - sy + len(rows), top + 3):                   # the mast down to the deck
+            if (mx, y) not in f:
+                f[(mx, y)] = ck.ramp_colour(*sail_leg['m'])
+    for j, row in enumerate(HULL):
+        for i, ch in enumerate(row):
+            if ch == '.':
+                continue
+            f[(JX + i, top + j)] = ck.WINDOW[2] if ch == 'w' else ck.ramp_colour(*hull_leg[ch])
+    lx, ly = JX - 2, WL - 16 + len(MIZZEN) - 1                          # from the mizzen boom's end
+    for p, c in ck.paper_lantern(lx, ly, 'S', 'red').items():
+        f[p] = c
+    return f, (lx, ly + 3)
 
 
 # The wake's foam, as a stretch of water 20 px long that the junk leaves behind a pixel a
@@ -453,13 +452,13 @@ def junk_frames(v):
 WAKE = {0: 0.55, 1: 0.35, 4: 0.45, 7: 0.3, 8: 0.5, 12: 0.4, 13: 0.25, 16: 0.5, 17: 0.3}
 
 
-def foam(k, dy):
+def foam(k):
     """{(x, y): strength} of the white water at the junk in frame k: the bow wave curling at
     its stem and running back a little along the waterline, and the wake behind the stern,
     flecks of foam streaming away aft a pixel a frame and thinning as they go."""
     out = {}
     bow = JX + len(HULL[0])
-    y = WL + dy
+    y = WL
     for (x, yy, a) in ((bow - 1, y - 1, 0.45), (bow, y - 1, 0.6), (bow, y, 0.8), (bow + 1, y, 0.45),
                        (bow - 2, y, 0.35)):
         out[(x, yy)] = a
@@ -479,49 +478,12 @@ def foam(k, dy):
     return out
 
 
-# ---- the sampan
-
-# A small sampan riding at the side, bow to the left, under its arched mat canopy: T the
-# canopy's top edge, a tone lighter, M the canopy, m its underside curving down to the
-# eaves, i the cabin under it lit warm, L the lamp hung at its front eave, R the gunwale
-# lit, r the stern post, h the dark hull, k its bottom.
-SAMPAN = ["....TTTT....",
-          "..TTMMMMTT..",
-          ".TMMmmmmMMT.",
-          "LMiiiiiiiiMr",
-          "RRRRRRRRRRRr",
-          ".hhhhhhhhhh.",
-          "..kkkkkkkk.."]
-SX, SWL = 47, 55                       # its left column and waterline
-SBOB = [0, 0] + [-1] * 10 + [0] * 8    # it lifts on the swell after the junk, frames 2-11
-
-
-def sampan_frames():
-    """The sampan frame by frame, {(x, y): colour}, and its lamp's place in each frame."""
-    leg = {'T': ('wood', 6.8), 'M': ('wood', 5.2), 'm': ('wood', 4.0), 'R': ('wood', 5.6), 'r': ('wood', 4.2),
-           'h': ('wood', 1.6), 'k': ('wood', 0.8)}
-    frames, lamps = [], []
-    for k in range(FRAMES):
-        top = SWL - len(SAMPAN) + 1 + SBOB[k]
-        f = {}
-        for j, row in enumerate(SAMPAN):
-            for i, ch in enumerate(row):
-                if ch == 'L':
-                    f[(SX + i, top + j)] = ck.LAMP[1]
-                    lamps.append((SX + i, top + j))
-                elif ch == 'i':
-                    f[(SX + i, top + j)] = ck.WINDOW[3] if i < 5 else ck.WINDOW[4]
-                elif ch in leg:
-                    f[(SX + i, top + j)] = ck.ramp_colour(*leg[ch])
-        frames.append(f)
-    return frames, lamps
-
-
 def on_water(f, k, boat, wl, lamp, lamp_colour, reach=7, clear=()):
     """A boat's own marks on the water in frame k, laid into f (the reflections' frame): its
-    reflection, mirrored about its waterline wl, wobbling and broken by the same ripples, in
-    place of the city's light it hides, and its lamp's light running down from it, its own
-    light alone on the water under it (the city's light there cleared, as on `clear`)."""
+    reflection, mirrored about its waterline wl, swaying a pixel aside and back once a loop and
+    dimmed where a ripple's trough crosses it, in place of the city's light it hides; and its
+    lamp's light running steadily down from it, its own light alone on the water under it (the
+    city's light there cleared, as on `clear`)."""
     lx, ly = lamp
     for p in clear:
         f.pop(p, None)
@@ -532,13 +494,11 @@ def on_water(f, k, boat, wl, lamp, lamp_colour, reach=7, clear=()):
         ry = 2 * wl - y + 1
         if wl < ry < 64:
             d = ry - wl
-            rip = 0.5 + 0.5 * math.sin(2 * math.pi * (d / 3.0 - 2 * k / FRAMES))
             wob = int(round(0.6 * math.sin(2 * math.pi * k / FRAMES + 0.9 * d)))
-            f[(x + wob, ry)] = mix(water_base(x, ry), c, 0.3 + 0.25 * rip)
+            f[(x + wob, ry)] = mix(water_base(x, ry), c, 0.2 if in_trough(x + wob, ry, k) else 0.42)
     for y in range(wl + 1, 64):
         d = y - wl
-        rip = 0.5 + 0.5 * math.sin(2 * math.pi * (d / 3.0 - 2 * k / FRAMES))
-        a = 0.6 * max(0.0, 1 - d / reach) * (0.3 + 0.7 * rip)
+        a = 0.5 * max(0.0, 1 - d / reach) * (0.35 if in_trough(lx, y, k) else 1.0)
         for x in (lx - 1, lx, lx + 1):
             w = a if x == lx else a * 0.4
             if w > 0.08:
@@ -561,7 +521,8 @@ def paint(v):
                       for i in (0, 1)})
     v.anim('windows', story, role='light', lit=False)
 
-    jf, lanterns = junk_frames(v)
+    boat, lantern = junk()
+    jf = [boat] * FRAMES
 
     def city(k, x, y):
         if not (0 <= x < 64 and 0 <= y < WATER):
@@ -571,18 +532,16 @@ def paint(v):
         p = v.base.get(x, y) or v.back.get(x, y)
         return v.colour(p, x, y, k) if p else None
 
-    sf, slamps = sampan_frames()
-    refl = harbour_reflection(FRAMES, city, region)
-    # over the water by the boats: each hides the city's light below it and its own
-    # reflection lies there instead, with its lamp's light; and the junk's foam
+    refl = harbour_reflection(FRAMES, lambda x, y: city(0, x, y), region)
+    # over the water by the junk: it hides the city's light below it and its own reflection
+    # lies there instead, with its lantern's light; and its foam
     for k in range(FRAMES):
         f = refl[k]
-        on_water(f, k, sf[k], SWL + SBOB[k], slamps[k], ck.LAMP[2], reach=5)
-        wake = {(x, y) for x in range(0, JX + 5) for y in range(WL + BOB[k] - 1, WL + BOB[k] + 3)}
-        on_water(f, k, jf[k], WL + BOB[k], lanterns[k], ck.LANTERN['red'][2], clear=wake)
-        for (x, y), a in foam(k, BOB[k]).items():
+        wake = {(x, y) for x in range(0, JX + 5) for y in range(WL - 1, WL + 3)}
+        on_water(f, k, boat, WL, lantern, ck.LANTERN['red'][2], clear=wake)
+        for (x, y), a in foam(k).items():
             f[(x, y)] = mix(f.get((x, y), water_base(x, y)), '#D8E4F0', a)
-        refl[k] = {p: c for p, c in f.items() if p not in jf[k] and p not in sf[k] and 0 <= p[0] < 64}
+        refl[k] = {p: c for p, c in f.items() if p not in boat and 0 <= p[0] < 64}
     v.anim('reflections', refl, role='light', lit=False)
 
     def behind(k, x, y):
@@ -605,7 +564,6 @@ def paint(v):
             f.update(edge)
         return frames
 
-    v.anim('sampan', outlined(ck.halo(v, sf, ck.LAMP[2], 0.2), sf), lit=False)
     v.anim('junk', outlined(ck.halo(v, jf, ck.LANTERN['red'][2], 0.25), jf), lit=False)
 
 
