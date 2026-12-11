@@ -2653,7 +2653,7 @@
    }
   },
   "intro": ["I"], "order": ["A","B","A2","C","B2","A2"]},
- {"id": "kwanzaa-kinara", "title": "Seven Lights", "bpm": 75, "swing": 0, "gain": 2.71,
+ {"id": "kwanzaa-kinara", "title": "Seven Lights", "bpm": 75, "swing": 0, "gain": 2.57,
   "voices": {
    "kalimba": {"wave":"sine","env":[0.002,0.45,0,0.35],"vol":0.55,"echo":0.25,"pan":0.15},
    "balafon": {"wave":"triangle","env":[0.002,0.16,0,0.12],"vol":0.34,"pan":-0.3},
@@ -3463,6 +3463,34 @@
    }
   },
   "intro": ["I"], "order": ["A","B","A2","C","B","A3"]},
+ {"id": "hello-brioche", "title": "Fresh Out of the Oven", "bpm": 133.3333, "swing": 0, "gain": 1.13,
+  "voices": {
+   "lead": {"wave":"pulse25","env":[0.003,0.2,0.55,0.1],"vol":0.8,"vibrato":0.12,"echo":0.18},
+   "harm": {"wave":"pulse50","env":[0.003,0.14,0.4,0.08],"vol":0.3,"pan":-0.25},
+   "arp": {"wave":"pulse12","env":"organ","vol":0.32,"pan":0.28,"arp":32},
+   "bass": {"wave":"triangle","env":"bass","vol":0.52},
+   "ding": {"wave":"sine","env":"bell","vol":0.75,"echo":0.3},
+   "drums": {"wave":"noise","vol":0.45}
+  },
+  "patterns": {
+   "P1": {
+    "lead": ". . . . . . . . . . . . D4 ~D5 . - | . . G4 B4 D5 G5 B5 D6 !B5 . !G6 . . . . - | !G5 . . - B5 . . A5 . . G5 . E6 . . . | D6 . . B5 . . A5 . B5 . D6 . !G6 . . -",
+    "harm": ". . . . . . . . . . . . . . . . | . . . . . . . . !G5 . !B5 . . . . - | !D5 . . - G5 . . F#5 . . D5 . C6 . . . | A5 . . G5 . . F#5 . G5 . B5 . !D6 . . -",
+    "arp": "D4 . ?D4 . E4 . ?E4 . F#4 . ?F#4 . A4 . C5 - | G4:maj . . . - . . . G4:maj . . . . . . - | G4:maj . . . . . . . C4:maj . . . . . . . | D4:maj . . . . . . . G4:maj . . . . . . -",
+    "bass": "D2 . - . . . . . D2 . - . D2 - D2 - | G2 . - . . . . . G2 . . D3 . . G2 . | G2 . . D2 . . G2 . C2 . . G2 . . C3 . | D2 . . A2 . . D2 . G2 . . D2 G2 . - .",
+    "ding": ". . . . . . . . . . . . . . . . | !D7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
+    "drums": "b . . . b . . . b . . . b . b . | !c . . . ?h . t T k . ?h . s . ?h . | k . ?h . s . h k . k ?h . s . ?h . | k . ?h . s . h k k . s . !k . x -"
+   },
+   "P2": {
+    "lead": ". . . . . . . . . . . . D4 ~D5 . - | . . G4 B4 D5 G5 B5 D6 !B5 . !G6 . . . . - | !G5 . . - B5 . C6 B5 A5 . G5 . E6 . G6 . | !F#6 . D6 . B5 . A5 . B5 . D6 . !G6 . . -",
+    "harm": ". . . . . . . . . . . . . . . . | . . . . . . . . !G5 . !B5 . . . . - | !D5 . . - G5 . . F#5 . . D5 . C6 . E6 . | !D6 . A5 . G5 . F#5 . G5 . B5 . !D6 . . -",
+    "arp": "D4 . F#4 . E4 . G4 . F#4 . A4 . A4 . C5 - | G4:maj . . . - . . . G4:maj . . . . . . - | G4:maj . . . . . . . C4:maj . . . . . . . | D4:maj . . . . . . . G4:maj . . . . . . -",
+    "bass": "D2 . - . . . . . D2 . - . D2 - D2 - | G2 . - . . . . . G2 . . D3 . . G2 . | G2 . . D2 . . G2 . C2 . . G2 . . C3 . | D2 . . A2 . . D2 . G2 . . D2 G2 . - .",
+    "ding": ". . . . . . . . . . . . . . . . | !D7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . !G7 . . .",
+    "drums": "b . ?h . b . ?h . b . ?h . b . b . | !c . . . ?h . t T k . ?h . s . ?h . | k . ?h . s . h k . k ?h . s . ?h . | k . ?h . s . h k k . s . !c . . ."
+   }
+  },
+  "order": ["P1","P2","P1","P2"]},
  {"id": "radio-arcade-after-dark", "title": "Arcade After Dark", "bpm": 96, "swing": 0, "gain": 2.5,
   "voices": {
    "lead": {"wave":"saw","env":[0.02,0.3,0.7,0.3],"vol":0.32,"vibrato":0.35,"echo":0.4},

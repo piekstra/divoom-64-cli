@@ -56,6 +56,7 @@ COLLECTIONS = [
     ("winter-nights", "Winter Nights", "Snowy nights and the holidays from the solstice to New Year's Day."),
     ("coffee-bar", "Coffee Bar", "The café counter and its cups: an espresso pull, latte art, matcha and ube."),
     ("portraits", "Animal portraits", "Close-up portraits of cats and dogs."),
+    ("brioche", "Brioche", "The loaf in the Brioche Pixels picture, fresh out of the oven."),
 ]
 
 MEMBERS = {
@@ -83,6 +84,7 @@ MEMBERS = {
     "coffee-bar": ["espresso-pull", "latte-art", "matcha-latte", "ube-latte", "latte-heart", "latte-rosetta",
                    "latte-swan", "latte-teddy", "latte-tulip"],
     "portraits": ["tuxedo-cat", "cocker-spaniel"],
+    "brioche": ["hello-brioche"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.

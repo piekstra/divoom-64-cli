@@ -1,6 +1,6 @@
 # Designs
 
-87 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+88 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -31,6 +31,7 @@ draws them and says how to change one or make your own.
 - [Winter Nights](#winter-nights)
 - [Coffee Bar](#coffee-bar)
 - [Animal portraits](#portraits)
+- [Brioche](#brioche)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -183,6 +184,16 @@ Close-up portraits of cats and dogs.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td></tr>
+</table>
+
+<a id="brioche"></a>
+
+## Brioche
+
+The loaf in the Brioche Pixels picture, fresh out of the oven.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/hello-brioche.gif" width="120" alt="Hello, I'm Brioche, clock face"> <img src="gallery/hello-brioche-art.gif" width="120" alt="Hello, I'm Brioche, art version"><br><b>Hello, I'm Brioche</b><br><code>@hello-brioche</code><br><code>@hello-brioche-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>

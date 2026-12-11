@@ -65,6 +65,11 @@
    "id": "portraits",
    "title": "Animal portraits",
    "about": "Close-up portraits of cats and dogs."
+  },
+  {
+   "id": "brioche",
+   "title": "Brioche",
+   "about": "The loaf in the Brioche Pixels picture, fresh out of the oven."
   }
  ],
  "designs": [
@@ -2061,6 +2066,30 @@
     "title": "Cocker Spaniel",
     "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
     "gif": "gallery/cocker-spaniel-art.gif"
+   }
+  },
+  {
+   "template": "hello-brioche",
+   "title": "Hello, I'm Brioche",
+   "description": "Dough rises in a night oven, and on the ding a loaf of brioche pops out to say hello.",
+   "tags": [
+    "brioche",
+    "bread",
+    "baking",
+    "pixelart"
+   ],
+   "collection": "brioche",
+   "category": "cartoon",
+   "face_gif": "gallery/hello-brioche.gif",
+   "frames": 60,
+   "speed_ms": 120,
+   "clock": "#FFF6E4",
+   "date": "#FFCF7A",
+   "art": {
+    "template": "hello-brioche-art",
+    "title": "Hello, I'm Brioche",
+    "description": "Dough rises in a night oven, and on the ding a loaf of brioche pops out to say hello.",
+    "gif": "gallery/hello-brioche-art.gif"
    }
   }
  ]
