@@ -2653,7 +2653,7 @@
    }
   },
   "intro": ["I"], "order": ["A","B","A2","C","B2","A2"]},
- {"id": "kwanzaa-kinara", "title": "Seven Lights", "bpm": 75, "swing": 0, "gain": 2.63,
+ {"id": "kwanzaa-kinara", "title": "Seven Lights", "bpm": 75, "swing": 0, "gain": 2.76,
   "voices": {
    "kalimba": {"wave":"sine","env":[0.002,0.45,0,0.35],"vol":0.55,"echo":0.25,"pan":0.15},
    "balafon": {"wave":"triangle","env":[0.002,0.16,0,0.12],"vol":0.34,"pan":-0.3},
@@ -3696,7 +3696,7 @@
    }
   },
   "intro": ["I"], "order": ["A","A2","B","B2","C"]},
- {"id": "house-on-the-hill", "title": "Waltz for an Empty House", "bpm": 126, "swing": 0, "gain": 2.94,
+ {"id": "house-on-the-hill", "title": "Waltz for an Empty House", "bpm": 126, "swing": 0, "gain": 2.64,
   "voices": {
    "box": {"wave":"pulse12","env":"bell","vol":0.85,"echo":0.35,"pan":0.15},
    "theremin": {"wave":"sine","env":[0.12,0.3,0.85,0.35],"vol":0.24,"vibrato":0.45,"echo":0.3,"pan":-0.15},
