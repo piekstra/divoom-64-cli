@@ -26,7 +26,8 @@ complete.
 
 Every design in the series:
 - clock in mint white and date in neon mint (TEXT), the same on every design;
-- 16 to 20 frames at 120-200 ms, every loop seamless;
+- 16 to 48 frames at 120-200 ms, every loop seamless (a 48-frame loop takes about a minute
+  to upload to a panel);
 - its sky from SKY_BLUE_HOUR or SKY_NIGHT (or blue_hour_sky() / night_sky() with the
   horizon moved): the top 26 rows are the same blue in all of them, so the clock sits on
   the same colour;

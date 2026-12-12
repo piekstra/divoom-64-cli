@@ -1,8 +1,10 @@
-"""Games I: Arcade Night: what the series' designs share, so ten pictures read as one set.
+"""Games I: Arcade Night and Games II: Quests: what their designs share, so each series reads
+as one set.
 
-An arcade after closing, then one picture for each arcade genre (a platformer, a star
-shooter, a brick breaker, pinball, a maze, a fighter, a top-down racer, a claw machine, a
-dance machine). Every game in them is our own. Two kinds of picture share this kit:
+Games I is an arcade after closing, then one picture for each arcade genre (a platformer, a
+star shooter, a brick breaker, pinball, a maze, a fighter, a top-down racer, a claw machine, a
+dance machine). Games II is games of quests and quiet work (a starting village, a dungeon, a
+boss battle, a farm). Every game in them is our own. Two kinds of picture share this kit:
 
 - A room or a machine (the arcade, the claw machine, pinball, the dance machine) is
   painted in materials (paint_kit.py), dark, and lit by what glows in it: a screen's
@@ -23,9 +25,10 @@ ceiling) and nothing near it changes. Run the dark off the panel's edges: an edg
 the clock reads as a caption box. The art version paints that space too, and may carry the
 score line there; on the face put hud() at the foot of the panel or leave it out.
 
-Every design in the series:
+Every design in both series:
 - clock in white and date in arcade cyan (TEXT), on near-black;
-- 16 frames (at most 20) at 120-200 ms, every loop seamless;
+- Games I: 16 frames (at most 20) at 120-200 ms; Games II: 48 frames at 200 ms, one small
+  story a loop; every loop seamless;
 - nothing blinking faster than 2 Hz (blink() refuses to), no flash of the whole panel;
 - colours from PAL and NEON, words from text() and generic only (INSERT COIN, PLAYER 1,
   READY, 1UP, HIGH SCORE, GAME OVER, NEW RECORD).
