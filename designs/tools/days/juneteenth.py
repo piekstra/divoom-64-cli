@@ -3,7 +3,7 @@
 A Black family's backyard cookout at dusk. The Juneteenth flag hangs from the porch, string lights cross the
 yard, and a long table carries red punch in a glass jug, a strawberry cake and cornbread. A grandmother in a
 yellow dress and a father with his daughter on his shoulders stand behind it, and the first fireworks open
-beyond the trees. The art version adds the mother, in turquoise, and a plate of watermelon.
+beyond the trees. The art version adds the mother, in turquoise, and a bowl of strawberries.
 
 The loop (48 frames at 200 ms, 9.6 s) is one story. The child points at the sky and everybody looks up; a gold
 and red firework climbs slowly, opens and fades, and its light warms their faces. A smaller one follows, the
@@ -513,20 +513,20 @@ JUG = ['.ggggg...',
        'grrrrRg..',
        'grrrRRg..',
        '.ggggg...']
-MELON = ['..r.....r..',
-         '.rkr...rrr.',
-         '.rrr...rkr.',
-         'rrkrr.rkrrr',
-         'wwwww.wwwww',
-         'nnnnn.nnnnn',
-         '.sssssssss.']
+BERRIES = ['...n..n....',
+           '..rrrrrr.n.',
+           '.nrRrrRrrrr',
+           'rrrrnrrrrRr',
+           'wwwwwwwwwww',
+           '.wwwwwwwww.',
+           '..sssssss..']
 BREAD = ['.yyy.yyy.',
          '.YYY.YYY.',
          'yyyyyyyyy',
          'YYYYYYYYY',
          '.sssssss.']
 # (dish, its left column, its foot's row below the table's first)
-DISHES = {True: [(CAKE, 13, 3), (JUG, 39, 2), (BREAD, 2, 5), (MELON, 50, 4), (CUP, 31, 3)],
+DISHES = {True: [(CAKE, 13, 3), (JUG, 39, 2), (BREAD, 2, 5), (BERRIES, 50, 4), (CUP, 31, 3)],
           False: [(CAKE, 1, 2), (JUG, 16, 2), (BREAD, 39, 3), (CUP, 28, 3)]}
 CLOTH = ('#FFF4E4', '#E8D4D0', '#C8ACB8')
 
