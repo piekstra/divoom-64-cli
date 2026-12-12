@@ -9,8 +9,8 @@ warm toward the bottom with the city's light rising from the streets, and a glin
 its hoops. Two more tanks stand on the buildings across the street, a smaller one on the
 right and a little one on the left, darker against the haze. Behind them, the skyline: a
 stepped limestone tower with a hipped copper roof on the left, a glass tower with a mast
-and a red aviation light on the right, and between them pre-war towers with setbacks, a
-short spire, flat-topped slabs and glass, all of our own invention, lit window by window,
+and a red aviation light on the right, and between them pre-war towers with setbacks and
+flat roofs, slabs and glass, all of our own invention, lit window by window,
 their feet dissolving into the last rose of the dusk along the horizon. The sky is the
 series' deep blue behind the clock, paling to a cool cobalt and a pale blue glow round the big
 tank's roof, with the first stars in the corners. In front, the buildings across the street
@@ -29,15 +29,16 @@ else moves.
 
 The face keeps the deep blue behind the clock and the date, with the tall towers in the
 corners beside them and nothing moving within a pixel of them. The art version fills that
-sky: the skyline's tallest towers rise into it (a stepped tower with a flagpole, a slender
-limestone tower with a lit crown and a finial, a slab and a glass tower), with more stars.
+sky: the skyline's tallest towers rise into it (a stepped pre-war tower, a slender limestone
+tower with a flat roof and a small water tank of its own, a slab and a glass tower), with more
+stars.
 
 Places: generic Manhattan in character, no named building, no famous crown or its lighting,
 no signs or words.
 
 Helpers of this design's own: hazed() (a colour through the evening haze, rose low down),
 tower() (a skyline tower from its tiers, lit on the left, windows by style), tops() (the
-copper roof, the mast, the spire, the art version's crowns), across() (the brick buildings
+copper roof, the mast, the art version's roof tank; far_tank()), across() (the brick buildings
 across the street), water_tank() (a wooden tank on its stand at any size, lit by the dusk),
 roof(), skylight(), chimney(), fire_escape(), story_windows() (flats lighting up one after
 another, once a loop), aviation() (a slow red breath) and pigeon() (a head that turns).
@@ -129,7 +130,7 @@ SKYLINE = [
 SKYLINE_ART = [
     ([(13, 19, 22), (14, 18, 19), (15, 17, 17)], 'prewar', 31, 0.4, 0.3),
     ([(36, 41, 20)], 'slab', 32, 0.45, 0.3),
-    ([(22, 28, 26), (23, 27, 15), (24, 26, 11)], 'lime', 33, 0.3, 0.3),
+    ([(22, 28, 26), (23, 27, 14)], 'lime', 33, 0.3, 0.3),
     ([(43, 48, 24), (44, 47, 16)], 'glass', 34, 0.35, 0.3),
 ]
 BODY = {'prewar': ('stone', 3.4), 'lime': ('plaster', 3.8), 'slab': ('plaster', 2.6), 'glass': ('glass', 2.6)}
@@ -190,11 +191,37 @@ def tower(v, tiers, style, seed, haze, share):
 COPPER = ['#0E2A26', '#1E4A40', '#3A7464', '#6AA890']
 
 
+# a water tank of the city's own on a far tower's flat roof, small and unlit: f its finial, a
+# and c its cone's lit and shadowed slopes, E and e its eave, S the staves' lit edge, s the
+# staves, h a hoop, l the legs
+FAR_TANK = ['...f...',
+            '..aac..',
+            '.aaacc.',
+            'EEEEeee',
+            '.Sssss.',
+            '.Shhhh.',
+            '.Sssss.',
+            '.l.l.l.']
+
+
+def far_tank(v, x0, y0, haze):
+    def cedar(st, rim=0.0):
+        return mix(ck.ramp_colour('wt_cedar', st), RIM, rim)
+
+    cols = {'f': mix(ck.ramp_colour('wt_steel', 6.0), RIM, 0.3), 'a': cedar(4.6, 0.3), 'c': cedar(3.0, 0.1),
+            'E': cedar(5.6, 0.3), 'e': cedar(4.2, 0.1), 'S': cedar(3.4, 0.45), 's': cedar(3.4),
+            'h': cedar(2.2), 'l': ck.ramp_colour('wt_steel', 5.0)}
+    for j, row in enumerate(FAR_TANK):
+        for i, ch in enumerate(row):
+            if ch in cols:
+                put(v, x0 + i, y0 + j, C(hazed(cols[ch], y0 + j, haze)))
+
+
 def tops(v):
-    """The towers' tops: the left tower's hipped copper roof with a finial, the right tower's
-    mast, a short spire on the pre-war tower right of the big tank; in the art version, the
-    tallest tower's crown (a lit band of windows under a small pyramid and a finial) and a
-    flagpole on the stepped tower."""
+    """The towers' tops, none of them a famous crown: the left tower's hipped copper roof, the
+    right glass tower's mast for its aviation light, the pre-war tower right of the big tank
+    stepping up to a plain flat roof; in the art version, the slender tower's flat roof with a
+    water tank of its own, unlit."""
     rows = ['...f...',
             '..ab...',
             '.aabc..',
@@ -206,22 +233,8 @@ def tops(v):
     ck.sprite(v, 1, 5, rows, leg)
     for y in range(3, 8):
         put(v, 60, y, C(hazed(ck.ramp_colour('metal', 3.6 if y > 4 else 2.8), y, 0.1)))
-    for y in range(29, 32):
-        put(v, 44, y, C(hazed(ck.ramp_colour('stone', 5.0 if y > 29 else 4.0), y, 0.2)))
     if v.art:
-        crown = ['..f..',
-                 '..s..',
-                 '.sss.',
-                 'slllw',
-                 'sssss',
-                 '.sws.']
-        leg = {'f': C(hazed(ck.ramp_colour('metal', 5.0), 6, 0.3)),
-               's': C(hazed(ck.ramp_colour('plaster', 6.0), 8, 0.3)),
-               'w': C(hazed(ck.ramp_colour('plaster', 4.0), 8, 0.3)),
-               'l': C(hazed(ck.WINDOW[3], 8, 0.2))}
-        ck.sprite(v, 23, 5, crown, leg)
-        for y in range(13, 17):
-            put(v, 16, y, C(hazed(ck.ramp_colour('metal', 4.0), y, 0.4)))
+        far_tank(v, 22, 6, 0.3)
 
 
 def skyline(v):
@@ -460,22 +473,29 @@ def aviation(v, x, y, n=FRAMES):
     return out
 
 
-# A pigeon sitting on the big tank's eave, facing left, seen from the side: h its head, k its
-# beak, n its neck's green sheen (m purple, as the head turns), b its body, e its back where
-# the sky catches it, w its folded wing, t its tail. Only its head turns.
+# A pigeon sitting on the big tank's eave, seen from the side, its body to the left: h its pale
+# head, i its eye, k its beak, n and m its neck's green and purple sheen (shifting as the head
+# turns), b its round body, e its back where the sky catches it, w its folded wing and d the
+# wing's bar, t its tail and T the tail's dark end. Only its head (and the sheen) turns.
 PIGEON = {
-    'L': ['.hh...',
-          'khn...',
-          '.nbbbe',
-          '..bwwt'],
-    'F': ['.hh...',
-          '.hh...',
-          '.mbbbe',
-          '..bwwt'],
-    'R': ['.hh...',
-          '.nhk..',
-          '.nbbbe',
-          '..bwwt'],
+    'L': ['.hhh....',
+          'khih....',
+          '.nnmbbe.',
+          'bbbbwwee',
+          '.bbbwdwt',
+          '..bbbtTT'],
+    'F': ['.hhh....',
+          '.hkh....',
+          '.mnnbbe.',
+          'bbbbwwee',
+          '.bbbwdwt',
+          '..bbbtTT'],
+    'R': ['.hhh....',
+          '.hihk...',
+          '.mmnbbe.',
+          'bbbbwwee',
+          '.bbbwdwt',
+          '..bbbtTT'],
 }
 # the story: it looks out over the city to the left, turns to us, looks right toward the
 # skyline as its windows come on, turns back
@@ -483,8 +503,8 @@ TURNS = 'LLLLLLFRRRRRRFLLLLLL'
 
 
 def pigeon(v, x, y, n=FRAMES):
-    leg = {'h': '#8C94AA', 'k': '#24202A', 'n': '#4E9A80', 'm': '#9A6AA8', 'b': '#6A7288', 'e': '#A4B2CC',
-           'w': '#454A5E', 't': '#343846'}
+    leg = {'h': '#BCC4D8', 'i': '#20181C', 'k': '#6E5E66', 'n': '#4EAA84', 'm': '#A070B4', 'b': '#7E879C',
+           'e': '#B0BED8', 'w': '#5C6378', 'd': '#2C2F3C', 't': '#424858', 'T': '#1C1E28'}
     out = []
     for k in range(n):
         rows = PIGEON[TURNS[k % len(TURNS)]]
@@ -515,7 +535,7 @@ def paint(v):
     v.anim('windows', story_windows(v, dark), role='light', lit=False)
     v.anim('aviation', aviation(v, 60, 2), role='light', lit=False)
     (lx, ly), _ = eaves[-1]
-    v.anim('pigeon', pigeon(v, lx - 1, ly - 4), lit=False)
+    v.anim('pigeon', pigeon(v, lx - 2, ly - 6), lit=False)
 
 
 if __name__ == '__main__':
