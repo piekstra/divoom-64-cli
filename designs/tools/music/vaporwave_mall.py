@@ -879,7 +879,8 @@ def written_flicker():
     from lib import render_frames
     out = {}
     for name, rel in (('face', 'scene.json'), ('art', os.path.join('art', 'scene.json'))):
-        sc = json.load(open(os.path.join(OUT, rel)))
+        with open(os.path.join(OUT, rel)) as fh:
+            sc = json.load(fh)
         fr = render_frames(dict(sc, device_text=[]))
         lum = np.stack([0.299 * f[..., 0].astype(float) + 0.587 * f[..., 1] + 0.114 * f[..., 2] for f in fr])
         bad = {}
