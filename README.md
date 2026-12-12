@@ -272,7 +272,7 @@ and shared on DIY Digital Clock (284) with the design's clock and date
 colours, as the app's face editor does it:
 
 ```sh
-pixoo --profile work publish-design rice-terraces --dry-run        # renders, checks and encodes both; no sign-in
+pixoo --profile work publish-design rice-terraces --dry-run        # renders, checks and encodes both; needs no sign-in
 pixoo --profile work publish-design rice-terraces                  # asks first; --force does not
 pixoo --profile work publish-design rice-terraces --part face      # the face alone, after an art post whose face failed
 ```
@@ -284,8 +284,11 @@ A design merged after this binary was built is not in its catalogue
 
 Running it again finishes only what is left. `state/published-designs.json`
 records each step as it goes, per Divoom account: the art posted, the
-face's picture stored, the share made. A dry run reads no sign-in, so it
-goes by the record's account when it holds only one. An art post already made, or a face already shared, is not
+face's picture stored, the share made. A dry run needs no sign-in. It goes
+by the profile's own account when its stored session can be read without a
+keychain dialog, and otherwise, with only one profile configured, by the
+record's account when it holds only one. When neither says which account it
+is, the dry run says the record was not checked. An art post already made, or a face already shared, is not
 sent again, and a stored picture is shared without uploading it again.
 When an art upload's answer is lost (or the gallery says it already has
 those pixels), the next run looks for the post among the account's
@@ -295,7 +298,9 @@ again: no command reads a share back, so look for Divoom's notification in
 the app. `--again` sends a part whatever the record says.
 
 `--json` prints `pixoo-publish-design/v1`. `account` is the account the
-record was read for (null in a dry run that cannot tell). `art` is the art post's
+record was read for (null in a dry run that cannot tell), and
+`record_checked` is false when the record holds posts but a dry run could
+not tell which account's to look at. `art` is the art post's
 `pixoo-publish/v1` record (`gallery_id`, `file_id`), with `already` true
 when it went out before (and `found` when it was found among the
 uploads). `face` holds the stored picture's `file_id`, `already`, and the

@@ -247,9 +247,28 @@ pub struct NewJob {
     pub md5: String,
     pub file: Vec<u8>,
     pub share: Option<Share>,
+}
+
+/// Whose a new post is. `Account::queue` fills it in.
+pub struct Owner {
     pub profile: String,
     /// The account the profile is signed in to, when that is known.
     pub user_id: Option<i64>,
+}
+
+/// What a run leaves waiting for another profile.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Left {
+    /// Jobs a run of that profile would work on.
+    pub goes: usize,
+    /// Jobs a person has to look at first: failed, or maybe posted.
+    pub look: usize,
+}
+
+impl Left {
+    pub fn total(self) -> usize {
+        self.goes + self.look
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -296,11 +315,16 @@ impl Queue {
         &self,
         mine: impl Fn(&Job) -> bool,
         adopter: Option<&str>,
-    ) -> BTreeMap<String, usize> {
-        let mut left = BTreeMap::new();
+    ) -> BTreeMap<String, Left> {
+        let mut left: BTreeMap<String, Left> = BTreeMap::new();
         for j in self.jobs.iter().filter(|j| j.waits() && !mine(j)) {
             if let Some(p) = j.profile.as_deref().or(adopter) {
-                *left.entry(p.to_string()).or_default() += 1;
+                let of = left.entry(p.to_string()).or_default();
+                if j.goes() {
+                    of.goes += 1;
+                } else {
+                    of.look += 1;
+                }
             }
         }
         left
@@ -420,7 +444,7 @@ pub fn update<R>(
 }
 
 /// Adds a post to the end of the queue; returns its id.
-pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
+pub fn add(dir: &Path, owner: Owner, new: NewJob, now: &str) -> Result<u32, CliError> {
     update(dir, |q| {
         let id = q
             .next_id
@@ -435,8 +459,8 @@ pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
         q.next_id = id;
         q.jobs.push(Job {
             id,
-            profile: Some(new.profile),
-            user_id: new.user_id,
+            profile: Some(owner.profile),
+            user_id: owner.user_id,
             added_at: now.to_string(),
             source: new.source,
             title: new.publication.title,
@@ -1284,9 +1308,26 @@ mod tests {
             md5: "00".into(),
             file: vec![1, 2, 3],
             share,
+        }
+    }
+
+    fn add_for(
+        d: &Path,
+        profile: &str,
+        user_id: Option<i64>,
+        new: NewJob,
+    ) -> Result<u32, CliError> {
+        let profile = profile.into();
+        super::add(d, Owner { profile, user_id }, new, "t")
+    }
+
+    /// [`super::add`], as the profile these tests run as.
+    fn add(d: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
+        let owner = Owner {
             profile: "work".into(),
             user_id: None,
-        }
+        };
+        super::add(d, owner, new, now)
     }
 
     /// A gallery and a clock: `answers` are what successive posts get.
@@ -2043,9 +2084,8 @@ mod tests {
             changes: vec![],
         };
         for state in [JobState::Queued, JobState::Posted, JobState::Failed] {
-            let mut new = new_job("Theirs", Some(share.clone()));
-            new.profile = "home".into();
-            let id = add(&d, new, "t").unwrap();
+            let new = new_job("Theirs", Some(share.clone()));
+            let id = add_for(&d, "home", None, new).unwrap();
             set_state(&d, id, state).unwrap();
         }
         let mine = add(&d, new_job("Mine", None), "t").unwrap();
@@ -2064,7 +2104,8 @@ mod tests {
         assert_eq!(theirs(), before);
         let q = read(&d).unwrap();
         let left = q.left_for_others(|j| fx.owns(j), Some("studio"));
-        assert_eq!(left, BTreeMap::from([("home".to_string(), 3)]));
+        let home = Left { goes: 2, look: 1 };
+        assert_eq!(left, BTreeMap::from([("home".to_string(), home)]));
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -2073,11 +2114,7 @@ mod tests {
     #[test]
     fn a_job_for_another_account_stops_the_run_before_it_is_sent() {
         let d = dir();
-        let bound = |id: Option<i64>| {
-            let mut new = new_job("A", None);
-            new.user_id = id;
-            add(&d, new, "t").unwrap()
-        };
+        let bound = |id: Option<i64>| add_for(&d, "work", id, new_job("A", None)).unwrap();
         let first = bound(Some(ME));
         bound(Some(ME + 1));
         // The one that is the account's own does not go either.

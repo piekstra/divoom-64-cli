@@ -33,6 +33,22 @@ use crate::gallery::{Session, SESSION_ACCOUNT};
 /// The vault entry, under `<profile>/`, a profile's Divoom session is kept in.
 pub const SESSION_ENTRY: &str = "session";
 
+/// Where sign-ins are kept: the keychain, for the adopted one, and the vault.
+pub struct Stores {
+    pub keychain: Arc<dyn KeyStore>,
+    pub vault: Vault,
+}
+
+impl Stores {
+    /// The machine's own.
+    pub fn real() -> Result<Self, CliError> {
+        Ok(Self {
+            keychain: Arc::new(crate::secrets::store()),
+            vault: vault()?,
+        })
+    }
+}
+
 /// The profile a command runs as, and where its Divoom session is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
@@ -105,9 +121,13 @@ impl Account {
 
     /// The profile's Divoom session, when it is signed in.
     pub fn session(&self) -> Result<Option<Session>, CliError> {
+        self.session_in(&Stores::real()?)
+    }
+
+    fn session_in(&self, stores: &Stores) -> Result<Option<Session>, CliError> {
         let raw = match &self.slot {
-            Slot::Keychain(account) => crate::secrets::store().get(account)?,
-            Slot::Vault(entry) => vault()?.get(entry)?,
+            Slot::Keychain(account) => stores.keychain.get(account)?,
+            Slot::Vault(entry) => stores.vault.get(entry)?,
         };
         match raw {
             Some(raw) => self.parse(&raw),
@@ -119,13 +139,17 @@ impl Account {
     /// is only better with it: which account a queued post is for. Anything
     /// in the way is `None`.
     pub fn session_quiet(&self) -> Option<Session> {
+        self.session_quiet_in(&Stores::real().ok()?)
+    }
+
+    fn session_quiet_in(&self, stores: &Stores) -> Option<Session> {
         let raw = match &self.slot {
-            Slot::Keychain(account) => match crate::secrets::store().get_quiet(account).ok()? {
+            Slot::Keychain(account) => match stores.keychain.get_quiet(account).ok()? {
                 QuietRead::Found(raw) => raw,
                 _ => return None,
             },
             Slot::Vault(entry) => {
-                let vault = vault().ok()?;
+                let vault = &stores.vault;
                 if !vault.contains(entry).ok()? {
                     return None;
                 }
@@ -159,12 +183,62 @@ impl Account {
         })
     }
 
-    pub fn save_session(&self, session: &Session) -> Result<(), CliError> {
+    fn save_session(&self, stores: &Stores, session: &Session) -> Result<(), CliError> {
         let raw = Secret::new(serde_json::to_string(session).expect("session serializes"));
         match &self.slot {
-            Slot::Keychain(account) => crate::secrets::store().set(account, &raw),
-            Slot::Vault(entry) => vault()?.put(entry, &raw),
+            Slot::Keychain(account) => stores.keychain.set(account, &raw),
+            Slot::Vault(entry) => stores.vault.put(entry, &raw),
         }
+    }
+
+    /// Keeps `session`, which Divoom just gave, as this profile's sign-in,
+    /// unless that would hand another account what is the earlier one's: the
+    /// profile's waiting posts in `state_dir`, or, under another config
+    /// (`other`), the sign-in every config shares. Refused, it leaves the
+    /// stored sign-in as it was. Answers how many waiting posts named no
+    /// account and are now this one's.
+    pub fn sign_in(
+        &self,
+        stores: &Stores,
+        state_dir: &Path,
+        other: bool,
+        session: &Session,
+    ) -> Result<usize, CliError> {
+        use crate::publishing;
+        let mine = |j: &publishing::Job| self.owns_job(j);
+        // Which account the profile was signed in to is read only when
+        // something depends on it.
+        let unnamed = |j: &publishing::Job| j.waits() && j.user_id.is_none() && mine(j);
+        let before = if other {
+            // Not known to be replaceable without it.
+            self.session_in(stores)?
+        } else if publishing::read(state_dir)?.jobs.iter().any(unnamed) {
+            // What cannot be read cannot be kept either.
+            self.session_in(stores).unwrap_or_default()
+        } else {
+            None
+        }
+        .map(|s| s.user_id);
+        refuse_replacing_shared(other, self, before, session.user_id)?;
+        publishing::allow_sign_in(state_dir, before, session.user_id, mine)?;
+        self.save_session(stores, session)?;
+        publishing::bind(state_dir, session.user_id, mine)
+    }
+
+    /// Adds a post to the publish queue as this profile's, for the account
+    /// it is signed in to when that can be read without a dialog.
+    pub fn queue(
+        &self,
+        stores: &Stores,
+        state_dir: &Path,
+        new: crate::publishing::NewJob,
+        now: &str,
+    ) -> Result<u32, CliError> {
+        let owner = crate::publishing::Owner {
+            profile: self.name.to_string(),
+            user_id: self.session_quiet_in(stores).map(|s| s.user_id),
+        };
+        crate::publishing::add(state_dir, owner, new, now)
     }
 
     /// Sign the profile out. `true` when it was signed in.
@@ -548,6 +622,23 @@ mod tests {
         }
     }
 
+    fn new_job() -> crate::publishing::NewJob {
+        crate::publishing::NewJob {
+            source: "x.json".into(),
+            publication: crate::gallery::Publication {
+                title: "Tiny Lake".into(),
+                description: String::new(),
+                category: 5,
+                private: true,
+                locked: false,
+            },
+            frames: 1,
+            md5: String::new(),
+            file: vec![1],
+            share: None,
+        }
+    }
+
     struct Fixture {
         _dir: tempfile::TempDir,
         store: ConfigStore,
@@ -574,25 +665,13 @@ mod tests {
         }
 
         fn queue(&self, profile: Option<&str>) -> u32 {
-            use crate::publishing::{add, update, NewJob};
+            use crate::publishing::{add, update, Owner};
             std::fs::create_dir_all(self.state_dir()).unwrap();
-            let new = NewJob {
-                source: "x.json".into(),
-                publication: crate::gallery::Publication {
-                    title: "Tiny Lake".into(),
-                    description: String::new(),
-                    category: 5,
-                    private: true,
-                    locked: false,
-                },
-                frames: 1,
-                md5: String::new(),
-                file: vec![1],
-                share: None,
+            let owner = Owner {
                 profile: profile.unwrap_or_default().into(),
                 user_id: None,
             };
-            let id = add(&self.state_dir(), new, "2026-12-01T00:00:00Z").unwrap();
+            let id = add(&self.state_dir(), owner, new_job(), "2026-12-01T00:00:00Z").unwrap();
             if profile.is_none() {
                 update(&self.state_dir(), |q| {
                     q.job_mut(id).unwrap().profile = None;
@@ -853,6 +932,78 @@ mod tests {
         })
         .unwrap();
         assert!(f.vault.get("home/session").unwrap().is_none());
+    }
+
+    /// Signing in as another account is refused, with the stored sign-in as
+    /// it was, while posts wait for the earlier one, or under another
+    /// config; posts that name no account are claimed and counted. The same
+    /// for a profile in the vault and for the adopted one.
+    #[test]
+    fn a_sign_in_is_kept_only_when_it_takes_nothing_from_another_account() {
+        for adopted in [false, true] {
+            let f = Fixture::new();
+            let stores = Stores {
+                keychain: f.keys.clone(),
+                vault: Vault::new(MemoryKeys::new(), f._dir.path().join("sign-ins")),
+            };
+            let slot = if adopted {
+                Slot::Keychain(SESSION_ACCOUNT.into())
+            } else {
+                Slot::Vault("home/session".into())
+            };
+            let home = Account {
+                name: name("home"),
+                slot,
+            };
+            let of = |user_id: i64| Session {
+                email: format!("{user_id}@example.com"),
+                user_id,
+                token: user_id,
+            };
+            let stored = || home.session_in(&stores).unwrap().map(|s| s.user_id);
+            let sign_in = |id: i64| home.sign_in(&stores, &f.state_dir(), false, &of(id));
+            let elsewhere = |id: i64| home.sign_in(&stores, &f.state_dir(), true, &of(id));
+            let queue = || home.queue(&stores, &f.state_dir(), new_job(), "t").unwrap();
+            let account_of = |id: u32| {
+                let q = crate::publishing::read(&f.state_dir()).unwrap();
+                let job = q.jobs.into_iter().find(|j| j.id == id).unwrap();
+                assert_eq!(job.profile.as_deref(), Some("home"));
+                job.user_id
+            };
+
+            // Queued before any sign-in: the first one claims it.
+            let unnamed = queue();
+            assert_eq!(account_of(unnamed), None);
+            assert_eq!(sign_in(1).unwrap(), 1);
+            assert_eq!((stored(), account_of(unnamed)), (Some(1), Some(1)));
+            // Queued since: it names the account from the start.
+            let named = queue();
+            assert_eq!(account_of(named), Some(1));
+
+            // Waiting posts keep the profile with their account.
+            let e = sign_in(2).unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            assert_eq!(stored(), Some(1), "the stored sign-in changed");
+            assert_eq!(sign_in(1).unwrap(), 0);
+
+            // One that names none is the stored account's, not the new one's.
+            for id in [unnamed, named] {
+                crate::publishing::remove(&f.state_dir(), id).unwrap();
+            }
+            let late = f.queue(Some("home"));
+            assert_eq!(sign_in(2).unwrap_err().exit_code(), 2);
+            assert_eq!((stored(), account_of(late)), (Some(1), Some(1)));
+            crate::publishing::remove(&f.state_dir(), late).unwrap();
+
+            // With nothing waiting the account may change, but not under
+            // another config, where the default one may use it.
+            let e = elsewhere(2).unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            assert_eq!(stored(), Some(1), "the shared sign-in changed");
+            assert_eq!(elsewhere(1).unwrap(), 0);
+            assert_eq!(sign_in(2).unwrap(), 0);
+            assert_eq!(stored(), Some(2));
+        }
     }
 
     #[test]

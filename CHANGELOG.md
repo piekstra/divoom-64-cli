@@ -54,8 +54,11 @@
   what to do about each by its state.
 - `publish-queue run`'s `queued` and `needs_a_look` now count only the posts
   of the profile it runs as. What it leaves is in the new
-  `waiting_other_profiles` (a count per profile), in its result line, and in
-  a note on stderr naming the command that posts each. Its exit code stays 0.
+  `waiting_other_profiles` (a count per profile) and in its result line. That
+  counts every post that is not done, so unlike `queued` it includes ones
+  that failed or may already be posted and need a look. A note on stderr says
+  which command posts those that can go, and to use `publish-queue list` and
+  `retry <id>` for the others. Its exit code stays 0.
 - A queued post also keeps the Divoom account its profile is signed in to
   (`user_id` in `publish-queue list --json`), read without a keychain dialog
   when it is queued, or filled in once that account is known. `publish-queue
@@ -78,7 +81,9 @@
   move or remove one that is kept, and `auth login` refuses to replace it
   with another account's.
 - `publish-design --dry-run` reports what went out as the profile's own
-  account, not whichever account this computer last posted as.
+  account, not whichever account this computer last posted as. When it cannot
+  tell which account that is, it says the record was not checked
+  (`record_checked` false in `--json`).
 - `profiles add` says so when this computer posted to Divoom before its
   first profile, since the new profile does not have that sign-in.
 - `profiles rename` and `profiles remove` refuse (exit 2, nothing changed)
@@ -98,7 +103,13 @@ deliberate: it would post every profile's jobs as the one sign-in it reads.
 
 1. Post what is queued with `pixoo --profile <NAME> publish-queue run` for
    each profile, or leave it for when 0.2.0 is back. Then stop any
-   `publish-queue run`, `pixoo mcp` and daemon.
+   `publish-queue run`, `pixoo mcp` and daemon. The agents of `pixoo daemon
+   install` and `pixoo mcp --http` pass no `--profile`, so they need no edit:
+   stop them with `launchctl bootout gui/$(id -u)/<label>`, and start them
+   with `launchctl bootstrap gui/$(id -u) <plist>` once the other version is
+   installed. A job of your own that passes `--profile` (a scheduled
+   `publish-queue run`, say) has to drop it, since 0.1.x refuses the flag,
+   and take it up again with 0.2.0.
 2. Before installing 0.1.x, set 0.2.0's config and queue aside. The queue's
    drawings go with it, since 0.1.x numbers its jobs from 1 again and would
    write over them. Run again, this stops at `mkdir` and changes nothing:
@@ -144,6 +155,12 @@ Going forward to 0.2.0 again:
    2); a post queued by 0.1.x names none and goes up as the account signed in.
 4. Delete `saved-0.1` once nothing in it is needed. While it is there, step 2
    refuses to run.
+
+To leave 0.2.0 for good, post or remove every queued post first, then, still
+under 0.2.0, sign out each profile added since the upgrade with `pixoo
+profiles remove <NAME>`. Keep the adopted one: removing it deletes the sign-in
+0.1.x uses. Then follow steps 2 and 3, and delete `saved-0.2.0` (and
+`saved-0.1`, if there is one) once 0.1.x works.
 
 Without the saved files, run `pixoo profiles adopt <NAME>` and `pixoo profiles
 add <NAME>` again, with the same names: the sign-ins in the vault are kept

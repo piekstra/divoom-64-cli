@@ -14,7 +14,7 @@ use pk_cli_core::{output, CliError, CommonArgs};
 use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
 use serde_json::{json, Value};
 
-use crate::account::{Account, PF};
+use crate::account::{Account, Stores, PF};
 use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
 use crate::device::{self, discover, tools};
@@ -4260,7 +4260,8 @@ fn publish(
             ),
         )?;
         let acct = account(cli)?;
-        let id = publishing::add(
+        let id = acct.queue(
+            &Stores::real()?,
             &app.state_dir()?,
             publishing::NewJob {
                 source: source_label(&a.source.src),
@@ -4269,8 +4270,6 @@ fn publish(
                 md5,
                 file,
                 share,
-                user_id: acct.session_quiet().map(|s| s.user_id),
-                profile: acct.name.to_string(),
             },
             &publishing::stamp(now_s()),
         )?;
@@ -4581,14 +4580,21 @@ fn publish_design(
         Some(need_session(cli)?)
     };
     let rec = record::read(&dir)?;
-    let (account, before) = match &session {
-        Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t)),
+    // Whether it was looked up in the record, or there was none to look in.
+    let (account, before, checked) = match &session {
+        Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t), true),
         None => {
             let only = app.cfg.profiles.names().count() == 1;
             match (account_of_dry_run(cli)?, rec.only_account()) {
-                (Some(s), _) => (Some(s.email), rec.design(s.user_id, &t)),
-                (None, Some((id, acc))) if only => (Some(acc.account.clone()), rec.design(id, &t)),
-                _ => (None, record::DesignRecord::default()),
+                (Some(s), _) => (Some(s.email), rec.design(s.user_id, &t), true),
+                (None, Some((id, acc))) if only => {
+                    (Some(acc.account.clone()), rec.design(id, &t), true)
+                }
+                _ => (
+                    None,
+                    record::DesignRecord::default(),
+                    rec.accounts.is_empty(),
+                ),
             }
         }
     };
@@ -4622,6 +4628,7 @@ fn publish_design(
         "art": art_up.as_ref().map(|u| { let mut r = u.v.clone(); r["already"] = json!(false); r }),
         "face": face_up.as_ref().map(face_record),
         "record": serde_json::to_value(&before).unwrap_or(Value::Null),
+        "record_checked": checked,
     });
     // What the record says went out already is reported as it was sent.
     if art_up.is_some() && art_next == ArtNext::Done {
@@ -4695,6 +4702,13 @@ fn publish_design(
         }
         let lost = face_next == FaceNext::Unknown && face_up.is_some();
         emit(cli.common.json, &v, |v| {
+            if !checked {
+                println!(
+                    "this machine's record of what was sent was not checked: which account this \
+                     profile is signed in to could not be read without asking, so {t} may \
+                     already be out"
+                );
+            }
             if lost {
                 println!(
                     "would send nothing for the face: the last share's answer was lost, so Divoom may have it \
@@ -5131,12 +5145,52 @@ impl crate::publishing::Effects for LiveQueue<'_> {
 }
 
 /// What a run leaves for other profiles, as the end of its result line.
-fn left_text(left: &std::collections::BTreeMap<String, usize>) -> String {
+fn left_text(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> String {
     if left.is_empty() {
         return String::new();
     }
-    let each: Vec<String> = left.iter().map(|(p, n)| format!("{p} {n}")).collect();
+    let each: Vec<String> = left
+        .iter()
+        .map(|(p, n)| format!("{p} {}", n.total()))
+        .collect();
     format!("; waiting for other profiles: {}", each.join(", "))
+}
+
+/// `waiting_other_profiles`: how many posts wait for each.
+fn left_json(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> Value {
+    json!(left
+        .iter()
+        .map(|(p, n)| (p, n.total()))
+        .collect::<std::collections::BTreeMap<_, _>>())
+}
+
+/// What to do about the posts a run leaves for profile `other`. `old`: how
+/// many of them are from before profiles. `known`: this config has it.
+fn left_note(other: &str, left: crate::publishing::Left, old: usize, known: bool) -> String {
+    let mut note = format!("note: {} job(s) wait for profile `{other}`", left.total());
+    if old > 0 {
+        note.push_str(&format!(" ({old} queued before profiles)"));
+    }
+    note.push_str(" and are not part of this run");
+    if !known {
+        note.push_str(&format!(
+            "; this config has no profile of that name (`pixoo profiles add {other}`)"
+        ));
+    }
+    if left.goes > 0 {
+        note.push_str(&format!(
+            "; `pixoo --profile {other} publish-queue run` posts {}",
+            left.goes
+        ));
+    }
+    if left.look > 0 {
+        note.push_str(&format!(
+            "; {} failed or may already be posted: `pixoo publish-queue list` says which, and \
+             after a look `pixoo publish-queue retry <id>` puts one back in line",
+            left.look
+        ));
+    }
+    note
 }
 
 fn publish_queue_cmd(
@@ -5297,22 +5351,9 @@ fn publish_queue_cmd(
             let left = q.left_for_others(mine, adopter);
             if !cli.common.quiet {
                 for (other, n) in &left {
-                    let old = if unowned > 0 && adopter == Some(other) {
-                        format!(" ({unowned} queued before profiles)")
-                    } else {
-                        String::new()
-                    };
-                    let next = if cfg.profiles.names().any(|p| p.as_str() == other) {
-                        format!("`pixoo --profile {other} publish-queue run` posts them")
-                    } else {
-                        format!(
-                            "this config has no profile of that name (`pixoo profiles add {other}`)"
-                        )
-                    };
-                    eprintln!(
-                        "note: {n} job(s) wait for profile `{other}`{old} and are not part of \
-                         this run; {next}, and `pixoo publish-queue list` shows them"
-                    );
+                    let old = if adopter == Some(other) { unowned } else { 0 };
+                    let known = cfg.profiles.names().any(|p| p.as_str() == other);
+                    eprintln!("{}", left_note(other, *n, old, known));
                 }
             }
             // One run at a time: two would each pace themselves and post
@@ -5339,7 +5380,7 @@ fn publish_queue_cmd(
                     "rate_limited": 0,
                     "queued": 0,
                     "needs_a_look": q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine),
-                    "waiting_other_profiles": left,
+                    "waiting_other_profiles": left_json(&left),
                 });
                 emit(json_mode, &v, |_| {
                     println!("nothing to post{}", left_text(&left))
@@ -5393,7 +5434,7 @@ fn publish_queue_cmd(
                 "rate_limited": s.rate_limited,
                 "queued": s.queued,
                 "needs_a_look": s.needs_a_look,
-                "waiting_other_profiles": left,
+                "waiting_other_profiles": left_json(&left),
             });
             emit(json_mode, &v, |v| {
                 println!(
@@ -8990,27 +9031,10 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let acct = acct()?;
             let config = crate::config::store(cli.config.as_ref());
             let dir = crate::config::state_dir(&config)?;
-            let mine = |j: &crate::publishing::Job| acct.owns_job(j);
             let other = crate::account::other_config(cli.config.as_ref())?;
-            // Which account the profile was signed in to is read only when
-            // something depends on it.
-            let unnamed = crate::publishing::read(&dir)?
-                .jobs
-                .iter()
-                .filter(|j| j.waits() && j.user_id.is_none() && mine(j))
-                .count();
-            let before = match (other, unnamed) {
-                // Not known to be replaceable without it.
-                (true, _) => acct.session()?,
-                (false, 0) => None,
-                // What cannot be read cannot be kept either.
-                (false, _) => acct.session().unwrap_or_default(),
-            }
-            .map(|s| s.user_id);
-            crate::account::refuse_replacing_shared(other, &acct, before, session.user_id)?;
-            crate::publishing::allow_sign_in(&dir, before, session.user_id, mine)?;
-            acct.save_session(&session)?;
-            let claimed = crate::publishing::bind(&dir, session.user_id, mine)?;
+            let claimed = acct.sign_in(&Stores::real()?, &dir, other, &session)?;
+            // Not behind --quiet: posts may now go up as another account than
+            // the one they were queued for, and nothing else says so there.
             if claimed > 0 {
                 eprintln!(
                     "warning: {claimed} post(s) queued under profile {} did not say which Divoom \
@@ -9066,12 +9090,13 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let dir = crate::config::state_dir(&crate::config::store(cli.config.as_ref()))?;
             let mine = |j: &crate::publishing::Job| acct.owns_job(j);
             if let Some(s) = acct.session_quiet() {
-                if let Err(e) = crate::publishing::bind(&dir, s.user_id, mine) {
-                    // A queue that cannot be read keeps nobody signed in.
-                    eprintln!(
-                        "warning: the publish queue was not updated: {}",
-                        e.message()
-                    );
+                let bound = crate::publishing::bind(&dir, s.user_id, mine);
+                // A queue that cannot be read keeps nobody signed in. The
+                // next sign-in says which posts it claims.
+                if let Err(e) = bound.map_err(|e| e.message().to_string()) {
+                    if !cli.common.quiet {
+                        eprintln!("warning: the publish queue was not updated: {e}");
+                    }
                 }
             }
             let session = acct.delete_session();
@@ -9411,6 +9436,25 @@ mod tests {
                 other => panic!("{bad}: {other:?}"),
             }
         }
+    }
+
+    /// The run is named only for the posts it would take.
+    #[test]
+    fn the_note_on_another_profiles_posts_goes_by_their_state() {
+        use crate::publishing::Left;
+        let run = "`pixoo --profile home publish-queue run` posts 2";
+        let retry = "publish-queue retry <id>";
+        let n = left_note("home", Left { goes: 2, look: 0 }, 0, true);
+        assert!(n.contains("note: 2 job(s)") && n.contains(run), "{n}");
+        assert!(!n.contains(retry) && !n.contains("before profiles"), "{n}");
+        let n = left_note("home", Left { goes: 0, look: 3 }, 1, true);
+        assert!(n.contains("3 failed or may") && n.contains(retry), "{n}");
+        assert!(n.contains("publish-queue list"), "{n}");
+        assert!(n.contains("(1 queued before profiles)"), "{n}");
+        assert!(!n.contains("publish-queue run"), "{n}");
+        let n = left_note("home", Left { goes: 2, look: 1 }, 0, false);
+        assert!(n.contains("note: 3 job(s)") && n.contains(run), "{n}");
+        assert!(n.contains(retry) && n.contains("profiles add home"), "{n}");
     }
 
     #[test]

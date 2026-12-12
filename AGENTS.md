@@ -134,8 +134,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   pace in `Queue::paces`) does not follow profile names at all.
 - The account behind a profile can change, so a queued post also carries the
   Divoom user id (`Job::user_id`), bound as soon as it is known
-  (`publishing::bind`): a run refuses one for another account, and `auth
-  login` refuses to change the account while the profile's posts wait. Key
+  (`publishing::bind`): a run refuses one for another account, and
+  `Account::sign_in`, the part of `auth login` after Divoom's answer, refuses
+  to change the account while the profile's posts wait. Posts are queued
+  through `Account::queue`, which records both. Key
   any new record of what an account did by its user id.
 - The publish queue file is layout 2, which 0.1.x refuses. Raise
   `FILE_VERSION` again for any field that an older build must not drop.

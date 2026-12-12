@@ -22,6 +22,14 @@
   would move or remove a kept sign-in refuse.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
+- **Which accounts posted**, in plain files beside the config:
+  `state/published-designs.json` holds the account you signed in with and
+  its user id for each account that ran `publish-design`, and
+  `state/publish-queue.json` the user ids of the accounts that posted or have
+  posts queued, with each post's profile, title and description. Signing out
+  leaves both. The rollback steps in the CHANGELOG move the queue to
+  `saved-0.2.0` and `saved-0.1`, with a copy of the config. The config itself
+  holds the profiles' names and no account.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:
   in the keychain item `mcp-http-token`, or in `PIXOO_MCP_TOKEN`, with a copy
   in your connector Worker. `pixoo --profile <NAME> auth logout --forget` deletes the item.

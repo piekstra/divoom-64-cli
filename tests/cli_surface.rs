@@ -696,7 +696,10 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
     assert_eq!(v["face"]["share"]["shared"], true);
     assert_eq!(v["face"]["share"]["changes"][0], "ClockImg=group9/M09/y");
     assert_eq!(v["record"]["art"]["state"], "posted");
-    assert!(dry_text(&[]).contains("nothing to send"));
+    assert_eq!(v["record_checked"], true);
+    let text = dry_text(&[]);
+    assert!(text.contains("nothing to send"), "{text}");
+    assert!(!text.contains("was not checked"), "{text}");
     // --again sends it all again.
     assert_eq!(dry(&["--again"])["art"]["already"], false);
     assert!(dry_text(&["--again"]).contains("would publish"));
@@ -720,6 +723,28 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
     let v = dry(&[]);
     assert!(v["account"].is_null(), "{v}");
     assert_eq!(v["art"]["already"], false);
+    assert_eq!(v["record_checked"], false);
+
+    // Nor does it borrow the record's only account when there are two
+    // profiles, either of which may be it; it says it did not look.
+    record(art_posted, face_shared);
+    pixoo_in(&dir)
+        .args(["profiles", "add", "home"])
+        .assert()
+        .success();
+    let v = dry(&[]);
+    assert!(v["account"].is_null(), "{v}");
+    assert_eq!(v["art"]["already"], false);
+    assert_eq!(v["record_checked"], false);
+    let text = dry_text(&[]);
+    assert!(
+        text.contains("record of what was sent was not checked"),
+        "{text}"
+    );
+    assert!(text.contains("would publish"), "{text}");
+    // With nothing on record there was nothing to miss.
+    write("");
+    assert_eq!(dry(&[])["record_checked"], true);
 
     // A record this build cannot read is not overwritten.
     std::fs::write(dir.join("pixoo/state/published-designs.json"), "{not json").unwrap();
@@ -2887,7 +2912,7 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
             "note: 1 job(s) wait for profile `studio` (1 queued before profiles)",
         )
         .and(predicate::str::contains(
-            "`pixoo --profile work publish-queue run` posts them",
+            "`pixoo --profile work publish-queue run` posts 1",
         )),
     );
     run("home")
