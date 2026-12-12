@@ -7,13 +7,12 @@
 //! run looks for it among the account's uploads before sending it again,
 //! and sends it again only once it has stayed missing for [`LOOK_WINDOW_S`]
 //! (as `publish-queue run` does). One refused as pixels the gallery already
-//! has is looked for at once, as far back as the earliest try whose answer
-//! was lost, or at any age.
+//! has is looked for at once, at any age.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::{Deserialize, Serialize};
 
 use crate::publishing::GalleryPost;
@@ -107,11 +106,6 @@ pub struct ArtRecord {
     pub description: String,
     /// Unix seconds the upload was sent.
     pub sent_at: i64,
-    /// When the earliest upload was sent whose answer was lost, with none
-    /// answered since: this one or one before it. `None` when there is none,
-    /// or an earlier build wrote the record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first_lost_at: Option<i64>,
     /// The gallery refused this upload as pixels it already has, and the post
     /// was not found.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -128,23 +122,14 @@ pub struct ArtRecord {
 }
 
 impl ArtRecord {
-    /// An upload about to be sent, after `before`: until it is answered it is
-    /// one whose answer was lost.
-    pub fn sending(
-        before: Option<&ArtRecord>,
-        title: &str,
-        description: &str,
-        sent_at: i64,
-    ) -> Self {
+    /// An upload about to be sent: until it is answered it is one whose answer
+    /// was lost.
+    pub fn sending(title: &str, description: &str, sent_at: i64) -> Self {
         Self {
             state: ArtState::Sending,
             title: title.into(),
             description: description.into(),
             sent_at,
-            first_lost_at: match before {
-                Some(b) if b.state != ArtState::Posted => b.first_lost_at,
-                _ => Some(sent_at),
-            },
             refused: false,
             gallery_id: None,
             file_id: None,
@@ -164,30 +149,44 @@ impl ArtRecord {
     pub fn refused(mut self) -> Self {
         self.state = ArtState::Unknown;
         self.refused = true;
-        self.first_lost_at = self.first_lost_at.filter(|t| *t != self.sent_at);
+        self
+    }
+
+    /// The gallery took this upload.
+    pub fn posted(
+        mut self,
+        gallery_id: Option<i64>,
+        file_id: Option<&str>,
+        in_review: bool,
+    ) -> Self {
+        self.state = ArtState::Posted;
+        self.refused = false;
+        self.gallery_id = gallery_id;
+        self.file_id = file_id.filter(|f| !f.is_empty()).map(str::to_string);
+        self.in_review = in_review;
         self
     }
 
     /// Posted as `p`, which a look found.
-    pub fn found(mut self, p: &GalleryPost) -> Self {
-        self.state = ArtState::Posted;
-        self.gallery_id = Some(p.gallery_id);
-        self.file_id = Some(p.file_id.clone()).filter(|f| !f.is_empty());
-        self.found = true;
-        self
+    pub fn found(self, p: &GalleryPost) -> Self {
+        Self {
+            found: true,
+            ..self.posted(Some(p.gallery_id), Some(&p.file_id), false)
+        }
     }
 
     /// Looks for the upload's post among the account's, newest first.
     /// `fetch` reads the posts from one number to another, counted from 1.
     /// With the answer lost, the post is as old as the upload and among the
-    /// newest. With the upload refused, it is as old as the earliest lost
-    /// try, or of any age, and older pages are read too.
+    /// newest. With the upload refused it can be of any age, as a lost answer
+    /// before it does not say that try made the post, so older pages are read
+    /// too; of two alike the newest is taken.
     pub fn look(
         &self,
         mut fetch: impl FnMut(i64, i64) -> Result<Vec<GalleryPost>, CliError>,
     ) -> Result<Looked, CliError> {
         let (since, pages) = match self.refused {
-            true => (self.first_lost_at, PAGES_KNOWN),
+            true => (None, PAGES_KNOWN),
             false => (Some(self.sent_at), 1),
         };
         let mut read = 0;
@@ -197,14 +196,27 @@ impl ArtRecord {
             if let Some(p) = find_art(&posts, &self.title, &self.description, since)? {
                 return Ok(Looked::Found(p));
             }
-            let older = |p: &GalleryPost| {
-                (since.zip(p.posted)).is_some_and(|(since, t)| t < since - CLOCK_SLACK_S)
-            };
-            if (posts.len() as i64) < PAGE || posts.last().is_some_and(older) {
+            if (posts.len() as i64) < PAGE {
                 return Ok(Looked::Missing { read, cut: false });
             }
         }
         Ok(Looked::Missing { read, cut: true })
+    }
+}
+
+/// What to keep of an art upload that failed for `reason`, sent as `sending`
+/// after `before`. One whose answer was lost, or that the gallery refused as
+/// pixels it has, is looked for next. Any other posted nothing, so what was known
+/// before still is.
+pub fn after_failed_upload(
+    before: Option<&ArtRecord>,
+    sending: ArtRecord,
+    reason: Option<Reason>,
+) -> Option<ArtRecord> {
+    match reason {
+        Some(r) if r == crate::gallery::OUTCOME_UNKNOWN => Some(sending.lost()),
+        Some(r) if r == crate::gallery::ALREADY_POSTED => Some(sending.refused()),
+        _ => before.cloned(),
     }
 }
 
@@ -431,7 +443,6 @@ mod tests {
             title: "Snow Globe".into(),
             description: "A globe on a sill. #snow".into(),
             sent_at: 1_000_000,
-            first_lost_at: Some(1_000_000),
             refused: false,
             gallery_id: None,
             file_id: None,
@@ -506,8 +517,8 @@ mod tests {
     const D: &str = "A globe on a sill. #snow";
     const T: i64 = 1_000_000;
 
-    fn sending(before: Option<&ArtRecord>, at: i64) -> ArtRecord {
-        ArtRecord::sending(before, "Snow Globe", D, at)
+    fn sending(at: i64) -> ArtRecord {
+        ArtRecord::sending("Snow Globe", D, at)
     }
 
     fn look(rec: &ArtRecord, posts: &[GalleryPost]) -> Looked {
@@ -526,48 +537,49 @@ mod tests {
     }
 
     /// The answer was lost, the post stayed unlisted past the window, and the
-    /// upload sent again was refused: the post is as old as the first try.
+    /// upload sent again was refused: the post is older than that upload, and the
+    /// newest one alike.
     #[test]
     fn a_refused_upload_finds_the_post_of_an_earlier_lost_try() {
         let posts = [
             post(2, "Snow Globe", Some(D), Some(T + 5), false),
-            // Alike, and older than every try.
             post(1, "Snow Globe", Some(D), Some(T - 9_000), false),
         ];
-        let first = sending(None, T).lost();
-        let again = sending(Some(&first), T + 900);
         // Cut off or lost, it is as old as the upload itself.
-        assert_eq!(found(look(&again.clone().lost(), &posts)), None);
-        let refused = again.refused();
+        assert_eq!(found(look(&sending(T + 900).lost(), &posts)), None);
+        let refused = sending(T + 900).refused();
         assert_eq!(found(look(&refused, &posts)), Some(2));
-        assert_eq!(found(look(&refused, &posts[1..])), None);
-        // Sent and refused once more, it still knows the first try.
-        let third = sending(Some(&refused), T + 2_000).refused();
-        assert_eq!(third.first_lost_at, Some(T));
         let done = refused.found(&posts[0]);
         assert_eq!(art_next(Some(&done), false), ArtNext::Done);
         assert_eq!((done.gallery_id, done.found), (Some(2), true));
+        assert!(!done.refused);
     }
 
-    /// With no try before it, the post was made in the app, by a record since
-    /// lost, or is the one `--again` sent once more: it can be of any age.
+    /// The post was made in the app, by a record since lost, or is the one
+    /// `--again` sent once more: it can be of any age, also when a try whose
+    /// answer was lost came in between and posted nothing.
     #[test]
     fn a_refused_upload_finds_a_post_made_elsewhere() {
         let posts = [post(1, "Snow Globe", Some(D), Some(T - 900_000), false)];
-        for before in [None, Some(art(ArtState::Posted))] {
-            let refused = sending(before.as_ref(), T).refused();
-            assert_eq!(refused.first_lost_at, None);
+        let lost = sending(T).lost();
+        for before in [None, Some(art(ArtState::Posted)), Some(lost)] {
+            let reason = Some(crate::gallery::ALREADY_POSTED);
+            let refused = after_failed_upload(before.as_ref(), sending(T + 900), reason).unwrap();
             assert_eq!(found(look(&refused, &posts)), Some(1));
         }
         // A plain lost answer takes no older post for its own.
-        assert_eq!(found(look(&sending(None, T).lost(), &posts)), None);
-        let other = [post(1, "Snow Globe", Some("Other words"), Some(T), false)];
-        let refused = sending(None, T).refused();
-        let missing = Looked::Missing {
-            read: 1,
-            cut: false,
-        };
-        assert_eq!(look(&refused, &other), missing);
+        assert_eq!(found(look(&sending(T).lost(), &posts)), None);
+        // Other words, or a private post, are not it.
+        for other in [
+            post(1, "Snow Globe", Some("Other words"), Some(T), false),
+            post(1, "Snow Globe", Some(D), Some(T), true),
+        ] {
+            let missing = Looked::Missing {
+                read: 1,
+                cut: false,
+            };
+            assert_eq!(look(&sending(T).refused(), &[other]), missing);
+        }
     }
 
     #[test]
@@ -576,10 +588,10 @@ mod tests {
             .map(|n| post(n, "Other", Some(D), Some(T - n), false))
             .collect();
         posts[250].title = "Snow Globe".into();
-        let refused = sending(None, T).refused();
+        let refused = sending(T).refused();
         assert_eq!(found(look(&refused, &posts)), Some(250));
         assert_eq!(
-            look(&sending(None, T).lost(), &posts),
+            look(&sending(T).lost(), &posts),
             Looked::Missing {
                 read: 100,
                 cut: true
@@ -592,23 +604,32 @@ mod tests {
             cut: true,
         };
         assert_eq!(look(&refused, &posts), cut);
-        // Nothing older than the first lost try is read for.
-        let refused = sending(Some(&sending(None, T - 50).lost()), T).refused();
-        let posts: Vec<_> = (posts.into_iter())
-            .map(|mut p| {
-                p.posted = p.posted.map(|t| t - 10 * p.gallery_id);
-                p
-            })
-            .collect();
-        let short = Looked::Missing {
-            read: 100,
-            cut: false,
-        };
-        assert_eq!(look(&refused, &posts), short);
     }
 
-    /// The fields are beside those 0.1.0 reads, which ignores others, and a
-    /// file it wrote has neither: then the first try is not known.
+    /// What is kept after a failure, with no record before it, one whose answer
+    /// was lost, and one posted.
+    #[test]
+    fn a_failed_upload_keeps_what_is_still_known() {
+        use crate::gallery::{ALREADY_POSTED, NOT_SENT, OUTCOME_UNKNOWN, RATE_LIMITED};
+        let lost = sending(T).lost();
+        for before in [None, Some(lost), Some(art(ArtState::Posted))] {
+            let after = |reason| after_failed_upload(before.as_ref(), sending(T + 900), reason);
+            assert_eq!(after(Some(OUTCOME_UNKNOWN)), Some(sending(T + 900).lost()));
+            let refused = after(Some(ALREADY_POSTED)).unwrap();
+            assert!(refused.refused && refused.state == ArtState::Unknown);
+            assert_eq!(refused.sent_at, T + 900);
+            for nothing_sent in [Some(RATE_LIMITED), Some(NOT_SENT), None] {
+                assert_eq!(after(nothing_sent), before);
+            }
+        }
+        // Taken, after all: nothing of the refusal is left, and no empty id.
+        let posted = sending(T).refused().posted(Some(5), Some(""), true);
+        assert_eq!((posted.state, posted.refused), (ArtState::Posted, false));
+        assert_eq!((posted.file_id, posted.in_review), (None, true));
+    }
+
+    /// The field is beside those 0.1.0 reads, which ignores others, and a file it
+    /// wrote does not have it.
     #[test]
     fn an_earlier_builds_record_reads_and_its_refusal_looks_at_any_age() {
         let text = format!(
@@ -616,11 +637,9 @@ mod tests {
                 "in_review":false,"found":false}}"#
         );
         let old: ArtRecord = serde_json::from_str(&text).unwrap();
-        assert_eq!((old.first_lost_at, old.refused), (None, false));
+        assert!(!old.refused);
         let posts = [post(1, "Snow Globe", Some(D), Some(T - 900_000), false)];
         assert_eq!(found(look(&old, &posts)), None);
-        let refused = sending(Some(&old), T + 900).refused();
-        assert_eq!(found(look(&refused, &posts)), Some(1));
         let v = serde_json::to_value(art(ArtState::Posted)).unwrap();
         assert_eq!(v["state"], "posted");
         assert!(v.get("refused").is_none());

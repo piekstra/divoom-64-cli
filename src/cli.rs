@@ -4821,7 +4821,7 @@ fn publish_design(
             });
             v["art"]["state"] = json!("published");
             v["art"]["gallery_id"] = json!(p.gallery_id);
-            v["art"]["file_id"] = json!(p.file_id);
+            v["art"]["file_id"] = json!(Some(&p.file_id).filter(|f| !f.is_empty()));
             v["art"]["already"] = json!(true);
             v["art"]["found"] = json!(true);
             Ok::<_, CliError>(Some(p.gallery_id))
@@ -4831,25 +4831,19 @@ fn publish_design(
                 Looked::Found(p) => posted = found(&mut v, last, &p)?,
                 Looked::Missing { read, cut } => {
                     if let Err(until) = record::after_missing_look(last.sent_at, now_s()) {
-                        let (what, reason) = if last.refused {
-                            (
-                                format!(
-                                    "the gallery refused {t}'s art at {} as pixels it already has, and {}",
-                                    publishing::clock(last.sent_at),
-                                    not_among(read, cut)
-                                ),
-                                gallery::ALREADY_POSTED,
-                            )
-                        } else {
-                            (
-                                format!(
-                                    "the answer to {t}'s art upload at {} was lost, and it is not among the account's uploads yet",
-                                    publishing::clock(last.sent_at)
-                                ),
-                                gallery::OUTCOME_UNKNOWN,
-                            )
-                        };
-                        return Err(CliError::Upstream(what).because(reason).with_remedy(format!(
+                        let at = publishing::clock(last.sent_at);
+                        if last.refused {
+                            let refusal = CliError::Upstream(format!(
+                                "the gallery refused {t}'s art at {at} as pixels it already has"
+                            ))
+                            .because(gallery::ALREADY_POSTED);
+                            return Err(refused_and_missing(refusal, &t, read, cut));
+                        }
+                        return Err(CliError::Upstream(format!(
+                            "the answer to {t}'s art upload at {at} was lost, and it is not among the account's uploads yet"
+                        ))
+                        .because(gallery::OUTCOME_UNKNOWN)
+                        .with_remedy(format!(
                             "run it again: from {} a post still missing is taken as never made and sent again",
                             publishing::clock(until)
                         )));
@@ -4858,21 +4852,14 @@ fn publish_design(
             }
         }
         if posted.is_none() {
-            let sending = ArtRecord::sending(before.art.as_ref(), &title, &description, now_s());
+            let sending = ArtRecord::sending(&title, &description, now_s());
             save(&|r| r.art = Some(sending.clone()))?;
             match post_prepared(cli, &app, &session, up, false) {
                 Ok((out, _)) => {
                     let gid = out["gallery_id"].as_i64();
-                    let fid = out["file_id"].as_str().map(str::to_string);
-                    let in_review = out["state"] == "in_review";
-                    save(&|r| {
-                        if let Some(art) = r.art.as_mut() {
-                            art.state = ArtState::Posted;
-                            art.gallery_id = gid;
-                            art.file_id = fid.clone();
-                            art.in_review = in_review;
-                        }
-                    })?;
+                    let done =
+                        sending.posted(gid, out["file_id"].as_str(), out["state"] == "in_review");
+                    save(&|r| r.art = Some(done.clone()))?;
                     posted = gid.or(Some(0));
                     let mut out = out;
                     out["already"] = json!(false);
@@ -4882,18 +4869,17 @@ fn publish_design(
                     let again = format!(
                         "run `pixoo {PF} publish-design {t}` again: it looks among the account's uploads before sending the art again"
                     );
-                    if e.reason() == Some(gallery::OUTCOME_UNKNOWN) {
-                        let _ = save(&|r| r.art = Some(sending.clone().lost()));
-                        return Err(e.with_remedy(again));
-                    }
-                    if e.reason() != Some(gallery::ALREADY_POSTED) {
-                        // Nothing was posted, so what was known before still is.
-                        let _ = save(&|r| r.art = before.art.clone());
-                        return Err(e);
-                    }
+                    let kept =
+                        record::after_failed_upload(before.art.as_ref(), sending, e.reason());
+                    let saved = save(&|r| r.art = kept.clone());
                     // The post is there already, and listed by now.
-                    let refused = sending.refused();
-                    save(&|r| r.art = Some(refused.clone()))?;
+                    let Some(refused) = kept.filter(|k| k.refused) else {
+                        return Err(match e.reason() {
+                            Some(gallery::OUTCOME_UNKNOWN) => e.with_remedy(again),
+                            _ => e,
+                        });
+                    };
+                    saved?;
                     match refused.look(uploads) {
                         Ok(Looked::Found(p)) => posted = found(&mut v, &refused, &p)?,
                         Ok(Looked::Missing { read, cut }) => {
@@ -5006,20 +4992,17 @@ fn publish_design(
     Ok(())
 }
 
-/// What a look for a design's art that found nothing says.
-fn not_among(read: usize, cut: bool) -> String {
-    let newest = if cut { " newest" } else { "" };
-    format!(
-        "no post with its title and description is among the account's {read}{newest} uploads it looked at"
-    )
-}
-
 /// `e`, the gallery's refusal of `design`'s art as pixels it already has,
 /// with its post not found.
 fn refused_and_missing(e: CliError, design: &str, read: usize, cut: bool) -> CliError {
-    e.with_note(not_among(read, cut)).with_remedy(format!(
-        "if it is in your gallery in the app under another title or description, `pixoo {PF} \
-         publish-design {design} --part face` still shares the face"
+    let newest = if cut { " newest" } else { "" };
+    e.with_note(format!(
+        "no public post with its title and description is among the account's {read}{newest} \
+         uploads, which were looked at"
+    ))
+    .with_remedy(format!(
+        "look in your gallery in the app: it can be there privately, or under another title or \
+         description. `pixoo {PF} publish-design {design} --part face` shares the face all the same"
     ))
 }
 
@@ -9345,7 +9328,9 @@ mod tests {
         assert_eq!(e.exit_code(), 5);
         assert_eq!(e.reason(), Some(crate::gallery::ALREADY_POSTED));
         assert!(e.message().contains("1000 newest uploads"), "{e}");
-        assert!(e.remedy().unwrap().contains("rice-terraces --part face"));
+        let remedy = e.remedy().unwrap();
+        assert!(remedy.contains("rice-terraces --part face") && remedy.contains("privately"));
+        assert!(e.message().contains("no public post"), "{e}");
         let e = refused_and_missing(refused(), "rice-terraces", 12, false);
         assert!(e.message().contains("account's 12 uploads"), "{e}");
     }

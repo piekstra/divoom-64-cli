@@ -59,10 +59,10 @@
   art's pixels, in the same run, and goes on to the face: also one made by an
   earlier try whose answer was lost, or in the app. It looked only for a post
   as new as the refused upload, and so never found it. Without a match it
-  exits 5 with `already_posted` as before, and says how many uploads it looked
-  at. An `--again` that is not sent no longer clears the record of the post
-  before it. `state/published-designs.json` gains `first_lost_at` and
-  `refused`, which earlier builds ignore.
+  exits 5 with `already_posted` as before, says what it searched, and names
+  `--part face`, which shares the face without it. An `--again` that is not sent no longer clears the record of the post
+  before it. `state/published-designs.json` gains `refused`, which earlier
+  builds ignore.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
 - `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
 - Builds between 0.1.x and 0.2.0 that already had profiles kept them under

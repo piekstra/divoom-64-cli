@@ -344,10 +344,10 @@ When an art upload's answer is lost, the next run looks for the post among
 the account's newest uploads, by title, description and time, and sends it
 again only once it has stayed missing 8 minutes. When the gallery says it
 already has those pixels, the same run looks for the post, among up to 1000
-uploads and as far back as the earliest try whose answer was lost, or at any
-age when there was none, as for a post made in the app. Found, it counts as
-the art's post and the face is shared. Not found, the run exits 5 with the
-reason `already_posted`. A share whose answer was lost is not sent
+uploads of any age, so also one made in the app; of two alike it takes the
+newest, and it skips private ones. Found, it counts as the art's post and the
+face is shared. Not found, the run exits 5 with the reason `already_posted`;
+`--part face` shares the face all the same. A share whose answer was lost is not sent
 again: no command reads a share back, so look for Divoom's notification in
 the app. `--again` sends a part whatever the record says.
 
