@@ -367,8 +367,8 @@ def cat(f, x, y):
 
 BODY = ["..hhh..",
         ".hhhhh.",
-        "..kkk..",
-        "..kkk..",
+        ".kekeH.",
+        ".kkkkH.",
         ".rrrrs.",
         ".rrrrs.",
         ".rrrrs.",
@@ -377,7 +377,7 @@ BODY = ["..hhh..",
         ".rrrrs.",
         ".rrrss.",
         ".bb.bb."]
-INK = {'h': '#FFD458', 'k': '#A8643C', 'r': '#FFF4DC', 's': '#D8C0B8', 'b': '#8C4830'}
+INK = {'h': '#FFD458', 'k': '#DC9C6C', 'e': '#2C1428', 'H': '#2C1428', 'r': '#FFF4DC', 's': '#D8C0B8', 'b': '#8C4830'}
 
 
 def person(f, k):
@@ -390,7 +390,7 @@ def person(f, k):
     pour = 20 <= k < 30
     ink = {'c': '#FFC848', 'd': '#C07C28', 'k': INK['k'], 'r': INK['r'], 's': INK['s']}
     if pour:                                                      # held up and tipped, its spout over the pot
-        pk.sprite(f, x - 7, y + 2, [".c.cc..", "..cccd.", "...cdkr", ".....sr"], ink)
+        pk.sprite(f, x - 7, y + 2, [".c.cc...", "..cccd..", "...cdkrr", ".....srr"], ink)
     else:
         pk.sprite(f, x - 3, y + 6, ["...k", "c.cc", ".ccd", "..cd"], ink)
     return pour
