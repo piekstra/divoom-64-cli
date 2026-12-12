@@ -62,11 +62,6 @@
    "about": "The café counter and its cups: an espresso pull, latte art, matcha and ube, and coffee brewed round the world."
   },
   {
-   "id": "portraits",
-   "title": "Animal portraits",
-   "about": "Close-up portraits of cats and dogs."
-  },
-  {
    "id": "film-after-dark",
    "title": "Film: After Dark",
    "about": "Film genres at night: noir, the heist, the mystery train, the spy, the haunted house, the drive-in, the gothic castle, the laboratory and the speakeasy."
@@ -2201,100 +2196,6 @@
     "title": "Affogato",
     "description": "A shot of espresso is poured over a scoop of vanilla ice cream and melts into swirls in a short glass.",
     "gif": "gallery/affogato-art.gif"
-   }
-  },
-  {
-   "template": "tuxedo-cat",
-   "title": "Tuxedo Cat",
-   "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
-   "tags": [
-    "cat",
-    "tuxedocat",
-    "americanshorthair",
-    "pixelart"
-   ],
-   "collection": "portraits",
-   "category": "nature",
-   "face_gif": "gallery/tuxedo-cat.gif",
-   "frames": 16,
-   "speed_ms": 200,
-   "clock": "#FFF4EA",
-   "date": "#F2C9B0",
-   "art": {
-    "template": "tuxedo-cat-art",
-    "title": "Tuxedo Cat",
-    "description": "A grey and white tuxedo American Shorthair sits for its portrait, gold eyes wide, then gives a slow blink.",
-    "gif": "gallery/tuxedo-cat-art.gif"
-   }
-  },
-  {
-   "template": "cocker-spaniel",
-   "title": "Cocker Spaniel",
-   "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
-   "tags": [
-    "dog",
-    "cockerspaniel",
-    "spaniel",
-    "pixelart"
-   ],
-   "collection": "portraits",
-   "category": "nature",
-   "face_gif": "gallery/cocker-spaniel.gif",
-   "frames": 16,
-   "speed_ms": 190,
-   "clock": "#FFF4E4",
-   "date": "#FFD49A",
-   "art": {
-    "template": "cocker-spaniel-art",
-    "title": "Cocker Spaniel",
-    "description": "A black American Cocker Spaniel sits for its portrait, long ears swaying, tongue out in a happy pant.",
-    "gif": "gallery/cocker-spaniel-art.gif"
-   }
-  },
-  {
-   "template": "best-friends",
-   "title": "Best Friends",
-   "description": "A black cocker spaniel and a grey and white tuxedo cat curl up together on the sofa in warm lamplight; the dog sighs and the cat flicks its tail.",
-   "tags": [
-    "loveyourpetday",
-    "dogandcat",
-    "pixelart"
-   ],
-   "collection": "portraits",
-   "category": "nature",
-   "face_gif": "gallery/best-friends.gif",
-   "frames": 20,
-   "speed_ms": 200,
-   "clock": "#FFF4E4",
-   "date": "#FFD49A",
-   "art": {
-    "template": "best-friends-art",
-    "title": "Best Friends",
-    "description": "A black cocker spaniel and a grey and white tuxedo cat curl up together on the sofa in warm lamplight; the dog sighs and the cat flicks its tail.",
-    "gif": "gallery/best-friends-art.gif"
-   }
-  },
-  {
-   "template": "golden-retriever",
-   "title": "Golden Retriever",
-   "description": "A golden retriever sits for its portrait with a big grin and its tongue out, a tennis ball at its paws.",
-   "tags": [
-    "dog",
-    "goldenretriever",
-    "pixelart"
-   ],
-   "collection": "portraits",
-   "category": "nature",
-   "face_gif": "gallery/golden-retriever.gif",
-   "frames": 16,
-   "speed_ms": 170,
-   "clock": "#FFF6E4",
-   "date": "#FFD88E",
-   "art": {
-    "template": "golden-retriever-art",
-    "title": "Golden Retriever",
-    "description": "A golden retriever sits for its portrait with a big grin and its tongue out, a tennis ball at its paws.",
-    "gif": "gallery/golden-retriever-art.gif"
    }
   },
   {
