@@ -69,12 +69,12 @@ def haze(c, t):
 # ---- the river and its banks
 
 def river_edges(y):
-    """The river's left and right edges at row y (y >= H): narrow under the bridge, wide at
-    the bottom, with a gentle bend and a slightly uneven grassy edge."""
+    """The river's left and right edges at row y (y >= H): as wide as the bridge's arch
+    under it, widening evenly toward us along a gentle bend, its grassy edge a little uneven."""
     t = (y - H) / (N - 1 - H)
-    xl = 27.0 - 21.5 * t ** 1.2 + 2.2 * math.sin(t * 3.4) + 0.7 * (noise(1, y, 3) - 0.5)
-    xr = 37.0 + 20.0 * t ** 1.25 + 1.4 * math.sin(t * 2.8 + 0.8) + 0.7 * (noise(2, y, 4) - 0.5)
-    return xl, xr
+    cx = 32.0 - 2.4 * math.sin(t * 2.6) * t
+    w = 5.5 + 21.5 * t ** 1.1
+    return (cx - w + 0.6 * (noise(1, y, 3) - 0.5), cx + w + 0.6 * (noise(2, y, 4) - 0.5))
 
 
 def on_river(x, y):
@@ -85,27 +85,47 @@ def on_river(x, y):
 
 
 def water_colour(x, y):
-    """The still water at (x, y): the sky's pale colour far off, blue-green near, the blossom's
-    pink along the banks where the trees lean over, a darker band under each bank."""
+    """The still water at (x, y): one teal family, a little lighter and greyer with distance,
+    the blossom's pink soft along the banks where the trees lean over, faint horizontal
+    streaks; no outline at the banks, only a slightly deeper tone close in under them."""
     t = (y - H) / (N - 1 - H)
     xl, xr = river_edges(y)
-    base = hexof('sp_water', 7.0 - 3.2 * t ** 0.8)
-    c = mix(base, sk.sky_colour(STOPS, 30), 0.6 * (1 - t) ** 2)
+    c = hexof('sp_water', 5.6 - 2.4 * t ** 0.8)
+    c = mix(c, sk.sky_colour(STOPS, 34), 0.22 * (1 - t) ** 2)
     edge = min(x + 0.5 - xl, xr - x - 0.5)
-    pink = max(0.0, 1 - edge / (3.0 + 7.0 * t)) * (0.2 + 0.5 * t)
+    pink = max(0.0, 1 - edge / (3.0 + 6.0 * t)) * (0.12 + 0.35 * t)
     c = mix(c, hexof('sp_blossom', 6.8), pink)
-    if edge < 1.0:
-        c = mix(c, hexof('sp_water', 2.0), 0.4)       # the bank's shadow on the water
-    # long faint streaks of reflection
-    if noise(x // 4, y, 5) < 0.22 and edge > 2:
-        c = mix(c, hexof('sp_water', 3.0), 0.15)
+    if edge < 1.6 and t > 0.25:
+        c = mix(c, hexof('sp_water', 2.4), 0.18 * (1.6 - edge) / 1.6)   # the bank's soft shade
+    # long faint horizontal streaks
+    if noise(x // 6, y, 5) < 0.25 and edge > 2:
+        c = mix(c, hexof('sp_water', 3.2), 0.12)
     return c
+
+
+def reflect(f, rows=8):
+    """The far reach mirrors what stands above the waterline, row for row: the hazy blossom of
+    the far banks as a pink smear, and the bridge's arch, which with its reflection makes a
+    ring. Each mirrored row is smeared sideways and fades with distance from the waterline."""
+    src = dict(f)
+    for j in range(rows):
+        y, sy = H + j, H - 1 - j
+        a = 0.55 * (1 - j / rows) ** 0.8
+        for x in range(N):
+            if not on_river(x, y):
+                continue
+            cs = [src.get((xx, sy)) for xx in (x - 1, x, x + 1)]
+            cs = [c for c in cs if c]
+            if not cs:
+                continue
+            avg = mix(mix(cs[0], cs[-1], 0.5), cs[len(cs) // 2], 0.5)
+            f[(x, y)] = mix(water_colour(x, y), avg, a if j % 3 != 2 else a * 0.6)
 
 
 def bank(f, art):
     """The two green banks from the horizon down: pale and hazy far off, fresher and deeper
-    near, in short streaks of grass, a sunlit lip along the water, fallen petals under the
-    trees and a few dandelions."""
+    near, in short streaks of grass, a soft reed shade along the water, fallen petals under the
+    trees and a few dandelions. Grass meets the water with no lit lip."""
     for y in range(H - 1, N):
         xl, xr = river_edges(max(y, H))
         t = (y - H + 1) / (N - H)
@@ -117,8 +137,8 @@ def bank(f, art):
             step = 7.0 - 2.2 * t + 1.0 * blade
             if x > xr:
                 step -= 0.7                                # the right bank is a little in shade
-            if d < 1.0 and y >= H:
-                step += 1.2                                # the sunlit edge of the bank
+            if d < 1.2 and y >= H + 4:
+                step -= 0.9                                # a soft line of reed shade at the water
             c = haze(hexof('sp_grass', step), max(0.0, 0.5 - t * 1.5))
             f[(x, y)] = c
     # the trees' dappled shade on the grass, falling to the lower right of each trunk
@@ -190,13 +210,6 @@ def far(f):
                 f[(x, y)] = haze(hexof('sp_stone', 5.0), 0.1)       # the arch's ring of stones
             else:
                 f[(x, y)] = haze(hexof('sp_stone', 7.8 if x < bx else 6.6), 0.1)
-    # its reflection: the ring mirrored, faint, closing the circle
-    for x in range(26, 39):
-        for y in range(H, H + 4):
-            a = ((x + 0.5 - bx) / rx) ** 2 + ((y + 0.5 - H) / ry) ** 2
-            if 1.0 <= a < 1.7:
-                f[(x, y)] = mix(water_colour(x, y), hexof('sp_stone', 5.0), 0.45)
-
 
 def stone_lantern(f, x, y):
     """A small stone lantern on the bank, its base on row y: a cap, a firebox with a dark
@@ -375,8 +388,9 @@ BOAT_W = len(BOAT[0])
 
 def boat(f, x0, y0):
     """The boat with its two figures and the boatman's pole, top-left at (x0, y0), and its
-    reflection: a darker, broken patch on the water under the hull, the parasol's yellow
-    faint in it."""
+    marks on the water: a short dark waterline, a faint wake off the bow, and a darker,
+    broken reflection under the hull with the parasol's yellow faint in it. They are laid
+    over the still water, so the ripples' glints do not show through them."""
     # the pole: held at the boatman's shoulder, slanting back past the stern into the water
     for (x, y) in sk.line(x0 + 14, y0 - 3, x0 + 22, y0 + 11):
         if y >= y0 + 10:
@@ -388,21 +402,30 @@ def boat(f, x0, y0):
         for i, ch in enumerate(row):
             if ch in BOAT_LEGEND:
                 f[(x0 + i, y0 + j)] = BOAT_LEGEND[ch]
+    # the hull sits in the water: a short dark waterline along it, a faint wake off the bow
+    for i in range(2, BOAT_W - 2):
+        x, y = x0 + i, y0 + 10
+        if (x, y) in f and on_river(x, y):
+            f[(x, y)] = mix(water_colour(x, y), hexof('sp_water', 0.6), 0.6)
+    for (i, j) in ((1, 9), (0, 10), (-1, 10), (-2, 11), (-3, 11)):
+        x, y = x0 + i, y0 + j
+        if (x, y) in f and on_river(x, y):
+            f[(x, y)] = mix(water_colour(x, y), GLINT, 0.35)
     # reflection under the hull
     for j in range(1, 4):
         for i in range(2 + j, BOAT_W - 2 - j):
-            x, y = x0 + i, y0 + 9 + j
+            x, y = x0 + i, y0 + 10 + j
             if (x, y) in f and on_river(x, y) and (i + 2 * j) % 5 != 0:
-                f[(x, y)] = mix(f[(x, y)], hexof('sp_wood', 2.0), 0.5 - 0.12 * j)
+                f[(x, y)] = mix(water_colour(x, y), hexof('sp_wood', 2.0), 0.5 - 0.12 * j)
     for i in range(7, 11):
-        x, y = x0 + i, y0 + 12
+        x, y = x0 + i, y0 + 13
         if (x, y) in f and on_river(x, y):
-            f[(x, y)] = mix(f[(x, y)], hexof('sp_daffodil', 7.0), 0.3)
+            f[(x, y)] = mix(water_colour(x, y), hexof('sp_daffodil', 7.0), 0.3)
 
 
 def boat_box(x0, y0):
     """Where the boat, its pole and its reflection are, grown by two pixels: petals keep out."""
-    return (x0 - 2, y0 - 5, x0 + 25, y0 + 14)
+    return (x0 - 5, y0 - 5, x0 + 25, y0 + 15)
 
 
 # ---- the petals
@@ -452,6 +475,7 @@ def compose_still(L, art):
             if on_river(x, y):
                 f[(x, y)] = water_colour(x, y)
     far(f)
+    reflect(f)
     # drifts of fallen petals floating at the river's edges, in little clusters
     rnd = random.Random(71)
     for i in range(10):
