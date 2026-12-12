@@ -1,0 +1,123 @@
+{
+ "tunes": [
+  {
+   "id": "disco-floor",
+   "title": "Every Tile a Colour",
+   "bpm": 120,
+   "swing": 0,
+   "voices": {
+    "lead": {
+     "wave": "pulse25",
+     "env": [
+      0.01,
+      0.25,
+      0.6,
+      0.18
+     ],
+     "vol": 0.578,
+     "vibrato": 0.25,
+     "echo": 0.3,
+     "pan": 0.15
+    },
+    "strings": {
+     "wave": "saw",
+     "env": [
+      0.006,
+      0.16,
+      0.3,
+      0.07
+     ],
+     "vol": 0.442,
+     "pan": -0.25,
+     "arp": 40
+    },
+    "pad": {
+     "wave": "pulse50",
+     "env": [
+      0.35,
+      0.4,
+      0.7,
+      0.6
+     ],
+     "vol": 0.17,
+     "pan": 0.3,
+     "arp": 30
+    },
+    "bass": {
+     "wave": "saw",
+     "env": [
+      0.003,
+      0.12,
+      0.45,
+      0.05
+     ],
+     "vol": 0.51
+    },
+    "kick": {
+     "wave": "noise",
+     "vol": 0.85
+    },
+    "hats": {
+     "wave": "noise",
+     "vol": 0.612,
+     "pan": 0.2
+    }
+   },
+   "patterns": {
+    "I": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . .",
+     "hats": ". ?h . ?h . ?h . ?h . ?h . ?h . ?h . ?h | . ?h o ?h . ?h o ?h . ?h o ?h s s S S",
+     "bass": "F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . | F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . E2 . E3 .",
+     "pad": "F#3:min7 . . . . . . . . . . . . . . . | F#3:min7 . . . . . . . . . . . . . . ."
+    },
+    "A1": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . k k",
+     "hats": ". ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x s S S",
+     "bass": "F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . E2 . E3 . | A2 . A3 . A2 . A3 . A2 . A3 . C#3 . A2 . | D2 . D3 . D2 . D3 . D2 . D3 . D2 . C#3 D3 | C#2 . C#3 . C#2 . C#3 . C#2 . C#3 . F2 . G#2 C#3",
+     "strings": ". . . F#4:min7 - . F#4:min7 - . . . F#4:min7 - . F#4:min7 - | . . . A4:maj7 - . A4:maj7 - . . . A4:maj7 - . A4:maj7 - | . . . D4:maj7 - . D4:maj7 - . . . D4:maj7 - . D4:maj7 - | . . . C#4:7 - . C#4:7 - . . . C#4:7 - . C#4:7 -"
+    },
+    "A2": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . k k",
+     "hats": ". ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x s S S",
+     "bass": "F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . E2 . E3 . | A2 . A3 . A2 . A3 . A2 . A3 . C#3 . A2 . | D2 . D3 . D2 . D3 . D2 . D3 . D2 . C#3 D3 | C#2 . C#3 . C#2 . C#3 . C#2 . C#3 . F2 . G#2 C#3",
+     "strings": ". . . F#4:min7 - . F#4:min7 - . . . F#4:min7 - . F#4:min7 - | . . . A4:maj7 - . A4:maj7 - . . . A4:maj7 - . A4:maj7 - | . . . D4:maj7 - . D4:maj7 - . . . D4:maj7 - . D4:maj7 - | . . . C#4:7 - . C#4:7 - . . . C#4:7 - . C#4:7 -",
+     "lead": "C#5 . E5 . F#5 . . A5 . . G#5 . F#5 . E5 . | C#5 . . . E5 . . . G#5 . . A5 . G#5 . E5 | F#5 . . . . . A5 . C#6 . . . A5 . F#5 . | F5 . . . G#5 . . . B5 . . . G#5 . - ."
+    },
+    "B": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . k k",
+     "hats": ". ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x s S S",
+     "bass": "B1 . B2 . B1 . B2 . B1 . B2 . B1 . A2 B2 | C#2 . C#3 . C#2 . C#3 . C#2 . C#3 . C#2 . B2 C#3 | D2 . D3 . D2 . D3 . D2 . D3 . D2 . C#3 D3 | E2 . E3 . E2 . E3 . E2 . E3 . D3 . G#2 .",
+     "strings": ". . . B3:min7 - . B3:min7 - . . . B3:min7 - . B3:min7 - | . . . C#4:min7 - . C#4:min7 - . . . C#4:min7 - . C#4:min7 - | . . . D4:maj7 - . D4:maj7 - . . . D4:maj7 - . D4:maj7 - | . . . E4:sus4 - . E4:sus4 - . . . E4:7 - . E4:7 -",
+     "pad": "B2:min7 . . . . . . . . . . . . . . . | C#3:min7 . . . . . . . . . . . . . . . | D3:maj7 . . . . . . . . . . . . . . . | E3:sus4 . . . . . . . E3:7 . . . . . . .",
+     "lead": "D5 . . F#5 . . A5 . . . B5 . A5 . F#5 . | E5 . . G#5 . . B5 . . . C#6 . B5 . G#5 . | F#5 . . A5 . . C#6 . . . E6 . . . C#6 . | B5 . . . A5 . . . G#5 . . . E5 . D5 ."
+    },
+    "A3": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . k k",
+     "hats": ". ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x ?h o ?h | . ?h o ?h x ?h o ?h . ?h o ?h x s S S",
+     "bass": "F#2 . F#3 . F#2 . F#3 . F#2 . F#3 . F#2 A2 E3 . | A2 . A3 . A2 . A3 . A2 . A3 . G#2 . A2 B2 | D2 . D3 . D2 . D3 . D2 . D3 . F#2 . A2 D3 | C#2 . C#3 . C#2 . C#3 . C#2 . C#3 . G#2 F2 C#2 .",
+     "strings": ". . . F#4:min7 - . F#4:min7 - . . . F#4:min7 - . F#4:min7 - | . . . A4:maj7 - . A4:maj7 - . . . A4:maj7 - . A4:maj7 - | . . . D4:maj7 - . D4:maj7 - . . . D4:maj7 - . D4:maj7 - | . . . C#4:7 - . C#4:7 - . . . C#4:7 - . C#4:7 -",
+     "pad": "F#3:min7 . . . . . . . . . . . . . . . | A3:maj7 . . . . . . . . . . . . . . . | D3:maj7 . . . . . . . . . . . . . . . | C#3:7 . . . . . . . . . . . . . . .",
+     "lead": "F#5 . A5 . C#6 . . B5 . . A5 . G#5 . A5 . | E5 . . . C#5 . E5 . G#5 . . . A5 . B5 . | C#6 . . . A5 . F#5 . A5 . . C#6 . D6 . C#6 | B5 . . . G#5 . F5 . G#5 . . . . . - ."
+    },
+    "C": {
+     "kick": "k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . . | k . . . k . . . k . . . k . . .",
+     "hats": ". . ?h . x . ?h . . . ?h . x . ?h . | . . ?h . x . ?h . . . ?h . x . ?h . | . . ?h . x . ?h . . . ?h . x . ?h . | . . ?h . x . ?h . x . x . S S S S",
+     "bass": "D2 . . . . . . . D3 . . . D2 . . . | C#2 . . . . . . . C#3 . . . C#2 . . . | B1 . . . . . . . B2 . . . B1 . . . | C#2 . . . C#3 . . . C#2 . C#3 . F2 . G#2 .",
+     "pad": "D3:maj7 . . . . . . . . . . . . . . . | C#3:min7 . . . . . . . . . . . . . . . | B2:min7 . . . . . . . . . . . . . . . | C#3:7 . . . . . . . . . . . . . . .",
+     "lead": "A5 . . . . . . . F#5 . . . . . . . | G#5 . . . . . . . E5 . . . . . . . | F#5 . . . . . . . D5 . . . . . . . | F5 . . . . . . . G#5 . . . C#6 . - ."
+    }
+   },
+   "intro": [
+    "I"
+   ],
+   "order": [
+    "A1",
+    "A2",
+    "B",
+    "A3",
+    "C",
+    "B"
+   ]
+  }
+ ]
+}
