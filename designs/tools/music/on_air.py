@@ -1,9 +1,9 @@
 """on-air: On Air, Music I: Late Night Radio's late-night radio show.
 
 A radio studio after midnight, seen from the host's chair, looking out through its big
-window over a sleeping city. In the top-left corner a red ON AIR light box glows steadily on
-the side wall of acoustic foam (our own plain lettering, ON over AIR, white on red), its
-light warming the foam under it. A broadcast microphone of no make stands in front of the
+window over a sleeping city. In the top-left corner a red ON AIR light box glows on the side
+wall of acoustic foam (our own plain lettering, ON over AIR, white on red), its light warming
+the foam under it. A broadcast microphone of no make stands in front of the
 window on a sprung arm: a fat chrome cylinder with a mesh grille, a bright band and a dark
 body, the ON AIR light faint on its near edge and the night's glow on its far one, held in a
 yoke at the end of the arm, whose riser stands against the foam and whose upper arm reaches
@@ -25,8 +25,10 @@ arcs, fading as they go (on the face they stay below row 28 except right of x 54
 mast's light breathes with them, brightest as each leaves it. The LED meters bob on every
 beat, alternate pairs taking turns to jump up and fall back smoothly over two beats, and
 the VU needles sway; the tower's high window goes dark (frames 8-9) and comes on again
-slowly (frames 17-19); a wisp of steam climbs from the mug. The ON AIR light never changes.
-No pixel changes faster than twice a second, none goes on, off and on again in under half a
+slowly (frames 17-19); a wisp of steam climbs from the mug. The ON AIR light breathes
+slowly, once a loop: its glass and letters brighten and dim smoothly, the glass to
+ON_AIR_LOW of full and the letters to a dimmer pink, never near off, and its light on the
+foam breathes with it (brightest at frame 0, dimmest at frame 10). No pixel changes faster than twice a second, none goes on, off and on again in under half a
 second, and nothing changes beside the clock.
 
 The art version fills the sky: stars twinkling slowly, two long thin clouds lit from above
@@ -239,6 +241,21 @@ LETTERS = {
     'R': ["##.", "#.#", "##.", "#.#", "#.#"],
 }
 SIGN = (0, 3, 10, 17)        # the box: x0, y0, x1, y1
+ON_AIR_LOW = 0.62            # the red glass's brightness at the bottom of its breath, of full
+LETTERS_LOW = '#D8A09C'      # the white letters at the bottom of its breath: dimmer, and pinker
+ON_AIR_LIGHT_LOW = 0.6       # its light on the foam at the bottom of its breath, of full
+
+
+def breath(k):
+    """The ON AIR light's breath at frame k: 1 at its brightest (frame 0), 0 at its dimmest
+    (frame 10), a smooth cosine once a loop (0.35 Hz), so no pixel of it ever blinks."""
+    return 0.5 + 0.5 * math.cos(2 * math.pi * k / FRAMES)
+
+
+def dimmed(c, f):
+    """Colour c with its light scaled by f."""
+    r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+    return '#%02X%02X%02X' % tuple(int(round(ch * f)) for ch in (r, g, b))
 
 
 def word(text, x0, y0):
@@ -257,20 +274,27 @@ def word(text, x0, y0):
 
 def sign(v):
     """The ON AIR light box: a dark frame, red glass brightest across its middle, the words in
-    white; it glows steadily and lights the foam round it."""
+    white; it breathes slowly and lights the foam round it, the light breathing with it.
+    Returns its glass and letters each frame, for a `light` layer."""
     x0, y0, x1, y1 = SIGN
     letters = word('ON', 1, y0 + 2) | word('AIR', 1, y0 + 8)
+    lit = {}
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
             if y in (y0, y1) or x in (x0, x1):
                 put(v, x, y, M('air_console', 2.6, 0.7))
             elif (x, y) in letters:
-                put(v, x, y, C('#FFE8E0'))
+                lit[(x, y)] = ('#FFE8E0', LETTERS_LOW)
             else:
-                put(v, x, y, C(mix('#C4142A', '#E02838', 1 - abs(y - (y0 + y1) / 2) / 7)))
+                c = mix('#C4142A', '#E02838', 1 - abs(y - (y0 + y1) / 2) / 7)
+                lit[(x, y)] = (c, dimmed(c, ON_AIR_LOW))
+    for (x, y), (c, _) in lit.items():
+        put(v, x, y, C(c))
     for x in range(x0 + 1, x1):
         put(v, x, y1 + 1, M('air_foam', 0.6, 0.2))       # its shadow on the foam
-    mk.light(v, 5, 12, 18, 2.2, tint='red', tint_share=0.35)
+    mk.light(v, 5, 12, 18, 2.2, tint='red', tint_share=0.35,
+             levels=[ON_AIR_LIGHT_LOW + (1 - ON_AIR_LIGHT_LOW) * breath(k) for k in range(FRAMES)])
+    return [{p: mix(low, full, breath(k)) for p, (full, low) in lit.items()} for k in range(FRAMES)]
 
 
 # ---- the microphone on its arm
@@ -614,10 +638,11 @@ def paint(v):
     arm(v)
     mic(v)
     mug(v)
-    sign(v)
+    on_air = sign(v)
     mk.light(v, 30, 51, 16, 1.4, tint='amber', tint_share=0.15)
     mk.light(v, 54, 50, 14, 2.0, tint='lamp', tint_share=0.3)
     mk.light(v, 30, 30, 34, 1.2, tint='#2A2A70', tint_share=0.25)     # the window's night glow
+    v.anim('on_air', on_air, role='light', lit=False)
     v.anim('rings', rings(v), role='light', lit=False)
     v.anim('mast', mast_light(v), role='light', lit=False)
     v.anim('window', doused(v), role='light', lit=False)
@@ -687,3 +712,4 @@ if __name__ == '__main__':
         print(crop((0, 18, 26, 63), frames=(0, 4, 8, 12, 16), name='zoom-mic.png', scale=10, cols=5))
         print(crop((24, 28, 36, 46), frames=(6, 7, 8, 9, 10, 16, 17, 18, 19, 0), name='zoom-window.png', scale=12,
                    cols=10))
+        print(crop((0, 0, 24, 30), frames=tuple(range(0, FRAMES, 2)), name='zoom-on-air.png', scale=10, cols=5))
