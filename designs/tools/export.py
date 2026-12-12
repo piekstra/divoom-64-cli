@@ -63,6 +63,9 @@ COLLECTIONS = [
     ("cities-after-dark", "Cities after Dark", "Cities at dusk and night, lit by windows, street lamps and shop signs."),
     ("music-late-night-radio", "Music I: Late Night Radio",
      "Music genres late at night, each scene lit by its own music."),
+    ("artists-floating-world", "Artists I: The Floating World",
+     "Japanese woodblock prints by Hokusai and Hiroshige, redrawn at 64 pixels, each with a little motion of its own."),
+    ("days-to-mark", "Days to Mark", "Days worth marking through the year, each with a scene of its own."),
 ]
 
 MEMBERS = {
@@ -90,7 +93,7 @@ MEMBERS = {
     "coffee-bar": ["espresso-pull", "latte-art", "matcha-latte", "ube-latte", "latte-heart", "latte-rosetta",
                    "latte-swan", "latte-teddy", "latte-tulip", "moka-pot", "pour-over", "phin-drip", "turkish-coffee",
                    "cafe-counter", "affogato"],
-    "portraits": ["tuxedo-cat", "cocker-spaniel"],
+    "portraits": ["tuxedo-cat", "cocker-spaniel", "best-friends", "golden-retriever"],
     "film-after-dark": ["noir-office", "noir-alley", "heist-vault", "night-train-mystery", "spy-rooftop",
                         "house-on-the-hill", "drive-in", "gothic-castle", "mad-lab", "speakeasy"],
     "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table",
@@ -99,8 +102,12 @@ MEMBERS = {
     "lanterns-and-hearts": ["lantern-street", "groundhog-day", "lion-dance", "red-envelopes", "firecracker-gate",
                             "year-of-the-goat", "ramadan-lanterns", "mardi-gras-parade", "love-letters",
                             "penguin-pebble", "valentine-window"],
-    "cities-after-dark": ["tokyo-side-street", "harbour-lights"],
-    "music-late-night-radio": ["synthwave-drive", "jazz-trio", "blues-porch"],
+    "cities-after-dark": ["tokyo-side-street", "harbour-lights", "water-towers"],
+    "music-late-night-radio": ["synthwave-drive", "jazz-trio", "blues-porch", "rainy-day-beats", "disco-floor",
+                               "vaporwave-mall", "karaoke-booth"],
+    "artists-floating-world": ["great-wave", "red-fuji", "plum-garden", "sudden-shower", "evening-snow",
+                               "ryogoku-fireworks", "moon-pine"],
+    "days-to-mark": ["sled-dogs", "eid-moon"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.
