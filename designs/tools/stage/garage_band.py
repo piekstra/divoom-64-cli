@@ -3,7 +3,7 @@ from the drive: warm light inside, fairy lights strung across the opening, the h
 deep blue and rose sky. A teenager with loose copper hair, a cream T-shirt and a teal electric guitar of our
 own shape stands at the front; behind them a drummer plays a red kit (a bass drum, a snare, one tom and two
 cymbals) beside two stacked amplifiers with plain grilles. The art version rises to the gable and shows more
-of the garage: a pegboard of tools, a bicycle wheel, a shelf of boxes.
+of the garage: a pegboard of tools and a shelf of boxes.
 
 The story, once a loop: the band plays at an easy pace, the drummer's sticks and head and the guitarist's
 sway in held poses. The guitarist crouches, the drummer raises both sticks, and the guitarist leaps, knees
@@ -375,9 +375,9 @@ def garage(art):
     # the frame of the opening
     rect(f, left - 1, top - 1, right + 1, DRIVE - 1, M('st_cloth_white', 2.8, .8))
     if art:
-        # a small round window under the gable
+        # a small round window under the gable, one plain pane: crossed bars would read as a cross
         lay(f, disc(32, 11, 3.3, lambda x, y: C('#6A5484')), disc(32, 11, 2.3, lambda x, y: C(
-            '#4A3858' if x == 32 or y == 11 else '#E8A458' if y < 11 else '#B87040')))
+            '#E8A458' if y < 11 else '#D08A4C' if y == 11 else '#B87040')))
     # inside: the back wall of boards, the side walls, the ceiling, the floor
     back = top + (5 if art else 2)
     for y in range(top, DRIVE):
@@ -397,7 +397,6 @@ def garage(art):
     rect(f, left + 4, FLOOR - 1, right - 4, FLOOR - 1, M('st_wood', 1.4, .6))
     if art:
         pegboard(f)
-        wheel(f, 8, 29)
         shelf(f)
     amps(f)
     # the drive, with the garage's light falling on it
@@ -425,20 +424,6 @@ def pegboard(f):
     iron = M('st_chrome', 4.0, .3)
     lay(f, {q: M('st_drum', 4.5, .3) for q in line(25, 30, 25, 34)}, {q: iron for q in line(24, 29, 26, 29)})      # a hammer
     lay(f, {q: iron for q in line(29, 30, 29, 34) + [(28, 29), (30, 29), (28, 28), (30, 28)]})                    # a spanner
-
-
-def wheel(f, cx, cy):
-    for y in range(cy - 5, cy + 6):
-        for x in range(cx - 5, cx + 6):
-            d = math.hypot(x - cx, y - cy)
-            if 4.4 < d <= 5.4:
-                put(f, x, y, M('st_black', 1.6, .3))
-            elif d > 4.4:
-                continue
-            elif d < 1.2:
-                put(f, x, y, M('st_chrome', 4.2, .4))
-            elif x == cx or y == cy or abs(x - cx) == abs(y - cy):
-                put(f, x, y, M('st_chrome', 2.4, .4))
 
 
 def shelf(f):
