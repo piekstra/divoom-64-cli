@@ -1,28 +1,32 @@
 """earth-day: Earth Day, Days to Mark (22 April).
 
 A little storybook planet in deep indigo space, with the world standing up all round its rim in
-miniature: pine woods, a snowy mountain, a town with blue solar roofs and two white wind
-turbines, a blue sea with a sailing boat and a whale's tail, a sandy corner with a cactus, and
+miniature: pine woods, a mountain with two snowy peaks, a town with blue solar roofs and a wind
+turbine, a blue sea with a sailing boat and a whale's tail, a sandy corner with a cactus, and
 at the very top, on a small meadow of its own, one bright green seedling. The lands are
 invented. A few still stars and a small pale moon keep it company.
 
 The loop (48 frames at 200 ms, 9.6 s) is one day going round the planet. The rim stands still
-(turning it would make every small tree and mast shimmer); the light goes round the
-globe instead, once, slowly while it is over the top and quicker round the far side, and the
-bands of cloud drift by exactly one repeat. The story happens once: the bud waits in the
-morning light, unfolds in four held steps to a small tree in blossom, and stands a while. As
-dusk crosses the town its windows warm. In the night the blossom closes to a golden seed,
-which drops into the soil at the tree's foot, and the tree folds back down to a bud for the
-next morning. The turbines turn two thirds of a circle a loop, each pose held two frames.
+(turning it would make every small tree and mast shimmer); the light goes round the globe
+instead, once, slowly while it is over the top and quicker round the far side, and the bands of
+cloud drift by exactly one repeat. The loop opens with the plant in blossom in full light, so a
+still of its first frame shows the best picture, and the story happens once: the plant stands a
+while, and as dusk crosses the town its windows warm. In the night the blossom closes to a
+golden seed, which drops into the soil at the plant's foot, and the plant folds back down to a
+bud. The bud waits in the morning light, then unfolds in four held steps to blossom again. The
+turbine turns two thirds of a circle a loop, in four poses drawn by hand and held 1.2 s each.
+(The numbers in STORY and SEED count from the bud in the morning; OPENS says where the loop starts.)
 
 The face raises the planet from the foot of the panel as a wide horizon, its top at row 37,
-with the mountain, the woods, the seedling, the town and the turbines on it (the second one
-stands in the sea) and the whale, the boat and the cactus on the curve in front; x 12-52,
-y 4-24 is plain space. The art version is the whole round planet with everything on its rim but
-the whale, whose tail rises from the sea in the middle.
+with the mountain, the woods, the seedling, the town and the turbine on it and the whale, the
+boat and the cactus on the curve in front; x 12-52, y 4-24 is plain space. The art version is
+the whole round planet with everything on its rim but the whale, whose tail rises from the sea
+in the middle.
 
-Things on the rim are drawn as small polygons in their own upright coordinates and turned to
-stand on the curve, each pixel taking the colour that covers most of it, so no edge is blurred.
+Things on the rim are drawn as small polygons in their own coordinates, standing upright where
+the ground is near the top or the foot and straight out at the sides, each pixel taking the
+colour that covers most of it, so no edge is blurred. The globe's edge cuts their feet, so its
+outline stays a clean circle.
 Light is a level from 0 (night) to 5 (full sun) at each pixel, so a pixel darkens once and
 lightens once a loop. Everything is pressed into a still scene and one moving layer; press(),
 the checks and the review views are copied from glitch.py and calm() from fishing_pier.py (this
@@ -66,7 +70,7 @@ FLASH_SHARE = 0.05
 
 # ---- layout: the globe's centre and radius
 
-GLOBE = {False: (32.0, 77.0, 40.0), True: (32.0, 36.0, 18.0)}
+GLOBE = {False: (32.0, 77.0, 40.0), True: (32.0, 36.0, 20.2)}
 SEED_X = 32
 
 
@@ -75,20 +79,13 @@ def luma(c):
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
-def lerp_keys(keys, a):
-    for (a0, v0), (a1, v1) in zip(keys, keys[1:]):
-        if a0 <= a <= a1:
-            return v0 + (v1 - v0) * (a - a0) / max(1e-9, a1 - a0)
-    return keys[-1][1]
-
-
 # ---- space
 
 SKY = [(0, '#0D0E30'), (24, '#121338'), (44, '#191A48'), (63, '#12133A')]
-STARS = {False: [(3, 4, 2), (7, 17, 1), (2, 24, 1), (61, 22, 2), (56, 27, 1), (21, 1, 1), (45, 2, 1), (9, 31, 2)],
-         True: [(6, 6, 2), (16, 3, 1), (3, 22, 1), (24, 9, 1), (43, 4, 2), (61, 24, 1), (4, 54, 2), (13, 61, 1),
+STARS = {False: [(3, 4, 2), (7, 17, 1), (2, 24, 1), (61, 22, 2), (21, 1, 1), (45, 2, 1), (9, 31, 2)],
+         True: [(20, 4, 2), (3, 20, 1), (24, 10, 1), (43, 4, 2), (57, 3, 1), (61, 24, 1), (4, 54, 2), (13, 61, 1),
                 (58, 57, 2), (50, 61, 1), (2, 39, 1)]}
-MOON = {False: (58, 8, 3.4), True: (56, 7, 4.2)}
+MOON = {False: (58, 8, 3.4), True: (8, 8, 4.2)}
 
 
 def space(pic, art):
@@ -191,19 +188,30 @@ def pine(w, h, trunk=1.6):
     return out
 
 
-def mountain(h, steep=1.0):
-    """A snowy peak with a lower shoulder on its left, lit from the left. At steep 1 its slopes
-    are at 45 degrees, so it is clean leaning 45 degrees too."""
-    out = []
-    for at, h, snow in ((-0.62 * h / steep, h * 0.62, 0.4), (0, h, 0.42)):
-        e = h / steep
+# The mountain's two peaks, the far one first: (place along the ground, height, half-width at the foot)
+PEAKS = {False: [(5.5, 15.5, 10.5), (13, 12, 8)], True: [(1.5, 15, 12.5), (-8, 10.5, 9)]}
+SNOW_EDGE = (0.0, 1.6, 0.4, 2.0)                # how far each column of the snow hangs down
 
-        def on(f, side):                          # a point on the slope, f of the way down
-            return (at + side * e * f, h * (1 - f))
-        out += [([(at - e * 1.2, -h * 0.2), (at + e * 1.2, -h * 0.2), (at, h)], '#A4A4D0'),
-                ([(at, -h * 0.2), (at + e * 1.2, -h * 0.2), (at, h)], '#6A6898'),
-                ([(at, h), on(snow, -1), (at, h * (1 - snow * 1.1))], '#FFFFFF'),
-                ([(at, h), (at, h * (1 - snow * 1.1)), on(snow, 1)], '#C8D6F4')]
+
+def mountain(art, globe, foot):
+    """Two snowy peaks on one broad foot, which the globe's edge cuts to its curve. They stand
+    upright on the face; on the whole globe they stand straight out from its left side."""
+    cx, cy, r = globe
+    out = {}
+    for y in range(N):
+        for x in range(N):
+            d = math.hypot(x - cx, y - cy)
+            if d <= r + 0.2 or (art and x > cx - r / 2):
+                continue
+            u, h = (cy - y, foot - x) if art else (x, foot - y)
+            for at, top, half in PEAKS[art]:
+                if h > top * (1 - abs(u - at) / half):
+                    continue
+                sunny = u < at + (0.9 if int(h) % 4 < 2 else -0.4)
+                if h > top * 0.6 - SNOW_EDGE[int(math.floor(u - at)) % 4] + 0.8:
+                    out[(x, y)] = '#FFFFFF' if sunny else '#C2D0F2'
+                else:
+                    out[(x, y)] = '#A2A2CC' if sunny else '#706EA0'
     return out
 
 
@@ -221,10 +229,12 @@ def house(w, h, wall, foot=3, door=False):
 
 
 def boat():
-    return [(rect(-0.5, 1, 0.5, 8.6), '#8C5A3C'),
-            ([(0.5, 2.4), (4.2, 2.4), (0.5, 8.6)], '#FFFFFF'),
-            ([(-0.5, 2.4), (-3.2, 2.4), (-0.5, 7.2)], '#FFD9A0'),
-            ([(-3.0, -0.6), (3.0, -0.6), (4.4, 1.9), (-4.4, 1.9)], '#E2553E')]
+    """A sailing boat: a red hull with a pale rail, a white mainsail and an apricot jib."""
+    return [([(-3.5, 0), (3.5, 0), (5.5, 3.5), (-5.5, 3.5)], '#E04A32'), (rect(-3.5, -1, 3.5, 0.5), '#E04A32'),
+            (rect(-5.5, 2.5, 5.5, 3.5), '#FFE2B0'),
+            (rect(-0.5, 3.5, 0.5, 11.5), '#8C5A3C'),
+            ([(0.5, 4.5), (5.0, 4.5), (0.5, 11.5)], '#FFFFFF'),
+            ([(-0.5, 4.5), (-4.0, 4.5), (-0.5, 10.0)], '#FFC07A')]
 
 
 def whale(light='#3D54B0', dark='#26367E'):
@@ -247,24 +257,40 @@ def line(a, b):
     return [(int(round(a[0] + (b[0] - a[0]) * i / n)), int(round(a[1] + (b[1] - a[1]) * i / n))) for i in range(n + 1)]
 
 
-def blades(hub, length, phase):
-    """Three blades as one-pixel lines from the hub."""
+# The turbine's held poses: where its three blades' tips are from the hub. Drawn by hand for a
+# mast that stands upright (the face) and one that leans 45 degrees (the art version). There is
+# none with a blade in line with the mast or flat across it: those look like a cross on a stick.
+POSES_OF_BLADES = {
+    False: [((2, -6), (4, 5), (-6, 2)), ((5, -5), (3, 6), (-6, -2)),
+            ((-5, -5), (-3, 6), (6, -2)), ((-2, -6), (-4, 5), (6, 2))],
+    True: [((6, -3), (0, 6), (-5, -4)), ((6, -1), (-2, 6), (-4, -5)),
+           ((1, -6), (-6, 2), (5, 4)), ((3, -6), (-6, 0), (4, 5))]}
+# (pose, frames held): a third of a turn
+BLADE_STORY = ((0, 6), (1, 6), (2, 6), (3, 6))
+BLADE, MAST, HUB = '#BCCBE4', '#7F8FB6', '#8E9DC2'
+
+
+def blades(art, hub, pose):
+    """Three blades at a third of a turn from each other, each one unbroken line from the hub."""
     out = {}
-    for b in range(3):
-        a = phase + b * 2 * math.pi / 3
-        for i in range(1, int(length * 2) + 1):
-            d = min(length, i / 2)
-            out[(int(round(hub[0] + d * math.sin(a))), int(round(hub[1] - d * math.cos(a))))] = '#FFFFFF'
-    out[hub] = '#B8C4DC'
+    for dx, dy in POSES_OF_BLADES[art][pose]:
+        for x, y in line(hub, (hub[0] + dx, hub[1] + dy)):
+            out[(x, y)] = BLADE
+    out[hub] = HUB
     return out
+
+
+def blade_pose(k):
+    poses = [p for p, held in BLADE_STORY for _ in range(held)]
+    return poses[k % len(poses)]
 
 
 # ---- the globe's own surface
 
 # The lands, as ellipses (x, y, across, down); surface() roughens their coasts a little.
 LAND = {False: [(31, 37, 23, 10), (53, 43, 6, 5), (9, 45, 9, 7), (1, 58, 16, 9), (25, 45, 8, 4), (62, 66, 11, 5)],
-        True: [(31, 20, 15, 7), (38, 26, 8, 5), (48, 29, 5, 8), (15, 33, 5.5, 13),
-               (21, 27, 5, 4.5), (31, 54, 9, 5.5), (36, 50, 4, 3), (21, 46, 5, 5)]}
+        True: [(31, 18, 17, 8), (40, 25, 9, 6), (49, 29, 6, 8), (14, 33, 6, 14),
+               (20, 26, 6, 5), (31, 56, 10, 6), (37, 51, 4, 3), (19, 48, 6, 5)]}
 
 
 def ground_colour(art, x, y):
@@ -272,11 +298,11 @@ def ground_colour(art, x, y):
     cx, cy, r = GLOBE[art]
     rim = r - math.hypot(x - cx, y - cy)
     if art:
-        if y > 46 and x > 24:
+        if y > 48 and x > 23:
             return '#F8CC78' if rim > 2 else '#E8B460'
-        if x < 22 and 33 < y < 43:
-            return '#A49CB4' if rim < 2 else '#8CC25E'
-        if x < 25 and y > 20:
+        if x < 17 and 26 < y < 47:
+            return '#7CCB58' if rim < 2.2 else '#62BE50'
+        if x < 26 and (y > 30 or x < 22):
             return '#3FA657' if rim < 3 else '#62BE50'
         return '#86DC58' if rim < 2.2 else '#62BE50'
     sand = math.hypot((x - 4) / 15, (y - 62) / 9)
@@ -305,7 +331,7 @@ def surface(art):
         shallow = any((x + i, y + j) in land for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         out[(x, y)] = '#5CCBE8' if shallow else '#2E90E4'
     top = int(math.ceil(cy - r - 0.2))
-    for x, y in [(SEED_X + i, top) for i in range(-4, 4)] + [(SEED_X + i, top + 1) for i in range(-2, 3)]:
+    for x, y in [(SEED_X + i, top) for i in range(-4, 5)] + [(SEED_X + i, top + 1) for i in range(-2, 3)]:
         out[(x, y)] = '#8A5638'                           # the seedling's own patch of soil
     return out
 
@@ -425,21 +451,21 @@ def calm(frames, step=6):
 # ---- the picture
 
 # (shape, degrees round the rim, lean), drawn in order
-LEAN = math.degrees(math.atan(0.5))
 THINGS = {
-    False: [(mountain(12, 1.5), -47, -LEAN), (pine(7, 9), -30, 0), (pine(7, 12), -20, 0), (pine(5, 7), -13, 0),
-            (house(7, 3, '#FFF0D4', door=True), 14.5, 0), (house(5, 4, '#FFC9A0'), 27, 0)],
-    True: [(mountain(11, 1.25), 264, 270), (pine(7, 9), 226, 225), (pine(6, 7), 206, 180 + LEAN),
-           (pine(7, 10), 298, 270 + LEAN), (pine(7, 9), 318, 315), (pine(5, 6), 338, 360 - LEAN),
-           (house(7, 3, '#FFF0D4', door=True), 31, 0), (house(7, 3, '#FFC9A0', 1), 77, 90),
-           (boat(), 134, 135), (cactus(), 178, 180)],
+    False: [(pine(7, 12), -20, 0), (pine(5, 8), -11.5, 0),
+            (house(7, 3, '#FFF0D4', door=True), 13, 0), (house(5, 3, '#FFC9A0'), 23.5, 0)],
+    True: [(pine(5, 7), 302, 0), (pine(7, 12), 315, 0), (pine(5, 6), 331, 0), (pine(7, 9), 217, 180),
+           (pine(5, 7), 200, 180), (house(7, 5, '#FFF0D4', 5, True), 28, 0),
+           (house(7, 4, '#FFC9A0', 1), 80, 90), (boat(), 112, 90), (cactus(), 180, 180)],
 }
-# each turbine: (degrees, mast height, blade length, starting turn)
-TURBINES = {False: [(36.5, 11, 4.2, 0.2), (47, 8, 3.2, 1.1)], True: [(52, 10, 4.5, 0.2), (106, 8.5, 4, 1.1)]}
+# the mountain's foot: its row on the face, its column on the whole globe's left side
+FOOT = {False: 47, True: 16.5}
+# the turbine: its foot and its hub
+TURBINE = {False: ((57, 47), (57, 33)), True: ((47, 23), (54, 16))}
 # each window: the house it is on (its place in THINGS) and (u, h)
-WINDOWS = {False: [(4, -2, 0), (5, 0, 1)], True: [(6, -2, 0), (7, 0, 1)]}
-TURN_HOLD = 2                                   # frames a turbine's pose is held
-TURNS = 2                                       # thirds of a circle a loop
+WINDOWS = {False: [(2, -2, 0), (3, 0, 1)], True: [(5, -2, 2), (6, 0, 2)]}
+# the loop opens on the story's frame 20, with the plant in blossom in full light
+OPENS = 20
 
 
 def spot(globe, deg, u, h, turn=None):
@@ -465,11 +491,14 @@ def frames_of(art, n=FRAMES):
     ball = surface(art)
     front = on_face(art)
     rim = {}
-    for deg, h, length, start in TURBINES[art]:
-        for p in line(spot(globe, deg, 0, -1), spot(globe, deg, 0, h, None if art else 0)):
-            rim[p] = '#DCE6F4'
+    rim.update(mountain(art, globe, FOOT[art]))
     for shape, deg, turn in THINGS[art]:
         rim.update(stand(shape, deg, globe, turn))
+    houses = set().union(*(stand(*THINGS[art][i][:2], globe, THINGS[art][i][2]) for i, _, _ in WINDOWS[art]))
+    foot, hub = TURBINE[art]
+    rim.update({p: MAST for p in line(foot, hub)})
+    # everything stands on the circle: nothing is drawn over the globe's own edge
+    rim = {(x, y): c for (x, y), c in rim.items() if math.hypot(x - cx, y - cy) > r + 0.2}
     top = int(math.ceil(cy - r - 0.2))
     normal, edge = {}, {}
     for y in range(N):
@@ -479,7 +508,7 @@ def frames_of(art, n=FRAMES):
             edge[(x, y)] = (d - r, ux, uy)
             normal[(x, y)] = (ux, uy, 0.0) if d >= r else ((x - cx) / r, (y - cy) / r, math.sqrt(1 - (d / r) ** 2))
     out = []
-    for k in range(n):
+    for k in [(k + OPENS) % n for k in range(n)]:
         f = dict(sky)
         cloud = clouds(art, k)
         for p, (d, ux, uy) in edge.items():          # the thin glow of air, brighter by day
@@ -494,7 +523,8 @@ def frames_of(art, n=FRAMES):
                 c = cloud[p]
             f[p] = lit(c, max(0, level(*normal[p], k) - (p in shade and p not in front)))
         for p, c in rim.items():
-            f[p] = lit(c, level(*normal[p], k))
+            # by night only the town goes quite dark, so its windows show; the rest keeps its shape
+            f[p] = lit(c, max(0 if p in houses else 2, level(*normal[p], k)))
         for i, u, h in WINDOWS[art]:
             _, deg, turn = THINGS[art][i]
             p = spot(globe, deg, u, h, turn)
@@ -502,13 +532,8 @@ def frames_of(art, n=FRAMES):
             s = round(s * 3)                         # by way of amber, so no step is green
             for w in (p, (p[0], p[1] - 1)):
                 f[w] = (lit('#46628E', level(*normal[w], k)), '#8A6258', '#CC9450', '#FFD868')[s]
-        for deg, h, length, start in TURBINES[art]:
-            hub = spot(globe, deg, 0, h, None if art else 0)
-            poses = n // (TURN_HOLD * TURNS)
-            turn = (k // TURN_HOLD) % poses / poses * 2 * math.pi / 3
-            for p, c in blades(hub, length, start + turn).items():
-                if p in f:
-                    f[p] = lit(c, max(2, level(*normal[(min(63, hub[0]), hub[1])], k)))
+        for p, c in blades(art, hub, blade_pose(k)).items():
+            f[p] = lit(c, min(4, max(2, level(*normal[hub], k))))
         for p, c in seedling(art, k).items():        # the seedling keeps its own brightness
             f[p] = lit(c, max(3, level(0, -1, 0, k)))
         out.append(f)
@@ -749,13 +774,32 @@ def every_frame(version='face', scale=3, across=8):
     return out
 
 
-KEYS = (0, 12, 20, 34)
+def turbine_view(scale=8, half=10):
+    """Every pose of the turbine, on the face and in the art version, with the frame it is from."""
+    side = (2 * half + 1) * scale
+    sheet = Image.new('RGB', (len(BLADE_STORY) * (side + 8) - 8, 2 * (side + 16)), (36, 36, 36))
+    for row, version in enumerate(('face', 'art')):
+        fr = _frames(version)
+        x, y = TURBINE[version == 'art'][1]
+        x0, y0 = min(x - half, N - 2 * half - 1), y - half + 2
+        for pose, _ in BLADE_STORY:
+            k = [k for k in range(len(fr)) if blade_pose(k + OPENS) == pose][0]
+            crop = Image.fromarray(fr[k][y0:y0 + 2 * half + 1, x0:x0 + 2 * half + 1].astype('uint8'))
+            sheet.paste(crop.resize((side, side), Image.NEAREST), (pose * (side + 8), row * (side + 16) + 16))
+            _label(sheet, f'{version} pose {pose}, frame {k}', pose * (side + 8) + 2, row * (side + 16) + 2)
+    out = os.path.join(DESIGNS, SLUG, 'turbines.png')
+    sheet.save(out)
+    return out
+
+
+KEYS = (0, 14, 28, 40)
 
 
 def review():
-    out = [key_frames(KEYS, 'face'), key_frames(KEYS, 'art'), seam_view('face'), seam_view('art'),
-           every_frame('face'), every_frame('art'), panel_view((0, 20, 34)),
-           crop_view((22, 26, 42, 40), (0, 7, 10, 13, 16, 30, 33, 36, 40, 43), 'face', 8, 'crop-seedling-face.png')]
+    out = [turbine_view(), key_frames(KEYS, 'face'), key_frames(KEYS, 'art'), seam_view('face'), seam_view('art'),
+           every_frame('face'), every_frame('art'), panel_view((0, 14, 28)),
+           crop_view((22, 26, 42, 40), (28, 35, 38, 41, 44, 0, 10, 13, 16, 20, 23),
+                     'face', 8, 'crop-seedling-face.png')]
     print('review:', ', '.join(out))
     return out
 
