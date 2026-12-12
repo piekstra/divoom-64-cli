@@ -214,8 +214,10 @@ def cafe(f, L, k):
     for j, (a, b) in enumerate(((3, 5), (1, 7), (0, 8))):
         for i in range(a, b + 1):
             put(f, x + i, g - 10 + j, '#5CD0B4' if i < 3 + (j == 0) else '#2CA890' if i < 6 else '#1C7C78')
-    for i in (3, 4, 5):
+    for i in (3, 4, 5):                                     # a cloth to the ground: a bare top and the pole make a cross
         put(f, x + i, g - 3, '#FFFDF0')
+        put(f, x + i, g - 2, '#E8D8C8')
+        put(f, x + i, g - 1, '#D8C0B8')
     for (px, hair, top, leg, s) in ((x, '#8C4830', '#FFD050', '#5868A8', 1), (x + 8, '#F4C860', '#FF8C70', '#4C3050', -1)):
         put(f, px, g - 6, hair)
         put(f, px + s, g - 6, hair)
