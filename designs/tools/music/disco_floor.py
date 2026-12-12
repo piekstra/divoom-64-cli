@@ -34,10 +34,13 @@ The loop is two bars of the tune (20 frames of 200 ms, 120 bpm: a beat is 2.5 fr
   and three, a step to one side on two and to the other on four; the woman at the front turns
   once a bar (front, side on, her back, side on), and the woman at the back throws her arm up
   on the first beat of each bar (frames 0-1 and 10-11).
-No pixel changes faster than twice a second: the dancers' poses are held, the ball's facets
-hold their light through a dip shorter than half a second, and any sparkle that would make a
-pixel blink faster is left out (both measured with a margin, so the palette fitted afterwards
-cannot tip a pixel over). Nothing changes in the clock's space or within three pixels of it.
+No pixel changes faster than twice a second, over the loop or in a single flicker: the dancers'
+poses are held, the ball's facets hold their light through a dip shorter than half a second,
+any sparkle that would make a pixel blink faster is left out, and wherever a pixel's light would
+still go on, off and on again within half a second it holds instead. Each is measured with a
+margin, and the scenes are read back after their colours are fitted to the palette and built
+again with any flicker the fit made held too. Nothing changes in the clock's space or within
+three pixels of it.
 
 The art version hangs the ball higher and larger from a box truss across the ceiling, with
 two cans on the side walls whose beams cross the haze up to it and its rays fanning out all
@@ -694,13 +697,13 @@ def close_peaks(L):
     return out
 
 
-def hold_fast(frames, rounds=6):
+def hold_fast(frames, rounds=6, only=None):
     """Make a layer blink-safe on its own: where a pixel's light peaks twice too close together,
     the dip between the two peaks is filled with the brighter peak's colour, so it holds its
     light instead of flickering. frames: a {(x, y): colour} per frame, edited in place."""
     import numpy as np
     keys = set.intersection(*[set(f) for f in frames])
-    for p in keys:
+    for p in (keys if only is None else keys & set(only)):
         for _ in range(rounds):
             seq = [frames[k][p] for k in range(FRAMES)]
             arr = np.array([[mk.rgb(c) for c in seq]], np.uint8).reshape(FRAMES, 1, 1, 3)
@@ -733,6 +736,146 @@ def too_fast(comp):
     return out
 
 
+# A single quick flicker: a pixel that goes on, off and on again (or off, on and off) within
+# less than half a second, counted as the library's flicker check counts it: a change of 12 or
+# more in luma, a change back, and a change again. Our own check counts every threshold from 8
+# to 16, a margin for the palette fitted afterwards, which moves a pixel's luma a little.
+GUARD_DELTAS = range(8, 17)
+
+
+def luma(c):
+    r, g, b = mk.rgb(c)
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def turns(seq, delta):
+    """The frames where a pixel's luma (a list, one a frame) goes on or off: (frame, +1 or -1) for
+    each change of `delta` or more whose direction differs from the last one counted."""
+    n = len(seq)
+    out = []
+    for k in range(n):
+        d = seq[(k + 1) % n] - seq[k]
+        if abs(d) >= delta and (not out or out[-1][1] != (d > 0)):
+            out.append((k, d > 0))
+    if len(out) >= 2 and out[0][1] == out[-1][1]:
+        out = out[1:]
+    return out
+
+
+def quick_cycle(seq):
+    """A cycle too quick in a pixel's luma, as the frames of its three changes (the change from
+    frame k to k + 1 counted at k; the last may run past the loop's end), or None."""
+    n = len(seq)
+    for delta in GUARD_DELTAS:
+        t = turns(seq, delta)
+        if len(t) < 3:
+            continue
+        ks = [k for k, _ in t] + [k + n for k, _ in t]
+        for i in range(len(t)):
+            if ks[i + 2] - ks[i] < min_gap():
+                return ks[i], ks[i + 1], ks[i + 2]
+    return None
+
+
+def hold_quick(frames, rounds=8):
+    """Take every quick flicker out of a layer on its own: where a pixel changes, changes back
+    and changes again too soon, the short spell between the second and third change keeps the
+    colour it had before the second, so the pixel holds instead of flickering. frames: a
+    {(x, y): colour} per frame, edited in place."""
+    keys = set.intersection(*[set(f) for f in frames])
+    for p in keys:
+        for _ in range(rounds):
+            seq = [luma(frames[k][p]) for k in range(FRAMES)]
+            q = quick_cycle(seq)
+            if not q:
+                break
+            _, b, c = q
+            src = frames[b % FRAMES][p]
+            for kk in range(b + 1, c + 1):
+                frames[kk % FRAMES][p] = src
+    return frames
+
+
+def quick_flickers(comp):
+    """The pixels of a composed picture (a {(x, y): colour} per frame) with a quick flicker."""
+    import numpy as np
+    arr = np.zeros((FRAMES, N, N, 3), float)
+    for k, f in enumerate(comp):
+        for (x, y), c in f.items():
+            if 0 <= x < N and 0 <= y < N:
+                arr[k, y, x] = mk.rgb(c)
+    lum = arr[..., 0] * 0.299 + arr[..., 1] * 0.587 + arr[..., 2] * 0.114
+    steps = np.abs(np.roll(lum, -1, axis=0) - lum).max(axis=0)
+    out = []
+    for y, x in zip(*np.nonzero(steps >= min(GUARD_DELTAS))):
+        if quick_cycle([float(v) for v in lum[:, y, x]]):
+            out.append((int(x), int(y)))
+    return out
+
+
+def unsafe(comp):
+    """Every pixel of a composed picture that blinks too fast over the loop or flickers once too
+    quickly."""
+    return set(too_fast(comp)) | set(quick_flickers(comp))
+
+
+# A flicker as the library's check counts it needs three changes in a row, one a frame, each the
+# other way from the last. The palette fitted after painting can turn a change of a few luma into
+# one of 12 or more, so the composed picture is held still wherever its luma zigzags over three
+# steps in a row by even ZIG luma; and HOLDS carries what the fitted scenes of an earlier pass
+# still showed: for each version, pixel -> frames that repeat the frame before.
+ZIG = 1.0
+HOLDS = {False: {}, True: {}}
+
+
+def zigzag(seq, low):
+    """The first step k (from frame k to k + 1) that starts three changes in a row of `low` or
+    more luma, each the other way from the last, or None."""
+    n = len(seq)
+    d = [seq[(k + 1) % n] - seq[k] for k in range(n)]
+    for k in range(n):
+        a, b, c = d[k], d[(k + 1) % n], d[(k + 2) % n]
+        if min(abs(a), abs(b), abs(c)) >= low and (a > 0) != (b > 0) and (b > 0) != (c > 0):
+            return k
+    return None
+
+
+def steady(comp, holds):
+    """Hold a composed picture still where it would flicker: each frame in `holds` repeats the
+    frame before, then wherever the luma still zigzags, the frame after the zig repeats the one
+    before it, until none is left. Returns the changed colours, a {(x, y): colour} per frame."""
+    over = [dict() for _ in range(FRAMES)]
+    for p in comp[0]:
+        seq = [comp[k][p] for k in range(FRAMES)]
+        orig = list(seq)
+        for k in sorted(holds.get(p, ())):
+            seq[k % FRAMES] = seq[(k - 1) % FRAMES]
+        for _ in range(3 * FRAMES):
+            k = zigzag([luma(c) for c in seq], ZIG)
+            if k is None:
+                break
+            seq[(k + 2) % FRAMES] = seq[(k + 1) % FRAMES]
+        for k in range(FRAMES):
+            if seq[k] != orig[k]:
+                over[k][p] = seq[k]
+    return over
+
+
+def scene_flickers(scene, delta=10):
+    """In a written scene (its fitted colours), each pixel's frames that must repeat the frame
+    before so no three changes of `delta` luma or more come in a row: {(x, y): {frame}}."""
+    import numpy as np
+    fr = mk.render_frames(dict(scene, device_text=[]))
+    lum = np.array([f[..., 0] * 0.299 + f[..., 1] * 0.587 + f[..., 2] * 0.114 for f in fr], float)
+    out = {}
+    for y in range(N):
+        for x in range(N):
+            k = zigzag(list(lum[:, y, x]), delta)
+            if k is not None:
+                out[(x, y)] = {(k + 2) % FRAMES}
+    return out
+
+
 # ---- the picture
 
 def paint(v):
@@ -761,7 +904,12 @@ def paint(v):
     floors = [floor_frame(k) for k in range(FRAMES)]
     hazes = [haze_frame(v, k) for k in range(FRAMES)]
     balls, flares = zip(*[ball_frame(cx, cy, R, k) for k in range(FRAMES)])
-    balls = hold_fast(list(balls))
+    balls = list(balls)
+    for _ in range(4):
+        hold_quick(balls)
+        hold_fast(balls)
+        if not unsafe([dict(b) for b in balls]):
+            break
     # the rays, in the air over the wall and, fainter, over the floor
     for k in range(FRAMES):
         for (x, y), a in rays(v, cx, cy, R, k).items():
@@ -821,11 +969,12 @@ def paint(v):
             comp.append(c)
         return comp
 
-    already = set(too_fast(composed([{}] * FRAMES)))
+    already = unsafe(composed([{}] * FRAMES))
+    v.already = sorted(already)
     drop = set()
     for _ in range(16):
         sparkle, who = sparkle_frames(drop)
-        fast = set(too_fast(composed(sparkle))) - already
+        fast = unsafe(composed(sparkle)) - already
         bad = {si for p in fast for si in who.get(p, ())}
         stars_bad = {p for p in fast if any(p in star_light[k] for k in range(FRAMES))} - hushed
         if not bad and not stars_bad:
@@ -836,8 +985,29 @@ def paint(v):
     drop = set(range(len(spots))) - set(keep)
     sparkle, who = sparkle_frames(drop)
     comp = composed(sparkle)
+    # hold still whatever would still flicker once, in the sparkles' layer, the top one; a hold
+    # can move a pixel's peak a frame, so check the loop's rate again, and steady again after
+    base = [dict(f) for f in comp]
+    work = [dict(f) for f in comp]
+    for _ in range(4):
+        over = steady(work, HOLDS[v.art])
+        for k in range(FRAMES):
+            work[k].update(over[k])
+        near = set(too_fast(work)) - already
+        if not near:
+            break
+        hold_fast(work, only=near)
+    held = 0
+    for k in range(FRAMES):
+        for p, c in work[k].items():
+            if c != base[k][p]:
+                sparkle[k][p] = c
+                held += 1
+    comp = composed(sparkle)
+    v.held = held
     v.comp = comp
-    v.notes = dict(spots=len(keep), hushed=len(hushed), fast=sorted(set(too_fast(comp)) - already)[:12],
+    # near_limit: pixels our own check, stricter than the kit's, still finds near 2 Hz
+    v.notes = dict(spots=len(keep), hushed=len(hushed), near_limit=sorted(unsafe(comp) - already)[:12],
                    already=len(already))
 
     v.anim('haze', hazes, role='light', lit=False)
@@ -896,11 +1066,31 @@ KEEP = sorted({mk.stops_colour(mk.SKY_TOP, y).upper() for y in range(mk.SKY_TOP[
 
 def paint_noted(v):
     paint(v)
-    print('art' if v.art else 'face', 'sparkles:', v.notes)
+    print('art' if v.art else 'face', 'sparkles:', v.notes, 'unsafe before the sparkles:', v.already,
+          'pixel-frames held:', v.held)
+
+
+def build():
+    """Build, then read the fitted scenes back: while either still has three changes in a row
+    somewhere, hold those frames too and build again."""
+    import json
+    for rnd in range(5):
+        mk.build(SLUG, paint_noted, META, n=FRAMES, speed_ms=SPEED, keep=KEEP)
+        found = 0
+        for art in (False, True):
+            path = os.path.join(OUT, 'art', 'scene.json') if art else os.path.join(OUT, 'scene.json')
+            with open(path) as fh:
+                more = scene_flickers(json.load(fh))
+            for p, ks in more.items():
+                HOLDS[art].setdefault(p, set()).update(ks)
+            found += len(more)
+        print(f'pass {rnd + 1}: {found} pixel(s) in the fitted scenes still change three times in a row')
+        if not found:
+            break
 
 
 if __name__ == '__main__':
-    mk.build(SLUG, paint_noted, META, n=FRAMES, speed_ms=SPEED, keep=KEEP)
+    build()
     if '--quick' not in sys.argv:
         print(moments(frames=(0, 2, 5, 7), name='zoom-beats.png', cols=2))          # a bar's four beats
         print(moments(frames=(0, 2, 5, 7), name='zoom-beats-art.png', art=True, cols=2))
