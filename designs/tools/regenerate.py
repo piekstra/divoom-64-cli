@@ -55,7 +55,7 @@ SEASONAL_ART = "seasonal/art/seasonal_art.py"
 
 
 # The folders whose scripts each draw one design, named after it (alpine-lake: alpine_lake.py).
-COLLECTIONS = ("brioche", "cities", "coffee", "days", "film", "frontier", "games", "landscape", "lanterns", "music",
+COLLECTIONS = ("alaska", "brioche", "cities", "coffee", "days", "film", "frontier", "games", "landscape", "lanterns", "music",
                "outthere", "painters", "postcards", "spring", "stage", "summer", "wild", "winter_nights", "woodblock")
 
 

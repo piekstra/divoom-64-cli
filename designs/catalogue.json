@@ -150,6 +150,11 @@
    "id": "summer-begins",
    "title": "Summer Begins",
    "about": "The first week of summer, one small happy moment in each picture."
+  },
+  {
+   "id": "alaska",
+   "title": "Alaska",
+   "about": "Alaska in midsummer: water, mountains, forest and wildlife in long, low light."
   }
  ],
  "designs": [
@@ -5664,6 +5669,167 @@
     "title": "Campfire Night",
     "description": "Marshmallows toast at a lakeside campfire by a glowing tent. A shooting star passes, and one catches fire while nobody looks.",
     "gif": "gallery/campfire-night-art.gif"
+   }
+  },
+  {
+   "template": "pool-day",
+   "title": "Pool Day",
+   "description": "Two bounces, one giant cannonball, and a flamingo float with a very wet reader in it.",
+   "tags": [
+    "pool",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-begins",
+   "category": "everyday",
+   "face_gif": "gallery/pool-day.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "pool-day-art",
+    "title": "Pool Day",
+    "description": "Two bounces, one giant cannonball, and a flamingo float with a very wet reader in it.",
+    "gif": "gallery/pool-day-art.gif"
+   }
+  },
+  {
+   "template": "salmon-falls",
+   "title": "Salmon Run",
+   "description": "Brown bears fish along the lip of a waterfall in the gold of morning, and a salmon leaps right into a waiting mouth.",
+   "tags": [
+    "alaska",
+    "bear",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/salmon-falls.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "salmon-falls-art",
+    "title": "Salmon Run",
+    "description": "Brown bears fish along the lip of a waterfall in the gold of morning, and a salmon leaps right into a waiting mouth.",
+    "gif": "gallery/salmon-falls-art.gif"
+   }
+  },
+  {
+   "template": "floatplane",
+   "title": "Floatplane",
+   "description": "A red floatplane lifts off a still mountain lake, and its wake breaks the mirrored peaks into slow bands.",
+   "tags": [
+    "alaska",
+    "floatplane",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/floatplane.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "floatplane-art",
+    "title": "Floatplane",
+    "description": "A red floatplane lifts off a still mountain lake, and its wake breaks the mirrored peaks into slow bands.",
+    "gif": "gallery/floatplane-art.gif"
+   }
+  },
+  {
+   "template": "moose-fireweed",
+   "title": "Moose in the Fireweed",
+   "description": "A bull moose browses chest-deep in a hillside of pink fireweed above a winding silver river.",
+   "tags": [
+    "alaska",
+    "moose",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/moose-fireweed.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "moose-fireweed-art",
+    "title": "Moose in the Fireweed",
+    "description": "A bull moose browses chest-deep in a hillside of pink fireweed above a winding silver river.",
+    "gif": "gallery/moose-fireweed-art.gif"
+   }
+  },
+  {
+   "template": "bald-eagle",
+   "title": "Bald Eagle",
+   "description": "A bald eagle shakes out its wings on a broken spruce top while sea fog slides along a wild coast at first light.",
+   "tags": [
+    "alaska",
+    "eagle",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/bald-eagle.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "bald-eagle-art",
+    "title": "Bald Eagle",
+    "description": "A bald eagle shakes out its wings on a broken spruce top while sea fog slides along a wild coast at first light.",
+    "gif": "gallery/bald-eagle-art.gif"
+   }
+  },
+  {
+   "template": "puffins",
+   "title": "Puffins",
+   "description": "A sea stack crowded with puffins stands over a blue summer swell, and one comes home with three silver fish.",
+   "tags": [
+    "alaska",
+    "puffin",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/puffins.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "puffins-art",
+    "title": "Puffins",
+    "description": "A sea stack crowded with puffins stands over a blue summer swell, and one comes home with three silver fish.",
+    "gif": "gallery/puffins-art.gif"
+   }
+  },
+  {
+   "template": "humpback-breach",
+   "title": "Humpback Breach",
+   "description": "A humpback whale leaps out of a wide blue sound before a chain of snowy mountains, and comes down in a curtain of spray.",
+   "tags": [
+    "alaska",
+    "whale",
+    "pixelart"
+   ],
+   "collection": "alaska",
+   "category": "nature",
+   "face_gif": "gallery/humpback-breach.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "humpback-breach-art",
+    "title": "Humpback Breach",
+    "description": "A humpback whale leaps out of a wide blue sound before a chain of snowy mountains, and comes down in a curtain of spray.",
+    "gif": "gallery/humpback-breach-art.gif"
    }
   }
  ]
