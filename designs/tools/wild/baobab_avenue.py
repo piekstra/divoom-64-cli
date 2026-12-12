@@ -9,8 +9,9 @@ reach toward us over dry grass and earth, and a still pool at the right-hand gia
 holds its trunk, a smaller tree and the sky.
 
 The loop, 48 frames at 200 ms (9.6 s). An oxcart crosses the avenue once, from behind the
-left giant to behind the right one: two humped zebu, a cart on two big wheels (the near one
-hides the far one) with a load of cut grass, and its driver in a straw hat. It moves 4 px
+left giant to behind the right one: a pale humped zebu in the shafts, a slatted wooden cart on
+two big wheels (the near one hides the far one) with a load of hay, and its driver seated at
+the front in a straw hat. It moves 4 px
 every second frame, so each position is held for 0.4 s, with four poses of the zebu's legs
 and a glint that runs round the wheel's tyre as it turns; that hold is what keeps any pixel from going on, off and on
 again in under 0.8 s. A little dust rises behind it and fades once at each pixel. The sun's
@@ -24,6 +25,8 @@ On the art version the giants stand whole, crowns and all, and the next pair is 
 import math
 import os
 import sys
+
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wild_kit as wk  # noqa: E402
@@ -301,68 +304,85 @@ def pool_frames(L, n):
 
 # ---- the oxcart
 
-GROUND = 54                         # the row the wheels and hooves stand on
+GROUND = 56                         # the row the wheel and hooves stand on, just above the pool
 DARK = '#2A1430'
-OX = {'T': '#4E2240', 'B': '#341634', 'r': '#FFBE78', 'n': '#341634', 'F': '#74384A', 'm': '#74384A'}
-OXEN = ["..........n...n..",
-        "..........nn.nn.m",
-        ".....rr....nnn..m",
-        "....rTTr...rrB.mF",
-        ".rrrTTTTrrTBBBBFF",
-        "BTTTTTTTTTTBBBBFF",
-        "B.BB...BB...BBB.F"]
-LEGS = [["B.BBF...BBF..", "..B.F...B.F..", "..B.F...B.F..", "..B.F...B.F.."],
-        ["B.BBF...BBF..", "..BBF...BBF..", "..B.FB..B.FB.", ".B..F..B..F.."],
-        ["B.BB....BB...", "..BB....BB...", "..BB....BB...", "..B.....B...."],
-        ["B.BBF...BBF..", "..BBF...BBF..", ".B.F...B.F...", ".B..F..B..F.."]]
-CART = ["....rrr...",
-        "...hhhhhr.",
-        "....ssr...",
-        "...ccc....",
-        "gg.cccs...",
-        "gGgcccrs..",
-        "GGGccccc..",
-        "wwwwwwwwww",
-        "dddddddddd"]
-CART_C = {'r': '#FFCE8A', 'h': '#8A4A3C', 's': '#4A2038', 'c': '#43204C', 'g': '#FFD084', 'G': '#B87C42',
-          'w': '#B8643E', 'd': '#3A1A36'}
-
+ZEBU_C = {'C': '#D8C6B8', 'M': '#B4949A', 'S': '#7A4A66', 'r': '#FFCB70', 'h': '#341634', 'e': '#341634',
+          'i': '#FFE6BC', 'm': '#6E3E54', 't': '#9A6A74', 'N': '#C4A8A2', 'F': '#6C3C58', 'k': '#341634'}
+# a pale zebu: hump over the shoulder, deep chest, head lowered before it, horns swept up
+ZEBU = ["........rr...i...i",
+        ".......rCCr..h...h",
+        "..rrrrrCCCCr.hh.hh",
+        ".rCCCCCCCCCCr.hhh.",
+        "t.CCCCCCCCCCCrCCr.",
+        "t.MCCCCCCCCCMCCeCr",
+        "t.MMMMMMMMMMM.MCCC",
+        "t..SSSSSSSSM...MCm"]
+LEGS = [["..NFS...SNF..", "..N.F....N.F.", "..N.F....N.F.", "..N.F....N.F.", "..k.k....k.k."],
+        ["..NFS...SNF..", "..N.F....NF..", ".N..F....N.F.", ".N...F..N..F.", ".k...k..k..k."],
+        ["..FNS...SFN..", "..FN.....FN..", "..FN.....FN..", "..FN.....FN..", "..kk.....kk.."],
+        ["..FNS...SFN..", "..F.N....FN..", ".F..N....F.N.", ".F...N..F..N.", ".k...k..k..k."]]
+CART_C = {'w': '#C98A52', 'b': '#B4764A', 'v': '#8A5238', 'f': '#A0623C', 'g': '#FFD684', 'G': '#DC9A46', 'o': '#A8683A',
+          'y': '#A8683A', 'u': '#FFDC98', 's': '#5A2C34', 'l': '#D88C5A',
+          'c': '#2E6474', 'a': '#4A8A90', 'R': '#FFCE8A', 'p': '#3A3A5E', 'q': '#5E5E82'}
+# the bed, its slatted side and its load of hay; then the driver at its front
+BED = ["..gggg......",
+       ".gGGGGg.....",
+       "gGGoGGGg....",
+       "wwwwwwwwwwww",
+       "bvbvbvbvbvbv",
+       "bvbvbvbvbvbv",
+       "ffffffffffff"]
+DRIVER = ["...uu...",
+          "..uyyu..",
+          ".yyyyyy.",
+          "..sssl..",
+          "..sssl..",
+          "..ccaR..",
+          "..cccaal",
+          "..ccaR..",
+          "..ppqqq.",
+          "......q.",
+          "......q.",
+          "......ss"]
 
 
 def cart(px, pose):
-    """The cart, its driver and its two zebu in one held pose: px is the wheel's hub column."""
+    """The cart, its driver and its zebu in one held pose: px is the wheel's hub column."""
     f = {}
-    hub = GROUND - 3
+    hub = GROUND - 4
 
-    for x in range(px + 5, px + 16):                    # the pole to the yoke
-        f[(x, hub - 2)] = DARK
-    for j, r in enumerate(OXEN + LEGS[pose]):
-        for i, ch in enumerate(r):
-            if ch in OX:
-                f[(px + 7 + i, GROUND - 10 + j)] = OX[ch]
-    for j, r in enumerate(CART):
-        for i, ch in enumerate(r):
-            if ch in CART_C:
-                f[(px - 4 + i, hub - 11 + j)] = CART_C[ch]
-    rim = [(-1, -3), (0, -3), (1, -3), (2, -2), (3, -1), (3, 0), (3, 1), (2, 2), (1, 3), (0, 3), (-1, 3),
-           (-2, 2), (-3, 1), (-3, 0), (-3, -1), (-2, -2)]
-    # diagonal spokes in every pose (upright ones read as a cross in a ring, leaning ones as
-    # bent arms); a glint on the iron tyre goes a quarter round each step, so the wheel turns
-    spokes = [(x, y) for x in (-1, 1) for y in (-1, 1)]
-    glint = [[(0, -3), (1, -3)], [(3, 0), (3, 1)], [(0, 3), (-1, 3)], [(-3, 0), (-3, -1)]][pose]
-    inside = {(dx, dy) for dx in range(-2, 3) for dy in range(-2, 3) if abs(dx) + abs(dy) < 4}
-    gaps = {(px + dx, hub + dy) for dx, dy in inside}
-    for q in gaps:
+    def grid(x0, y0, rows, pal):
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch in pal:
+                    f[(x0 + i, y0 + j)] = pal[ch]
+
+    for x in range(px + 6, px + 13):                    # the shaft, at the height of its chest
+        f[(x, hub - 2)] = '#6A3A34'
+    grid(px + 9, GROUND - 12, ZEBU, ZEBU_C)
+    grid(px + 9, GROUND - 4, LEGS[pose], ZEBU_C)
+    grid(px - 6, hub - 10, BED, CART_C)
+    grid(px, hub - 16, DRIVER, CART_C)
+    # A thick rim with diagonal spokes in every pose (upright ones read as a cross in a ring,
+    # leaning ones as bent arms); a dim glint goes a quarter round it each step as it turns.
+    ring = {(x, y): math.hypot(x, y) for x in range(-4, 5) for y in range(-4, 5)}
+    gx, gy = ((2.4, -2.9), (2.9, 2.4), (-2.4, 2.9), (-2.9, -2.4))[pose]
+    gaps = set()
+    for (dx, dy), d in ring.items():
+        q = (px + dx, hub + dy)
+        if d > 4.5:
+            continue
         f.pop(q, None)
-    for dx, dy in rim:
-        f[(px + dx, hub + dy)] = '#8A4440' if (dx, dy) in glint else DARK
-    for dx, dy in spokes + [(0, 0)]:
-        f[(px + dx, hub + dy)] = DARK
-        gaps.discard((px + dx, hub + dy))
+        if d >= 3.1:
+            f[q] = '#9A5446' if math.hypot(dx - gx, dy - gy) < 1.2 else DARK
+        elif abs(dx) == abs(dy) or d <= 1:              # the spokes and a stout hub
+            f[q] = '#A8643E' if d == 0 else DARK
+        else:
+            gaps.add(q)
     return f, gaps
 
 
-X0, DX = -18, 4                     # the hub's column at the start, and its stride
+X0, DX = -22, 4                     # the hub's column at the start, and its stride
 
 
 def cart_frames(n):
@@ -378,13 +398,13 @@ def cart_frames(n):
 
 def dust(n):
     """A little dust where the wheels have passed: each pixel rises and fades once."""
-    env = [0.0, 0.24, 0.42, 0.3, 0.18, 0.08]
+    env = [0.0, 0.28, 0.42, 0.24, 0.1]
     out = [dict() for _ in range(n)]
     for x in range(N):
-        s0 = math.ceil((x - X0 + 4) / DX)
+        s0 = math.ceil((x - X0 + 6) / DX)
         for y in range(GROUND - 4, GROUND + 1):
             up = GROUND - y
-            a = (1 - up / 5.0) * (0.5 + 0.9 * vnoise(x, y, 2.4, 61))
+            a = smooth01((49 - x) / 6) * (1 - up / 5.0) * (0.5 + 0.9 * vnoise(x, y, 2.4, 61))
             for j, e in enumerate(env):
                 for k in (2 * (s0 + j + up // 2), 2 * (s0 + j + up // 2) + 1):
                     if k < n and a * e > 0.03:
@@ -468,7 +488,7 @@ def paint(v):
         f.update(far)
         f.update(trees)
         cf, gaps, px = carts[k]
-        for x in range(px - 4, px + 22):                   # its shadow, toward us
+        for x in range(px - 5, px + 25):                   # its shadow, toward us
             for y, a in ((GROUND + 1, 0.55), (GROUND + 2, 0.4), (GROUND + 3, 0.2)):
                 if 0 <= x < N:
                     f[(x, y)] = mix(f[(x, y)], SHADOW, a)
@@ -476,7 +496,7 @@ def paint(v):
             f[q] = mix(f[q], '#F4AE74', a)
         for q in gaps:
             if 0 <= q[0] < N:
-                f[q] = mix(f[q], '#F09A5C', 0.5)
+                f[q] = mix(f[q], '#F09A5C', 0.35)
         f.update({q: c for q, c in cf.items() if 0 <= q[0] < N})
         f.update(front)
         f.update(pool[k])
@@ -498,7 +518,15 @@ if __name__ == '__main__':
     # this sky is deep behind the clock, so the text is checked against it, not the light skies
     wk.SKIES = {'avenue at sunset': STOPS}
     _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, text=TEXT,
+                                  keep=sorted(set(CART_C.values()) | set(ZEBU_C.values())),
                                   background={"gradient": [STOPS[0][1], STOPS[2][1]]})
-    wk.review(SLUG, face_keys=(0, 14, 20, 28), art_keys=(0, 14, 20, 28))
-    wk.crop_view(SLUG, (10, 36, 53, 58), range(16, 28, 2), 'art', scale=8, name='crop-cart.png')
+    wk.review(SLUG, face_keys=(0, 14, 22, 30), art_keys=(0, 14, 22, 30))
+    # under the empty avenue in panel.png, the same views with the cart mid-road
+    top = Image.open(os.path.join(wk.DESIGNS, SLUG, 'panel.png'))
+    mid = Image.open(wk.panel_view(SLUG, 24, name='panel-cart.png'))
+    both = Image.new('RGB', (top.width, 2 * top.height))
+    both.paste(top, (0, 0))
+    both.paste(mid, (0, top.height))
+    both.save(os.path.join(wk.DESIGNS, SLUG, 'panel.png'))
+    wk.crop_view(SLUG, (10, 36, 53, 58), range(18, 30, 2), 'art', scale=8, name='crop-cart.png')
     wk.finish(problems, code)
