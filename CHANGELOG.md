@@ -55,6 +55,15 @@
   wait and the keychain does not give the stored sign-in (a dialog denied or
   not answered, or no access). It took the posts for the new account. Only a
   sign-in that is lost or damaged is taken as none.
+- `publish-design` finds the post when the gallery says it already has the
+  art's pixels, in the same run, and goes on to the face: also one made by an
+  earlier try whose answer was lost, or in the app. It looked only for a post
+  as new as the refused upload, and so never found it. Without a match it
+  exits 5 with `already_posted` as before, says what it searched, and names
+  `--part face`, which shares the face without it. A look that could not be
+  made keeps its own reason, so the next run tries again. An `--again` that is not sent no longer clears the record of the post
+  before it. `state/published-designs.json` gains `refused`, which earlier
+  builds ignore.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
 - `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
 - Builds between 0.1.x and 0.2.0 that already had profiles kept them under

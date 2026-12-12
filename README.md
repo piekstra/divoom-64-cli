@@ -340,10 +340,16 @@ keychain dialog, and otherwise, with only one profile configured, by the
 record's account when it holds only one. When neither says which account it
 is, the dry run says the record was not checked. An art post already made, or a face already shared, is not
 sent again, and a stored picture is shared without uploading it again.
-When an art upload's answer is lost (or the gallery says it already has
-those pixels), the next run looks for the post among the account's
-uploads, by title, description and time, and sends it again only once it
-has stayed missing 8 minutes. A share whose answer was lost is not sent
+When an art upload's answer is lost, the next run looks for the post among
+the account's newest uploads, by title, description and time, and sends it
+again only once it has stayed missing 8 minutes. When the gallery says it
+already has those pixels, the same run looks for the post, among up to 1000
+uploads of any age, so also one made in the app; of two alike it takes the
+newest, and it skips private ones. Found, it counts as the art's post and the
+face is shared. Not found, the run exits 5 with the reason `already_posted`;
+`--part face` shares the face all the same. A look that could not be made (no
+network, a rate limit, a lapsed sign-in) fails as that, and the next run looks
+again. A share whose answer was lost is not sent
 again: no command reads a share back, so look for Divoom's notification in
 the app. `--again` sends a part whatever the record says.
 
