@@ -3,15 +3,15 @@ mountains, snow in their gullies, fall straight into calm silver water, with gol
 runs on a narrow shelf between the rock and the sea, in a long S from a far headland to the near edge.
 
 The story, once a loop: the inlet lies still. A passenger train comes round the far headland, small at first, follows
-the curve along the shelf and grows as it nears, its windows laying slow gold on the water. A white whale rises in the
+the curve along the shelf and grows as it nears, its windows laying slow light on the water. A white whale rises in the
 channel, then two more beside it, as if to watch. A child waves from the glass dome in the middle of the train. The last
 coach leaves at the near edge, the belugas slide under, and the water settles as the loop joins.
 
-The train is our own: deep blue with a cream roof, one thin gold line, and an engine and four coaches. It is drawn column by
+The train is our own: wine red with a cream roof and one thin cream line, an engine and four coaches. It is drawn column by
 column. The track never turns back on itself, so each column of the panel has one place on the track, and the train's
 height there never changes: a pixel sees the same row of every coach go by. That is what keeps it from blinking. The
-windows are one long band of gold in each coach, so that only the gap between two coaches passes, one each 0.7 s.
-The child and its hand are lighter than the glass, and the glass is lighter than the forest, for the same reason.
+windows are one long band of soft light in each coach, so that only the gap between two coaches passes, one each 0.7 s.
+The child and its hand are never darker than the glass, and the glass is lighter than the forest, for the same reason.
 The train moves on every frame; its reflection, the water and the whales change on even frames only."""
 import math
 import os
@@ -224,12 +224,13 @@ def water(f, k, art):
         f[(x, y)] = mix(c, '#FBEED0' if band > 0 else '#4C8098', 0.13 * abs(band))
 
 
-# ---- the train. c roof, b blue, B lit blue, w window, g the gold line, k what is under it
+# ---- the train. c roof, b red in shade, r red, B lit red, w window, l the cream line,
+#      k what is under it, j the gap between two coaches, L the headlamp
 
-TRAIN = {'c': '#EFE3C8', 'C': '#B9B4B4', 'b': '#1D3A7E', 'B': '#2E5AA6', 'w': '#FFD672', 'W': '#FFE79C', 'g': '#E8A83C',
-         'k': '#141B34', 'j': '#152C64', 'L': '#FFF8D8'}
-SIDE = {3: 'cwb', 4: 'cwbk', 5: 'cwwbk', 6: 'cbwwbk', 7: 'cbwwwbk', 8: 'cBwwwbgk', 9: 'cCBwwwbgk', 10: 'cCBwwwbgbk',
-        11: 'cCBwwwwbgbk'}
+TRAIN = {'c': '#F2E6CC', 'b': '#64203A', 'r': '#8C2A3C', 'B': '#B4404C', 'w': '#ECCC94', 'l': '#D8BCA4',
+         'k': '#1C1626', 'j': '#48182E', 'L': '#FFF8D8'}
+SIDE = {3: 'cBr', 4: 'cwrk', 5: 'cBwrk', 6: 'cBwrbk', 7: 'cBwwrbk', 8: 'cBwwrrbk', 9: 'cBBwwrblk', 10: 'cBBwwrrblk',
+        11: 'cBBBwwrrblk'}
 ENGINE, COACH = 1.8, 1.9
 LONG = [ENGINE] + [COACH] * 4
 OUT = POINT + 8                 # the first column where it can be seen
@@ -249,8 +250,8 @@ def place_on(x, k, art):
     return None
 
 
-# the glass is darker than anyone behind it, so that a pixel only grows lighter and then darker as the child goes by
-GLASS = {'G': '#CFEAE6', 'g': '#3A7C94', 'd': '#4C88A0'}
+# the glass is no lighter than anyone behind it, so that a pixel only grows lighter and then darker as the child goes by
+GLASS = {'G': '#DCE4E8', 'g': '#7890A4', 'd': '#8CA0B0'}
 
 
 def train(k, art):
@@ -267,10 +268,10 @@ def train(k, art):
         nose = u * LONG[0] * h if i == 0 else 9
         low = (2 if nose < 1.1 else 1 if nose < 2.6 else 0) if h > 6 else int(nose < 1.1 and h > 3)
         for j, ch in enumerate(rows):
-            if i == 0 and ch == 'w':                    # the engine: plain blue, with one cab window
+            if i == 0 and ch == 'w':                    # the engine: plain red, with one cab window
                 ch = 'B' if not 0.16 < u < 0.42 else 'd'
             elif ch == 'w' and (u < 0.07 or u > 0.93 or not place_on(x - 1, k, art)):
-                ch = 'b'
+                ch = 'r'
             if ahead and ahead[0] != i and not j and h > 6:     # the gap between two coaches
                 continue
             if ahead and ahead[0] != i and ch != 'k':
@@ -280,7 +281,7 @@ def train(k, art):
             if j == low and low:
                 ch = 'c'
             if nose < 1.1 and ch != 'k':
-                ch = 'L' if j == low + 1 + (h > 7) or h < 5 and j == low + 1 else 'b'
+                ch = 'L' if j == low + 1 + (h > 7) or h < 5 and j == low + 1 else 'r'
             out[(x, y - h + j)] = GLASS['d'] if ch == 'd' else TRAIN[ch]
         if i == DOME and 0.14 < u < 0.86 and h > 5:
             line, size = TRACK[art][x][:2]
@@ -307,16 +308,16 @@ def child(out, k, art):
 
 
 def shine(f, k, art):
-    """The train upside down in the water, softened along each row, and the gold of its windows drawn out below it."""
+    """The train upside down in the water, softened along each row, and the light of its windows drawn out below it."""
     seen = {}
     for (x, y), c in train(k, art).items():
-        j, gold = mirror_row(x, y, art), c == TRAIN['w']
-        seen.setdefault((x, j), (c if gold else '#24507E', 0.66 if gold else 0.5))
-        if gold:
+        j, lit = mirror_row(x, y, art), c == TRAIN['w']
+        seen.setdefault((x, j), ('#F0D298' if lit else '#8A3048', 0.66 if lit else 0.56))
+        if lit:
             for i in range(1, tall(x, art) + 1):
                 q = (x, mirror_row(x, rail(x, art) - tall(x, art), art) + i)
                 if (q[1] // 2) % 2:
-                    seen.setdefault(q, ('#FFD98A', 0.5 * (1 - i / (tall(x, art) + 1))))
+                    seen.setdefault(q, ('#F4DCA4', 0.5 * (1 - i / (tall(x, art) + 1))))
     for y in range(FAR_SHORE[art], N):
         slide = round(1.1 * math.sin(2 * math.pi * ((y // 2) / 3.6 + k / 24)))
         for x in range(N):
@@ -331,50 +332,57 @@ def shine(f, k, art):
 
 # ---- the white whales
 
-# w white, s its shaded side, e a small dark eye, d the water under it: its head comes up, it lies still,
-# settles a little, rolls forward, and shows the fluke
-BACKS = {'head': ["....www..",
-                  "...wwwew.",
-                  "...ddddd."],
-         'up': ["...wwww..",
-                ".wwwwwew.",
-                "wwwwwwww.",
-                "ssssssss.",
-                ".dddddd.."],
-         'low': ["...wwww..",
-                 ".wwwwwew.",
-                 "ssssssss.",
-                 ".dddddd.."],
-         'roll': ["..wwwww..",
-                  ".wwwwwww.",
-                  "ssssssss.",
-                  ".dddddd.."],
-         'fluke': [".w.....w.",
-                   ".www.www.",
-                   "..wwwww..",
-                   "....s....",
-                   "..ddddd.."]}
-WHITE = {'w': '#FFFEF6', 's': '#BED3DE', 'e': '#3C5468', 'd': '#4E7C92'}
-# each one: (column and row where it rises, first frame, frame it has gone)
-PODS = {True: [((10, 49), 12, 44), ((17, 55), 20, 40), ((3, 59), 24, 46)],
-        False: [((10, 50), 12, 44), ((16, 56), 20, 40), ((3, 61), 24, 46)]}
+# Heads to the right. Each letter is a colour and how much of it lies over the water: w white; a the round edge of the back;
+# s and q the body just under the surface, so that it melts into the water with no line beneath; e a soft grey eye;
+# r a few light pixels of ripple before and behind
+BACKS = {'head': ["......awa...",
+                  "....qawwwa..",
+                  ".r...qsss..r"],
+         'rise': ["......awa...",
+                  "...awwwwwa..",
+                  ".qaawwwwss..",
+                  ".qqsssss...r"],
+         'long': ["....aawwa...",
+                  "..aawwwewa..",
+                  ".qssssssss.r",
+                  "r.....r....."],
+         'tilt': [".....aww....",
+                  "..awwwwew...",
+                  "aawwwwwws..r",
+                  "qqsssss...r."],
+         'roll': ["....aww.....",
+                  "..awwwwwa...",
+                  ".qsssswwws.r",
+                  "r....qqsss.."],
+         'tail': ["...aa.......",
+                  "..awwas..r..",
+                  "r..qssssq..."]}
+BODY = {'w': ('#FFFEF6', 1), 'a': ('#F4FAF8', 0.62), 'e': ('#8C9CA8', 1), 's': ('#D4E4EA', 0.55), 'q': ('#D4E4EA', 0.3),
+        'r': ('#F2F4E4', 0.35)}
+# each one: which way it faces, and [(first frame, pose, column, row of the line it lies on)]; None is under water
+PODS = [(1, [(12, 'head', 8, 50), (14, 'rise', 9, 50), (16, 'long', 10, 50), (22, 'roll', 11, 50), (24, 'tail', 13, 50),
+             (26, None, 0, 0), (30, 'head', 13, 49), (32, 'rise', 14, 49), (34, 'long', 15, 49), (38, 'roll', 16, 49),
+             (40, 'tail', 18, 49), (42, None, 0, 0)]),
+        (-1, [(20, 'head', 19, 56), (22, 'rise', 18, 56), (26, 'long', 17, 56), (32, 'roll', 16, 56), (34, 'tail', 14, 56),
+              (36, None, 0, 0)]),
+        (1, [(24, 'head', 1, 59), (26, 'rise', 2, 59), (30, 'tilt', 3, 59), (38, 'roll', 4, 59), (40, 'tail', 6, 59),
+             (42, None, 0, 0)])]
 
 
 def whales(f, worth, k, art):
-    """They come up head first, lie at the top and breathe, drift a little towards the train, then roll and slide under."""
-    for (x, y), first, gone in PODS[art]:
-        age, left = k - first, gone - k
-        x += max(0, min(age, gone - first - 8)) // 6
-        if age < -2 or left <= -4:
+    """Each one rolls: its round head breaks the water, then the long low back, which slides forward and under."""
+    for way, story in PODS:
+        if k < story[0][0]:
             continue
-        if age < 0 or left <= 0:                            # a smooth dark patch before and after
-            for i in range(1 + (left <= -2), 8 - (left <= -2)):
-                f[(x + i, y + 1)] = mix(f[(x + i, y + 1)], WHITE['d'], 0.6 if left > -2 else 0.35)
+        _, pose, x, y = ak.at_frame([(s[0], s) for s in story], k)
+        if pose is None:
             continue
-        pose = ('head' if age < 2 else 'fluke' if left <= 4 else 'roll' if left <= 8 else
-                'low' if age < 4 or age // 6 % 2 else 'up')
         rows = BACKS[pose]
-        ak.place(f, worth, rows, WHITE, x, y + 2 - len(rows), eyes='e', head='w')
+        for (i, j), ch in ak.sprite(rows, {c: c for c in BODY}).items():
+            q = (x + (i if way > 0 else 11 - i), y + j - 1 + (not art))
+            if q in f and wet(*q, art):
+                f[q] = mix(f[q], *BODY[ch])
+                worth[q] = ak.EYES if ch == 'e' else ak.HEAD
 
 
 def frame(k, art):
@@ -392,7 +400,7 @@ def frame(k, art):
     return f, worth
 
 
-KEYS = [0, 10, 16, 22, 28, 31, 37, 42]
+KEYS = [0, 10, 16, 22, 28, 31, 35, 40]
 
 if __name__ == '__main__':
     problems, code = ak.build(SLUG, frame, META, text='dark', keep=[*CHILD.values()])
