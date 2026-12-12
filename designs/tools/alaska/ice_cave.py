@@ -3,7 +3,7 @@ low on the left, where pale daylight comes in. The ice runs from near-white at t
 to deep indigo nearest the viewer, and a shallow meltwater stream mirrors the light over dark pebbles.
 
 The story, once a loop: a hiker in an orange jacket and helmet walks in from the daylight with a lamp, stops, and lifts
-it. Deep in the blue wall ahead a patch of ice lights up warm, and a trail of trapped bubbles glitters, each lighting
+it. Deep in the blue wall ahead the hollows of the ice warm to honey and lilac, and a trail of trapped bubbles glitters, each lighting
 once. The hiker looks up and round, lowers the lamp and walks on behind the near wall while the patch fades. A drop
 falls from the ceiling and makes a ring in the stream, and the hiker comes in again.
 
@@ -26,7 +26,8 @@ META = {"title": "Ice Cave", "category": "nature",
 
 ak.register_ramps({
     'ak_cave_ice': ak.make_ramp(['#0D0E3A', '#171C6A', '#1B3AA8', '#1C6CD8', '#2CA6EA', '#7CD8F2', '#D2F4F4', '#FFFDF0'], 15),
-    'ak_cave_warm': ak.make_ramp(['#5C4C9C', '#A8608C', '#E88C60', '#FFC468', '#FFF0B4']),
+    'ak_cave_lilac': ak.make_ramp(['#4C60CC', '#8488E0', '#B8A4E8', '#E4C4EC', '#F8E4F0']),
+    'ak_cave_honey': ak.make_ramp(['#C098D4', '#E8B4C8', '#FCD0B0', '#FFE4AC', '#FFF4D0']),
     'ak_cave_stone': ak.make_ramp(['#0C1030', '#1C2450', '#34447C', '#5C7CB0', '#A8D0E4'])})
 
 
@@ -85,6 +86,15 @@ def outside(x, y):
     return 14 if y < slope else 12.5 + 0.5 * (y > slope + 3)
 
 
+def hollow(x, y, ring, size):
+    """The hollow a pixel lies in: its middle, and how light its shape makes the pixel there."""
+    (d1, a, c), (d2, _, _) = sorted((math.hypot((x - a) / 1.25, y - c) / w, a, c) for a, c, w in ring)[:2]
+    away = math.hypot(a - LIGHT[0], c - LIGHT[1]) or 1
+    side = ((x - a) / 1.25 * (a - LIGHT[0]) + (y - c) * (c - LIGHT[1])) / away / size      # + on the far side
+    crest = max(0.0, 1 - (d2 - d1) / (0.1 * size + 1.1))
+    return a, c, 1.7 * side - 0.35 * (1 - min(1, d1 / (0.55 * size))) + 0.55 * crest * (side > -0.1)
+
+
 def vault(art):
     """The ice: {pixel: ramp step}, which arch each pixel belongs to, and the middle of its hollow with
     how light the hollow's shape makes it."""
@@ -92,6 +102,7 @@ def vault(art):
     inside = [set(ak.polygon(p)) for p in paths]
     steps, which, middle = {}, {}, {}
     cells = [hollows(size if art or i > 1 else ROOF, SEEDS[art][i]) for i, (_, _, size, _) in enumerate(ARCHES)]
+    wall = hollows(ARCHES[1][2], SEEDS[True][1])
     for y in range(N):
         for x in range(N):
             p = (x, y)
@@ -102,19 +113,20 @@ def vault(art):
                 continue
             lit, dim, size, depth = ARCHES[b]
             if not art and b < 2:
-                size = ROOF
                 lit, dim = ROOF_LIGHT if b else (lit, dim)
             near, far = to_path(p, paths[b]), to_path(p, paths[b - 1]) if b else max(0.0, 26 - to_path(p, paths[0]))
             t = near / max(0.01, near + far)
             s = lit + (dim - lit) * t ** 0.8
-            dist = sorted((math.hypot((x - a) / 1.25, y - c) / w, a, c) for a, c, w in cells[b])
-            (d1, a, c), d2 = dist[0], dist[1][0]
-            away = math.hypot(a - LIGHT[0], c - LIGHT[1]) or 1
-            side = ((x - a) / 1.25 * (a - LIGHT[0]) + (y - c) * (c - LIGHT[1])) / away / size      # + on the far side
-            crest = max(0.0, 1 - (d2 - d1) / (0.1 * size + 1.1))
-            dent = 1.7 * side - 0.35 * (1 - min(1, d1 / (0.55 * size))) + 0.55 * crest * (side > -0.1)
-            if not art and b < 2:
+            if art or b > 1:
+                a, c, dent = hollow(x, y, cells[b], size)
+            else:                                       # the roof's wide hollows give way to the art version's on the wall
+                a, c, dent = hollow(x, y, cells[b], ROOF)
+                low = ak.ease((y - 27) / 8) * ak.ease((x - 40) / 6)
                 dent *= 0.5 + 0.5 * max(0, min(1, (y - 27) / 6))
+                if low > 0:
+                    *at, other = hollow(x, y, wall, size)
+                    dent += (other - dent) * low
+                    a, c = at if low > 0.4 else (a, c)
             middle[p] = (a, c, dent)
             s += depth * dent
             if near < 1.3:                              # a thin edge of ice lets the light through
@@ -270,7 +282,7 @@ def stream(f, k, steps, dry):
             f[(x, y)] = ice(round(2 * (s - 1.2 * max(0, 1 - edge / 2))) / 2)
             q = (at[1], up)
             if src[q] != dry[q]:                        # the hiker and the lamp's light in it
-                f[(x, y)] = mix(f[(x, y)], src[q], 0.6)
+                f[(x, y)] = mix(f[(x, y)], src[q], 0.3 * (j != 4))     # faint, and broken by a row of water
 
 
 def glow(f, k, show):
@@ -290,8 +302,8 @@ def glow(f, k, show):
 
 # ---- the warm patch deep in the wall, and its bubbles
 
-PATCH = (57, 39)
-BUBBLES = [(47, 43), (48, 41), (50, 40), (50, 37), (52, 36), (54, 37), (55, 34), (57, 33), (58, 30), (56, 41), (60, 35)]
+PATCH = (53, 38)                                        # it leaves blue ice between itself and the panel's edge
+BUBBLES = [(50, 41), (53, 42), (49, 38), (52, 39), (55, 40), (54, 36), (57, 38), (51, 34)]
 
 
 def warmth(k):
@@ -304,26 +316,22 @@ def patch(f, k, steps, middle):
     if a <= 0:
         return
     for (x, y), (cx, cy, dent) in middle.items():
-        if y >= foot(x):
-            continue
-
-        def far(px, py):                                # it lies along the wall, higher towards the viewer
-            px, py = px - PATCH[0], py - PATCH[1]
-            return math.hypot(px / 14, (py + 0.25 * px) / 12.5)
-        g = 1 - 0.2 * far(cx, cy) - 0.8 * far(x, y) + 0.25 * (vnoise(x, y, 4.5, 61) - 0.5)     # the hollows take it unevenly
-        g -= 1.15 * (1 - a)                             # it opens from its middle, and closes to it
-        if g > 0:
-            s = steps[(x, y)]
-            warm = tone('ak_cave_warm', 0.4 + 8.4 * g + 2.4 * min(1, 2 * g) * dent)
-            pale = mix('#DCC8EC', '#FFD2A0', min(1, 1.8 * g))       # pale ice takes it as lilac, then peach
-            f[(x, y)] = mix(f[(x, y)], mix(warm, pale, ak.ease((s - 5.5) / 2.5)), min(1, 2.6 * g))
+        far = 0.4 * math.hypot(cx - PATCH[0], cy - PATCH[1]) + 0.6 * math.hypot(x - PATCH[0], y - PATCH[1])
+        g = 1.25 * (1 - far / 6.3) - 1.25 * (1 - a)     # whole hollows take the light; it opens from its middle
+        if g > 0 and y < foot(x):
+            s = steps[(x, y)]                           # each hollow and crest keeps its place and shape: only its colour warms
+            s += (6.0 + 1.6 * min(1, g) + 3.2 * dent - s) * min(0.9, 1.4 * g)
+            crest = any(middle.get(q, (cx, cy))[:2] != (cx, cy) for q in ((x + 1, y), (x, y + 1)))
+            honey = ak.ease(1.8 * g - 0.2 + 0.25 * dent) * (0.4 if crest else 1)        # lilac in the creases
+            warm = mix(tone('ak_cave_lilac', max(2.5, s - 1.5 * crest)), tone('ak_cave_honey', max(2.5, s)), honey)
+            f[(x, y)] = mix(f[(x, y)], warm, min(1, 2.4 * g))
 
 
 def bubbles(f, k):
     for i, p in enumerate(BUBBLES):
-        t = k - (LIFT + 6 + i)
+        t = k - (LIFT + 7 + i)
         lit = {0: 0.6, 1: 1.0, 2: 1.0, 3: 0.6}.get(t, 0)
-        f[p] = mix(mix(f[p], '#BFE8FF', 0.35), '#FFFFF4', lit)
+        f[p] = mix(mix(f[p], '#BFE8FF', 0.22), '#FFFDF0', lit)
 
 
 # ---- the drop and its ring
