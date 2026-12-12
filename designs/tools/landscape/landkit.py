@@ -125,7 +125,10 @@ class Builder:
         print('verify:', problems or 'clean')
         print('check exit', code)
         print(report[-1200:])
-        self.finish_art(background if art_background is None else art_background, meta, speed_ms, frames)
+        art = self.finish_art(background if art_background is None else art_background, meta, speed_ms, frames)
+        if art:   # a finding on the art version counts as one on the design
+            problems = list(problems) + [f'art: {p}' for p in art[1]]
+            code = code or art[2]
         return path, problems, code
 
     def finish_art(self, background, meta, speed_ms=150, frames=FRAMES):

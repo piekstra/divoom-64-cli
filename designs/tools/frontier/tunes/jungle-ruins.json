@@ -1,0 +1,107 @@
+{
+ "tunes": [
+  {
+   "id": "jungle-ruins",
+   "title": "Vines over the Gorge",
+   "bpm": 112,
+   "swing": 0.08,
+   "voices": {
+    "lead": {
+     "wave": "saw",
+     "env": [
+      0.025,
+      0.25,
+      0.6,
+      0.12
+     ],
+     "vol": 0.32,
+     "vibrato": 0.15,
+     "echo": 0.15,
+     "pan": 0.1
+    },
+    "marimba": {
+     "wave": "sine",
+     "env": [
+      0.002,
+      0.22,
+      0.0,
+      0.08
+     ],
+     "vol": 0.52,
+     "echo": 0.25,
+     "pan": -0.25
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": "bass",
+     "vol": 0.56
+    },
+    "drums": {
+     "wave": "noise",
+     "vol": 0.32,
+     "pan": -0.1
+    },
+    "shaker": {
+     "wave": "noise",
+     "vol": 0.5,
+     "pan": 0.35
+    }
+   },
+   "patterns": {
+    "intro": {
+     "drums": "k . . T . . t . k . T . . T t . | k . . T . . t . k . T . t T t T",
+     "shaker": "h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h",
+     "marimba": ". . . . . . . . . . . . . . . . | D4 . A4 D5 . A4 F4 . D5 . F4 A4 . D4 A4 .",
+     "bass": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
+     "lead": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+    },
+    "A": {
+     "lead": "D5 . . A4 . . D5 . F5 . E5 . D5 . - . | C5 . . . A4 . . . G4 . A4 . C5 . - . | D5 . . F5 . . G5 . A5 . . . G5 . F5 . | E5 . . . . . C#5 . E5 . . . . . - .",
+     "marimba": "D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 . | C4 . G4 C5 . G4 E4 . C4 . G4 C5 . E4 G4 . | D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 . | A3 . E4 A4 . E4 C#4 . A3 . E4 A4 . C#4 E4 .",
+     "bass": "D2 . . D2 . . D3 . - . D2 . . D3 . - | C2 . . C2 . . C3 . - . C2 . . C3 . - | D2 . . D2 . . D3 . - . D2 . . D3 . - | A1 . . A1 . . A2 . - . A1 . . A2 . -",
+     "drums": "k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . t T t T",
+     "shaker": "h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h"
+    },
+    "B": {
+     "lead": "A5 . . . G5 . F5 . G5 . . . A5 . - . | G5 . . . E5 . C5 . E5 . . . G5 . - . | F5 . . D5 . . Bb4 . D5 . F5 . G5 . F5 . | E5 . . . . . . . C#5 . . . E5 . - .",
+     "marimba": "F3 . C4 F4 . C4 A3 . F4 . A3 C4 . F3 C4 . | C4 . G4 C5 . G4 E4 . C5 . E4 G4 . C4 G4 . | Bb3 . F4 Bb4 . F4 D4 . Bb4 . D4 F4 . Bb3 F4 . | A3 . E4 A4 . E4 C#4 . A4 . C#4 E4 . A3 E4 .",
+     "bass": "F2 . . F2 . . F3 . - . F2 . . F3 . - | C2 . . C2 . . C3 . - . C2 . . C3 . - | Bb1 . . Bb1 . . Bb2 . - . Bb1 . . Bb2 . - | A1 . . A1 . . A2 . - . A1 . . A2 . -",
+     "drums": "k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . t T t T",
+     "shaker": "h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h"
+    },
+    "C": {
+     "lead": "D5 . - . . . D5 . - . . . F5 . - . | G5 . - . . . F5 . - . . . D5 . - . | C5 . - . . . C5 . - . . . E5 . - . | G5 . - . . . E5 . - . . . C5 . - .",
+     "marimba": "D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 . | G3 . D4 G4 . D4 Bb3 . G3 . D4 G4 . Bb3 D4 . | C4 . G4 C5 . G4 E4 . C4 . G4 C5 . E4 G4 . | A3 . E4 A4 . E4 C#4 . A3 . E4 A4 . C#4 E4 .",
+     "bass": "D2 . . . . . D2 . D3 . - . D2 . D3 . | G1 . . . . . G1 . G2 . - . G1 . G2 . | C2 . . . . . C2 . C3 . - . C2 . C3 . | A1 . . . . . A1 . A2 . - . A1 . A2 .",
+     "drums": "k . . T . . t . k . T . t T t T | k . . T . . t . k . T . t T t T | k . . T . . t . k . T . t T t T | k . . T . . t . k . T . t T t T",
+     "shaker": "h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h"
+    },
+    "A2": {
+     "lead": "D5 . . A4 . . D5 . F5 . E5 . D5 . - . | C5 . . . A4 . . . G4 . A4 . C5 . - . | D5 . . F5 . . G5 . A5 . . . G5 . F5 . | E5 . . . . . D5 . . . . . . . - .",
+     "marimba": "D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 . | C4 . G4 C5 . G4 E4 . C4 . G4 C5 . E4 G4 . | D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 . | D4 . A4 D5 . A4 F4 . D4 . A4 D5 . F4 A4 .",
+     "bass": "D2 . . D2 . . D3 . - . D2 . . D3 . - | C2 . . C2 . . C3 . - . C2 . . C3 . - | D2 . . D2 . . D3 . - . D2 . . D3 . - | D2 . . D2 . . D3 . - . D2 . . D3 . -",
+     "drums": "k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . t T t T",
+     "shaker": "h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h | h . h h h . ?h h h . h h h . ?h h"
+    },
+    "D": {
+     "lead": "Bb4 . . D5 . . F5 . . . Bb5 . A5 . G5 . | G5 . . . F5 . E5 . C5 . . . E5 . G5 . | A5 . . . . . . . F5 . . . D5 . . . | D5 . . . . . . . . . . . - . . .",
+     "marimba": "Bb3 . F4 Bb4 . F4 D4 . Bb4 . D4 F4 . Bb3 F4 . | C4 . G4 C5 . G4 E4 . C5 . E4 G4 . C4 G4 . | D4 . A4 D5 . A4 F4 . D5 . F4 A4 . D4 A4 . | D4 . A4 D5 . A4 F4 . D5 . F4 A4 . D4 A4 .",
+     "bass": "Bb1 . . Bb1 . . Bb2 . - . Bb1 . . Bb2 . - | C2 . . C2 . . C3 . - . C2 . . C3 . - | D2 . . D2 . . D3 . - . D2 . . D3 . - | D2 . . D2 . . D3 . - . D2 . . D3 . -",
+     "drums": "k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . . T t . | k . . T . . t . k . T . t T t T",
+     "shaker": "h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h | h . ?h h o . ?h h h . ?h h o . h h"
+    }
+   },
+   "intro": [
+    "intro"
+   ],
+   "order": [
+    "A",
+    "B",
+    "A2",
+    "C",
+    "B",
+    "D"
+   ]
+  }
+ ]
+}
