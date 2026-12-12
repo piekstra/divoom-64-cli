@@ -6,9 +6,12 @@ never copied, traced or downsampled from a scan or a photograph.
 The picture. In front of everything an old pine's limb is trained into a full loop, a ring
 of trunk with tufts of needles, and through the ring the view below opens out: a still
 pond, its far shore with a small temple roof among dark trees and cherries in pale pink
-bloom, and soft hills behind. The bark is a dark grey-brown with a paler block along its
-upper edges and a few dark knots; the needles are flat fans of pine green, lit along their
-tops, keyed dark beneath. The sky is a clear day: deep Prussian blue at the top, thinning
+bloom, and soft hills behind. The limb is old pine bark: irregular plates in three browns
+laid in bands along it, dark cracks between the bands in short broken strokes, a lighter
+ridge along its lit side and a knobbly outline whose thickness changes a pixel here and
+there. The needles are flat fans of pine green at the ends, lit along their tops and keyed
+dark beneath, and short sprays with lighter tips along the ring itself, two of them
+drooping inside it. The sky is a clear day: deep Prussian blue at the top, thinning
 to pale cream, with a soft red band at the horizon behind the hills. The water is graded
 Prussian blue, pale under the far shore and deeper toward the front. Flat areas only: no
 grain, no dithering.
@@ -60,10 +63,12 @@ META = {"title": "Moon Pine", "category": "creative",
 
 # ---- the print's colours
 
-BARK = '#47382F'                  # the pine's trunk: a dark grey-brown
-BARK_LT = '#8C7660'               # the paler block along its upper edges
-BARK_ST = '#5E4D41'               # streaks along the grain
-BARK_DK = '#1D1512'               # knots and the shadowed underside
+BARK = '#4A3A30'                  # the pine's bark plates: a grey-brown,
+BARK_WARM = '#5E4836'             # a warmer, paler plate
+BARK_COOL = '#3A2F2A'             # and a darker, cooler one
+BARK_LT = '#8C7660'               # the lighter ridge along the lit side
+BARK_HI = '#A68E70'               # the ridge's brightest plate edges
+BARK_DK = '#1D1512'               # cracks between the plates, knots, the shadowed underside
 NEEDLE_DK = '#10261A'             # a tuft's dark key beneath
 NEEDLE = '#24482F'                # a tuft's body
 NEEDLE_MID = '#3A6242'            # needle strokes inside a tuft
@@ -108,49 +113,99 @@ def sky_stops(L, art):
 
 def stroke(pts, r0, r1, seed, gnarl=0.35):
     """A limb as dense centreline samples and their radii: from r0 at its start to r1 at its
-    end, swelling and pinching a little along the way."""
+    end, swelling and pinching along the way (knots every few pixels), and knobbly: a short
+    bump or notch of about half a pixel here and there, so its thickness changes a pixel at
+    places as old pine bark does."""
     P = np.array(pts, float)
     seg = np.sqrt(((P[1:] - P[:-1]) ** 2).sum(axis=1))
     s = np.concatenate([[0.0], np.cumsum(seg)])
     t = s / max(1e-9, s[-1])
     knots = np.array([wk.smoothstep(1 - abs(((u * s[-1] / 5.0) % 1.0) * 2 - 1)) for u in t])
     wob = np.array([noise(int(u * s[-1] / 3.0), 7, seed) - 0.5 for u in t])
-    R = r0 + (r1 - r0) * t + gnarl * (knots - 0.5) * (0.4 + 0.6 * (1 - t)) + 0.25 * wob
-    return P, np.maximum(R, 0.45)
+    knob = np.array([noise(int(u * s[-1] / 1.6), 9, seed) for u in t])
+    knob = np.where(knob > 0.78, 0.55, np.where(knob < 0.16, -0.45, 0.0))
+    R = r0 + (r1 - r0) * t + gnarl * (knots - 0.5) * (0.4 + 0.6 * (1 - t)) + 0.25 * wob + knob
+    return P, np.maximum(R, 0.45), s
 
 
-def limb_area(strokes):
-    """The pixels inside any stroke (a union of discs along each centreline)."""
+def limb_pixels(P, R, s):
+    """The pixels inside a limb (a union of discs along its centreline), each with where it
+    lies on the limb: (length along it, offset across it from -1 on its left side to 1 on its
+    right, the limb's radius there)."""
     ys, xs = np.mgrid[0:N, 0:N]
     q = np.stack([xs.ravel() + 0.5, ys.ravel() + 0.5], axis=1)
-    inside = np.zeros(len(q), bool)
-    for P, R in strokes:
-        d = np.sqrt(((q[:, None, :] - P[None, :, :]) ** 2).sum(axis=2)) - R[None, :]
-        inside |= d.min(axis=1) < 0
-    return {(int(x), int(y)) for (x, y), i in zip(q - 0.5, inside) if i}
-
-
-def bark(area, seed, spots=()):
-    """The trunk's blocks: the grey-brown body, the paler block on the edges that face up and
-    left, a streak along the grain inside the thick parts, the dark key on the edges that
-    face down, and knots at the places given."""
+    diff = q[:, None, :] - P[None, :, :]
+    d = np.sqrt((diff ** 2).sum(axis=2)) - R[None, :]
+    near = d.argmin(axis=1)
+    inside = d[np.arange(len(q)), near] < 0
+    T = np.gradient(P, axis=0)
+    T /= np.maximum(1e-9, np.sqrt((T ** 2).sum(axis=1)))[:, None]
     out = {}
-    for (x, y) in area:
+    for idx in np.nonzero(inside)[0]:
+        i = near[idx]
+        dx, dy = diff[idx, i]
+        cross = T[i, 0] * dy - T[i, 1] * dx
+        x, y = int(q[idx, 0] - 0.5), int(q[idx, 1] - 0.5)
+        out[(x, y)] = (float(s[i]), max(-1.0, min(1.0, cross / max(0.5, R[i]))), float(R[i]))
+    return out
+
+
+def bark(px, seed, spots=()):
+    """Pine bark on a limb's pixels (from limb_pixels()): irregular plates two or three pixels
+    long in three browns, laid in bands along the limb, with dark cracks between the bands in
+    short broken strokes along its length; a lighter ridge along the lit side (the edges that
+    face up and left, and the band beside them on a thick limb), the shadowed underside keyed
+    dark, and knots at the places given."""
+    area = set(px)
+    out = {}
+    for (x, y), (sl, v, r) in px.items():
+        bands = 3 if r >= 2.6 else 2
+        b = min(bands - 1, int((v + 1.0) / 2.0 * bands))
+        # each band's plates break at their own places along the limb
+        k = int((sl + 1.7 * b + 2.0 * noise(b, int(sl / 3.0), seed)) / 2.6)
+        n = noise(k, b, seed + 1)
+        c = BARK_WARM if n > 0.62 else BARK_COOL if n < 0.3 else BARK
+        # a crack runs along the band's edge for this plate's length, broken between plates
+        edge_v = abs(((v + 1.0) / 2.0 * bands) % 1.0)
+        if b > 0 and edge_v < 0.5 / max(1.0, r) * bands and noise(k, b + 7, seed + 2) > 0.5:
+            c = BARK_DK
         up = y > 0 and (x, y - 1) not in area
-        down = y < N - 1 and (x, y + 1) not in area
         left = x > 0 and (x - 1, y) not in area
-        c = BARK
-        if up or (left and (x, y + 1) in area and noise(x, y, seed) > 0.4):
-            c = BARK_LT
+        down = y < N - 1 and (x, y + 1) not in area
+        if up or (left and noise(x, y, seed) > 0.35):
+            c = BARK_HI if noise(k, 3, seed + 3) > 0.7 else BARK_LT
         elif down and (x, y - 2) in area:
             c = BARK_DK
-        elif (x, y - 2) not in area and (x, y + 2) in area and noise(x // 2, y // 2, seed + 1) > 0.5:
-            c = BARK_ST
+        elif (x, y - 1) in area and (x, y - 2) not in area and r >= 2.4 and c != BARK_DK \
+                and noise(k, 4, seed + 4) > 0.45:
+            c = BARK_WARM                       # the ridge widens on a thick limb
         out[(x, y)] = c
     for (x, y) in spots:
         for p in ((x, y), (x + 1, y)):
-            if p in out and out[p] != BARK_LT:
+            if p in out and out[p] not in (BARK_LT, BARK_HI):
                 out[p] = BARK_DK
+    return out
+
+
+def spray(x, y, dx, dy, length, seed):
+    """A short spray of pine needles from a twig on the limb at (x, y): five needles
+    fanning out in the direction (dx, dy) (down for a drooping one), dark green with a lighter
+    tip, from a dark knot where they leave the bark."""
+    out = {(x, y): NEEDLE_DK}
+    a0 = math.atan2(dy, dx)
+    for j, da in enumerate((-0.7, -0.35, 0.0, 0.35, 0.7)):
+        a = a0 + da
+        ln = length - (1 if j in (0, 4) else 0)
+        pts = []
+        for i in range(1, ln + 1):
+            p = (int(math.floor(x + 0.5 + math.cos(a) * i)), int(math.floor(y + 0.5 + math.sin(a) * i)))
+            if p not in pts:
+                pts.append(p)
+        for i, p in enumerate(pts):
+            last = i == len(pts) - 1
+            out.setdefault(p, NEEDLE_LT if last else (NEEDLE if i else NEEDLE_DK))
+            if last:
+                out[p] = NEEDLE_LT
     return out
 
 
@@ -430,6 +485,10 @@ ART = dict(
     tufts=[(24, 3, 6, 3, 51, 0.3), (30, 1, 4, 2, 58, 0.2), (17, 4, 3, 2, 52, -0.3),
            (58, 4, 6, 3, 53, 0.0), (51, 2, 4, 2, 54, 0.3), (63, 1, 3, 2, 59, 0.0),
            (60, 50, 5, 2, 55, 0.0), (56, 45, 3, 2, 57, 0.2), (3, 7, 5, 3, 56, -0.2)],
+    # needle sprays on the ring (x, y on the bark, direction, length, seed): two drooping
+    # inside from its top, one out from its right side, one under its bottom, one on the left
+    sprays=[(27, 11, 0.2, 1.0, 5, 61), (43, 12, -0.3, 1.0, 4, 62), (55, 24, 1.0, -0.3, 5, 63),
+            (31, 54, 0.1, 1.0, 4, 64), (10, 36, -1.0, 0.2, 4, 65)],
     boat=(35, 42),
     boat_amp=1.0,
     # (start, x, y, dx, dy, life): petals off the far cherries drifting down over the water's
@@ -470,6 +529,8 @@ FACE = dict(
     ],
     tufts=[(5, 4, 5, 3, 51, 0.2), (9, 11, 2, 1, 52, -0.2), (59, 5, 4, 3, 53, 0.0), (57, 15, 3, 2, 54, 0.2),
            (56, 25, 2, 1, 55, 0.0), (56, 59, 6, 2, 56, 0.0), (52, 56, 3, 2, 58, 0.0), (1, 33, 1, 1, 57, 0.0)],
+    sprays=[(24, 31, 0.1, 1.0, 4, 61), (40, 31, -0.2, 1.0, 4, 62), (52, 41, 1.0, 0.1, 4, 63),
+            (19, 56, -1.0, 0.3, 3, 64)],
     boat=(33, 52),
     boat_amp=1.0,
     petals=[(2, 23.0, 46.0, 0.1, 0.35, 13), (7, 41.0, 46.0, -0.1, 0.35, 13), (14, 52.5, 46.0, 0.1, 0.35, 13),
@@ -494,8 +555,9 @@ def compose_still(L, sky):
     area = set()
     for st in L['strokes']:
         pts, r0, r1, seed = st['path'], st['r'][0], st['r'][1], st['seed']
-        mine = limb_area([stroke(pts, r0, r1, seed, st.get('gnarl', 0.35))])
-        f.update(bark(mine, 31 + seed, st.get('knots', ())))
+        px = limb_pixels(*stroke(pts, r0, r1, seed, st.get('gnarl', 0.35)))
+        mine = set(px)
+        f.update(bark(px, 31 + seed, st.get('knots', ())))
         if st.get('over'):
             # where this limb lies over an earlier one, its edge is cut dark so the two read as
             # separate pieces of wood; not near its own start, where it grows from the other
@@ -506,6 +568,8 @@ def compose_still(L, sky):
         area |= mine
     for (cx, cy, rx, ry, seed, tilt) in L['tufts']:
         f.update(tuft(cx, cy, rx, ry, seed, tilt))
+    for (x, y, dx, dy, length, seed) in L['sprays']:
+        f.update(spray(x, y, dx, dy, length, seed))
     f = {p: c for p, c in f.items() if 0 <= p[0] < N and 0 <= p[1] < N}
     return f, area
 
