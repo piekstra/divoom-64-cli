@@ -104,15 +104,18 @@ def garden(f, art):
     if art:
         tree(f, 44, 36, [(44, 14, 13, 9), (34, 20, 8, 6), (53, 22, 7, 7), (42, 26, 11, 6),
                          (30, 27, 6, 4), (55, 9, 6, 6), (47, 5, 8, 4)],
-             [[(44, 37), (44, 30), (40, 22), (36, 18)], [(44, 30), (49, 22), (52, 15)],
-              [(44, 26), (43, 16), (45, 9)]], mask=None)
-        tree(f, 15, 36, [(15, 30, 6, 4.5)], [[(15, 37), (15, 31)]], mask=None, far=True)
+             trunk=[(44, 37), (44, 27)],
+             limbs=[[(44, 27), (40, 23), (36, 19), (33, 16)],
+                    [(45, 27), (49, 23), (52, 18), (54, 14)],
+                    [(44, 26), (44, 20), (45, 13), (46, 8)]],
+             over=[(33, 15.5, 2.2), (54.5, 13, 2.2), (46.5, 7.5, 2.4), (40.5, 16.5, 1.6), (49.5, 16, 1.5)])
+        tree(f, 15, 36, [(15, 30, 6, 4.5)], trunk=[(15, 37), (15, 33)], far=True)
     else:
         def mask(x, y):
             return y >= 26 or x <= 11 or x >= 53
         tree(f, 45, 36, [(45, 30, 9, 4.6), (38, 31.5, 5, 3.4), (52, 31, 5, 4.5)],
-             [[(45, 37), (45, 32), (41, 30)], [(45, 32), (49, 29)]], mask=mask)
-        tree(f, 16, 36, [(16, 31, 5.5, 4)], [[(16, 37), (16, 32)]], mask=mask, far=True)
+             trunk=[(45, 37), (45, 33)], mask=mask)
+        tree(f, 16, 36, [(16, 31, 5.5, 4)], trunk=[(16, 37), (16, 33)], mask=mask, far=True)
     # the hedge: deep green, lit along its top, clumped
     for x in range(JAMB_L, JAMB_R + 1):
         top = HEDGE_TOP + 0.9 * math.sin(x / 2.3 + 1.0) + 0.7 * (noise(x // 2, 1, 7) - 0.5)
@@ -127,15 +130,32 @@ def garden(f, art):
             P(f, x, y, hexof('sp_grass', 7.6 - 0.8 * (y - 42) + 0.6 * (noise(x, y, 9) - 0.5)))
 
 
-def tree(f, tx, ty, crowns, limbs, mask=None, far=False):
-    """A cherry in blossom: dark limbs, then crowns of small lit puffs over a mauve shade."""
+def puff(f, px, py, pr, whole, fade, ok):
+    """One cluster of blossom: lit on its upper left, its lower-right rim in shade."""
+    for y in range(int(py - pr - 1), int(py + pr + 2)):
+        for x in range(int(px - pr - 1), int(px + pr + 2)):
+            dx, dy = x + 0.5 - px, y + 0.5 - py
+            if dx * dx + dy * dy > pr * pr or not ok(x, y):
+                continue
+            st = 6.9 + 0.9 * (-(dx + dy) / pr) + 1.2 * whole
+            if dx * dx + dy * dy > (pr - 0.8) ** 2 and dx + dy > 0.3:
+                st -= 1.0
+            P(f, x, y, haze(hexof('sp_blossom', st), fade))
+
+
+def tree(f, tx, ty, crowns, trunk, limbs=(), over=(), mask=None, far=False):
+    """A cherry in blossom. Its trunk (a polyline, two pixels wide) rises from behind the
+    hedge into crowns of small lit puffs over a mauve shade. limbs: polylines from the
+    fork drawn over the crowns as continuous one-pixel lines that pale toward their tips,
+    as if seen through gaps in the blossom; over: blossom clusters (x, y, r) laid over
+    them, where the limbs run back into the canopy. A tree with no limbs shows only its
+    trunk under the crown."""
     ok = mask or (lambda x, y: True)
-    for pts in limbs:
-        for a, b in zip(pts, pts[1:]):
-            for (x, y) in sk.line(*a, *b):
-                for dx in ((0, 1) if not far else (0,)):
-                    if ok(x + dx, y):
-                        P(f, x + dx, y, haze(hexof('sp_bark', 3.2 if dx else 4.4), 0.25 if far else 0.1))
+    for a, b in zip(trunk, trunk[1:]):
+        for (x, y) in sk.line(*a, *b):
+            for dx in ((0, 1) if not far else (0,)):
+                if ok(x + dx, y):
+                    P(f, x + dx, y, haze(hexof('sp_bark', 3.2 if dx else 4.4), 0.25 if far else 0.1))
     rnd = random.Random(tx * 7 + ty)
     fade = 0.45 if far else 0.15
     for (cx, cy, rx, ry) in crowns:
@@ -151,23 +171,22 @@ def tree(f, tx, ty, crowns, limbs, mask=None, far=False):
                           1.3 + rnd.random() * 0.9))
         puffs.sort()
         for (py, px, pr) in puffs:
-            whole = -(0.5 * (px - cx) / rx + 0.9 * (py - cy) / ry)
-            for y in range(int(py - pr - 1), int(py + pr + 2)):
-                for x in range(int(px - pr - 1), int(px + pr + 2)):
-                    dx, dy = x + 0.5 - px, y + 0.5 - py
-                    if dx * dx + dy * dy > pr * pr or not ok(x, y):
-                        continue
-                    st = 6.9 + 0.9 * (-(dx + dy) / pr) + 1.2 * whole
-                    if dx * dx + dy * dy > (pr - 0.8) ** 2 and dx + dy > 0.3:
-                        st -= 1.0
-                    P(f, x, y, haze(hexof('sp_blossom', st), fade))
-    # limbs glimpsed through gaps in the blossom
-    if not far:
-        for pts in limbs:
-            for a, b in zip(pts, pts[1:]):
-                for (x, y) in sk.line(*a, *b):
-                    if ok(x, y) and noise(x // 2, y // 2, 77) > 0.55:
-                        P(f, x, y, haze(hexof('sp_bark', 3.6), 0.1))
+            puff(f, px, py, pr, -(0.5 * (px - cx) / rx + 0.9 * (py - cy) / ry), fade, ok)
+    # the trunk again up to the fork, then the limbs, continuous, thinning (paler) outward
+    for a, b in zip(trunk, trunk[1:]) if limbs else ():
+        for (x, y) in sk.line(*a, *b):
+            P(f, x, y, haze(hexof('sp_bark', 4.4), 0.1))
+            P(f, x + 1, y, haze(hexof('sp_bark', 3.0), 0.1))
+    for pts in limbs:
+        line = []
+        for a, b in zip(pts, pts[1:]):
+            line += [q for q in sk.line(*a, *b) if not line or q != line[-1]]
+        for i, (x, y) in enumerate(line):
+            t = i / max(1, len(line) - 1)
+            if ok(x, y):
+                P(f, x, y, haze(hexof('sp_bark', 3.4 + 1.6 * t), 0.1 + 0.25 * t))
+    for (px, py, pr) in over:
+        puff(f, px, py, pr, 0.3, fade, ok)
 
 
 # ---- the window: reveal, curtain, open casement, bottom rail
@@ -467,22 +486,34 @@ def trowel(f):
 
 
 def gloves(f):
-    """A pair of coral gardening gloves at the left of the sill, one on the other, cuffs of
-    sage; the under glove shows between the fingers of the top one."""
+    """A pair of coral gardening gloves lying at the left of the sill, fingers away from us:
+    each a ribbed sage cuff, a palm, a thumb out to the side and four fingers with the sill
+    showing between them. The back glove, in shade, lies to the left; the front one, in the
+    sun, overlaps its right side."""
     R = lambda s: hexof('sp_rose', s)               # noqa: E731
-    top = ["...tt........",
-           "..ttPPP......",
-           "ccPPPPPPFFFF.",
-           "ccPPPPPPuuu..",
-           "ccPPPPPPFFFFF",
-           "ccPPPPPPuuuu.",
-           "ccPPPPPPFFFF.",
-           "ccpPPPPpu....",
-           "UUUppppFFF...",
-           "UUU.........."]
-    shade(f, [(x, y) for y in range(57, 58) for x in range(2, 15)], 0.25)
-    sprite(f, 1, 50, top, {'c': '#7FA07A', 'U': '#5E7E5C', 'P': R(7.2), 'p': R(5.6), 'F': R(7.8),
-                           't': R(6.6), 'u': R(4.6)})
+    back = ["...F.F...",
+            "..F.F.F.F",
+            "..F.F.F.F",
+            "..FPFPFPF",
+            "TTPPPPPPp",
+            "TTPPPPPPp",
+            ".TPPPPPpp",
+            "..cCcCcCc",
+            "..CcCcCcC"]
+    front = ["....F.F...",
+             "...F.F.F.F",
+             "...F.F.F.F",
+             "...FPFPFPF",
+             ".oTPPPPPPp",
+             "oTTPPPPPPp",
+             ".ooPPPPPpp",
+             "...cCcCcCc",
+             "...CcCcCcC"]
+    shade(f, [(x, y) for y in (58,) for x in range(2, 16)], 0.22)
+    sprite(f, 0, 51, back, {'F': R(5.4), 'P': R(4.8), 'p': R(3.8), 'T': R(4.4),
+                             'c': '#5E7E5C', 'C': '#6E8E6A'})
+    sprite(f, 4, 52, front, {'F': R(7.8), 'P': R(7.0), 'p': R(5.8), 'T': R(8.6), 'o': R(3.0),
+                             'c': '#7FA07A', 'C': '#9CBC92'})
 
 
 def seed_packet(f):
