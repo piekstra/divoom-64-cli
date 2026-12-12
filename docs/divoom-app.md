@@ -350,7 +350,7 @@ that `FileId` as `HeadId`.
 | The account's profile | `GetSomeoneInfoV2` | `SomeOneUserId` (the signed-in user), `Language`; answers `NickName`, `FansCnt`, `FollowCnt`, `LikeCnt` and `WebUrl`, the profile's address on `pixel.divoom-gz.com`, and no count of posts |
 | A post's comments | `Comment/GetCommentListV3` | `GalleryId`, `StartNum`, `EndNum`, `Language`; `CommentList[]` each with `CommentChildList[]` (the replies) and `SubNum` (how many replies there are) |
 | Reply, or comment | `ReportCommentV2` | `GalleryId`, `CommentId` (the thread's first comment; 0 comments on the post), `AckUserId` (0 answers that comment; a user id answers a reply in its thread), `Comment`; answers the new `CommentId` |
-| Like a comment | `CommentLikeV2` | `CommentId` (a comment or a reply), `IsLike` 1 or 0; in the comments list, `AuthorLike` 1 marks a like by the post's author |
+| Like a comment | `CommentLikeV2` | `CommentId` (a comment or a reply), `IsLike` 1 or 0; in the comments list, `IsLike` 1 marks your own like, on anyone's post, and `AuthorLike` 1 one by the post's author |
 | Unread counts | `Message/GetUnReadCnt` | answers `CommentUnReadCnt`, `LikeUnReadCnt`, `FansUnReadCnt` as strings |
 | Lately: comments, likes, new followers | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList` | `StartNum`, `EndNum`, `Language`; all answer `LikeList[]` |
 | Followers | `GetFansListV2` | `StartNum`, `EndNum`; answers `FollowList[]` with `IsFollow` (the account follows them back) |
@@ -420,6 +420,7 @@ everything:
 | --- | --- | --- | --- |
 | `posts`, `followers` | 100 a page, at most 1000 | `truncated` | the command fails |
 | `following` | the accounts followed, then the followers, each 100 a page and at most 1000 | `truncated`; `follows_you` is `null` for one not among followers cut at 1000 | the command fails |
+| `like` | the post's first 100 comments, before and after | a comment not among them is exit 4, and nothing is sent | `confirmed` `null` and `confirm_error` when the read after fails or the comment is gone; exit 5 after the document when it still shows the old state |
 | `follow` | their profile, before and after | | `confirmed` `null` and `confirm_error` when the read after fails or its profile has no `IsFollow`; exit 5 after the document when it still shows the old state |
 | `messages` | the thread list, then the profile of each thread listed (`--limit`, 20) | `truncated`, `total` | a profile that cannot be read leaves `name` `null`; an expired session fails the command |
 | `bio set` | the profile, before and after | | `status` `unknown` and `read_error` when the read after fails |

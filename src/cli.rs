@@ -1040,7 +1040,7 @@ pub enum CommunityCmd {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Like a comment on your post, as your account, without replying to it; --undo takes the like back. The thread is read again after, to confirm Divoom shows it. Asks first unless --force. (`reply --like` does both at once.)
+    /// Like a comment, as your account, without replying to it; --undo takes the like back. The thread is read first, and again after to confirm Divoom shows the change; a comment already so is left alone. Asks first unless --force. (`reply --like` does both at once.)
     Like {
         /// The post's gallery id.
         gallery_id: i64,
@@ -6303,24 +6303,28 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 json_mode,
                 &json!({"schema": "pixoo-community-comments/v1", "gallery_id": gallery_id, "comments": comments, "truncated": cut}),
                 |v| {
+                    let liked = |c: &Value| {
+                        if c["you_liked"] == true {
+                            "  (liked)"
+                        } else {
+                            ""
+                        }
+                    };
                     for c in v["comments"].as_array().into_iter().flatten() {
                         println!(
                             "{:>9}  {}: {}{}",
                             c["comment_id"],
                             cm::one_line(c["name"].as_str().unwrap_or(""), 30),
                             cm::one_line(c["text"].as_str().unwrap_or(""), 120),
-                            if c["author_liked"] == true {
-                                "  (liked)"
-                            } else {
-                                ""
-                            }
+                            liked(c)
                         );
                         for r in c["replies"].as_array().into_iter().flatten() {
                             println!(
-                                "{:>9}    {}: {}",
+                                "{:>9}    {}: {}{}",
                                 r["comment_id"],
                                 cm::one_line(r["name"].as_str().unwrap_or(""), 30),
-                                cm::one_line(r["text"].as_str().unwrap_or(""), 120)
+                                cm::one_line(r["text"].as_str().unwrap_or(""), 120),
+                                liked(r)
                             );
                         }
                     }
@@ -6397,7 +6401,13 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                     cm::one_line(v["text"].as_str().unwrap_or(""), 80)
                 );
                 let verb = if like { "like" } else { "unlike" };
-                if v["dry_run"] == true {
+                let already = v["was_liked"].as_bool() == Some(like);
+                let state = if like { "already like" } else { "do not like" };
+                if already && v["dry_run"] == true {
+                    println!("you {state} {what}; nothing would be sent");
+                } else if already {
+                    println!("you {state} {what}; nothing sent");
+                } else if v["dry_run"] == true {
                     println!("would {verb} {what}");
                 } else {
                     match v["confirmed"].as_bool() {

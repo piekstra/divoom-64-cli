@@ -217,8 +217,8 @@ pub struct Reply {
     pub to: Option<String>,
     pub text: String,
     pub date: Option<String>,
-    /// The post's author liked it.
-    pub author_liked: bool,
+    /// You liked it (Divoom's `IsLike`).
+    pub you_liked: bool,
     pub yours: bool,
 }
 
@@ -232,6 +232,8 @@ pub struct Comment {
     pub likes: i64,
     /// The post's author liked it.
     pub author_liked: bool,
+    /// You liked it (Divoom's `IsLike`), on anyone's post.
+    pub you_liked: bool,
     pub yours: bool,
     pub replies: Vec<Reply>,
     /// Divoom counts more replies than it sent: whether one of them is
@@ -261,7 +263,7 @@ pub fn thread(v: &Value, me: i64) -> Result<Vec<Comment>, CliError> {
                         to,
                         text: text(&r["Comment"]),
                         date: date(&r["Date"]),
-                        author_liked: num(&r["AuthorLike"]) == Some(1),
+                        you_liked: num(&r["IsLike"]) == Some(1),
                         yours: user_id == me,
                     })
                 })
@@ -276,6 +278,7 @@ pub fn thread(v: &Value, me: i64) -> Result<Vec<Comment>, CliError> {
                 date: date(&c["Date"]),
                 likes: num(&c["LikeCnt"]).unwrap_or(0),
                 author_liked: num(&c["AuthorLike"]) == Some(1),
+                you_liked: num(&c["IsLike"]) == Some(1),
                 yours: user_id == me,
                 replies,
                 replies_cut,
@@ -447,28 +450,29 @@ pub fn like_body(comment_id: i64, like: bool) -> Value {
     json!({"CommentId": comment_id, "IsLike": i32::from(like)})
 }
 
-/// Who wrote a comment, what it says, and whether the post's author likes
-/// it, for a comment or a reply in a thread.
+/// Who wrote a comment, what it says, and whether you like it, for a
+/// comment or a reply in a thread.
 fn comment_in(comments: &[Comment], comment_id: i64) -> Option<(&str, &str, bool)> {
     comments.iter().find_map(|c| {
         if c.comment_id == comment_id {
-            return Some((c.name.as_str(), c.text.as_str(), c.author_liked));
+            return Some((c.name.as_str(), c.text.as_str(), c.you_liked));
         }
         c.replies
             .iter()
             .find(|r| r.comment_id == comment_id)
-            .map(|r| (r.name.as_str(), r.text.as_str(), r.author_liked))
+            .map(|r| (r.name.as_str(), r.text.as_str(), r.you_liked))
     })
 }
 
 /// Like `comment_id` on a post (`like`), or take the like back, with no
 /// reply, as the `pixoo-community-like/v1` document. The thread is read
-/// first, so a comment that is not there sends nothing, and again after:
-/// `confirmed` says whether Divoom now shows it, `null` with
-/// `confirm_error` when that read fails. Divoom marks only the likes of a
-/// post's own author, so this confirms likes on the account's own posts.
-/// A thread that does not show the change comes back as the error beside
-/// the document. `read` reads the post's thread; `send` sends the like.
+/// first: a comment that is not there is refused, and one already so sends
+/// nothing. Otherwise the like is sent (not for a dry run) and the thread
+/// read again, so `confirmed` says whether Divoom now shows it; `null` when
+/// that read fails or the comment is gone, with `confirm_error` saying
+/// which. A thread that still shows the old state comes back as the error
+/// beside the document. `read` reads the post's thread; `send` sends the
+/// like.
 pub fn like(
     gallery_id: i64,
     comment_id: i64,
@@ -478,7 +482,7 @@ pub fn like(
     send: impl FnOnce(&str, Value) -> Result<Value, CliError>,
 ) -> Result<(Value, Option<CliError>), CliError> {
     let before = read()?;
-    let (name, said, _) = comment_in(&before, comment_id).ok_or_else(|| {
+    let (name, said, was_liked) = comment_in(&before, comment_id).ok_or_else(|| {
         CliError::NotFound(format!(
             "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
         ))
@@ -486,6 +490,7 @@ pub fn like(
             "`pixoo community comments {gallery_id}` lists them"
         ))
     })?;
+    let already = was_liked == like;
     let mut doc = json!({
         "schema": "pixoo-community-like/v1",
         "action": if like { "like" } else { "unlike" },
@@ -494,31 +499,39 @@ pub fn like(
         "name": name,
         "text": said,
         "dry_run": dry_run,
+        "was_liked": was_liked,
+        "liked": was_liked,
         "sent": false,
-        "confirmed": null,
+        "confirmed": if dry_run { None } else { Some(already) },
         "confirm_error": null,
     });
-    if dry_run {
+    if dry_run || already {
         return Ok((doc, None));
     }
     send("CommentLikeV2", like_body(comment_id, like))?;
     doc["sent"] = json!(true);
-    let shown = match read() {
-        Ok(after) => comment_in(&after, comment_id).map(|(_, _, liked)| liked),
-        Err(e) => {
-            doc["confirm_error"] = json!(e.message());
+    let after = match read() {
+        Ok(after) => comment_in(&after, comment_id)
+            .map(|(_, _, liked)| liked)
+            .ok_or_else(|| "the comment is no longer in the post's thread".to_string()),
+        Err(e) => Err(e.message().to_string()),
+    };
+    let after = match after {
+        Ok(liked) => liked,
+        Err(why) => {
+            doc["liked"] = Value::Null;
+            doc["confirmed"] = Value::Null;
+            doc["confirm_error"] = json!(why);
             return Ok((doc, None));
         }
     };
-    let Some(shown) = shown else {
-        doc["confirm_error"] = json!("the comment is no longer in the post's thread");
-        return Ok((doc, None));
-    };
-    doc["confirmed"] = json!(shown == like);
-    let error = (shown != like).then(|| {
+    doc["liked"] = json!(after);
+    doc["confirmed"] = json!(after == like);
+    let error = (after != like).then(|| {
         CliError::Upstream(format!(
-            "Divoom answered the {} as done, but the post's comments do not show it (they show only the likes of the post's author, so a like on someone else's post cannot be confirmed)",
-            if like { "like" } else { "unlike" }
+            "Divoom answered the {} as done, but the post's comments still show comment {comment_id} {}",
+            if like { "like" } else { "unlike" },
+            if like { "not liked by you" } else { "liked by you" }
         ))
     });
     Ok((doc, error))
@@ -1379,47 +1392,64 @@ mod tests {
         assert_eq!(sent_cmds[1].1, json!({"CommentId": 202, "IsLike": 1}));
     }
 
+    /// The fixture's thread as Divoom sends it, with `id` (a comment or a
+    /// reply) liked by the account or not, and the post's author's likes
+    /// the other way round, so the two fields cannot be mixed up.
+    fn thread_with_like(comment_id: i64, liked: bool) -> Vec<Comment> {
+        let mut v = fixture("community-comments.json");
+        let mut found = 0;
+        let mut mark = |c: &mut Value| {
+            if num(&c["CommentId"]) == Some(comment_id) {
+                c["IsLike"] = json!(i32::from(liked));
+                c["AuthorLike"] = json!(i32::from(!liked));
+                found += 1;
+            }
+        };
+        for c in v["CommentList"].as_array_mut().unwrap() {
+            mark(c);
+            for r in c["CommentChildList"].as_array_mut().unwrap() {
+                mark(r);
+            }
+        }
+        assert_eq!(found, 1, "comment {comment_id} in the fixture");
+        thread(&v, ME).unwrap()
+    }
+
     #[test]
     fn a_like_is_sent_without_a_reply_and_read_back() {
         use std::cell::Cell;
-        let raw = fixture("community-comments.json");
-        let before = thread(&raw, ME).unwrap();
         let never = |c: &str, _: Value| -> Result<Value, CliError> { panic!("sent {c}") };
-        // A dry run, and a comment that is not there, send nothing.
-        let (doc, e) = like(900001, 202, true, true, || Ok(before.clone()), never).unwrap();
-        assert!(e.is_none() && doc["sent"] == false && doc["confirmed"].is_null());
-        let missing = like(900001, 999, true, false, || Ok(before.clone()), never);
-        assert_eq!(missing.unwrap_err().exit_code(), 4);
-
-        // A comment and a reply under one, liked and unliked: one command,
-        // no reply, and the thread read again says whether it took.
-        let reply_id = before
+        let reply_id = thread(&fixture("community-comments.json"), ME)
+            .unwrap()
             .iter()
             .find_map(|c| c.replies.first())
             .unwrap()
             .comment_id;
+        // A comment and a reply under one, liked and unliked.
         for id in [202, reply_id] {
             for want in [true, false] {
-                let shown = |liked: bool| {
-                    let mut t = before.clone();
-                    for c in &mut t {
-                        if c.comment_id == id {
-                            c.author_liked = liked;
-                        }
-                        for r in c.replies.iter_mut().filter(|r| r.comment_id == id) {
-                            r.author_liked = liked;
-                        }
-                    }
-                    t
-                };
-                let run = |takes: bool| {
+                let now = |liked: bool| move || Ok(thread_with_like(id, liked));
+                // A dry run sends nothing and says what the state is.
+                let (doc, e) = like(900001, id, want, true, now(!want), never).unwrap();
+                assert!(e.is_none() && doc["sent"] == false && doc["confirmed"].is_null());
+                assert_eq!(doc["was_liked"], !want);
+                // Already so: nothing is sent.
+                let (doc, e) = like(900001, id, want, false, now(want), never).unwrap();
+                assert!(e.is_none() && doc["sent"] == false && doc["confirmed"] == true);
+                assert_eq!(
+                    (&doc["was_liked"], &doc["liked"]),
+                    (&json!(want), &json!(want))
+                );
+                // One command and no reply; the thread read again says
+                // whether it took.
+                for takes in [true, false] {
                     let state = Cell::new(!want);
-                    like(
+                    let (doc, e) = like(
                         900001,
                         id,
                         want,
                         false,
-                        || Ok(shown(state.get())),
+                        || Ok(thread_with_like(id, state.get())),
                         |c, body| {
                             assert_eq!(c, "CommentLikeV2");
                             assert_eq!(body, json!({"CommentId": id, "IsLike": i32::from(want)}));
@@ -1427,35 +1457,48 @@ mod tests {
                             Ok(json!({}))
                         },
                     )
-                    .unwrap()
-                };
-                let (doc, e) = run(true);
-                assert!(e.is_none() && doc["sent"] == true && doc["confirmed"] == true);
-                let (doc, e) = run(false);
-                assert_eq!(doc["confirmed"], false);
-                assert_eq!(e.unwrap().exit_code(), 5);
+                    .unwrap();
+                    assert_eq!(
+                        (&doc["sent"], &doc["confirmed"]),
+                        (&json!(true), &json!(takes))
+                    );
+                    assert_eq!(doc["liked"], takes == want);
+                    assert_eq!(e.map(|e| e.exit_code()), (!takes).then_some(5));
+                }
             }
         }
+        // A comment that is not there sends nothing.
+        let t = || Ok(thread_with_like(202, false));
+        let missing = like(900001, 999, true, false, t, never);
+        assert_eq!(missing.unwrap_err().exit_code(), 4);
 
-        // The like is sent; only reading it back failed.
-        let reads = Cell::new(0);
-        let (doc, e) = like(
-            900001,
-            202,
-            true,
-            false,
-            || {
-                reads.set(reads.get() + 1);
-                match reads.get() {
-                    1 => Ok(before.clone()),
-                    _ => Err(CliError::Upstream("HTTP 502".into())),
-                }
-            },
-            |_, _| Ok(json!({})),
-        )
-        .unwrap();
-        assert!(e.is_none() && doc["sent"] == true && doc["confirmed"].is_null());
-        assert_eq!(doc["confirm_error"], "HTTP 502");
+        // The like is sent; reading it back fails, or the comment is gone.
+        for gone in [false, true] {
+            let reads = Cell::new(0);
+            let (doc, e) = like(
+                900001,
+                202,
+                true,
+                false,
+                || {
+                    reads.set(reads.get() + 1);
+                    match (reads.get(), gone) {
+                        (1, _) => Ok(thread_with_like(202, false)),
+                        (_, true) => Ok(Vec::new()),
+                        _ => Err(CliError::Upstream("HTTP 502".into())),
+                    }
+                },
+                |_, _| Ok(json!({})),
+            )
+            .unwrap();
+            assert!(e.is_none() && doc["sent"] == true);
+            assert!(doc["confirmed"].is_null() && doc["liked"].is_null());
+            let why = doc["confirm_error"].as_str().unwrap();
+            assert!(
+                why.contains(if gone { "no longer" } else { "HTTP 502" }),
+                "{why}"
+            );
+        }
     }
 
     #[test]

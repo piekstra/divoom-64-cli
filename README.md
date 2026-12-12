@@ -434,7 +434,13 @@ Divoom sent only part of is refused, since the check cannot see a reply in
 the missing part. When the answer to a reply is lost on the way back, the
 error says it may be posted rather than inviting a retry. If `--like`
 fails, the reply is still posted, and its id is printed before the
-non-zero exit. Reading `inbox` marks its entries read, as opening the
+non-zero exit. `like` likes a comment, or a reply in a thread, without
+replying; `--undo` takes the like back. It asks first and takes `--force`
+and `--dry-run` as `reply` does, sends nothing when the comment is already
+so, and reads the thread again after: `confirmed` says whether Divoom shows
+the change, and is `null`, with `confirm_error` saying why, when that read
+fails or the comment is gone. If Divoom still shows the old state, it exits
+5 after its document. Reading `inbox` marks its entries read, as opening the
 app's messages does.
 
 The same reads and replies also come in the family's `social/v1` shapes
