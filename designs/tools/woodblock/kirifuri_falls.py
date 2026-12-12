@@ -84,7 +84,10 @@ ROBE = hexof('paper', 8)
 ROBE_DK = hexof('paper', 5)
 LEG = hexof('sumi', 2)
 SKIN = hexof('persimmon', 8)
-BUNDLE = hexof('indigo', 4)
+BUNDLE = hexof('indigo', 6)
+STAFF = hexof('ochre', 5)
+SASH = hexof('indigo', 3)
+ROBE_KEY = hexof('paper', 1)
 
 
 def sky_stops(art):
@@ -267,27 +270,56 @@ def streak_level(S, i, s, k, n, L):
 
 # ---- the pilgrims
 
-# Three pilgrims in wide straw hats and pale robes, looking up at the falls: the first
-# points up at them, the second leans on a staff, the third has an indigo bundle on his back.
-PILGRIMS = ["......a.............",
-            ".kkk.a...kkk....kkk.",
-            "kkkkK...kkkkK..kkkkK",
-            ".rfR.....rfR.s.iirf.",
-            ".rrrR...rrrR.s.iirR.",
-            ".rrrR...rrrR.s.iirR.",
-            ".rrrR...rrrRs...rrR.",
-            ".rrrR...rrrRs...rrR.",
-            "..l.l....l.ls...l.l."]
-PILGRIM_LEGEND = {'k': HAT, 'K': HAT_DK, 'r': ROBE, 'R': ROBE_DK, 'l': LEG, 's': TRUNK,
-                  'f': SKIN, 'a': SKIN, 'i': BUNDLE}
+# Three pilgrims in wide straw hats and pale robes, each its own shape: the brim wider than
+# the body, the robe keylined in a dark tone on its shadowed side, a dark sash at the waist and the hem flaring.
+# The first leans back with an arm raised, pointing up at the falls; the second stands
+# straight with a staff taller than he is; the third stoops under an indigo bundle. Each is
+# (x offset, rows, bottom row on the ledge).
+PILGRIM_FIGS = [
+    (0, [".....f",
+         ".....r",
+         ".kkk.r",
+         "kkkkKr",
+         "..frrd",
+         ".rrrRd",
+         ".bbbd.",
+         ".rrRd.",
+         "rrrrRd",
+         ".l..l."]),
+    (7, [".....s",
+         ".....s",
+         "..kk.s",
+         "kkkkKs",
+         "..fd.s",
+         ".rrRfs",
+         ".bbbds",
+         ".rrRds",
+         ".rrRds",
+         "rrrrRs",
+         ".l.l.s"]),
+    (13, [".ii....",
+          "iiikkk.",
+          "iikkkkK",
+          "iiirfd.",
+          ".irrRd.",
+          "..bbbd.",
+          ".rrrRd.",
+          "rrrrrRd",
+          ".l...l."]),
+]
+PILGRIM_LEGEND = {'k': HAT, 'K': HAT_DK, 'r': ROBE, 'R': ROBE_DK, 'd': ROBE_KEY, 'b': SASH,
+                  'l': LEG, 's': STAFF, 'f': SKIN, 'i': BUNDLE}
 
 
-def pilgrims(x0, y0):
+def pilgrims(x0, base):
+    """The three pilgrims, standing on the ledge with their feet on row `base`."""
     out = {}
-    for j, row in enumerate(PILGRIMS):
-        for i, ch in enumerate(row):
-            if ch in PILGRIM_LEGEND:
-                out[(x0 + i, y0 + j)] = PILGRIM_LEGEND[ch]
+    for dx, rows in PILGRIM_FIGS:
+        top = base - len(rows) + 1
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch in PILGRIM_LEGEND:
+                    out[(x0 + dx + i, top + j)] = PILGRIM_LEGEND[ch]
     return out
 
 
@@ -322,7 +354,7 @@ ART = dict(
     fingers=[(29.0, 0, 20.0, 52, -3.0, 1.6, 1.1), (31.0, 0, 25.0, 55, -1.5, 1.6, 1.2),
              (32.5, 0, 31.5, 57, 0.0, 1.6, 1.3), (34.0, 0, 38.0, 55, 1.5, 1.6, 1.2),
              (36.0, 0, 44.0, 51, 3.0, 1.6, 1.1)],
-    pool=56, ledge=55, pilgrims=(0, 46),
+    pool=56, ledge=55, pilgrims=(0, 54),
     mist=(31.0, 55.0, 13.0, 4.0),
     period=11.0, cycles=1, streak=0.28,
 )
@@ -336,7 +368,7 @@ FACE = dict(
     fingers=[(29.5, 26, 21.0, 54, -1.0, 1.5, 1.1), (31.0, 26, 26.0, 57, -0.5, 1.5, 1.2),
              (32.5, 26, 32.0, 59, 0.0, 1.5, 1.3), (34.0, 26, 38.0, 57, 0.5, 1.5, 1.2),
              (35.5, 26, 44.0, 54, 1.0, 1.5, 1.1)],
-    pool=58, ledge=57, pilgrims=(0, 48),
+    pool=58, ledge=57, pilgrims=(0, 56),
     mist=(32.0, 57.0, 12.0, 3.0),
     period=11.0, cycles=1, streak=0.28,
 )
