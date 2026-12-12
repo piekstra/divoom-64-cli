@@ -13,13 +13,15 @@ balconies and flower pots, then rose and ochre limewash; on the right a rose fro
 shutters, a tiled one, a lilac one; terracotta eaves on all of them. Two wall lanterns are lit,
 washing hangs on a line across the street, and two people walk up the right-hand pavement.
 
-The loop's story (48 frames at 200 ms, 9.6 s): the tram waits, lit, with its headlamp's pool on
-the rails (0-9); it moves off and passes under our window, its long roof following (10-23); the
-street rests empty (22-31) while a window on the right comes on; then the next tram's lamp
-shows over the edge below and it climbs to us, its light sliding up the rails ahead of it
-(32-47), into the first frame. Each of the tram's poses is held for two frames and drawn at its
-own size in whole pixels, so nothing in it flickers. The washing leans a pixel in the breeze,
-held, piece after piece; the window goes out as the tram leaves.
+The loop's story (48 frames at 200 ms, 9.6 s): the tram waits, lit (0-9). Trams of this kind
+drive from both ends, so its driver walks through to the far cab (4-6), and its headlamp, with
+the pool of light on the rails, fades out over five frames while a small red tail lamp comes
+on (5-9). It rolls back down the street and over the edge (10-23); the street rests empty
+(24-31) while a window on the right comes on; then the headlamp shows over the edge below and
+the tram climbs to us, its light sliding up the rails ahead of it (32-47), into the first
+frame. Each of its moving poses is held for two frames and drawn at its own size in whole
+pixels, so nothing in it flickers. The washing leans a pixel in the breeze, held, piece after
+piece; the window goes out as the tram leaves.
 
 The face keeps the dusk sky behind the clock, framed by the tall houses, with the washing on a
 line low across the street. The art version raises the houses further down the street, strings
@@ -332,16 +334,17 @@ def washing(v, n):
 
 # ---- the tram
 
-PAL = {'roofd': '#59637F', 'top': '#7884A2', 'topl': '#A4B0C8', 'roof': '#B4B4BC', 'gut': '#4A3A38', 'cream': '#F0DCAC', 'creamd': '#B89C78',
+PAL = {'lens': '#A0A4AE', 'lensl': '#D4D8DC', 'tail': '#F03A30', 'top': '#7884A2', 'topl': '#A4B0C8', 'roof': '#B4B4BC', 'gut': '#4A3A38', 'cream': '#F0DCAC', 'creamd': '#B89C78',
        'frame': '#5A3420', 'y': '#F4B422', 'yl': '#FFD658', 'yd': '#C8841A', 'ydd': '#8A5416',
        'iron': '#2C2A34', 'ironl': '#6C6870', 'under': '#14131A', 'ring': '#8C6430', 'red': '#A83C2C'}
 
 
-def tram(w, feet, over=0):
+def tram(w, feet, lamp=1.0, driver=0):
     """The tram from the front, w pixels wide (odd), its wheels on row `feet`: {(x, y): colour}.
     A domed roof, a cream cab whose three lit windows sit in dark wood, its driver, a bowed
     yellow apron with one round headlamp, a buffer beam and a lifeguard over the rails.
-    over: rows of its long roof seen from above as it comes under our window."""
+    lamp: the headlamp's strength; as it goes out its lens pales and a red tail lamp comes on.
+    driver: how far right of the middle its driver stands, None once he is at the other end."""
     h = int(round(1.28 * w))
     half = w // 2
     top = feet - h + 1
@@ -361,8 +364,6 @@ def tram(w, feet, over=0):
             e = a / (half + 0.5)
             cab = y_gut < y < y_belt
             if cab and a == half and w > 9:                                  # the roof overhangs
-                continue
-            if y < y_gut and over:                                           # its long roof, below
                 continue
             if y < y_gut:                                                    # the domed roof
                 t = (y - top + 1) / max(1, y_gut - top)
@@ -405,67 +406,66 @@ def tram(w, feet, over=0):
                 if big and y == y_und + 1:
                     c = PAL['iron']
             f[(CX + dx, y)] = c
-    if w >= 15:                                          # the driver, plainly: a cap, a face, shoulders
+    if w >= 15 and driver is not None:                                          # the driver, plainly: a cap, a face, shoulders
         s = w / 23.0
         hy = y_win0 + max(2, int(round(2.6 * s)))
-        hr = 1
         face = 2 if w < 27 else 3
+        bx = CX + driver
         for y in range(hy, y_win1):
             j = y - hy
-            for x in range(CX - 3, CX + 4):
-                a = abs(x - CX)
-                if a > pillar:
+            for x in range(bx - 3, bx + 4):
+                a = abs(x - bx)
+                if f.get((x, y)) not in ck.WINDOW:       # behind the window's frames
                     continue
-                if j == 0 and a <= hr:
+                if j == 0 and a <= 1:
                     f[(x, y)] = '#2E2838'
-                elif 0 < j <= face and a <= hr:
-                    f[(x, y)] = '#9C6444' if x <= CX else '#7C4C38'
+                elif 0 < j <= face and a <= 1:
+                    f[(x, y)] = '#9C6444' if x <= bx else '#7C4C38'
                 elif j > face and a <= (2 if w < 27 else 3):
-                    f[(x, y)] = '#3C4468' if x <= CX else '#2C3150'
+                    f[(x, y)] = '#3C4468' if x <= bx else '#2C3150'
     ly = int(round((y_belt + y_buf) / 2.0))              # the headlamp in its brass ring
-    R = 0.5 if w < 9 else 1.0 if w < 13 else 1.5 if w < 18 else 2.3 if w < 27 else 3.2
+    R = 0.5 if w < 9 or (w < 13 and not lamp) else 1.0 if w < 13 else 1.5 if w < 18 else 2.3 if w < 27 else 3.2
     n = int(math.ceil(R + 2))
     for dy in range(-n, n + 1):
         for dx in range(-n, n + 1):
             d = math.hypot(dx, dy)
             q = (CX + dx, ly + dy)
             if d <= R:
-                f[q] = '#FFFFF4' if d < R * 0.8 else '#FFEDB0'
+                f[q] = mix(PAL['lens'] if dx + dy > -R else PAL['lensl'], '#FFFFF4' if d < R * 0.8 else '#FFEDB0', lamp)
             elif d <= R + 1.0 and big:
                 f[q] = PAL['ring']
-    if over:                                             # the roof running back, narrowing away from us:
-        top -= over                                      # a raised middle with its lit edges, a pale rim
-        for y in range(top, y_gut):
-            j = y_gut - 1 - y
-            rw = int(round(half * (1 - 0.013 * j))) - (2 if y == top else 1 if y == top + 1 else 0)
-            mid = int(round(half * 0.55 * (1 - 0.013 * j)))
-            for dx in range(-rw, rw + 1):
-                a = abs(dx)
-                c = PAL['roof'] if j < 2 or a == rw or y == top else PAL['topl'] if a < mid else \
-                    PAL['roofd'] if a == mid else PAL['top']
-                if a < mid and j > 2 and j % 6 == 0:
-                    c = PAL['top']                       # its boards' seams
-                f[(CX + dx, y)] = c
+    if lamp < 1:                                         # the tail lamp, low on the apron
+        tx, ts = CX + int(round(0.62 * half)), 2 if big else 1
+        for q in [(tx + i, y_buf - 2 - j) for i in range(ts) for j in range(ts)]:
+            if q in f:
+                f[q] = mix(f[q], PAL['tail'], 1 - lamp)
     if w >= 9:                                           # the trolley pole, leaning back to the wire
         ph = max(1, int(round(w * 0.17)))
-        base = top + over // 3
-        for j in range(1, ph + over // 3 + 1):
-            f[(CX + (j + 1) // 3, base - j)] = '#B4BCCC' if j < ph + over // 3 else '#E8ECF4'
-    return f, ly
+        for j in range(1, ph + 1):
+            f[(CX + (j + 1) // 3, top - j)] = '#B4BCCC' if j < ph else '#E8ECF4'
+    return f
+
+
+# while it waits: the headlamp goes out over five frames, and the driver walks through to the
+# cab at the other end (his place in the window, in shares of the tram's width)
+LAMP_OUT = [1, 1, 1, 1, 1, 0.85, 0.65, 0.42, 0.2, 0]
+DRIVER = [0, 0, 0, 0, 0.3, 0.3, None, None, None, None]
 
 
 def schedule(art):
-    """(w, feet) per frame, or None while the street is empty: the tram waits at the top of the
-    hill, moves off under our window, and later another climbs up from the river."""
+    """(w, feet, lamp, driver) per frame, or None while the street is empty: the tram waits at
+    the top of the hill, rolls back down the way it came, and later climbs up again."""
     big = 29 if art else 23
-    poses = [(big, 60, 0)] * 10
-    for dw, feet, over in ((0, 62, 0), (2, 66, 3), (4, 74, 7), (6, 86, 11), (8, 100, 14), (12, 116, 18), (16, 146, 20)):
-        poses += [(big + dw, feet + (6 if art and dw > 4 else 0), over)] * 2
-    climb = [5, 7, 9, 11, 13, 15, 17, 21] if not art else [5, 7, 9, 11, 15, 19, 23, 27]
-    tail = []
-    for w in climb:
-        tail += [(w, int(round(39 + w * 21.0 / big)), 0)] * 2
-    return poses + [None] * (FRAMES - len(poses) - len(tail)) + tail
+    climb = [5, 7, 9, 11, 15, 19, 23, 27] if art else [5, 7, 9, 11, 13, 15, 17, 21]
+    down = [27, 23, 19, 15, 11, 7, 5] if art else [21, 17, 13, 11, 9, 7, 5]
+
+    def feet(w):
+        return int(round(39 + w * 21.0 / big))
+
+    wait = [(big, 60, lamp, None if d is None else int(round(d * big))) for lamp, d in zip(LAMP_OUT, DRIVER)]
+    away = [(w, feet(w), 0, None) for w in down for _ in (0, 1)]
+    back = [(w, feet(w), 1, 0) for w in climb for _ in (0, 1)]
+    return wait + away + [None] * (FRAMES - len(wait) - len(away) - len(back)) + back
 
 
 def tram_frames(v):
@@ -475,12 +475,12 @@ def tram_frames(v):
             out.append({})
             lamps.append(None)
             continue
-        f, ly = tram(*p)
+        f = tram(*p)
         foot = p[1]
         if p[0] <= 7:                                   # still coming up over the far edge
             f = {q: c for q, c in f.items() if q[1] <= FAR + p[0] - 5}
         out.append({q: c for q, c in f.items() if 0 <= q[1] < 64})
-        lamps.append((p[0], foot, ly))
+        lamps.append((p[0], foot, p[2]))
     return out, lamps
 
 
@@ -489,13 +489,12 @@ def headlight(lamps):
     def f(x, y, k):
         if k is None or lamps[k] is None or y < kerb_row(x) - 3 or y < FAR:
             return 0.0
-        w, foot, _ = lamps[k]
-        w = min(w, 29)
+        w, foot, lamp = lamps[k]
         cy = foot + 0.12 * w
         d = math.hypot((x - CX) / (0.75 * w + 2), (y - cy) / (0.5 * w + 2))
         if d >= 1:
             return 0.0
-        return 4.2 * (1 - d) ** 0.9 * (0.6 + 0.4 * min(1, w / 15))
+        return 4.2 * lamp * (1 - d) ** 0.9 * (0.6 + 0.4 * min(1, w / 15))
     return f
 
 
