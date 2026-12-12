@@ -498,5 +498,4 @@ def paint(v):
 
 if __name__ == '__main__':
     _, problems, code = ck.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
-    if problems or code:
-        sys.exit(1)
+    ck.finish(problems, code)

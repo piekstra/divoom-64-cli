@@ -616,9 +616,10 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    sk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, keep=tuple(DROP.values()))
+    _, problems, code = sk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, keep=tuple(DROP.values()))
     sk.review(SLUG, face_keys=(0, 20, 26, 29), art_keys=(0, 20, 26, 29))
     for ver, box in (('face', (0, 30, 23, 61)), ('art', (0, 28, 23, 59))):
         sk.crop_view(SLUG, box, (0, 8, 12, 16, 20, 23, 24, 25, 26, 27, 28, 30, 32, 44), ver, scale=6,
                      name=f'crop-drop-{ver}.png')
         sk.key_frames(SLUG, range(FRAMES), ver, scale=2, name=f'all-{ver}.png')
+    sk.finish(problems, code)

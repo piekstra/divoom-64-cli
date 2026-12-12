@@ -3,10 +3,9 @@
     python3 designs/tools/regenerate.py [--check | --check-only] [--final] [-j N] [-v] [name ...]
 
 Runs each design's generator into the output folder (designs/build, or
-$PIXOO_DESIGNS): the landscape, Winter Nights, Coffee Bar, film,
-games, Brioche, Lanterns and Hearts, Cities after Dark, Music I and Artists I designs, which write their face and art version together, and the seasonal
-faces, then the seasonal art versions, which are drawn over the finished
-faces. A name is a template, as in
+$PIXOO_DESIGNS): every collection folder's designs (COLLECTIONS, below),
+which write their face and art version together, and the seasonal faces, then
+the seasonal art versions, which are drawn over the finished faces. A name is a template, as in
 `pixoo show @fourth-of-july`, or an output folder (independence-day); with
 no names it runs them all. Only designs in export.py's MEMBERS are known here:
 run a design not yet in MEMBERS (one under review) with its own script.
@@ -56,8 +55,8 @@ SEASONAL_ART = "seasonal/art/seasonal_art.py"
 
 
 # The folders whose scripts each draw one design, named after it (alpine-lake: alpine_lake.py).
-COLLECTIONS = ("brioche", "cities", "coffee", "days", "film", "frontier", "games", "landscape", "lanterns", "music", "wild", "winter_nights",
-               "woodblock")
+COLLECTIONS = ("brioche", "cities", "coffee", "days", "film", "frontier", "games", "landscape", "lanterns", "music",
+               "spring", "wild", "winter_nights", "woodblock")
 
 
 def generator(template):

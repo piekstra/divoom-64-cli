@@ -68,6 +68,7 @@ COLLECTIONS = [
     ("film-frontier", "Film II: Frontier and Adventure",
      "Adventure film genres, each a scene of our own: the western, the cattle drive, the sea battle, jungle ruins, the duel, the mountain temple, the caravan, the road movie and the siege."),
     ("wild-places", "Wild Places", "The world's most striking natural places, drawn from their shapes and light."),
+    ("spring-arrives", "Spring Arrives", "March in fresh spring light, from the last snow to the first green."),
     ("games-quests", "Games II: Quests", "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."),
 ]
 
@@ -105,7 +106,7 @@ MEMBERS = {
                             "year-of-the-goat", "ramadan-lanterns", "mardi-gras-parade", "love-letters",
                             "penguin-pebble", "valentine-window"],
     "cities-after-dark": ["tokyo-side-street", "harbour-lights", "water-towers", "canal-houses", "lisbon-tram",
-                          "lantern-river"],
+                          "lantern-river", "night-market", "havana-seawall", "bosphorus-ferry", "bay-cable-car"],
     "music-late-night-radio": ["synthwave-drive", "jazz-trio", "blues-porch", "rainy-day-beats", "disco-floor",
                                "vaporwave-mall", "karaoke-booth"],
     "artists-floating-world": ["great-wave", "red-fuji", "plum-garden", "sudden-shower", "evening-snow",
@@ -113,7 +114,8 @@ MEMBERS = {
     "days-to-mark": ["sled-dogs", "eid-moon", "glitch"],
     "film-frontier": ["high-noon-street", "cattle-drive", "broadside", "jungle-ruins", "samurai-duel",
                       "mountain-temple", "caravan", "open-road", "castle-siege"],
-    "wild-places": ["patagonia-towers", "floating-pillars"],
+    "wild-places": ["patagonia-towers", "floating-pillars", "superbloom", "slot-canyon"],
+    "spring-arrives": ["sugar-shack"],
     "games-quests": ["starting-village", "dungeon-corridor", "boss-battle", "farm-life"],
 }
 
