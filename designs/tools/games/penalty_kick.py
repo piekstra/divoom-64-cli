@@ -417,7 +417,7 @@ def lamps(plan):
             d[(x + 2, yy)] = d[(x + 3, yy)] = '#2C3060'
         for i in range(6):
             for j in range(4):
-                d[(x + i, y + j)] = '#FFF4CC' if i % 3 < 2 and j % 2 == 0 else '#C8B8A0'
+                d[(x + i, y + j)] = '#FFF4CC' if 0 < i < 5 and j % 2 == 0 else '#C8B8A0'   # long lamps: a grid of them makes a cross
     return d
 
 
