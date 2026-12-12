@@ -65,9 +65,11 @@ What the kit offers, beyond paint_kit (M, C, Plane, Version, glow, emit):
 - drift_frames(), particle_path(), spacing_problems(), lay(): drifting particles (spray,
   seeds, ash) and their spacing rule;
 - still_and_moving(), over(), press(): composed frames into a version's layers;
-- text_contrast(), blink_report(), flicker_report(): the checks build() runs;
+- text_contrast(), panel_contrast(), blink_report(), flicker_report(): the checks build() runs;
 - build(slug, paint, meta, n, speed_ms): paint the face and the art version, write them,
   and check them all;
+- finish(problems, code): call last with build()'s results; exits 1 when a check failed, so
+  regenerate.py reports the design as failed;
 - key_frames(), seam_view(), panel_view(), crop_view(), review(): 8x zooms of key frames,
   the loop's seam, the 1x/2x panel view and a close-up of a moving part.
 
@@ -805,18 +807,15 @@ def text_contrast(skies=None, text=TEXT, rows=(4, 25)):
     return out
 
 
-def panel_contrast(sc, frames):
-    """The clock's and the date's lowest contrast with the pixels drawn under and beside their
-    strokes, over every frame: {kind: contrast}. frames: the scene rendered without its text."""
-    out = {}
-    for item in sc.get('device_text', []):
-        alone = dict(sc, device_text=[dict(item, color='#FFFFFF')], layers=[], background='#000000', frames=1)
-        ink = np.any(render_frames(alone)[0] != 0, axis=2)
-        near = np.pad(ink, 1)
-        near = np.any([np.roll(near, (dy, dx), (0, 1)) for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)[1:-1, 1:-1]
-        under = np.unique(np.stack(frames)[:, near].reshape(-1, 3), axis=0)
-        out[item['kind']] = min(contrast(rgb(item['color']), tuple(int(v) for v in c)) for c in under)
-    return out
+def panel_contrast(sc, frames, box=(18, 5, 44, 23)):
+    """The clock's and the date's lowest contrast with any pixel in box (x0, y0, x1, y1), over
+    every frame: {kind: contrast}. The box is every pixel that any time or date can cover, plus
+    one each side, so the result does not depend on when it runs. frames: the scene rendered
+    without its text."""
+    x0, y0, x1, y1 = box
+    under = np.unique(np.stack(frames)[:, y0:y1 + 1, x0:x1 + 1].reshape(-1, 3), axis=0)
+    return {item['kind']: min(contrast(rgb(item['color']), tuple(int(v) for v in c)) for c in under)
+            for item in sc.get('device_text', [])}
 
 
 def lightness(frames):
