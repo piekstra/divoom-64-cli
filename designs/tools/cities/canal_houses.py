@@ -390,21 +390,20 @@ def railing(v):
             put(v, x, d - 1, M('ink', 3.0, 1.0))
 
 
-# A bicycle seen from the side, front wheel on the right: s its saddle, h its handlebar,
-# f the frame's paint, o its tyres, m the metal of the stem and seat post.
-BIKE = ['..ss...hh.',
-        '...m...m..',
-        '.oofffffo.',
-        'o..of.fo.o',
-        'o..o.f.o.o',
-        '.oo....oo.']
+# A bicycle seen from the side as a dark silhouette: s its saddle, h its handlebar, f its
+# frame, o its two round wheels.
+BIKE = ['.s...h.',
+        '..ffff.',
+        '.o.f.o.',
+        'o.o.o.o',
+        '.o...o.']
 
 
-def bicycle(v, x0, y0, paint, step, flip=False):
-    leg = {'s': M('ink', 1.0, 1.0), 'h': M('metal', 7.0, 1.0), 'm': M('metal', 7.6, 1.0),
-           'f': M(paint, step, 1.0), 'o': M('ink', 0.6, 1.0)}
+def bicycle(v, x0, flip=False):
+    """A bicycle standing on the bridge's road at column x0, in one dark tone."""
     rows = [r[::-1] for r in BIKE] if flip else BIKE
-    ck.sprite(v, x0, y0, rows, leg)
+    y0 = min(deck(x) for x in range(x0, x0 + len(BIKE[0]))) - len(BIKE)
+    ck.sprite(v, x0, y0, rows, {ch: M('ink', 0.8, 1.0) for ch in 'shfo'})
 
 
 # ---- the houseboat
@@ -525,15 +524,15 @@ def water_base(x, y):
     return mix('#1C3358', '#060C18', d ** 0.8)
 
 
-def band(x, y, k, n=FRAMES, bands=3):
-    """How much a slow shimmer band lies over (x, y) in frame k, 0..1: `bands` soft bands on
-    the water at a time, closer together far off, bending gently across it, each drifting
-    toward us one spacing a loop, so each pixel is dimmed once a loop by a smooth rise and
+def band(x, y, k, n=FRAMES, bands=2):
+    """How much a slow ripple lies over (x, y) in frame k, 0..1: `bands` thin breaks across
+    the water at a time, closer together far off, bending a little across it, each drifting
+    toward us one spacing a loop, so each pixel is crossed once a loop by a smooth rise and
     fall and never flickers."""
     d = y - WATER
     u = bands * ((d + 0.5) / (64 - WATER)) ** 0.8
-    ph = (u - k / n + 0.07 * math.sin(x / 6.5 + 0.4 * d)) % 1.0
-    half = 0.24
+    ph = (u - k / n + 0.04 * math.sin(x / 9.0)) % 1.0
+    half = 0.11
     if abs(ph - 0.5) >= half:
         return 0.0
     return 0.5 + 0.5 * math.cos(math.pi * (ph - 0.5) / half)
@@ -541,57 +540,51 @@ def band(x, y, k, n=FRAMES, bands=3):
 
 def canal_reflection(v, source, region):
     """The calm canal holding the picture above it upside down, MIRROR rows of the picture
-    to a row of water, softened a little across: the houses as dark shapes, their windows,
-    the lamps and the bulbs as warm light, the arch closing into a ring. Still ripples break
-    it: some rows shifted a pixel aside, some broken into darker dashes. A bright light runs
-    a little longer down the water. The drifting shimmer bands (band()) dim it softly as
-    they pass. source(k, x, y): the picture's colour above the water. Returns n frames for
-    a light layer."""
+    to a row of water, straight below what it mirrors, with no sideways shift: the house
+    fronts as dark, softly blurred columns, and each lit window, bulb or bright pane as a
+    short soft vertical streak under it, warm and a little dimmer than the light, with darker
+    water between. The ripples (band()) are thin breaks drifting slowly down through it,
+    dimming each streak as they pass, so it wavers rather than shatters. source(k, x, y): the
+    picture's colour above the water. Returns n frames for a light layer."""
     out = []
-    jit = {}
-    for y in range(WATER, 64):
-        d = y - WATER
-        r = noise(3, y, 91)
-        jit[y] = 0 if d < 4 or 0.25 < r < 0.75 else (1 if r >= 0.75 else -1)
 
-    def seen(k, x, sy):
-        cs = [source(k, x + dx, sy) for dx in (-1, 0, 1)]
-        if cs[1] is None:
-            return None
-        cs = [c or cs[1] for c in cs]
-        soft = mix(mix(cs[0], cs[2], 0.5), cs[1], 0.6)
-        top = max(cs, key=lambda c: max(rgb(c)))
-        # a light keeps its own colour; walls and roofs run together
-        return mix(soft, top, 0.7) if max(rgb(top)) > 170 and top == cs[1] else soft
+    def lightness(c):
+        """How bright a light c is, 0..1: a warm light by its brightest channel, anything
+        cool or grey (white paint, the sky) only when it is nearly white."""
+        r, g, b = rgb(c)
+        m = max(r, g, b) / 255.0
+        return m if r - b > 40 or m > 0.92 else 0.0
 
     for k in range(FRAMES):
         f = {}
         for (x, y) in region:
             d = y - WATER
             sy = WATER - 1 - int(d * MIRROR)
-            sx = x + jit[y]
-            c = seen(k, sx, sy)
-            up = seen(k, sx, sy - 1)
-            if c is not None and up is not None and max(rgb(c)) < 170:
-                c = mix(c, up, 0.35)
-            # a light runs a little longer down the water
-            for dy in (1, 2):
-                c2 = source(k, sx, sy + dy)
-                if c2 is not None and max(rgb(c2)) > 215 and (c is None or max(rgb(c)) < max(rgb(c2)) - 40):
-                    c = mix(c2, c or c2, 0.35 * dy)
             wb = water_base(x, y)
-            if c is None:
+            # the walls: a soft average round the mirrored pixel
+            acc, wsum = [0.0, 0.0, 0.0], 0.0
+            for dx, dy, w in ((0, 0, 4), (-1, 0, 1), (1, 0, 1), (0, -1, 2), (0, 1, 2)):
+                c = source(k, x + dx, sy + dy)
+                if c is not None:
+                    acc = [a + w * b for a, b in zip(acc, rgb(c))]
+                    wsum += w
+            if not wsum:
                 f[(x, y)] = wb
                 continue
-            g = max(rgb(c)) / 255.0
-            lightish = max(0.0, min(1.0, (g - 0.5) / 0.35))
-            refl = mix(mix(c, '#08111F', 0.45), c, lightish)
-            a = (0.6 + 0.3 * lightish) * (1 - 0.3 * d / 15)
-            # still ripples: every third row broken into darker dashes
-            if d % 3 == 2 and noise((x + 5 * d) // 4, d, 93) < 0.4:
-                a *= 0.72
-            a *= 1 - 0.55 * band(x, y, k)
-            f[(x, y)] = mix(wb, refl, a)
+            soft = ck.hexc([a / wsum for a in acc])
+            # a light straight above runs down as a streak: the brighter of two rows
+            lights = [c for c in (source(k, x, sy + dy) for dy in (-1, 0)) if c is not None]
+            top = max(lights, key=lightness) if lights else soft
+            fade = 1 - 0.35 * d / 15
+            if lightness(top) > 0.6:
+                s = min(1.0, (lightness(top) - 0.6) / 0.3)
+                c = mix(mix(soft, '#08111F', 0.5), mix(top, '#3A2410', 0.25), 0.55 + 0.25 * s)
+                a = (0.7 + 0.2 * s) * fade
+            else:
+                c = mix(soft, '#08111F', 0.5)
+                a = 0.65 * fade
+            a *= 1 - 0.6 * band(x, y, k)
+            f[(x, y)] = mix(wb, c, a)
         out.append(f)
     return out
 
@@ -607,8 +600,8 @@ def paint(v):
     quay(v)
     bridge(v)
     railing(v)
-    bicycle(v, 31, deck(36) - 6, 'glass', 8.0, flip=True)
-    bicycle(v, 24, deck(29) - 6, 'terracotta', 8.0)
+    bicycle(v, 26)
+    bicycle(v, 33, flip=True)
     story_boat = houseboat(v)
 
     # the story's window in the tall step-gabled house: its fourth storey's left pane, lit
