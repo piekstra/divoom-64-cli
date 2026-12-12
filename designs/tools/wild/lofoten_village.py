@@ -6,8 +6,9 @@ near cabin is large, on the right: a turf roof with a chimney, a gable with its 
 window, two more windows glowing along its side, a little porch with a railing, a ladder down
 to the water and a rowing boat tied below. A second cabin stands at the left edge and two
 small ones on the far shore. In the near left corner a timber drying frame stands on the
-rocks, two rows of split cod hanging from it by their tails. The peaks are dark rock with snow
-in gullies that fan down from each summit; the sun, low on the left, turns their tops gold.
+rocks, an open A of sloping timbers with a fringe of dried cod hanging by the tail from each of
+its two poles. The peaks are dark rock with snow in gullies that fan down from each summit; the
+sun, low on the left, turns their tops gold.
 
 The loop, 48 frames at 200 ms (9.6 s), one story. The inlet is quiet. A small wooden fishing
 boat with a lantern at its masthead comes out from behind the left cabin, crosses the inlet a
@@ -77,7 +78,7 @@ FACE = dict(
               chimney=(56, 22), attic=None, stilts=(32, 39, 47, 55, 62), ladder=34),
     boat=dict(x0=1, x1=34, bottom=45, start=5),
     rowboat=(41, 54),
-    rack=dict(x0=2, x1=20, top=45, rows=2),
+    rack=dict(cx=14, top=43, lean=0.66),
     rock_top=59,
     gull=None,
 )
@@ -93,7 +94,7 @@ ART = dict(
               chimney=(56, 12), attic=(37, 39, 23, 25), stilts=(28, 36, 45, 54, 62), ladder=30),
     boat=dict(x0=1, x1=30, bottom=43, start=5),
     rowboat=(40, 53),
-    rack=dict(x0=1, x1=21, top=44, rows=2),
+    rack=dict(cx=14, top=43, lean=0.66),
     rock_top=59,
     gull=dict(c=(16.0, 5.5), r=(3.2, 0.5)),
 )
@@ -345,40 +346,40 @@ def mid_cabin(L):
 
 # ---- the drying rack
 
-# split cod hung by the tail: the tail's fork at the pole, a slim wrist, a body that fills
-# out and tapers
-FISH = ["a.a",
-        "aaa",
-        ".a.",
-        "aab",
-        "aab",
-        ".b."]
-FISH_COLOURS = {'a': '#F8E0B4', 'b': '#CFA878'}
+# dried cod hung by the tail, slim and headless: a small tail at the pole, a narrow wrist, a
+# body two pixels wide, a taper to a point. Two lengths, 'a' the lit side and 'b' the shaded.
+FISH = {5: ["ab", ".b", "aa", "ab", "a."],
+        6: ["ab", ".b", "aa", "ab", "ab", "a."]}
+# dry straw and grey-tan, each with a cooler shadow side, all well below the white trim
+FISH_TONES = [('#BCA680', '#988468'), ('#A0968A', '#7C7A80'), ('#B09A76', '#887A6A'), ('#8E8E92', '#6E7080')]
+# the two poles: rows below the apex, reach either side, and each fish's length and tone
+POLES = [(3, 4, [(5, 1), (6, 0)]),
+         (10, 9, [(5, 0), (5, 3), (6, 2), (5, 1), (6, 0)])]
 
 
-def rack(L):
-    """The open timber drying frame on the near rocks: legs leaning in to a ridge pole, and two
-    poles of cod, the lower longer than the upper."""
+def rack(L, rocks):
+    """The open timber drying frame on the near rocks: two sloping timbers leaning together in
+    an A, its far pair in shade a pixel behind, and two poles across it with a fringe of cod."""
     f = {}
-    r = L['rack']
-    h = len(FISH) + 1
-    foot = L['rock_top'] + 1
-    cx = (r['x0'] + r['x1']) // 2
-    tops = [r['top'] + i * h for i in range(r['rows'])]
-    counts = (3, 4)
-    spans = [(cx - (5 * c - 2) // 2, cx - (5 * c - 2) // 2 + 5 * c - 3) for c in counts]
-    # the back legs, in shade, then the front ones, in the sun
-    xa, xb = spans[0][0] - 1, spans[0][1] + 1
-    for (sx, ex) in ((xa, r['x0'] - 1), (xb, r['x1'] + 2)):
-        for (x, y) in wk.line(sx, r['top'], ex, foot):
-            f[(x, y)] = WOOD_LIT if sx == xa else WOOD
-            f.setdefault((x + 1, y), WOOD_DARK)
-    for i, y in enumerate(tops):
-        a, b = spans[i]
-        for x in range(a - 1, b + 2):
-            f[(x, y)] = '#E0B57C' if i == 0 else WOOD_LIT
-        for k in range(counts[i]):
-            wk.sprite(f, a + 5 * k, y + 1, FISH, FISH_COLOURS)
+    cx, top = L['rack']['cx'], L['rack']['top']
+
+    def timber(x0, side, c):
+        for d in range(0, N - top):
+            q = (x0 + side * int(round(d * L['rack']['lean'])), top + d)
+            if q in rocks:
+                break
+            f[q] = c
+    timber(cx + 1, -1, WOOD_DARK)
+    timber(cx + 1, 1, WOOD_DARK)
+    for (down, reach, catch) in POLES:
+        for x in range(cx - reach, cx + reach + 1):
+            f[(x, top + down)] = WOOD
+        for i, (length, tone) in enumerate(catch):
+            a, b = FISH_TONES[tone]
+            x = cx - (3 * len(catch) - 1) // 2 + 3 * i
+            wk.sprite(f, x, top + down + 1, FISH[length], {'a': a, 'b': b})
+    timber(cx, -1, '#E0B57C')
+    timber(cx, 1, WOOD_LIT)
     return {q: c for q, c in f.items() if 0 <= q[0] < N and 0 <= q[1] < N}
 
 
@@ -542,7 +543,7 @@ def paint(v):
     mid, mid_up = mid_cabin(L)
     base = near_base(L)
     rocks = near_rocks(L)
-    drying = rack(L)
+    drying = rack(L, rocks)
 
     # the chimney's smoke: a thin line that leans as it climbs, each pixel rising and fading once
     cx, cy = L['near']['chimney']
