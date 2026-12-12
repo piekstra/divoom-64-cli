@@ -153,10 +153,10 @@ Templates: `fireplace`, `clock`, `snowfall`, `now-playing`,
 their parameters; `pixoo scene template fireplace` prints one as JSON to
 start your own from.
 
-**Built-in designs:** animated scenes in twenty-three collections: by the fire,
+**Built-in designs:** animated scenes in twenty-two collections: by the fire,
 the seasons, holidays, coasts, mountains, countryside, forests, water,
-deserts and famous places, night, Winter Nights, the coffee bar, animal
-portraits, film genres at night, arcade games, Brioche, the February
+deserts and famous places, night, Winter Nights, the coffee bar,
+film genres at night, arcade games, Brioche, the February
 holidays by lantern light, cities after dark, music late at night,
 Japanese woodblock prints, days worth marking, frontier and adventure
 films, and wild places. See them in [designs/](designs/README.md) or on the [design library](https://piekstra.github.io/divoom-64-cli/). Each

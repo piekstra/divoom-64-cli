@@ -36,7 +36,6 @@ it first (`source .venv/bin/activate`), so `python3` in the examples is
 | `paint_kit.py` | Painting in materials, for any series: material ramps lit by lights and tints, and the split into still, light and moving layers. Winter Nights uses it; `coffee_kit.py` still has its own copy |
 | `winter_nights/` | The Winter Nights series: `winter_kit.py`, what its designs share (sky, snow, pines, lamplight, the clock and date layout); `outdoors.py`, the outdoor scenes' shared pieces; `town_kit.py`, the snowy old town's houses, chimneys, lit windows, lamps and lights (Christmas Eve, Old Québec, Countdown); `indoors.py`, the windowsill designs' window, night view, sill and candle flames (Snow Globe, Kwanzaa, Cocoa by the Window); one script per design (`winter_solstice.py` draws `@winter-solstice`) and `tunes/`, each design's tune. The `winter-nights` collection. `sled_dogs.py`, a sled-dog team at dawn, draws with the same kit and belongs to the `days-to-mark` collection |
 | `coffee/` | The coffee designs, one café at sunrise: `espresso_pull.py`, `latte_art.py`, `matcha_latte.py`, `ube_latte.py`, and `coffee_kit.py` underneath them (materials lit by the sunbeam and a candle, the window, tiles, counter, glassware, steam, motes). The latte-art close-ups, one cup from straight above with the pattern poured in it: `latte_heart.py`, `latte_rosetta.py`, `latte_tulip.py`, `latte_swan.py`, `latte_teddy.py`, and `latte_kit.py` underneath them (the cup and saucer, the pattern as a milk field, the pull-through, the pitcher and etching pick, and the settle that sinks the art back into the crema to close the loop). Coffee brewed round the world: `moka_pot.py`, `pour_over.py`, `phin_drip.py` (Vietnamese iced coffee) and `turkish_coffee.py`, each its own room, painted in materials with `paint_kit.py`. A café counter in the morning, `cafe_counter.py`, and an affogato by a window, `affogato.py`. `tunes/` holds each design's tune. The `coffee-bar` collection |
-| `portraits/` | Close-up animal portraits: one script per design (`tuxedo_cat.py`, `cocker_spaniel.py`, `best_friends.py`, `golden_retriever.py`), `portrait_kit.py`, which they share, and `tunes/`, each design's tune. The `portraits` collection |
 | `film/` | Film I: After Dark, film genres at night: `film_kit.py`, what they share (light worked out in 3D so it falls through blinds and windows onto a room's surfaces, neon signs, rain on glass and in the air, splashes, reflections, smoke), and one script per design (`noir_office.py`, `noir_alley.py`, `heist_vault.py`, `night_train_mystery.py`, `spy_rooftop.py`, `house_on_the_hill.py`, `drive_in.py`, `gothic_castle.py`, `mad_lab.py`, `speakeasy.py`). `tunes/` holds each design's tune. The `film-after-dark` collection |
 | `games/` | Games I: Arcade Night, an arcade and a game of our own for each arcade genre: `games_kit.py`, what they share (screen light spilling on a room, sprites in fixed colours, starfields, a score line, small capitals), and one script per design (`arcade_after_hours.py`, `platformer_fox.py`, `star_shooter.py`, `brick_breaker.py`, `pinball_table.py`, `hedge_maze_chase.py`, `street_brawler.py`, `top_down_racer.py`, `dance_pad.py`, `claw_machine.py`). `tunes/` holds each design's tune. The `games-arcade-night` collection |
 | `brioche/` | `hello_brioche.py`, the Brioche Pixels loaf's hello, with its tune in `tunes/`. `loaf_views.json` is the loaf, drawn from six sides at two sizes. The `brioche` collection |
@@ -182,34 +181,8 @@ generators in each collection show them in use.
 To build a new design in, add its name to a collection in `MEMBERS` in
 `export.py`, then export it as below.
 
-## Portraits
-
-A portrait is a pet's head and shoulders against a studio backdrop. Its
-generator paints the animal in model space, where (0, 0) is the midpoint
-between the eyes, and `portrait_kit` draws that model through two views:
-the art version large, filling the frame, and the face smaller and lower,
-ear tips at y 26, the head rising from the bottom edge with the clock and
-date above it. Each version is two layers: the backdrop (`bg`) and the
-animal (`anim`, one drawing per frame, so eyes, ears and tongue move on the
-head without tripping the spacing check).
-
-The kit has what the next portrait needs: heads shaped as height fields and
-lit by one key and one rim light (`dome`, `smax`, `normals`, `lambert`,
-`gloss` for a glossy coat), fur ramps with strand breakup (`Fur`,
-`strands`, `locks` for long wavy hair), eyes drawn from small pixel
-patterns with catchlights and blinks (`Iris`, `eye`), tapered strokes for
-tails (`stroke`), whole-pixel sway that keeps a texture from shimmering
-(`Canvas.paste`), and the backdrop (`studio`).
-
-```sh
-python3 designs/tools/portraits/tuxedo_cat.py          # build and check
-python3 designs/tools/portraits/tuxedo_cat.py quick    # frames at 8x, drawn in Python, no build
-python3 designs/tools/portraits/portrait_kit.py tuxedo-cat                     # every frame at 4x
-python3 designs/tools/portraits/portrait_kit.py contact out.png tuxedo-cat cocker-spaniel
-```
-
-A design not yet in `export.py`'s `MEMBERS` is unknown to `regenerate.py`:
-run its own script, as above.
+A design not yet in `MEMBERS` is unknown to `regenerate.py`: run its own
+script.
 
 ## Rebuild the built-in scenes and GIFs
 

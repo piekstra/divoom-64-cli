@@ -1,6 +1,6 @@
 # Designs
 
-159 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+155 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -30,7 +30,6 @@ draws them and says how to change one or make your own.
 - [Night](#night)
 - [Winter Nights](#winter-nights)
 - [Coffee Bar](#coffee-bar)
-- [Animal portraits](#portraits)
 - [Film: After Dark](#film-after-dark)
 - [Games: Arcade Night](#games-arcade-night)
 - [Brioche](#brioche)
@@ -185,17 +184,6 @@ The café counter and its cups: an espresso pull, latte art, matcha and ube, and
 <tr><td align="center" valign="top"><img src="gallery/latte-swan.gif" width="120" alt="Latte Swan, clock face"> <img src="gallery/latte-swan-art.gif" width="120" alt="Latte Swan, art version"><br><b>Latte Swan</b><br><code>@latte-swan</code><br><code>@latte-swan-art</code></td><td align="center" valign="top"><img src="gallery/latte-teddy.gif" width="120" alt="Latte Teddy, clock face"> <img src="gallery/latte-teddy-art.gif" width="120" alt="Latte Teddy, art version"><br><b>Latte Teddy</b><br><code>@latte-teddy</code><br><code>@latte-teddy-art</code></td><td align="center" valign="top"><img src="gallery/latte-tulip.gif" width="120" alt="Latte Tulip, clock face"> <img src="gallery/latte-tulip-art.gif" width="120" alt="Latte Tulip, art version"><br><b>Latte Tulip</b><br><code>@latte-tulip</code><br><code>@latte-tulip-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/moka-pot.gif" width="120" alt="Moka Pot, clock face"> <img src="gallery/moka-pot-art.gif" width="120" alt="Moka Pot, art version"><br><b>Moka Pot</b><br><code>@moka-pot</code><br><code>@moka-pot-art</code></td><td align="center" valign="top"><img src="gallery/pour-over.gif" width="120" alt="Pour-Over, clock face"> <img src="gallery/pour-over-art.gif" width="120" alt="Pour-Over, art version"><br><b>Pour-Over</b><br><code>@pour-over</code><br><code>@pour-over-art</code></td><td align="center" valign="top"><img src="gallery/phin-drip.gif" width="120" alt="Vietnamese Iced Coffee, clock face"> <img src="gallery/phin-drip-art.gif" width="120" alt="Vietnamese Iced Coffee, art version"><br><b>Vietnamese Iced Coffee</b><br><code>@phin-drip</code><br><code>@phin-drip-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/turkish-coffee.gif" width="120" alt="Turkish Coffee, clock face"> <img src="gallery/turkish-coffee-art.gif" width="120" alt="Turkish Coffee, art version"><br><b>Turkish Coffee</b><br><code>@turkish-coffee</code><br><code>@turkish-coffee-art</code></td><td align="center" valign="top"><img src="gallery/cafe-counter.gif" width="120" alt="Morning Café, clock face"> <img src="gallery/cafe-counter-art.gif" width="120" alt="Morning Café, art version"><br><b>Morning Café</b><br><code>@cafe-counter</code><br><code>@cafe-counter-art</code></td><td align="center" valign="top"><img src="gallery/affogato.gif" width="120" alt="Affogato, clock face"> <img src="gallery/affogato-art.gif" width="120" alt="Affogato, art version"><br><b>Affogato</b><br><code>@affogato</code><br><code>@affogato-art</code></td></tr>
-</table>
-
-<a id="portraits"></a>
-
-## Animal portraits
-
-Close-up portraits of cats and dogs.
-
-<table>
-<tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td><td align="center" valign="top"><img src="gallery/best-friends.gif" width="120" alt="Best Friends, clock face"> <img src="gallery/best-friends-art.gif" width="120" alt="Best Friends, art version"><br><b>Best Friends</b><br><code>@best-friends</code><br><code>@best-friends-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/golden-retriever.gif" width="120" alt="Golden Retriever, clock face"> <img src="gallery/golden-retriever-art.gif" width="120" alt="Golden Retriever, art version"><br><b>Golden Retriever</b><br><code>@golden-retriever</code><br><code>@golden-retriever-art</code></td></tr>
 </table>
 
 <a id="film-after-dark"></a>
