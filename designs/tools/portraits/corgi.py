@@ -40,9 +40,9 @@ SPEED_MS = 200
 # pale gold where the key light catches the crown and the cheeks.
 RED = Fur(['#2C1007', '#46190A', '#64250C', '#843410', '#A44616', '#BE5A1C', '#D27026',
            '#E28A34', '#EDA44C', '#F5BE6E'], rim='#FFD99C')
-# White fur: cool blue-grey in shadow (it takes the backdrop's colour),
-# warm cream where the key light falls.
-WHITE = Fur(['#46435A', '#625E74', '#807C90', '#9E9AA8', '#B9B5BC', '#D0CACA', '#E3DDD6', '#F0EAE1',
+# White fur in warm light: a soft fawn-grey in shadow, warm cream where the
+# key falls.
+WHITE = Fur(['#4A3B33', '#67564B', '#857366', '#A08F80', '#B8A99A', '#CDC1B3', '#E0D7CB', '#EEE8DE',
              '#FAF6EE'], rim='#FFFFFF')
 # the pale fur inside the ears, over pinkish skin deep in the ear
 CREAM = Fur(['#6A3A2A', '#8E5A44', '#B27E64', '#D0A486', '#E6C6A8', '#F4E2CC'], rim='#FFF0DC')
@@ -50,6 +50,7 @@ BROWN = Iris(top='#3A1C0C', mid='#7C4420', low='#B2722E', pupil='#070404', rim='
              glint='#FFFFFF')
 FURS = {'red': RED, 'white': WHITE, 'cream': CREAM}
 LIP = '#1E1210'
+MUZZLE_LIT = 0.92  # the muzzle's lit fur, before the white head's lift
 
 FACE = View(32, 48.8, 0.75)
 ART = View(32, 31.0, 1.0, art=True)
@@ -270,12 +271,12 @@ NOSE_FACE = [".aaa.",
 # crease down from it, the upper lips dipping out from it like a w and
 # turning up at the corners
 MOUTH_ART = ["......d......",
-             "d.....d.....d",
-             ".d...d.d...d.",
-             "..ddd...ddd.."]
+             "......d......",
+             "d....d.d....d",
+             ".dddd...dddd."]
 MOUTH_FACE = ["....d....",
-              "d..d.d..d",
-              ".dd...dd."]
+              "d...d...d",
+              ".ddd.ddd."]
 
 
 # ---------------------------------------------------------------- timing
@@ -329,7 +330,7 @@ def draw(cv, view, k):
     nx, ny, nz = normals(body_h, X, Y)
     v = coat(nx, ny, nz) - 0.011 * np.clip(Y - 20, 0, None)
     under_chin = head_h(X - 1.0, Y - 3.4) > 0
-    v = np.where(under_chin, v - 0.30, v)
+    v = np.where(under_chin, v - np.where(white_body(X, Y), 0.18, 0.30), v)
     wb = white_body(X, Y)
     jit = strands(math.pi / 2 + 0.25 * np.tanh(X / 8), 3, 5) * 0.16
     cv.fill(bm & ~wb, RED, v * 0.75 - 0.12, 'red', jit)
@@ -368,7 +369,16 @@ def draw(cv, view, k):
     hc.fill(hm & ~wh, RED, v - tick, 'red', jit)
     # the raised chin turns the muzzle's front up toward the light
     v += 0.30 * np.clip((Y - NOSE_Y + 2.0) / 4.0, 0, 1)
-    hc.fill(hm & wh, WHITE, v + 0.10, 'white', jit)
+    # the muzzle is smooth short fur: no strands, and its shading in two
+    # clean soft shapes, under the mouth and along the jaw away from the key
+    muzzle = np.clip((Y - NOSE_Y + 4.0) / 2.0, 0, 1)
+    v = np.where(muzzle > 0, MUZZLE_LIT, v)
+    chin = ellipse_r(X, Y, 0.0, NOSE_Y + 5.0, 5.2, 1.9) < 1
+    jaw = (X > 3.2 + 0.25 * (Y - NOSE_Y)) & (Y > NOSE_Y - 1.5)
+    v = np.where((muzzle > 0) & chin, MUZZLE_LIT - 0.16, v)
+    v = np.where((muzzle > 0) & jaw & ~chin, MUZZLE_LIT - 0.19, v)
+    v = np.where((muzzle > 0) & jaw & chin, MUZZLE_LIT - 0.30, v)
+    hc.fill(hm & wh, WHITE, v + 0.10, 'white', jit * (1 - muzzle))
     # the ears' bases in the head's shadow
     darken(hc, dilate1(hm) & ~hm & hc.on & (Y < -4), 1)
 
@@ -381,7 +391,7 @@ def draw(cv, view, k):
 
     # a crease under the chin and the cheeks where they overhang the ruff
     below = np.roll(hm, 1, axis=0) | np.roll(hm, 2, axis=0)
-    darken(cv, below & ~hm & cv.on & (Y > 4), 2)
+    darken(cv, below & ~hm & cv.on & (Y > 4) & (cv.coat != 'white'), 2)
     darken(cv, np.roll(hm, 1, axis=0) & ~hm & cv.on & (Y > 12) & (cv.coat == 'white'), 1)
 
     pk.fill_holes(cv, RED.ramp[2], 'red')
