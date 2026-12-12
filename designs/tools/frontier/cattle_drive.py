@@ -5,18 +5,20 @@ the horizon between distant mesas, a white-gold disc in a wide gold glow, under 
 running from deep violet overhead through plum and crimson to fire orange at the skyline.
 The mesas stand far off at either side, flat-topped and violet with distance, their rims
 catching the light. Across the middle ground a herd of longhorn cattle walks left to right
-in a long line, backlit against a band of glowing dust: lean, high-hipped dark silhouettes,
-one carrying its head level and the next low, each with a wide sweep of horn turned up at
-the tips, the tips and their backs rimmed in sun-gold, their hooves lost in the low dust
-they raise. Beyond them a far rank walks along the skyline, small and pale, wading in dust
-over the foot of the sun. Golden puffs lift from the hooves and fade. The near rank's
+in a long line, backlit against a band of glowing dust, each animal separate with a gap of
+dust before the next: by turns a big steer with its head a little low and a smaller cow
+with its head well down, each in clear side view with a deep body, four legs, a hanging
+tail and a span of horn wider than its head turned up at the tips, the tips and the backs
+rimmed in sun-gold, the hooves lost in the low dust they raise. Beyond them a far rank of
+small humped shapes with tiny horns walks along the skyline, pale in the dust, over the
+foot of the sun. Golden puffs lift from the hooves and fade. The near rank's
 shadows run long across the plain toward us, fanning out from the sun. Between the ranks a
-drover rides the far flank, his hat and shoulders and his horse's raised head black against
-the orange sky beside the sun. In the foreground at the left the chuckwagon trails behind:
+drover rides the far flank, a clean silhouette against the orange sky beside the sun: his
+horse in side view, head and ears forward, and he upright in the saddle under a wide hat. In the foreground at the left the chuckwagon trails behind:
 a pale canvas bonnet on its hoops, glowing where the sun comes through it, its back
 puckered dark, the bed on two spoked wheels with iron tyres, the cook hunched on the seat,
-a pair of long-eared mules in harness ahead of it. At the right a second rider walks his
-horse along the near flank, its neck and head raised. Clumps of sagebrush stand in the
+two long-eared mules in tandem ahead of it, the traces between them catching the light. At
+the right a second rider, about 14 px tall, walks his horse along the near flank. Clumps of sagebrush stand in the
 foreground, silver-green, rimmed gold, each with its own long shadow toward us. Nothing is
 from a film: the drive, the drovers and the wagon are the genre's, drawn our own way.
 
@@ -29,8 +31,8 @@ each out of step with the next; the far rank's legs are lost in the dust. The ne
 shadows slide with it, faster nearer us as perspective spreads them. The leg ends swap from
 stride to stride inside a still skirt of dust at the hooves (hoof_skirt()), which keeps
 those pixels from blinking. Dust puffs rise from the hooves and fade once per pixel
-(checked by fk.veil_problems). The riders bob a row in holds of six frames, the near
-horse's head nods and its legs step; the mules walk in holds of three; the wagon's six
+(checked by fk.veil_problems). The riders bob a row in holds of six frames and their
+horses' legs step in holds of six; the mules walk in holds of three; the wagon's six
 spokes turn 20 degrees every four frames. The riders and the wagon keep their places in
 the frame while the herd streams past them.
 
@@ -200,57 +202,53 @@ def parse(rows):
     return {(i, j): ch for j, row in enumerate(rows) for i, ch in enumerate(row) if ch not in '. '}
 
 
-# Longhorns facing right, without legs: B hide, S a paler patch, T the tail, H horn, h a
-# horn tip. The horns sweep out wide either side of the poll and turn up at the tips.
-COW_A = parse([          # head carried level
-    ".......h........h",
-    "........H......H.",
-    ".BB......HHBBHH..",
-    "BBBBBBBBBBBBBB...",
-    "BBBBBBBBBBBBBBB..",
-    "BBSSBBBBB..BBB...",
-    "TBSBBBBBB........",
-    "T................",
+# Longhorns in side view facing right, without legs: B hide, S a paler patch, T the tail,
+# H horn, h a horn tip. A deep body, the head carried a little low on a short neck, and the
+# horns rising from the poll in a span wider than the head, turned up at the tips. Each
+# design has its own legs: (top column, hoof column) for the four legs, in two poses (a
+# stride and the legs passing) held LEG_HOLD frames.
+COW_A = parse([          # a big steer, head a little low
+    ".......h.....h",
+    ".BBBBB..HHBHH.",
+    "TBBBBBBBBBBB..",
+    "TBBBBBBBB.BBB.",
+    "TBBSSBBB...BB.",
+    "T.BBBBBB......",
+    "T.............",
 ])
-COW_B = parse([          # head low, hips high
-    ".BB..............",
-    "BBBBB..h.......h.",
-    "BBBBBBBBH.....H..",
-    "BBBBBBBBBHHBBHH..",
-    "TBBBBBBBBBBBBBB..",
-    "T.BBBBSSB..BBBB..",
-    "..BBBBBBB...BB...",
+COW_A_LEGS = [[(2, 1), (3, 4), (6, 5), (7, 8)], [(2, 2), (3, 3), (6, 6), (7, 7)]]
+COW_B = parse([          # a smaller cow, head well down
+    ".BB.........",
+    "TBBBBB.h...h",
+    "TBBBBBB.HBH.",
+    "TBBBBBBBBB..",
+    "T.BBBBBBBBBB",
+    "..BBBSB..BBB",
 ])
-# Legs: (top column, hoof column) for the four legs, in two poses held LEG_HOLD frames:
-# a stride and the legs passing.
-COW_LEGS = [
-    [(2, 1), (3, 4), (7, 6), (8, 9)],
-    [(2, 2), (3, 3), (7, 7), (8, 8)],
-]
-LEG_ROWS = 4
+COW_B_LEGS = [[(2, 1), (3, 4), (6, 5), (7, 8)], [(2, 2), (3, 3), (6, 6), (7, 7)]]
 LEG_HOLD = 3
 
-# The far rank, small and pale in the dust.
+# The far rank: small humped shapes with tiny horns, pale in the dust, their legs lost in it.
 FAR_COW = parse([
-    ".....h...h",
-    ".B....HBH.",
-    "BBBBBBBBB.",
-    "BBBBBBBBBB",
-    ".BBBBBB...",
+    "..BB.....",
+    ".BBBB..hh",
+    "BBBBBBBB.",
+    "BBBBBBBBB",
+    ".BBBBBB..",
 ])
 FAR_COW_LOW = parse([
-    "BB........",
-    "BBBBB.h..h",
-    "BBBBBBBHH.",
-    "BBBBBBBBBB",
-    ".BBBBBB.B.",
+    ".BB......",
+    "BBBBBB...",
+    "BBBBBBBhh",
+    "BBBBBBBBB",
+    ".BBBBB.BB",
 ])
-FAR_LEGS = [[]]          # far off, their legs are lost in the dust
 
 P_FRONT = 32            # the near rank repeats every P_FRONT px and slides that far a loop
 P_FAR = 24              # the far rank: slower, as it is further off
-FRONT = [(COW_A, 0, 0), (COW_B, 16, 4)]     # sprite, x in the band, leg phase in frames
-FAR = [(FAR_COW, 1, 2), (FAR_COW_LOW, 9, 5), (FAR_COW, 17, 1)]
+# sprite, its legs, leg rows, x in the band, leg phase in frames: a dust gap of 3-4 px between
+FRONT = [(COW_A, COW_A_LEGS, 4, 0, 0), (COW_B, COW_B_LEGS, 3, 16, 4)]
+FAR = [(FAR_COW, [[]], 1, 1, 0), (FAR_COW_LOW, [[]], 1, 13, 0)]
 FRONT_FOOT = 51
 FAR_FOOT = 40
 
@@ -300,10 +298,10 @@ FAR_HAZE = '#C8785A'
 def rank(f, which, shift, k):
     """One rank of the herd at integer shift, tiled across the panel."""
     if which == 'far':
-        members, period, foot, legs, rows, haze = FAR, P_FAR, FAR_FOOT, FAR_LEGS, 1, 0.38
+        members, period, foot, haze = FAR, P_FAR, FAR_FOOT, 0.4
     else:
-        members, period, foot, legs, rows, haze = FRONT, P_FRONT, FRONT_FOOT, COW_LEGS, LEG_ROWS, 0.0
-    for (spr, bx, ph) in members:
+        members, period, foot, haze = FRONT, P_FRONT, FRONT_FOOT, 0.0
+    for (spr, legs, rows, bx, ph) in members:
         pose = ((k + ph) // LEG_HOLD) % len(legs)
         for rep in range(-2, N // period + 2):
             x0 = bx + shift + rep * period
@@ -337,7 +335,7 @@ def herd_shadow(f, k):
     z_tip = zf - hm / math.tan(math.radians(ELEV))
     y_tip = H + VIEW.f * VIEW.eye / z_tip if z_tip > 0.2 else N + 5
     spans = []
-    for (spr, bx, ph) in FRONT:
+    for (spr, legs, rows, bx, ph) in FRONT:
         w = max(i for (i, j), ch in spr.items() if ch == 'B') + 1
         for rep in range(-8, N // P_FRONT + 8):
             a = bx + xoff + rep * P_FRONT + 0.5
@@ -362,58 +360,54 @@ SHADOW = '#2A1838'
 
 # ---- riders, wagon, mules, sage
 
-# A rider on a horse, facing right: K hat, R the rider, M horse, N the horse's head and
-# neck, T tail. The rider bobs a row with the horse's stride; the head nods.
-RIDER_ROWS = [
-    ".....KKK.........",
-    "...KKKKKKK.......",
-    ".....RR......N.N.",
-    "....RRRRR....NNN.",
-    "....RRRR.R..NNNNN",
-    "....RRRR..RNNN.NN",
-    ".....RRR..NNN....",
-    "...MMRRMMMNN.....",
-    "..MMMMMMMMMN.....",
-    ".MMMMMMMMMMM.....",
-    "TMMMMMMMMMM......",
-    "T.MMMMMMMMM......",
-    "T..MMMMMMM.......",
-]
-HORSE_LEGS = [[(3, 2), (4, 5), (9, 8), (10, 11)], [(3, 3), (4, 4), (9, 10), (10, 9)]]
+# Riders on horses in side view, facing right: K the wide-brimmed hat, R the rider sitting
+# upright, M the horse, N its neck and head carried forward, E its ears, T its tail. Legs are
+# drawn separately: (top column, hoof column) for the four, in two poses. The rider bobs a
+# row with the horse's stride.
+NEAR_RIDER = parse([     # 14 px tall with its legs
+    "....KKK.......",
+    "..KKKKKKK.....",
+    "....RR....E.E.",
+    "...RRRR...NNN.",
+    "...RRRR..NNNNN",
+    "...RRR..NNN...",
+    ".MMMRMMMNN....",
+    "TMMMMMMMMN....",
+    "TMMMMMMMMM....",
+    "T.MMMMMMM.....",
+])
+NEAR_LEGS = [[(2, 1), (3, 4), (7, 6), (8, 9)], [(2, 2), (3, 3), (7, 8), (8, 7)]]
+FAR_RIDER = parse([      # 11 px tall, on the skyline by the sun
+    "...KK.......",
+    ".KKKKKK.....",
+    "...RR...E.E.",
+    "..RRR...NNN.",
+    "..RRR..NNNNN",
+    ".MMRMMNN....",
+    "TMMMMMMN....",
+    "T.MMMMM.....",
+])
+FAR_LEGS_HORSE = [[(2, 1), (3, 4), (5, 4), (6, 7)], [(2, 2), (3, 3), (5, 5), (6, 6)]]
 
 
-def rider_pixels(at, bob, nod, pose=0, legs=True):
-    """The near rider at `at` (top-left): the rider `bob` rows lower with the horse's stride,
-    the horse's head `nod` rows lower; its legs in pose `pose`."""
+def horse_pixels(spr, legs, leg_rows, at, bob, pose):
+    """A horse and rider at `at` (top-left), the rider and hat `bob` rows lower, the legs in
+    pose `pose` under the body."""
     x0, y0 = at
-    px = {}
-    for (i, j), ch in parse(RIDER_ROWS).items():
-        dy = bob if ch in 'KR' else (nod if ch == 'N' and j <= 5 else 0)
-        px[(x0 + i, y0 + j + dy)] = ch
-    if legs:
-        for (a, b) in HORSE_LEGS[pose]:
-            for (x, y) in fk.line(a, 13, b, 16):
-                px[(x0 + x, y0 + y)] = 'M'
+    px = {(x0 + i, y0 + j + (bob if ch in 'KR' else 0)): ch for (i, j), ch in spr.items()}
+    body_bottom = max(j for (i, j), ch in spr.items() if ch == 'M')
+    for (a, b) in legs[pose]:
+        for (x, y) in fk.line(a, body_bottom + 1, b, body_bottom + leg_rows):
+            px[(x0 + x, y0 + y)] = 'M'
     return px
 
 
-# The far rider, small on the skyline: only what shows over the far rank.
-FAR_RIDER_ROWS = [
-    "...KKK......",
-    ".KKKKKKK..NN",
-    "...RR.....NN",
-    "..RRRR...NNN",
-    "..RRR.R.NN.N",
-    "..RRR..NN...",
-    "MMMRMMMN....",
-    "MMMMMMMM....",
-    "MMMMMMMM....",
-]
+def rider_pixels(at, bob, pose=0):
+    return horse_pixels(NEAR_RIDER, NEAR_LEGS, 4, at, bob, pose)
 
 
-def far_rider_pixels(at, bob):
-    x0, y0 = at
-    return {(x0 + i, y0 + j + (bob if ch in 'KR' else 0)): ch for (i, j), ch in parse(FAR_RIDER_ROWS).items()}
+def far_rider_pixels(at, bob, pose=0):
+    return horse_pixels(FAR_RIDER, FAR_LEGS_HORSE, 3, at, bob, pose)
 
 
 def toward_sun(x, y):
@@ -494,33 +488,38 @@ def wheel(f, cx, cy, r, pose):
     f[(int(math.floor(cx)), int(math.floor(cy)))] = hub_c
 
 
-# A mule facing right: E its long ears, M body, C the harness collar, T tail.
+# A mule in side view facing right: E its long ears, N its head, M body, T tail; legs as
+# the horses'. Two in tandem pull the wagon.
 MULE = parse([
-    "...........E.E.",
-    "...........EE..",
-    "..........MMM..",
-    "..MMMMMMMMMMMM.",
-    ".MMMMMMMMMM..MM",
-    "TMMMMMMMMM.....",
-    "T.MMMMMMMM.....",
+    "........E.E.",
+    "........E.E.",
+    "........NNN.",
+    ".MMMMMMNNNNN",
+    "TMMMMMMMN...",
+    "TMMMMMMM....",
+    "T.MMMMM.....",
 ])
-MULE_LEGS = [[(2, 1), (3, 4), (7, 6), (8, 9)], [(2, 2), (3, 3), (7, 8), (8, 7)]]
+MULE_LEGS = [[(2, 1), (3, 4), (6, 5), (7, 8)], [(2, 2), (3, 3), (6, 7), (7, 6)]]
 
 
 def mule_pixels(x0, foot, pose):
     top = foot - 3 - 6
-    px = {(x0 + i, top + j): ch for (i, j), ch in MULE.items()}
-    for (a, b) in MULE_LEGS[pose]:
-        for (x, y) in fk.line(a, 7, b, 9):
-            px[(x0 + x, top + y)] = 'M'
-    return px
+    return horse_pixels(MULE, MULE_LEGS, 3, (x0, top), 0, pose)
+
+
+def traces(f):
+    """The leather traces from the leader's collar back to the wheeler's, in the sun."""
+    (lx, lf), (wx, wf) = MULES
+    y = lf - 5
+    for x in range(wx + 9, lx + 3):
+        f[(x, y)] = mix(hexof('fr_hide', 3.0), RIM_LO, 0.3)
 
 
 def draw_mule(f, px, base, rim, rim_to):
     draw_silhouette(f, px, base, rim, rim_to, side=rim_to * 0.6)
 
 
-SAGEBRUSH = [(29, 62, 8, 1), (38, 57, 5, 2), (40, 63, 7, 3), (33, 55, 4, 4), (59, 63, 5, 5), (18, 63, 5, 6)]
+SAGEBRUSH = [(19, 63, 5, 1), (31, 63, 6, 3), (43, 62, 3, 2), (58, 63, 6, 5)]
 
 
 def sage_pixels(x0, foot, w, seed):
@@ -556,9 +555,9 @@ def static_shadow(f, pixels, foot_y, depth=0.45):
 
 # ---- the composition
 
-NEAR_RIDER_AT = (46, 47)
-FAR_RIDER_AT = (39, 29)
-MULES = ((26, 59), (20, 61))      # the far mule, then the near one: (x, hooves row)
+NEAR_RIDER_AT = (47, 49)
+FAR_RIDER_AT = (37, 30)
+MULES = ((33, 61), (20, 61))      # the leader, then the wheeler: (x, hooves row)
 
 
 def compose_still(art):
@@ -575,9 +574,10 @@ def compose_still(art):
     x0, y0 = WAGON_AT
     wpx = {(x0 + i, y0 + j) for i in range(0, 17) for j in range(0, 12)}
     static_shadow(f, wpx, 62, 0.4)
-    static_shadow(f, set(mule_pixels(MULES[1][0], MULES[1][1], 0)), MULES[1][1], 0.4)
+    for (mx, mf) in MULES:
+        static_shadow(f, set(mule_pixels(mx, mf, 0)), mf, 0.4)
     rp = set(rider_pixels(NEAR_RIDER_AT, 0, 0))
-    static_shadow(f, rp, NEAR_RIDER_AT[1] + 16, 0.45)
+    static_shadow(f, rp, NEAR_RIDER_AT[1] + 13, 0.45)
     for (x, ft, w, seed) in SAGEBRUSH:
         static_shadow(f, sage_pixels(x, ft, w, seed), ft, 0.35)
     return {p: c for p, c in f.items() if 0 <= p[0] < N and 0 <= p[1] < N}
@@ -622,8 +622,8 @@ def paint(v):
     fk.sky(v, STOPS, glow_at=(SUN_X, SUN_Y, GLOW_R, GLOW_C))
     bob = cycle(n, [0, 1], 6, 4)
     bob_far = cycle(n, [0, 1], 6, 3)
-    nod = cycle(n, [0, 1], 6, 2)
     horse = cycle(n, [0, 1], 6, 1)
+    horse_far = cycle(n, [0, 1], 6, 5)
     mule_pose = cycle(n, [0, 1], 3, 2)
     wheel_pose = cycle(n, [0, 1, 2], 4, 3)
 
@@ -636,8 +636,7 @@ def paint(v):
     for k in range(n):
         f = dict(still)
         f = sliding(f, 'far', P_FAR, k)
-        draw_silhouette(f, far_rider_pixels(FAR_RIDER_AT, bob_far[k]),
-                        '#3A2026', RIM_HI, 0.7)
+        draw_silhouette(f, far_rider_pixels(FAR_RIDER_AT, bob_far[k], horse_far[k]), '#2E1A20', RIM_HI, 0.7)
         herd_shadow(f, k)
         f = sliding(f, 'front', P_FRONT, k)
         hoof_skirt(f, k)
@@ -647,9 +646,10 @@ def paint(v):
         wagon_still(f)
         for (cx, cy, r) in WHEELS:
             wheel(f, cx, cy, r, wheel_pose[k])
-        draw_mule(f, mule_pixels(MULES[0][0], MULES[0][1], 1 - mule_pose[k]), '#3A2228', RIM_LO, 0.45)
+        traces(f)
+        draw_mule(f, mule_pixels(MULES[0][0], MULES[0][1], 1 - mule_pose[k]), '#26171C', RIM_HI, 0.6)
         draw_mule(f, mule_pixels(MULES[1][0], MULES[1][1], mule_pose[k]), '#22151A', RIM_HI, 0.6)
-        draw_silhouette(f, rider_pixels(NEAR_RIDER_AT, bob[k], nod[k], horse[k]), RIDER, RIM_HI, 0.75, side=0.45)
+        draw_silhouette(f, rider_pixels(NEAR_RIDER_AT, bob[k], horse[k]), RIDER, RIM_HI, 0.75, side=0.45)
         frames.append({p: c for p, c in f.items() if 0 <= p[0] < N and 0 <= p[1] < N})
     fk.press(v, frames, 'drive', role='anim')
 
