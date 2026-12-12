@@ -94,13 +94,13 @@ MEMBERS = {
     "film-after-dark": ["noir-office", "noir-alley", "heist-vault", "night-train-mystery", "spy-rooftop",
                         "house-on-the-hill", "drive-in", "gothic-castle", "mad-lab", "speakeasy"],
     "games-arcade-night": ["arcade-after-hours", "platformer-fox", "star-shooter", "brick-breaker", "pinball-table",
-                           "hedge-maze-chase", "street-brawler", "top-down-racer", "dance-pad"],
+                           "hedge-maze-chase", "street-brawler", "top-down-racer", "dance-pad", "claw-machine"],
     "brioche": ["hello-brioche"],
     "lanterns-and-hearts": ["lantern-street", "groundhog-day", "lion-dance", "red-envelopes", "firecracker-gate",
                             "year-of-the-goat", "ramadan-lanterns", "mardi-gras-parade", "love-letters",
-                            "penguin-pebble"],
-    "cities-after-dark": ["tokyo-side-street"],
-    "music-late-night-radio": ["synthwave-drive"],
+                            "penguin-pebble", "valentine-window"],
+    "cities-after-dark": ["tokyo-side-street", "harbour-lights"],
+    "music-late-night-radio": ["synthwave-drive", "jazz-trio", "blues-porch"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.
