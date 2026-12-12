@@ -9,18 +9,21 @@ reef's white line of surf, and two palms lean from a spit of sand. The water is 
 the sand shows: deep blue beyond the reef, then turquoise, then pale aqua, with soft dark
 coral heads and the hut's shadow lying on the floor. The peak, the huts and the bay are our own.
 
-The loop, 48 frames at 200 ms (9.6 s). The story: a spotted ray glides in from the left,
-passes under the hut's deck, behind its front stilts, and leaves at the right, beating its
-wings slowly in held poses, its shadow below it on the sand. The lagoon is empty before and
-after it. A wide net of sunlight shifts slowly on the sand, the surf swells once and the
-curtain stirs once.
+The loop, 48 frames at 200 ms (9.6 s). The story: a spotted eagle ray, wider than it is long,
+glides in from the lower left, rises under the hut's deck, behind its front stilts, and curves
+down and out at the right. It is drawn at two headings, each held and each turned over for the way down,
+and beats its wings slowly: the tips curl up and in, and the span narrows. Its shadow lies
+below it on the sand. The lagoon is empty before and after it. A wide net of sunlight shifts
+slowly on the sand, the surf swells once and the curtain stirs once.
 
 The face. The hut's ridge is at row 27 and everything else keeps to the side columns: the peak
 on the left, the palms on the right. The art version has the roof and the peak high in the sky.
 
-Flicker. The ray moves a whole two pixels a frame, so each pixel sees every second column of it:
-a spot lies at least two dark samples behind the edge that leads it. Its shadow lies
-straight below it, so no bright gap opens between them. The net of light changes by a few luma a frame.
+Flicker. The ray is about two pixels a frame and eight long, so a pixel sees it for four
+frames. Its body and wings are within 12 luma of each other, so the pattern does not blink as it
+passes; its spots lie where few pixels would blink, and rest_spots() leaves out the rest. Its
+tail follows the curve it has just swum, so each pixel goes from body to tail to clear water
+and darkens once. The net of light changes by a few luma a frame.
 """
 import math
 import os
@@ -59,7 +62,7 @@ ART = dict(
     huts=[(8, 38, 13, 8), (19, 36, 9, 6), (25, 35, 5, 4)],
     walk=[(22, 43), (14, 43), (7, 42), (3, 40), (5, 38.5), (12, 37.5), (19, 36.5), (27, 35.5)],
     corals=[(5, 47, 5.0, 1.7), (12, 47, 2.6, 1.0), (61, 47, 4.0, 1.6), (19, 46, 1.8, 0.8)],
-    path=((0, 58), (0.45, 54), (1, 57)))
+    path=((-10, 70), (14, 47), (48, 49), (77, 65)))
 FACE = dict(
     horizon=31, surf=34,
     roof=dict(rl=(35, 27), rr=(43, 27), el=(26, 39), er=(49, 40), es=(56, 37)),
@@ -71,7 +74,7 @@ FACE = dict(
     huts=[(8, 39, 12, 7), (18, 37, 8, 5), (24, 35, 5, 4)],
     walk=[(23, 48), (14, 47), (7, 45), (3, 42), (5, 40), (12, 38.5), (18, 37.5), (27, 36)],
     corals=[(5, 50, 4.6, 1.5), (15, 51, 2.6, 0.9), (61, 47, 3.6, 1.5), (18, 43, 2.0, 0.8)],
-    path=((0, 58), (0.45, 56), (1, 57)))
+    path=((-10, 70), (13, 47), (48, 52), (77, 66)))
 
 
 def put(f, x, y, c):
@@ -452,55 +455,120 @@ def ladder(f, L):
                     put(f, x + i, y, shade('sp_plank', 6.6))
 
 
-# ---- the ray, seen from above, heading right; its tail follows its path
+# ---- the ray, seen from above through the water
 
-GLIDE = ["..ddd.......",
-         "...dsddm....",
-         "....ddddm...",
-         "...dsddddm..",
-         ".dddddsdddm.",
-         "dddsdddddddd",
-         ".dddddsdddm.",
-         "...dsddddm..",
-         "....ddddm...",
-         "...dsddm....",
-         "..ddd......."]
-BEAT = ["............",
-        "..ddd.......",
-        "...ddddm....",
-        "...dsddddm..",
-        ".dddddsdddm.",
-        "dddsdddddddd",
-        ".dddddsdddm.",
-        "...dsddddm..",
-        "...ddddm....",
-        "..ddd.......",
-        "............"]
-RAY = {'d': '#26335E', 'm': '#3E5C8C', 's': '#E6F6EC'}
-START, GLIDES = 4, 40
+RAY = {'b': '#194D6C', 'd': '#215773', 'm': '#4A8A9E', 's': '#B4E0D8', 't': '#35748C'}
+START, GLIDES = 3, 42
+# Two drawings, each gliding (wings out, tips a little back) and on the beat (tips curled up and
+# in, the span two or three pixels shorter): b the body, from its rounded head to the tail,
+# d the wings, m their lighter front edge, s a spot. One swims up to the right, one nearly
+# level; turned upside down they swim down to the right.
+CLIMB = (["mmm........",
+          ".ddmm......",
+          ".ddsddm.b..",
+          "..ddddbbbb.",
+          "..dsdbbbbb.",
+          "...dbbbbdm.",
+          "..bbbbddsm.",
+          "..bbdddddm.",
+          "....dsddm..",
+          ".....ddsm..",
+          "......ddm..",
+          ".......dm..",
+          ".......m..."],
+         ["...........",
+          ".mmmm......",
+          ".ddsddm.b..",
+          "..ddddbbbb.",
+          "..dsdbbbbb.",
+          "...dbbbbdm.",
+          "..bbbbddsm.",
+          "..bbdddddm.",
+          "....dsddm..",
+          ".....ddsm..",
+          "......dm...",
+          "......mm...",
+          "..........."])
+LEVEL = (["mm........",
+          ".dm.......",
+          ".ddm......",
+          ".dsdm.....",
+          "..dddm....",
+          "..dsdddbb.",
+          "..ddddbbbb",
+          "..bbbbbbbb",
+          ".bbddddsm.",
+          "...dddddm.",
+          "...dsddm..",
+          "....dddm..",
+          ".....dm...",
+          ".....mm..."],
+         ["..........",
+          ".mm.......",
+          ".ddm......",
+          ".dsdm.....",
+          "..dddm....",
+          "..dsdddbb.",
+          "..ddddbbbb",
+          "..bbbbbbbb",
+          ".bbddddsm.",
+          "...dddddm.",
+          "...dsddm..",
+          "....dddm..",
+          "....mm....",
+          ".........."])
+# the headings it holds: (from frame, drawing, turned upside down)
+HEADINGS = [(0, CLIMB, False), (18, LEVEL, False), (25, LEVEL, True), (36, CLIMB, True)]
 
 
-def ray_at(L, k):
-    """The ray's left column and middle row at frame k: two pixels a frame along a gentle curve."""
-    x = -12 + 2 * (k - START)
-    t = max(0.0, min(1.0, (x + 5) / 64))
-    (_, a), (m, b), (_, c) = L['path']
-    y = a + (b - a) * math.sin(math.pi / 2 * t / m) if t < m else b + (c - b) * pk.smoothstep((t - m) / (1 - m))
-    return x, round(y)
+def drawn(k):
+    """The ray at frame k, round its middle: {(x, y): letter}."""
+    _, poses, down = [h for h in HEADINGS if h[0] <= k][-1]
+    rows = poses[(k // 6) % 2]
+    mx, my = 5, len(rows) // 2
+    turn = -1 if down else 1
+    return {(x - mx, turn * (y - my)): ch for y, row in enumerate(rows) for x, ch in enumerate(row) if ch != '.'}
+
+
+def swum(L, k, back=0.0):
+    """Where the ray's middle is at frame k, or was `back` pixels before: even steps along a wide curve."""
+    def curve(t):
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = L['path']
+        a, b, c, d = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+        return a * x0 + b * x1 + c * x2 + d * x3, a * y0 + b * y1 + c * y2 + d * y3
+    if 'run' not in L:
+        fine, run = [curve(i / 600) for i in range(601)], [0.0]
+        for p, q in zip(fine, fine[1:]):
+            run.append(run[-1] + math.dist(p, q))
+        L['run'] = fine, run
+    fine, run = L['run']
+    want = run[-1] * (k - START) / GLIDES - back
+    x, y = fine[min(range(601), key=lambda i: abs(run[i] - want))]
+    return round(x), round(y)
+
+
+def tail(L, k, body):
+    """The tail at frame k: six pixels, one wide, along the curve the ray has just swum. A pixel
+    goes from body to tail to clear water, so it darkens once."""
+    out = []
+    for i in range(60):
+        q = swum(L, k, 2.5 + i / 4)
+        if q not in body and q not in out:
+            out.append(q)
+    return out[:6]
 
 
 def ray(f, L, k):
+    """The ray over the sand, its soft shadow below it and its tail fading to the end."""
     if not START <= k <= START + GLIDES:
         return
-    x0, yc = ray_at(L, k)
-    rows = BEAT if (k // 5) % 2 else GLIDE
-    tail = [(x0 - 1 - i, ray_at(L, k - (i + 5) / 2)[1]) for i in range(7)]
-    body = {(x0 + i, yc - 5 + j): ch for j, row in enumerate(rows) for i, ch in enumerate(row) if ch != '.'}
-    drop = 4
-    for (x, y) in {(x, y + drop) for (x, y) in list(body) + tail[:4]}:
-        add(f, x, y, '#2C8C9C', 0.5)
-    for (x, y) in tail:
-        put(f, x, y, RAY['d'])
+    cx, cy = swum(L, k)
+    body = {(cx + x, cy + y): ch for (x, y), ch in drawn(k).items()}
+    for (x, y) in body:
+        if (x + 1, y + 4) not in body:
+            add(f, x + 1, y + 4, '#2C8C9C', 0.25)
+    for q, a in zip(tail(L, k, body), (1, 1, 0.875, 0.75, 0.5, 0.375)):
+        add(f, *q, RAY['t'], a)
     for (x, y), ch in body.items():
         put(f, x, y, RAY[ch])
 
@@ -548,7 +616,7 @@ def paint(v):
 
 if __name__ == '__main__':
     _, problems, code = pk.build(SLUG, paint, META, skies={'late morning': SKY})
-    pk.review(SLUG, keys=(0, 14, 23, 32))
+    pk.review(SLUG, keys=(0, 15, 26, 34))
     for version in ('face', 'art'):
-        pk.crop_view(SLUG, (0, 42, N - 1, N - 1), (12, 17, 22, 31), version, name=f'crop-ray-{version}.png')
+        pk.crop_view(SLUG, (0, 42, N - 1, N - 1), (13, 17, 26, 34), version, name=f'crop-ray-{version}.png')
     pk.finish(problems, code)
