@@ -1,0 +1,105 @@
+{
+ "tunes": [
+  {
+   "id": "on-air",
+   "title": "Small Hours Signal",
+   "bpm": 84,
+   "swing": 0.12,
+   "voices": {
+    "vibes": {
+     "wave": "sine",
+     "env": [
+      0.004,
+      0.9,
+      0.3,
+      0.45
+     ],
+     "vol": 0.52,
+     "vibrato": 0.12,
+     "echo": 0.3,
+     "pan": 0.15
+    },
+    "keys": {
+     "wave": "triangle",
+     "env": [
+      0.006,
+      0.7,
+      0.22,
+      0.35
+     ],
+     "vol": 0.27,
+     "arp": 18,
+     "pan": -0.25,
+     "echo": 0.15
+    },
+    "pad": {
+     "wave": "pulse50",
+     "env": "pad",
+     "vol": 0.07,
+     "arp": 30,
+     "pan": 0.3
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": [
+      0.006,
+      0.45,
+      0.55,
+      0.12
+     ],
+     "vol": 0.42
+    },
+    "brushes": {
+     "wave": "noise",
+     "vol": 0.34,
+     "pan": 0.2
+    }
+   },
+   "patterns": {
+    "I": {
+     "vibes": "Db6 . . Ab5 . . Eb6 . . . . . . . . . | Db6 . . . . . . . . . . . - . . .",
+     "pad": "Gb3:maj7 . . . . . . . . . . . . . . . | Ab3:sus4 . . . . . . . . . . . . . . .",
+     "bass": "Gb1 . . . . . . . . . . . . . . . | Ab1 . . . . . . . . . . . . . Ab1 .",
+     "brushes": ". . . . . . . . . . . . . . . . | . . . . . . . . ?h . . ?h s ?s s ?s"
+    },
+    "A": {
+     "vibes": ". . F5 . Ab5 . C6 . . . . . Bb5 . Ab5 . | F5 . . . . . . . Db5 . Eb5 . F5 . . . | Gb5 . . . F5 . Eb5 . Db5 . . . Bb4 . . . | C5 . . . . . . . . . Eb5 . . . - .",
+     "keys": "Db4:maj7 . . . . . Db4:maj7 . . . . . . . - . | Gb3:maj7 . . . . . Gb3:maj7 . . . . . . . - . | Eb4:min7 . . . . . Eb4:min7 . . . . . . . - . | Ab3:7 . . . . . Ab3:7 . . . . . . . - .",
+     "pad": "Db4:maj7 . . . . . . . . . . . . . . . | Gb3:maj7 . . . . . . . . . . . . . . . | Eb4:min7 . . . . . . . . . . . . . . . | Ab3:7 . . . . . . . . . . . . . . .",
+     "bass": "Db2 . . . . . Ab1 . Db2 . . . . . C2 . | Gb1 . . . . . Db2 . Gb1 . . . . . Bb1 . | Eb2 . . . . . Bb1 . Eb2 . . . . . G1 . | Ab1 . . . . . Eb2 . Ab1 . . . Gb1 . C2 .",
+     "brushes": "k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h | k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h"
+    },
+    "A2": {
+     "vibes": ". . F5 . Ab5 . C6 . . . Db6 . C6 . Ab5 . | Ab5 . . . . . F5 . Eb5 . . . C5 . . . | Db5 . . . . . F5 . Ab5 . . . Gb5 . F5 . | Eb5 . . . . . . . Gb5 . F5 . Eb5 . C5 .",
+     "keys": "Db4:maj7 . . . . . Db4:maj7 . . . . . . . - . | F3:min7 . . . . . F3:min7 . . . . . . . - . | Bb3:min7 . . . . . Bb3:min7 . . . . . . . - . | Eb4:min7 . . . . . Eb4:min7 . Ab3:7 . . . . . Ab3:7 .",
+     "pad": "Db4:maj7 . . . . . . . . . . . . . . . | F3:min7 . . . . . . . . . . . . . . . | Bb3:min7 . . . . . . . . . . . . . . . | Eb4:min7 . . . . . . . Ab3:7 . . . . . . .",
+     "bass": "Db2 . . . . . Ab1 . Db2 . . . . . Eb2 . | F1 . . . . . C2 . F1 . . . . . A1 . | Bb1 . . . . . F2 . Bb1 . . . . . Db2 . | Eb2 . . . . . Bb1 . Ab1 . . . Eb2 . C2 .",
+     "brushes": "k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h | k . . ?h s . ?h . ?h . k ?h s . ?h ?h | k . . ?h s . ?h . ?h . s ?s s ?s s ?s"
+    },
+    "B": {
+     "vibes": "Bb5 . . . . . Ab5 . F5 . . . Db5 . . . | Eb5 . . . C5 . Ab4 . . . . . - . . . | Gb5 . . . . . F5 . Gb5 . Ab5 . Bb5 . . . | C6 . . . . . . . Bb5 . . . Ab5 . - .",
+     "keys": "Gb3:maj7 . . . . . Gb3:maj7 . . . . . . . - . | F3:min7 . . . . . F3:min7 . . . . . . . - . | Eb4:min7 . . . . . Eb4:min7 . . . . . . . - . | Ab3:sus4 . . . . . Ab3:sus4 . Ab3:7 . . . . . Ab3:7 .",
+     "pad": "Gb3:maj7 . . . . . . . . . . . . . . . | F3:min7 . . . . . . . . . . . . . . . | Eb4:min7 . . . . . . . . . . . . . . . | Ab3:sus4 . . . . . . . Ab3:7 . . . . . . .",
+     "bass": "Gb1 . . . . . Db2 . Gb1 . . . . . F1 . | F1 . . . . . C2 . F1 . . . . . E1 . | Eb1 . . . . . Bb1 . Eb2 . . . . . Db2 . | Ab1 . . . . . Eb2 . Ab1 . . . Ab1 . C2 .",
+     "brushes": "k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h | k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h"
+    },
+    "A3": {
+     "vibes": ". . F5 . Ab5 . C6 . . . . . Bb5 . Ab5 . | F5 . . . . . . . Db5 . Eb5 . F5 . . . | Eb5 . . . Gb5 . . . F5 . . . C5 . . . | Db5 . . . . . . . . . . . - . . .",
+     "keys": "Db4:maj7 . . . . . Db4:maj7 . . . . . . . - . | Gb3:maj7 . . . . . Gb3:maj7 . . . . . . . - . | Eb4:min7 . . . . . Eb4:min7 . Ab3:7 . . . . . Ab3:7 . | Db4:maj7 . . . . . Db4:maj7 . . . . . . . - .",
+     "pad": "Db4:maj7 . . . . . . . . . . . . . . . | Gb3:maj7 . . . . . . . . . . . . . . . | Eb4:min7 . . . . . . . Ab3:7 . . . . . . . | Db4:maj7 . . . . . . . . . . . . . . .",
+     "bass": "Db2 . . . . . Ab1 . Db2 . . . . . C2 . | Gb1 . . . . . Db2 . Gb1 . . . . . Bb1 . | Eb2 . . . . . Bb1 . Ab1 . . . . . Eb2 . | Db2 . . . . . Ab1 . Db2 . . . . . Ab1 .",
+     "brushes": "k . . ?h s . ?h . ?h . k ?h s . ?h ?h | ?h . . ?h s . ?h . ?h . . ?h s . ?h ?h | k . . ?h s . ?h . ?h . k ?h s . ?h ?h | k . . ?h s . ?h . ?h . s ?s s ?s s ?s"
+    }
+   },
+   "intro": [
+    "I"
+   ],
+   "order": [
+    "A",
+    "A2",
+    "B",
+    "A3"
+   ]
+  }
+ ]
+}
