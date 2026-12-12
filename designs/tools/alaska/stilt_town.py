@@ -206,9 +206,9 @@ def edge(x, art):
 def decks(f, art):
     for x in range(N):
         y, w = round(along(x, art, 1)), edge(x, art)
-        if GAP[0] < x < GAP[1]:                             # a low green bank where the creek bends out of sight
+        if GAP[0] < x < GAP[1]:                             # the dark far bank, where the creek bends out of sight
             for j in range(y - 2, w):
-                f[(x, j)] = mix(tone('ak_spruce', 2.6), '#A4B8B0', 0.2) if j < w - 1 else tone('ak_grass', 5.2 + 1.5 * vnoise(x, 1, 2, 3))
+                f[(x, j)] = mix(tone('ak_spruce', 2.6), '#A4B8B0', 0.2) if j < w - 1 else '#17383E'
             continue
         for j in range(y, w):                               # the shade under the town, and wet stones
             f[(x, j)] = mix(DARK, tone('ak_spruce', 2.2), 0.5 * vnoise(x, j, 3, 5))
@@ -253,7 +253,7 @@ def rails(f, art):
 
 # ---- what makes them homes: doors, windows, flowers, a stovepipe
 
-DOOR = (53, 60)
+DOOR = (52, 61)
 
 
 def fittings(f, art):
@@ -266,7 +266,7 @@ def fittings(f, art):
     for x in range(51, 63):
         f[(x, 28 + d)] = mix(f[(x, 28 + d)], '#1E2848', 0.4)
     for i in range(3):
-        f[(61 + (i == 0), 28 + d + i)] = tone('ak_stilt_white', 8)
+        f[(62, 28 + d + i)] = tone('ak_stilt_white', 8)
     door(f, art, 0)
     pane(f, 46, 31 + d, 2, 6)
     # the red house: a lamp is lit on its ground floor, over a box of flowers
@@ -299,8 +299,8 @@ def door(f, art, how):
                 c = mix('#FFE8A0', '#E8964C', (y - top) / 14) if x < DOOR[1] - 2 else tone('ak_red', 2.4)
             else:
                 c = tone('ak_red', 4.4 - 0.9 * (x % 2) - 0.8 * (y == top + 1))
-                if y - top in (3, 4, 5) and 1 < x - DOOR[0] < 6:
-                    c = '#F8C068' if x - DOOR[0] < 4 else '#E09850'
+                if y - top in (3, 4, 5) and 2 <= x - DOOR[0] <= 7:
+                    c = '#F8C068' if x - DOOR[0] < 5 else '#E09850'
             f[(x, y)] = c
     if not how:
         f[(DOOR[0] + 2, top + 8)] = '#FFE080'
@@ -346,53 +346,52 @@ def mist(f, k, thick):
 
 RINGS = [(22, 34), (26, 35), (30, 34)]              # (first frame, column) of each drop that meets the creek
 LANDS = {True: 53, False: 55}
+# for each pair of rows in front of the town, how far the open creek runs out to the left and to the right
+SPILL = [(1, 4), (3, 7), (7, 10), (8, 7), (6, 11), (9, 6), (5, 5)]
+
+
+# short level bars of gold sky on the far water: (rows under eye level, first column, last)
+GLINTS = {True: [(8, 29, 31), (12, 25, 29), (15, 29, 33)], False: [(7, 29, 31), (10, 25, 28), (14, 28, 33)]}
 
 
 def channel(x, y, art):
-    """The open creek between the two walks: what stands on each side, and down the middle, winding, bars of gold sky."""
+    """The open creek, aqua and deep teal. Between the two walks it lies dark under both banks, with the red house soft in
+    it on one side and the yellow one on the other; in front of the town it is plain, so that the salmon show."""
     eye, w, pair = EYE[art], LANDS[art] - 2, y // 2
-    if y > w:                                               # in front of the town: clear green water and a few bars of sky
-        at, wide = 28 + 16 * (noise(pair, 3, 5) - 0.5), 5 + 7 * noise(pair, 6, 5)
-        near = abs(x - at) - wide
-        if near < -2 and pair % 2 == 0 and y > LANDS[art] + 3:          # clear of where the drops make their rings
-            return '#FFE2A0'
-        plain = ('#68AE9E', '#58A094', '#74B4A0')[pair % 3]
-        return '#A4CCB0' if near < 0 and y > LANDS[art] + 1 else plain
-    t = min(1.0, (y - eye - 4) / (w - eye - 4))
-    a, b = 28 - 10 * t, 33 + 4 * t
-    u = (x - a) / (b - a)
-    mid = 0.5 + 0.13 * math.sin((y - eye) / 3.4) + 0.16 * (noise(pair, 3, 5) - 0.5)
-    far = abs(u - mid)
-    gold = 0.19 if pair % 2 else 0.07                       # bars of unlike length, a pair of rows each
-    if far < gold:
+    if y > w:
+        return ('#5CA89C', '#529C92', '#62ACA0')[pair % 3]
+    if any(y == eye + row and a <= x <= b for row, a, b in GLINTS[art]):
         return '#FFE2A0'
-    if far < gold + 0.07:
-        return '#B4D0AC'
-    if far < 0.34:
-        return '#6CB0A0'
-    if u < mid:
-        return '#1A4A4C' if u < 0.08 else '#C8C8B0' if y < eye + 8 else '#3F9484' if u < 0.26 else '#286C68'
-    return '#1A4A4C' if u > 0.95 else '#A85848' if y < eye + 8 else ('#C89A40' if pair % 3 else '#7CA070') if u > 0.78 else '#286C68'
+    t = min(1.0, (y - eye - 4) / (w - eye - 4))
+    u = (x - 28 + 10 * t) / (5 + 14 * t)                    # 0 at the left bank, 1 at the right
+    if not 0.17 < u < 0.86:
+        return '#12363F'
+    if not 0.36 < u < 0.70:
+        return '#1F5A60' if t < 0.2 or pair % 2 == 0 else '#86646A' if u < 0.5 else '#989E64'
+    return mix('#2C7478', ('#4E9C94', '#428E8A', '#5AA69C')[pair % 3], min(1, 0.25 + t))
 
 
 def water(f, k, art):
     """What stands over the water's edge, upside down, shortened and softened, in pairs of rows that slide by whole
     pixels; over it the creek's own green and gold, in slow bars that run towards us."""
     eye, soft = EYE[art], {}
-    src = {p: c if c == f[p] else mix(c, f[p], 0.6) for p, c in _BACK[art].items()}      # the gardener's is fainter
+    src = {p: c if c == f[p] else mix(c, f[p], 0.42) for p, c in _BACK[art].items()}      # the gardener's is fainter
     edges = [edge(x, art) for x in range(N)]
 
     def at(x, y):
         x = min(N - 1, max(0, x))
-        spill = (0, 0) if y < LANDS[art] - 1 else (12 * noise(y // 2, 5, 2), 10 * noise(y // 2, 8, 3))
-        if 18 - spill[0] < x < 37 + spill[1]:               # the open creek runs out among the houses' colours
+        spill = (0, 0) if y < LANDS[art] - 1 else SPILL[y // 2 - 25]
+        out = max(18 - spill[0] - x, x - 37 - spill[1])     # how far past the open creek, which fades into the houses' colours
+        if out < 0 or y < LANDS[art] - 1 and 18 < x < 37:
             return channel(x, y, art)
         up = round(edges[x] - 1 - max(0, y - edges[x]) / 0.34)
         if (x, up) not in soft:
             near = [ak.rgb(src[(min(N - 1, max(0, x + i)), up + j)]) for i in (-1, 0, 1) for j in (-1, 0, 1)
                     if up + j < edges[x]]
             soft[(x, up)] = ak.hexc(tuple(round(sum(c[i] for c in near) / len(near)) for i in range(3)))
-        return soft[(x, up)]
+        if y < LANDS[art] - 1 or out >= 3:
+            return soft[(x, up)]
+        return mix(channel(x, y, art), soft[(x, up)], (out + 1) / 4)
     for x in range(N):
         for y in range(edges[x], N):
             j, pair = y - edges[x], y // 2
@@ -402,37 +401,37 @@ def water(f, k, art):
             c = at(x + dx, y)
             c = mix(c, '#2C8880', (0.08 if 18 < x < 37 else 0.15) + 0.10 * u)
             bar = math.sin(2 * math.pi * (pair / 4.0 + 1.2 * vnoise(x, pair, (14, 3), 7) - 3 * k / ak.FRAMES))
-            f[(x, y)] = mix(c, '#FFE6A8' if bar > 0 else '#12505C', 0.18 * abs(bar) * u)
+            f[(x, y)] = mix(c, ('#9CD4C8' if 12 < x < 45 else '#FFE6A8') if bar > 0 else '#12505C', 0.18 * abs(bar) * u)
 
 
-FISH = ["t..rrrr.",
-        ".ttRRRRg",
-        "t......."]
-SLIM = ["t.rrr.",
-        ".tRRRg"]
-# rest column and row under the near edge, which way it faces, its red or dark dress, how far it darts
-SALMON = [(FISH, 18, 5, -1, 0, 6), (FISH, 28, 8, 1, 0, 5), (SLIM, 25, 2, -1, 1, 5), (SLIM, 34, 5, 1, 1, 6), (SLIM, 20, 9, -1, 1, 4)]
+# Three salmon, slim and whole, two rows deep in every column, all heading upstream to the left at slightly different
+# slants. r back, R side, g head, t tail
+SLANT = {1: ["grrr....",
+             ".RRRrr.t",
+             "....RRrt"],
+         0: [".grrrr.t",
+             "gRRRRrrt"],
+         2: ["grr.....",
+             ".RRrr...",
+             "...RRr.t",
+             ".....Rrt"]}
+# the column of the nose, how far the lowest row lies over the panel's bottom, the slant, the dress, how far it darts. The two
+# red ones lie together on one side: one on each side with the dark one under them made a face
+SALMON = [(17, 4, 2, 'red', 5), (26, 1, 0, 'red', 4), (36, 4, 1, 'dark', 2)]
+DRESS = {'red': {'r': '#8A4640', 'R': '#BC6450', 'g': '#6C4A44', 't': '#8A4640'},
+         'dark': {'r': '#1C4448', 'R': '#2A5654', 'g': '#173A40', 't': '#1C4448'}}
 
 
 def salmon(f, k, art):
-    top = 51 if art else 54
-    for i, (rows, x, y, way, dark, far) in enumerate(SALMON):
+    for i, (x, low, climb, dress, far) in enumerate(SALMON):
         if k < 22:
             go = 0
         elif k < 26:
-            go = (2 * far // 5, 4 * far // 5)[(k - 22) // 2]
+            go = (far // 2, far - 1)[(k - 22) // 2]
         else:                                               # from frame 30 they drift back, tail first, a pixel at a time
             go = min(far, max(0, far - (k - 30 + i % 2 * 2) // 2))
-        px = ak.sprite(rows, {ch: ch for ch in 'trRg'})
-        wide = len(rows[0])
-        if way < 0:
-            px = ak.mirror(px, wide)
-        tones = {'t': '#7C3A34', 'r': '#9C4034', 'R': '#CC5440', 'g': '#24403C'} if not dark else \
-                {'t': '#1E4844', 'r': '#1E4844', 'R': '#2C5C50', 'g': '#143434'}
-        for (a, b), ch in px.items():
-            p = (x + a + way * go, top + y + b - (2 if not art else 0) * (y > 6))
-            if p in f and p[1] >= edge(p[0], art):
-                f[p] = mix(f[p], tones[ch], 0.7)
+        for p, c in ak.sprite(SLANT[climb], DRESS[dress], x - go, N - low - len(SLANT[climb])).items():
+            f[p] = mix(f[p], c, 0.88)
 
 
 def rings(f, k, art):
@@ -449,71 +448,63 @@ def rings(f, k, art):
 
 # ---- the gardener. h hair, S skin, s its shade, e eye, m mouth, Y coat, y its shade, B boots, c can, C its light, d its shade
 
-CAST = {'h': '#6A3424', 'H': '#A05C34', 'o': '#C87818', 'S': '#FAC89C', 's': '#E09C74', 'e': '#1C1420', 'm': '#C05C4C', 'Y': '#FFD638', 'y': '#E8A020',
+CAST = {'h': '#6A3424', 'H': '#A05C34', 'o': '#C87818', 'S': '#FAC89C', 's': '#E09C74', 'e': '#1C1420', 'm': '#B4604C', 'u': '#CC8064', 'p': '#F6B094', 'Y': '#FFD638', 'y': '#E8A020',
         'B': '#2C6454', 'c': '#E04030', 'C': '#FF8460', 'd': '#9C2028', 'w': '#E8F8F4'}
-BODY = ["..hhhhh.",
-        ".hhHhhhh",
-        ".hSSSShh",
-        ".SeSSeSh",
-        ".SSSSSSh",
-        ".SSmmSSh",
-        ".sSSSSsh",
-        "..oYYYo.",
-        ".YYYYYyy",
-        ".YYoYYyy",
-        ".YYYYYyy",
-        ".YYoYYyy",
-        ".YYYYYyy",
-        "..BB.BB.",
-        "..BB.BB."]
-GLAD = BODY[:5] + [".SmSSmSh", ".sSmmSsh"] + BODY[7:]
+BODY = [".hhhhh.",
+        "hhHhhhh",
+        "hSeSeSh",
+        "hpSSSph",
+        "hSSSuSh",
+        "hSmmSSh",
+        ".SSSSS.",
+        ".oYYYo.",
+        "YYYYYyy",
+        "YYoYYyy",
+        "YYYYYyy",
+        ".BB.BB."]
 CAN = ["...dd.",
        "c.cCcc",
        ".ccCcc",
        "..cccd"]
-POUR = ["....dd.",
-        "...cCcd",
-        "..cCccc",
-        ".cccccd",
-        "cc..dd.",
-        "w......"]
-WAVE = {0: [(0, 9, 'Y'), (0, 8, 'Y'), (-1, 8, 'Y'), (-1, 7, 'Y'), (-2, 7, 'Y'), (-1, 6, 'Y'), (-2, 6, 'Y'),
-            (-1, 5, 'S'), (-2, 5, 'S'), (-1, 4, 'S'), (-2, 4, 'S')],
-        1: [(0, 9, 'Y'), (0, 8, 'Y'), (-1, 8, 'Y'), (-1, 7, 'Y'), (-2, 7, 'Y'), (-2, 6, 'Y'), (-3, 6, 'Y'),
-            (-3, 5, 'S'), (-4, 5, 'S'), (-3, 4, 'S'), (-4, 4, 'S')]}
+POUR = ["...dd.",
+        "..cCcd",
+        ".cCccc",
+        "cc.cd.",
+        "w....."]
+WAVE = {0: [(-1, 7, 'Y'), (-1, 6, 'Y'), (-2, 6, 'Y'), (-2, 5, 'Y'), (-3, 5, 'Y'), (-3, 4, 'Y'), (-4, 4, 'Y'), (-3, 3, 'Y'),
+            (-4, 3, 'Y'), (-3, 2, 'S'), (-4, 2, 'S'), (-3, 1, 'S'), (-4, 1, 'S')],
+        1: [(-1, 7, 'Y'), (-1, 6, 'Y'), (-2, 6, 'Y'), (-2, 5, 'Y'), (-3, 5, 'Y'), (-3, 4, 'Y'), (-4, 4, 'Y'), (-4, 3, 'Y'),
+            (-5, 3, 'Y'), (-5, 2, 'S'), (-6, 2, 'S'), (-5, 1, 'S'), (-6, 1, 'S')]}
 
 
 def person(f, worth, k, art):
-    """Each pose: where the body stands, its face, and what its hands do. The can is in one hand all the while."""
+    """Each pose: where the body stands and what its hands do. One face serves them all, and nothing held comes near it.
+    The can is in one hand all the while."""
     if not 4 <= k < 41:
         return
     floor = 42 + (not art) * 3
-    top = floor - 14
-    x = 53 if k < 7 or k >= 38 else 48 if k < 10 or k >= 35 else 43
-    body = ak.sprite(GLAD if 22 <= k < 38 else BODY, {ch: ch for ch in CAST})
-    px = ak.moved(ak.mirror(body, 8) if k >= 35 else body, x, top)
-    hands = {}
+    top = floor - len(BODY) + 1
+    x = 54 if k < 7 or k >= 38 else 49 if k < 10 or k >= 35 else 44
+    keys = {ch: ch for ch in CAST}
+    body = ak.sprite(BODY, keys)
+    px = ak.moved(ak.mirror(body, 7) if k >= 35 else body, x, top)
     if k < 14:
-        hands = ak.sprite(CAN, {ch: ch for ch in CAST}, x - 5, top + 7)
-        hands[(x, top + 7)] = 'S'
+        hands = ak.sprite(CAN, keys, x - 7, top + 4) | {(x - 1, top + 7): 'S', (x, top + 7): 'Y'}
     elif k < 22:
-        hands = ak.sprite(POUR, {ch: ch for ch in CAST}, x - 6, top + 4)
-        hands[(x, top + 7)] = hands[(x + 1, top + 8)] = 'Y'
-        hands[(x, top + 5)] = hands[(x, top + 6)] = 'S'
+        hands = ak.sprite(POUR, keys, x - 8, top + 2)
+        hands |= {(x - 2, top + 5): 'S', (x - 2, top + 6): 'Y', (x - 1, top + 6): 'Y', (x - 1, top + 7): 'Y', (x, top + 7): 'Y'}
     else:
-        hands = ak.moved(ak.mirror(ak.sprite(CAN, {ch: ch for ch in CAST}), 6), x + 7, top + 7)
-        hands[(x + 7, top + 7)] = 'S'
+        hands = ak.moved(ak.mirror(ak.sprite(CAN, keys), 6), x + 8, top + 4) | {(x + 7, top + 7): 'S', (x + 6, top + 7): 'y'}
         if 26 <= k < 35:
-            hands.update({(x + i, top + j): ch for i, j, ch in WAVE[29 <= k < 32]})
-    whole = ak.outlined({**px, **hands})
-    for p, ch in whole.items():
+            hands |= {(x + i, top + j): ch for i, j, ch in WAVE[29 <= k < 32]} | {(x, top + 7): 'Y'}
+    held = ak.outlined(hands)
+    for p, ch in ak.outlined({**px, **hands}).items():
         if p not in f or p[1] > floor:
             continue
-        if k < 7 or k >= 38:                                # in the doorway the frame hides what is beside it
-            if not DOOR[0] < p[0] < DOOR[1] or p[1] < floor - 13:
-                continue
+        if ch == ak.INK and p[0] in DOOR and p not in held:     # in the doorway the pale frame is edge enough
+            continue
         f[p] = CAST.get(ch, ch)
-        worth[p] = ak.EYES if ch in 'em' else ak.HEAD
+        worth[p] = ak.EYES if ch in 'emu' else ak.HEAD
 
 
 def flowers(f, art):
@@ -535,7 +526,7 @@ def drops(f, k, art):
     d = 3 if not art else 0
     if 15 <= k < 22:                                        # from the can into the flowers
         for j in range(2):
-            p = (37, 37 + d + j)
+            p = (36, 36 + d + j)
             f[p] = '#D8F4F4'
     for first, x in RINGS:
         t = (k - (first - 6)) // 2
