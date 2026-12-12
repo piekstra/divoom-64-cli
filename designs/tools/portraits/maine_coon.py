@@ -1,17 +1,18 @@
 """@maine-coon: a brown classic-tabby Maine Coon, head and shoulders, in
 three-quarter view against a soft dusk-blue studio backdrop: the series' second
 cat. A broad head turned a little to the viewer's left, a tabby M on the
-forehead with stripes running back over the crown, a dark line from the
-outer corner of each eye that curls into a swirl on the cheek, a broad
+forehead with stripes running back over the crown, a thin line from the
+outer corner of each eye curving down into a swirl on the cheek, a broad
 squarish cream muzzle with rows of whisker spots and long white whiskers,
 a brick-red nose, and big green-gold almond eyes ringed in cream. Large ears
 set high, cream furnishings spilling out of them and a dark lynx tuft at
-each tip. Round the neck and chest a huge lion's ruff of long fur, layered
-tufts from buff at the cheeks to cream down the front, each tuft shading
-the one below it; tabby swirls on the shoulders. Few things move, and by
-little, each in held poses: the whiskers twitch twice, the near ear's tuft
-flicks once, the ruff's outer tufts stir a pixel, and the cat gives one slow
-blink."""
+each tip. Round the neck and chest a huge lion's ruff of long fur: layers of
+clumps hanging to soft points, each lighter toward its point, cream down
+the front and buff to brown tabby round the sides, a dark line under each
+layer's points; tabby swirls on the shoulders. The cat holds still most of
+its 8.8 s loop; each move is a held pose: the whiskers twitch once, the near
+ear's tuft flicks once, the points of the ruff's outer layer stir a pixel,
+and the cat gives one slow blink."""
 import json
 import math
 import os
@@ -31,8 +32,8 @@ META = {"title": "Maine Coon", "category": "nature",
         "description": "A brown tabby Maine Coon in its great lion's ruff sits for its portrait, green-gold eyes "
                        "calm, then gives a slow blink. #cat #mainecoon #pixelart"}
 
-FRAMES = 16
-SPEED_MS = 180
+FRAMES = 44
+SPEED_MS = 200
 SCRATCH = os.path.join(os.path.expanduser('~/.cache/pixoo-designs'), SLUG)
 
 # ---------------------------------------------------------------- colours
@@ -57,7 +58,7 @@ MOUTH = '#3A2218'
 
 # ---------------------------------------------------------------- pose
 
-FACE = View(33, 47.6, 0.72)
+FACE = View(33, 50.0, 0.80)
 ART = View(33.5, 29.5, 0.92, art=True)
 
 # The head is turned TURN radians toward the viewer's left: a point z units
@@ -228,108 +229,103 @@ def paint_tufts(cv, X, Y, tufts, view, base, shadow=1, edge=2):
 
 
 RUFF_C = (-1.2, 14.6)  # the ruff's centre, under the chin
-
-
 RUFF_R = (24.5, 20.5)
-RUFF_SPAN = (math.radians(-28), math.radians(208))
-# the ruff's layers of clumps, innermost first: where each layer's clumps
-# end (in the ruff's normalised radius), how far their points reach past
-# that, and how many clumps span it
-LAYERS = ((0.50, 0.08, 9), (0.67, 0.09, 12), (0.83, 0.10, 14), (1.0, 0.12, 17))
+# the ruff's layers, innermost first: each a share of the ruff's ellipse,
+# the width of its clumps and how far their points hang below it (model units)
+LAYERS = ((0.50, 5.2, 3.0), (0.68, 5.8, 3.6), (0.85, 6.4, 4.0), (1.0, 7.0, 4.6))
+
+
+def _layer_edge(X, Y, l):
+    """Layer l's lower edge at each column, hanging in points, and which
+    clump (index, across 0..1) the column is in."""
+    cx, cy = RUFF_C
+    k, w, d = LAYERS[l]
+    rx, ry = RUFF_R[0] * k, RUFF_R[1] * k
+    u = (X - cx) / w + 0.5 * l + 0.5
+    i = np.floor(u)
+    f = u - i
+    tooth = (1 - np.abs(2 * f - 1)) ** 1.3
+    # the points hang down; up the sides, beside the cheeks, they shorten
+    sidew = np.clip((np.abs(X - cx) / rx - 0.62) / 0.3, 0, 1)
+    reach = np.clip((Y - cy + 12) / 10, 0, 1) * (1 - 0.8 * sidew)
+    edge = cy + ry * np.sqrt(np.clip(1 - ((X - cx) / rx) ** 2, 0, 1)) + d * tooth * reach - d * 0.35
+    # up the sides the clumps hang outward and down instead: points across
+    v = (Y - cy) / (w * 0.8) + 0.5 * l + 0.25 + 0.15 * np.abs(X - cx) / w
+    g = v - np.floor(v)
+    sw = np.maximum(1 - reach, sidew)
+    side_tooth = (1 - np.abs(2 * g - 1)) ** 1.3 * sw
+    dx = np.sign(X - cx) * np.maximum(np.abs(X - cx) - d * side_tooth + d * 0.4 * sw, 0)
+    inside = (dx / rx) ** 2 + ((Y - cy - d * tooth * reach + d * 0.35) / ry) ** 2 < 1
+    return inside, edge, i.astype(int), f
 
 
 def ruff_field(X, Y):
-    """The lion's ruff as layers of pointed clumps of long fur round the
-    chin, each layer lying over the next one out. Per pixel: the layer (-1
-    off the ruff), the clump's index, across the clump (0..1), along it
-    from the layer under it (0..1), and the distance in model units past
-    the points of the layer above it."""
+    """The lion's ruff as layers of long clumps of fur hanging from under
+    the chin, each layer over the next one out, their points down. Per
+    pixel: the layer (-1 off the ruff), the clump's index and the position
+    across it (0..1), and along it from the layer above to its own point
+    (0..1)."""
     cx, cy = RUFF_C
-    rx, ry = RUFF_R
-    dx, dy = (X - cx) / rx, (Y - cy) / ry
-    rho = np.hypot(dx, dy)
-    th = np.arctan2(dy, dx)
-    th = np.where(th < -math.pi / 2, th + 2 * math.pi, th)
-    a0, a1 = RUFF_SPAN
-    span = (th - a0) / (a1 - a0)
-    # the clumps hang: toward the sides their points sweep down a little
-    sweep = 0.10 * rho * np.cos(th)
     layer = np.full(X.shape, -1)
     idx = np.zeros(X.shape, int)
     across = np.zeros(X.shape)
     along = np.zeros(X.shape)
-    past = np.full(X.shape, 99.0)
-    prev_edge = np.zeros(X.shape)
-    for l, (rb, amp, n) in enumerate(LAYERS):
-        u = (span - sweep) * n + 0.5 * l + 0.37 * pk.hash2(l, 0, 3)
-        f = u - np.floor(u)
-        tooth = (1 - np.abs(2 * f - 1)) ** 0.8
-        edge = rb - amp + amp * 1.6 * tooth
-        hit = (layer < 0) & (rho < edge) & (span > -0.02) & (span < 1.02)
+    prev = np.full(X.shape, cy - RUFF_R[1])
+    top = Y > cy - 13 + 7 * ((X - cx) / RUFF_R[0]) ** 2
+    for l in range(len(LAYERS)):
+        inside, edge, i, f = _layer_edge(X, Y, l)
+        hit = (layer < 0) & inside & top
         layer = np.where(hit, l, layer)
-        idx = np.where(hit, np.floor(u).astype(int), idx)
+        idx = np.where(hit, i, idx)
         across = np.where(hit, f, across)
-        along = np.where(hit, np.clip((rho - prev_edge) / np.maximum(edge - prev_edge, 1e-3), 0, 1), along)
-        past = np.where(hit, (rho - prev_edge) * (rx + ry) / 2, past)
-        prev_edge = edge
-    return layer, idx, across, along, past, th
+        span = np.maximum(edge - np.maximum(prev, cy - 4), 2.0)
+        along = np.where(hit, np.clip((Y - np.maximum(prev, cy - 4)) / span, 0, 1), along)
+        prev = np.where(inside, edge, prev)
+    return layer, idx, across, along
 
 
-def ruff_fur(l, i, th_c):
-    """Which coat a clump wears: cream down the front, buff round the
-    sides, brown tabby up by the cheeks; the borders interleave."""
-    deg = math.degrees(th_c) + (pk.hash2(l, i, 13) - 0.5) * 24
-    off = abs(deg - 90)
-    if off < 40 + 8 * (len(LAYERS) - 1 - l):
+def ruff_fur(l, xc):
+    """Which coat a clump wears, by where its middle is across: cream down
+    the front, buff round the sides, brown tabby at the outer edges."""
+    off = abs(xc - RUFF_C[0]) / (RUFF_R[0] * LAYERS[l][0])
+    if off < 0.42 + 0.06 * (len(LAYERS) - 1 - l):
         return CREAM, 'cream'
-    if deg < 12 or deg > 168:
+    if off > 0.80 and l >= 2:
         return TABBY, 'tabby'
     return BUFF, 'buff'
 
 
-def paint_ruff(cv, X, Y, view, base, layers):
-    """Paint the ruff's clumps in `layers`: each clump rounded across and
-    lighter toward its point, some with a darker hair line down them. Then
-    the edges: where a clump lies over the layer beyond it, that layer
-    takes a pixel of shadow under its points; where two clumps of a layer
-    meet, the crease on the side away from the light is a step darker."""
-    layer, idx, across, along, past, th = ruff_field(X, Y)
-    s = view.s
-    a0, a1 = RUFF_SPAN
-    drawn = np.zeros(X.shape, bool)
+def paint_ruff(cv, X, Y, view, base, layers, only=None):
+    """Paint the ruff's clumps in `layers` (and within `only`, a mask): each
+    a smooth gradient from its root to a lighter point, a little rounded
+    across; a few long hair lines down the front; and one dark line under
+    each layer's points where they lie over the layer beyond."""
+    layer, idx, across, along, = ruff_field(X, Y)
     for l in layers:
-        rb, amp, n = LAYERS[l]
+        k, w, d = LAYERS[l]
         for i in np.unique(idx[layer == l]):
             m = (layer == l) & (idx == i)
-            th_c = a0 + (a1 - a0) * ((i + 0.5 - 0.5 * l - 0.37 * pk.hash2(l, 0, 3)) / n)
-            fur, name = ruff_fur(l, int(i), th_c)
+            if only is not None:
+                m &= only
+            if not m.any():
+                continue
+            xc = RUFF_C[0] + (i + 0.5 - 0.5 * l - 0.5) * w
+            fur, name = ruff_fur(l, xc)
             f = across
-            v = base + 0.12 * (1 - (2 * f - 1) ** 2) - 0.06 + 0.08 * along
-            v += (pk.hash2(l, i, 17) - 0.5) * 0.06
-            width = (2 * math.pi / n) * (a1 - a0) / (2 * math.pi) * RUFF_R[0] * s  # a clump's width in pixels
-            if name == 'tabby':  # a dark streak down the middle of the cheek clumps
-                v -= np.where((np.abs(f - 0.5) * width < 0.6) & (along > 0.2), 0.26, 0.0)
-            elif pk.hash2(l, i, 23) < 0.5 and view.art:  # a hair line down some clumps
-                v -= np.where((np.abs(f - (0.3 + 0.3 * pk.hash2(l, i, 19))) * width < 0.5) & (along > 0.35),
-                              0.10, 0.0)
+            v = base - 0.10 + 0.24 * along + 0.06 * (1 - (2 * f - 1) ** 2)
+            px_w = w * view.s
+            if name == 'tabby':  # a dark streak down the middle of the side clumps
+                v = v - np.where((np.abs(f - 0.5) * px_w < 0.6) & (along > 0.15) & (along < 0.85), 0.24, 0.0)
+            elif view.art and pk.hash2(l, i, 23) < 0.45:  # a long hair line down the clump
+                fl = 0.3 + 0.4 * pk.hash2(l, i, 19)
+                v = v - np.where((np.abs(f - fl) * px_w < 0.5) & (along > 0.2) & (along < 0.8), 0.09, 0.0)
             cv.fill(m, fur, v, name)
-            drawn |= m
-    # shadow under the points of the layer inside each one
-    L = np.where(drawn, layer, -9)
-    I = np.where(drawn, idx, -9)
-    under = np.zeros(X.shape, bool)
-    crease = np.zeros(X.shape, bool)
-    for dx, dy in ((0, -1), (-1, -1), (1, -1), (-1, 0), (1, 0), (0, 1), (-1, 1), (1, 1)):
-        lay_full = np.where(layer >= 0, layer, -9)
-        ys, xs = np.mgrid[0:N, 0:N]
-        sy, sx = np.clip(ys + dy, 0, N - 1), np.clip(xs + dx, 0, N - 1)
-        nb_l = lay_full[sy, sx]
-        nb_i = idx[sy, sx]
-        under |= drawn & (nb_l >= 0) & (nb_l < L)
-        if (dx, dy) in ((-1, 0), (0, -1), (-1, -1)):
-            crease |= drawn & (nb_l == L) & (nb_i != I)
-    darken(cv, under, 2 if view.art else 1)
-    darken(cv, crease & ~under & (cv.coat != 'cream'), 1)
+    # the shadow line just under the points of the layer above
+    above = np.full(X.shape, -9)
+    above[1:] = np.where(layer[:-1] >= 0, layer[:-1], -9)[:]
+    line = cv.on & (layer >= 1) & (above >= 0) & (above < layer)
+    darken(cv, line, 2 if view.art else 1)
+    return layer, along
 
 
 def ruff_h(X, Y):
@@ -436,7 +432,7 @@ def markings(view):
     for side in (-1, 1):
         # from the outer corner of the eye back toward the ear, then down
         # and round under the cheekbone: a swirl
-        mascara = [hp(side * 11.6, -0.2), hp(side * 14.2, -0.4), hp(side * 16.4, 0.8)]
+        mascara = [hp(side * 12.6, 0.4), hp(side * 14.2, 1.2), hp(side * 15.0, 2.4), hp(side * 15.0, 3.6)]
         swirl = [hp(side * 7.4, 4.6), hp(side * 10.6, 6.0), hp(side * 14.0, 6.0), hp(side * 15.4, 4.2),
                  hp(side * 14.2, 2.8)]
         cheek |= mark(view, mascara, 1)
@@ -494,14 +490,15 @@ def lid(x, y, fur):
 
 # ---------------------------------------------------------------- the timeline
 
-# 16 frames at 180 ms (2.9 s). Each move is a held pose: the whiskers lift a
-# pixel at 1-3 and again at 9-11; the near ear's tuft flicks out at 5-6; the
-# ruff's outer tufts stir a pixel for 4-10; one slow blink, the lids half
-# down at 11, shut for 12-13, half open at 14.
-WHISK = {0: 0, 1: 1, 4: 0, 9: 1, 12: 0}
-FLICK = {0: 0, 5: 1, 7: 0}
-STIR = {0: 0, 4: 1, 11: 0}
-BLINK = {0: 1.0, 11: 0.5, 12: 0.0, 14: 0.5, 15: 1.0}
+# 44 frames at 200 ms (8.8 s). The cat holds still most of the loop; each
+# move is a held pose. The whiskers' outer halves lift a pixel at 6-9; the
+# near ear's tuft flicks out at 18-19; the points of the ruff's outer layer
+# swing a pixel at 24-29; one slow blink, the lids half down at 34, shut
+# for 35-36 (0.4 s), half open at 37.
+WHISK = {0: 0, 6: 1, 10: 0}
+FLICK = {0: 0, 18: 1, 20: 0}
+STIR = {0: 0, 24: 1, 30: 0}
+BLINK = {0: 1.0, 34: 0.5, 35: 0.0, 37: 0.5, 38: 1.0}
 
 
 # ---------------------------------------------------------------- drawing
@@ -529,8 +526,13 @@ def static_layers(view):
     # the ruff: rows of tufts on the mass of fur under the chin
     nx, ny, nz = normals(ruff_h, X, Y)
     base = 0.06 + 0.82 * shade(nx, ny, nz, kd=0.9, kf=0.2) - 0.008 * np.clip(Y - 22, 0, None)
+    # the outer layer's points on their own canvas, so they alone can stir
+    layer, along = ruff_field(X, Y)[0], ruff_field(X, Y)[3]
+    tips = (layer == len(LAYERS) - 1) & (along > 0.72)
     outer_row = pk.Canvas()
-    paint_ruff(outer_row, X, Y, view, base, [len(LAYERS) - 1])
+    paint_ruff(outer_row, X, Y, view, base, [len(LAYERS) - 1], only=~tips)
+    outer_tips = pk.Canvas()
+    paint_ruff(outer_tips, X, Y, view, base, [len(LAYERS) - 1], only=tips)
     ruff = pk.Canvas()
     paint_ruff(ruff, X, Y, view, base, range(len(LAYERS) - 1))
 
@@ -544,7 +546,7 @@ def static_layers(view):
     hh = head_h(X, Y)
     hm = hh > 0
     nx, ny, nz = normals(head_h, X, Y)
-    v = 0.02 + 0.82 * shade(nx, ny, nz, kd=1.0, kf=0.2)
+    v = 0.04 + 0.80 * shade(nx, ny, nz, kd=1.0, kf=0.34)
     v -= 0.10 * np.clip((-Y - 8) / 8, 0, 1)  # the crown a little deeper
     # a warm lighter blaze down the bridge of the nose and over the brows
     v += 0.10 * np.clip(1 - ellipse_r(X, Y, tx(0, 13), 1.5, 3.4, 5.5), 0, 1)
@@ -552,7 +554,7 @@ def static_layers(view):
     muz = ((superdome(X, Y, MUZ[0], MUZ[1] + 0.6, 7.6, 4.6, 1) > 0) & (Y > NOSE_AT[1] + 1.0)) | (
         dome(X, Y, tx(0, 9), 14.2, 4.6, 2.8, 1) > 0) | ((Y > 11.0) & (np.abs(X - MUZ[0]) < 9.5))
     muz &= hm
-    head.fill(hm & ~muz, TABBY, np.maximum(v, 0.27), 'tabby', jit)
+    head.fill(hm & ~muz, TABBY, np.maximum(v, 0.34), 'tabby', jit)
     head.fill(muz, CREAM, np.clip(v + 0.22, 0.50, 0.95) - 0.12 * np.clip(Y - 13.0, 0, 2) / 2, 'cream', jit * 0.5)
     # spectacles: cream fur under each eye
     for side in (-1, 1):
@@ -561,14 +563,14 @@ def static_layers(view):
         lighten(head, ring & (head.coat == 'tabby'), 2)
     dark, cheek = markings(view)
     darken(head, dark & hm & (head.coat == 'tabby'), 5 if view.art else 4)
-    darken(head, cheek & hm & (head.coat == 'tabby'), 4 if view.art else 3)
+    darken(head, cheek & hm & (head.coat == 'tabby'), 2)
 
     # the cheek fluff and the chin's beard, over the head
     nx, ny, nz = normals(ruff_h, X, Y)
     fl = shade(nx, ny, nz, kd=0.9, kf=0.2) + 0.02
-    paint_tufts(head, X, Y, [t[:7] for t in cheek_tufts()], view, fl)
+    paint_tufts(head, X, Y, [t[:7] for t in cheek_tufts()], view, fl, shadow=0, edge=1)
 
-    _STATIC[key] = (body, outer_row, ruff, ears, head, hm)
+    _STATIC[key] = (body, (outer_row, outer_tips), ruff, ears, head, hm)
     return _STATIC[key]
 
 
@@ -628,16 +630,12 @@ def whiskers(cv, view, k):
 
 def draw(cv, view, k):
     X, Y = view.model()
-    body, outer_row, ruff, ears, head, hm = static_layers(view)
+    body, (outer_row, outer_tips), ruff, ears, head, hm = static_layers(view)
     cv.paste(body)
-    # the outer row of the ruff stirs: below the cheeks its tufts shift a
-    # pixel toward the light's side and back, rigidly
+    cv.paste(outer_row)
+    # the outer layer's points stir: they swing a pixel and back, rigidly
     stir = keyed(k, STIR)
-    rows = None
-    if stir:
-        _, y0 = view.px(0, RUFF_C[1] + 6)
-        rows = np.array([(-1 if y >= y0 else 0) for y in range(N)])
-    cv.paste(outer_row, rows)
+    cv.paste(outer_tips, np.full(N, stir) if stir else None)
     cv.paste(ruff)
     cv.paste(ears)
     for side in (-1, 1):
@@ -736,8 +734,8 @@ def loop_checks(slug=SLUG, delta=12):
     return problems
 
 
-KEY = (0, 2, 6, 8, 12)
-KEY_NAMES = ('rest', 'whiskers up', 'ear tuft flicked, ruff stirred', 'ruff stirred', 'blink')
+KEY = (0, 7, 18, 26, 35)
+KEY_NAMES = ('rest', 'whiskers twitch', 'ear tuft flicks', 'ruff stirs', 'blink')
 
 
 def zooms(slug=SLUG, scale=8):
