@@ -917,11 +917,13 @@ def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, kee
           skies=None):
     """Paint the face and the art version with paint(version), write and check both (verify,
     pixoo check, the night checks), then the series' own: the text's contrast on every series
-    sky and on the panel as drawn, how fast each pixel blinks and the biggest one-step change (blink_report), the flash
-    share, and the single-flicker rule (flicker_report). Returns (path, problems, code);
+    sky (or on skies, when given) and on the panel as drawn, how fast each pixel blinks and
+    the biggest one-step change (blink_report), the flash share, and the single-flicker rule
+    (flicker_report). Returns (path, problems, code);
     problems lists every finding. background: under everything (default: the sunrise sky's
     top). keep: colours to keep exact in the 240-colour fit.
-    skies: {name: stops}; a design whose clock sits on its own background passes that background's stops."""
+    skies: {name: stops}, checked for text contrast instead of the series skies. A design
+    with its own sky, or whose clock sits on another background, passes those stops."""
     bg = background or {"gradient": [SKY_SUNRISE[0][1], SKY_SUNRISE[2][1]]}
     path, problems, code = paint_kit.build(slug, paint, meta, text, bg, n=n, speed_ms=speed_ms, keep=keep)
     found = []
