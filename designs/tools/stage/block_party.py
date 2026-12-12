@@ -1,18 +1,18 @@
 """block-party: Block Party, the fifth of Music II: Stage and Street. A brownstone street on a hot late
-afternoon: red brick, a brownstone stoop, a tall window full of sky, and gold light slanting down the street.
-A big chrome and black boombox of our own design stands on the stoop, and children dance on the pavement: a boy in
-a yellow T-shirt and blue shorts, and a girl with a ponytail, in a sky-blue T-shirt and coral shorts.
-The art version shows the stoop's iron post and rail, the street beyond with its sky, a red hydrant whose
-water arcs over a third child in a green T-shirt, a small rainbow in the water, and four chalk drawings: a sun,
-a spiral, a hopscotch grid and a flower.
+afternoon: red brick, a brownstone stoop and gold light slanting across the pavement. A big chrome and black
+boombox of our own design stands on the stoop, with a boy in a yellow T-shirt and blue shorts, and a girl with a
+ponytail, in a sky-blue T-shirt and coral shorts. In the art version she dances on the top step beside the
+boombox, and a third child, in a green T-shirt, plays in front of the water thrown out by a red hydrant. There
+are chalk drawings on the pavement: a sun, and a spiral (face) or a hopscotch grid (art).
 
 The story, once a loop: the cones push gently on a slow beat, the boy sways and the girl claps. He steps out,
-drops to one hand and kicks his legs up into a freeze, and holds it while the others throw their arms up, the
-water rises and its rainbow brightens. Then he comes down, hops back to his place and the bounce returns.
+drops to one hand and swings his legs up into a freeze, a level body on one straight arm with the legs in a V,
+and holds it while the others throw their arms up, the water rises and the rainbow in its mist brightens. Then
+he comes down, hops back to his place and the bounce returns.
 
-A planted hand or foot never moves: check_planted() holds each where it is. The face keeps the shaded upper
-wall behind the clock, with the edge of the door and of a window in its side columns, and leaves out the hydrant,
-the rail and two of the chalk drawings."""
+A planted hand or foot never moves: check_planted() holds each where it is. Nothing touches the freeze: there is
+plain wall, step or pavement all round it. The face keeps the shaded upper wall behind the clock, with the edge
+of the door and of a window in its side columns, and leaves the hydrant out."""
 import math
 import os
 import sys
@@ -37,19 +37,18 @@ sk.register_ramps({name: sk.make_ramp(keys) for name, keys in {
 
 WALL = [(0, '#4A2230'), (26, '#5C2A32')]             # the shaded brick behind the clock
 SKY = [(0, '#3E9CDC'), (14, '#6CBCE8'), (24, '#B4DEE4'), (36, '#FFE6A0')]
-GOLD = '#FFD680'
-EYE, SMILE = C('#1C0E1C'), C('#FFF4E4')
+EYE, RUBBER = C('#1C0E1C'), C('#FFF4E4')
 
 # ---- where things stand, by version
 
 SOLES = {False: 57, True: 54}                        # the row the soles stand on
-BOX = {False: (1, 30), True: (2, 12)}                # the boombox's top left corner
-BOX_W, BOX_H = 31, 16
+BOX = {False: (0, 30), True: (1, 8)}                 # the boombox's top left corner
+BOX_W, BOX_H = 27, 16
 PAVE = {False: 50, True: 47}                         # the first row of the pavement
-BREAKER = {False: 36, True: 24}
-CLAPPER = {False: 57, True: 7}
+BREAKER = {False: 36, True: 13}
+CLAPPER = {False: (56, 57), True: (35, 26)}         # and the row she stands on: in the art, the top step
 JUMPER = 48
-HAND = {False: 37, True: 25}                         # where the freeze is planted
+HAND = {False: 37, True: 14}                         # where the freeze is planted
 
 # ---- when things happen (frames)
 
@@ -58,13 +57,13 @@ STEP, DROP, KICK, FREEZE, DOWN, LOW, HOP, HOME = 13, 16, 19, 21, 32, 34, 37, 39
 BREAK = [(0, (-2, 1, 'sway_l')), (3, (0, 0, 'low')), (5, (2, 1, 'sway_r')), (8, (0, 0, 'low')), (10, (-2, 1, 'sway_l')),
          (STEP, 'step'), (DROP, 'drop'), (KICK, 'kick'), (FREEZE, 'freeze'), (DOWN, 'kick'), (LOW, 'drop'),
          (HOP, 'hop'), (HOME, (0, 1, 'proud')), (43, (2, 1, 'sway_r')), (46, (0, 0, 'low')), (FRAMES, None)]
-CLAP = [(0, (1, 1, 'clap')), (3, (0, 0, 'open')), (5, (-1, 1, 'clap')), (8, (0, 0, 'open')), (10, (1, 1, 'clap')),
-        (13, (0, 0, 'open')), (16, (0, 1, 'clap')), (FREEZE, (0, 2, 'half')), (FREEZE + 2, (0, 0, 'up')),
-        (DOWN + 1, (0, 1, 'half')), (35, (1, 1, 'clap')), (38, (0, 0, 'open')), (40, (-1, 1, 'clap')),
-        (43, (0, 0, 'open')), (45, (0, 1, 'clap')), (FRAMES, None)]
+CLAP = [(0, (0, 1, 'clap')), (3, (-1, 0, 'open')), (5, (-2, 1, 'clap')), (8, (-1, 0, 'open')), (10, (0, 1, 'clap')),
+        (13, (0, 0, 'open')), (16, (0, 1, 'clap')), (FREEZE, (0, 1, 'up')), (FREEZE + 2, (0, 0, 'up')),
+        (DOWN + 1, (0, 1, 'up')), (35, (0, 1, 'clap')), (38, (-1, 0, 'open')), (40, (-2, 1, 'clap')),
+        (43, (-1, 0, 'open')), (45, (0, 1, 'clap')), (FRAMES, None)]
 # and how far off the ground
-JUMP = [(0, (0, 1, 'low', 0)), (3, (0, 3, 'wide', 0)), (5, (0, 0, 'half', 4)), (9, (0, 3, 'wide', 0)),
-        (12, (0, 1, 'low', 0)), (18, (0, 3, 'wide', 0)), (FREEZE, (0, 0, 'up', 7)), (27, (0, 3, 'wide', 0)),
+JUMP = [(0, (0, 1, 'low', 0)), (3, (0, 3, 'low', 0)), (5, (0, 0, 'half', 4)), (9, (0, 3, 'low', 0)),
+        (12, (0, 1, 'low', 0)), (18, (0, 3, 'low', 0)), (FREEZE, (0, 0, 'up', 5)), (27, (0, 3, 'low', 0)),
         (30, (0, 0, 'up', 0)), (DOWN + 2, (0, 1, 'half', 0)), (37, (0, 1, 'low', 0)), (FRAMES, None)]
 BEAT = 6
 
@@ -77,16 +76,16 @@ def push(k):
 # ---- the boombox
 
 def cone(f, cx, cy, out):
-    """A round speaker, 11 pixels across: a steel ring, dark rubber, the paper cone and its dust cap."""
-    for y in range(-5, 6):
-        for x in range(-5, 6):
+    """A round speaker, 9 pixels across: a steel ring, dark rubber, the paper cone and its dust cap."""
+    for y in range(-4, 5):
+        for x in range(-4, 5):
             d = math.hypot(x, y)
-            fall = (y - x) / 7.5                                      # the light comes from the upper right
-            if d > 5.45:
-                continue
+            fall = (y - x) / 6.0                                      # the light comes from the upper right
             if d > 4.5:
+                continue
+            if d > 3.65:
                 p = M('st_chrome', 7.4 - 1.6 * fall)
-            elif d > 3.7:
+            elif d > 2.9:
                 p = C(INK)
             elif d <= (2.3 if out else 1.5):
                 p = M('st_black', 6.6 + 1.2 * out - 1.4 * fall)
@@ -99,9 +98,9 @@ def boombox(f, art, k):
     x0, y0 = BOX[art]
     x1, y1 = x0 + BOX_W - 1, y0 + BOX_H - 1
     # the aerial, then the handle, a bar on two arms
-    for q in line(x0 + 3, y0 - 1, x0 - 1 + (not art), y0 - 9):
+    for q in line(x0 + 3, y0 - 1, x0, y0 - 8):
         put(f, *q, M('st_chrome', 8.0))
-    put(f, x0 - 1 + (not art), y0 - 10, M('st_chrome', 10))
+    put(f, x0, y0 - 9, M('st_chrome', 10))
     rect(f, x0 + 4, y0 - 4, x1 - 5, y0 - 1, C(INK))
     rect(f, x0 + 5, y0 - 3, x1 - 6, y0 - 3, M('st_chrome', 8.4))
     for x in (x0 + 5, x1 - 6):
@@ -114,7 +113,7 @@ def boombox(f, art, k):
     rect(f, x0 + 9, y0 + 1, x1 - 9, y0 + 3, M('st_black', 1.0))
     for x in range(x0 + 10, x1 - 9, 2):
         put(f, x, y0 + 2, C('#F0B048'))
-    rect(f, x0 + 17, y0 + 1, x0 + 17, y0 + 3, C('#F0483C'))
+    rect(f, x0 + 14, y0 + 1, x0 + 14, y0 + 3, C('#F0483C'))
     for x in (x0 + 2, x0 + 5, x1 - 6, x1 - 3):
         rect(f, x, y0 + 2, x + 1, y0 + 3, M('st_black', 2.0))
         put(f, x + 1, y0 + 2, M('st_chrome', 9.6))
@@ -127,55 +126,64 @@ def boombox(f, art, k):
         put(f, x, y0 + 8, M('st_cloth_white', 8))
     for i, x in enumerate(range(cx - 3, cx + 4, 2)):
         rect(f, x, y0 + 12, x, y0 + 13, C('#E8483C') if i == 0 else M('st_black', 2.2))
-    for x in (x0 + 6, x1 - 6):
+    for x in (x0 + 5, x1 - 5):
         cone(f, x, y0 + 10, push(k))
 
 
 # ---- the children: a head as a grid, the rest from its joints
 
 HEADS = {
-    'boy': ['..hhhhh..',
-            '.hHhhHhh.',
-            'hhhhHhhHh',
-            'hhhhhhhhh',
+    'boy': ['..hHhHh..',
+            '.hhhhhHH.',
+            'hHhhHhhhH',
+            'hhhhhhHhh',
             'hfffffffh',
             'ffefffeff',
-            'Ffmfffmff',
-            '.Ffsssff.',
+            'Ffcfffcff',
+            '.Ffmmmff.',
             '..Fffff..'],
-    'girl': ['..hhhhh..',
-             '.hhHHhhh.',
-             'hhhhhhhhh',
+    'girl': ['..hhHHh..',
+             '.hhHHHHh.',
+             'hhhhhhhHh',
              'hhhffhhhh',
              'hhffffffh',
              'hfefffefh',
-             '.fmfffmf.',
-             '.Ffsssff.',
+             '.fcfffcf.',
+             '.Ffmmmff.',
              '..Fffff..'],
-    'third': ['..hhhhh..',
-              '.hhhHHhh.',
-              'hhhhhhhhh',
+    'third': ['..hhHHh..',
+              '.hhhHHHh.',
+              'hhhhhhhHh',
               'hhhhhhhhh',
               'hhfhffhfh',
               'ffefffeff',
-              'Ffmfffmff',
-              '.Ffsssff.',
+              'Ffcfffcff',
+              '.Ffmmmff.',
               '..Fffff..']}
+# the boy's head in the freeze, its crown to the right, as it would look the right way up
+LEVEL = ['..hHhHh..',
+         '.hhhhhhH.',
+         'hHhhHhhhh',
+         'hfffffffh',
+         'ffefffeff',
+         'Ffcfffcff',
+         '.Ffmmmff.',
+         '..Fffff..']
 
 
-def kid(skin, hair, shirt, shorts, shoe):
-    out = {'e': EYE, 's': SMILE, 'm': C('#5A1C28')}
+def kid(skin, hair, shirt, shorts, shoe, lips, corner):
+    out = {'e': EYE, 'm': C(lips), 'c': C(corner)}
     for (a, b), (ramp, hi, lo) in {'fF': skin, 'hH': hair, 'tT': shirt, 'pP': shorts, 'oO': shoe}.items():
         out[a], out[b] = M(ramp, hi), M(ramp, lo)
     return out
 
 
-KIDS = {'boy': kid(('st_skin_e', 7.0, 5.0), ('st_hair_black', 2.4, 4.0), ('st_cloth_gold', 7.4, 5.4),
-                   ('st_cloth_blue', 4.8, 3.2), ('st_drum', 6.2, 4.4)),
-        'girl': kid(('st_skin_c', 7.4, 5.8), ('st_hair_brown', 4.2, 6.2), ('st_cloth_blue', 8.0, 6.2),
-                    ('bp_coral', 5.6, 4.0), ('st_cloth_violet', 6.2, 4.4)),
-        'third': kid(('st_skin_b', 8.0, 6.2), ('st_hair_black', 2.6, 4.6), ('st_cloth_green', 6.8, 5.0),
-                     ('st_cloth_violet', 5.0, 3.6), ('st_cloth_gold', 7.4, 5.2))}
+KIDS = {'boy': kid(('st_skin_d', 7.2, 5.4), ('st_hair_black', 3.2, 5.4), ('st_cloth_gold', 7.4, 5.4),
+                   ('st_cloth_blue', 4.8, 3.2), ('st_drum', 6.2, 4.4), '#84382E', '#9A5036'),
+        'girl': kid(('st_skin_c', 7.6, 6.0), ('st_hair_brown', 4.2, 6.2), ('st_cloth_blue', 8.0, 6.2),
+                    ('bp_coral', 5.6, 4.0), ('st_cloth_violet', 6.2, 4.4), '#A04838', '#BC6846'),
+        'third': kid(('st_skin_b', 8.0, 6.2), ('st_hair_black', 3.0, 5.6), ('st_cloth_green', 6.8, 5.0),
+                     ('st_cloth_violet', 5.0, 3.6), ('st_cloth_gold', 7.4, 5.2), '#BC5C48', '#D4805E')}
 
 
 def thick(points, p, w=2.0):
@@ -194,7 +202,7 @@ def thick(points, p, w=2.0):
 
 # each arm from its shoulder as (elbow, hand), outwards
 ARMS = {'down': ((2, 3), (2, 6)), 'bent': ((3, 3), (5, 0)), 'out': ((3, 1), (6, 1)), 'half': ((3, 0), (5, -4)),
-        'up': ((2, -4), (3, -9)), 'hip': ((3, 3), (0, 5))}
+        'up': ((1, -4), (1, -9)), 'hip': ((3, 3), (0, 5))}
 WAYS = {'sway_l': ('bent', 'down'), 'sway_r': ('down', 'bent'), 'low': ('down', 'down'), 'wide': ('out', 'out'),
         'half': ('half', 'half'), 'up': ('up', 'up'), 'proud': ('hip', 'up')}
 
@@ -208,7 +216,7 @@ def arm(x, y, way, side, g):
 
 def shoe(x, y, side, g):
     """A trainer with a white sole on row y, its heel at x, pointing to `side`."""
-    out = {(x + side * i, y): SMILE for i in range(4)}
+    out = {(x + side * i, y): RUBBER for i in range(4)}
     out.update({(x + side * i, y - 1): g['o' if side > 0 else 'O'] for i in range(4)})
     out.update({(x + side * i, y - 2): g['o' if side > 0 else 'O'] for i in range(2)})
     return out
@@ -221,18 +229,19 @@ def leg(hip, knee, ankle, g, side):
     return out
 
 
-def upright(who, cx, soles, pose, lift=0, feet=(-4, 4)):
-    """A child on two feet, facing us. feet: where the ankles are from cx; they stay while the hips move."""
+def upright(who, cx, soles, pose, lift=0, feet=(-4, 4), tail=-1):
+    """A child on two feet, facing us. feet: where the ankles are from cx; they stay while the hips move.
+    tail: the side a ponytail hangs on."""
     dx, dip, way = pose
     g = KIDS[who]
     x, hip, floor = cx + dx, soles - 8 + dip - lift, soles - lift
-    tuck = 2 if lift > 5 else 0                        # knees up in a high jump
+    tuck = 2 if lift > 4 else 0                        # knees up in a high jump
     fig = {}
     if who == 'girl':                                  # the ponytail swings the other way from her hips
-        swing = -dx - (1 if way == 'up' else 0)
-        top = hip - 15
-        fig.update(thick([(x - 4, top + 3), (x - 7 + swing * .5, top + 5), (x - 7 + swing, top + 10)], g['h'], 2.8))
-        fig[(x - 5, top + 3)] = fig[(x - 5, top + 2)] = M('bp_coral', 6)
+        top, swing = hip - 15, (dx < 0) - (dx > 0)
+        hair = [(x + tail * 4, top + 3), (x + tail * 5, top + 6), (x + tail * 5.4 + swing * .6, top + 11)]
+        fig.update(thick(hair, g['h'], 2.6))
+        fig[(x + tail * 5, top + 3)] = fig[(x + tail * 5, top + 2)] = M('bp_coral', 6)
     for side, foot in zip((-1, 1), feet):
         ax = cx + foot
         fl = floor - tuck
@@ -247,8 +256,8 @@ def upright(who, cx, soles, pose, lift=0, feet=(-4, 4)):
     if way in ('clap', 'open'):
         wide = 1 if way == 'clap' else 5
         for side in (-1, 1):
-            fig.update(thick([(x + side * 4, shoulder), (x + side * 6, shoulder + 3)], g['t' if side > 0 else 'T'], 2.6))
-            fig.update(thick([(x + side * 6, shoulder + 3), (x + side * wide, shoulder + (1 if way == 'clap' else 0))],
+            fig.update(thick([(x + side * 4, shoulder), (x + side * 5, shoulder + 3)], g['t' if side > 0 else 'T'], 2.6))
+            fig.update(thick([(x + side * 5, shoulder + 3), (x + side * wide, shoulder + (1 if way == 'clap' else 0))],
                              g['f' if side > 0 else 'F'], 2.1))
         fig.update(sprite(HEADS[who], g, x - 4, top))
         return fig
@@ -266,9 +275,9 @@ def torso(a, b, g, w=7.0):
     return {q: (g['T'] if q[0] < (a[0] + b[0]) / 2 - 1.5 else p) for q, p in out.items()}
 
 
-def turned(who, x, y):
-    """The head upside down, its chin on row y."""
-    return {(x + i, y + 8 - j): p for (i, j), p in sprite(HEADS[who], KIDS[who]).items()}
+def sideways(x, y):
+    """The boy's head on its side, crown to the right, from its top left corner."""
+    return {(x + 7 - j, y + i): p for (i, j), p in sprite(LEVEL, KIDS['boy']).items()}
 
 
 def sole(x, y, dx, dy, g, flip=False):
@@ -278,7 +287,7 @@ def sole(x, y, dx, dy, g, flip=False):
     out = thick([(x, y), (x + 3 * ux, y + 3 * uy)], g['o'], 2.6)
     far = max(out, key=lambda q: -uy * q[0] + ux * q[1]) if flip else min(out, key=lambda q: -uy * q[0] + ux * q[1])
     side = -uy * far[0] + ux * far[1]
-    return {q: SMILE if abs(-uy * q[0] + ux * q[1] - side) < .75 else p for q, p in out.items()}
+    return {q: RUBBER if abs(-uy * q[0] + ux * q[1] - side) < .75 else p for q, p in out.items()}
 
 
 def breaker(art, k):
@@ -302,25 +311,20 @@ def breaker(art, k):
         fig.update(sprite(HEADS['boy'], g, hx - 9, s - 20))
         fig.update(planted(hx, s, (hx + 1, s - 9), g))
         return fig
-    if pose == 'kick':                                 # the hips go up over the hand
-        fig.update(leg((hx + 4, s - 19), (hx + 2, s - 23), (hx + 5, s - 26), g, -1))
-        fig.update(sole(hx + 6, s - 26, 2, 0, g, True))
-        fig.update(leg((hx + 7, s - 18), (hx + 11, s - 19), (hx + 9, s - 22), g, 1))
-        fig.update(sole(hx + 9, s - 23, 2, -1, g, True))
-        fig.update(torso((hx + 4, s - 13), (hx + 6, s - 17), g))
-        over(fig, turned('boy', hx + 2, s - 10))
-        over(fig, planted(hx, s, (hx + 1, s - 12), g))
-        return fig
-    # the freeze: one straight arm, hips over the hand, one leg kicked out and one bent
-    fig.update(leg((hx + 1, s - 20), (hx - 4, s - 21), (hx - 9, s - 24), g, -1))
-    fig.update(sole(hx - 10, s - 24, -1, -1.4, g))
-    fig.update(leg((hx + 5, s - 20), (hx + 10, s - 22), (hx + 6, s - 26), g, 1))
-    fig.update(sole(hx + 5, s - 27, -3, 0, g))
-    fig.update(torso((hx + 5, s - 14), (hx + 3, s - 18), g))
-    fig.update(thick([(hx + 10, s - 14), (hx + 11, s - 18)], g['f'], 2.1))
-    fig.update(thick([(hx + 7, s - 14), (hx + 10, s - 14)], g['t'], 2.6))
-    over(fig, turned('boy', hx + 2, s - 10))
-    over(fig, planted(hx, s, (hx + 1, s - 12), g))
+    # the freeze: one straight arm under a level body, and two legs in a V; the kick is the same with the legs tucked
+    if pose == 'kick':
+        fig.update(leg((hx - 4, s - 15), (hx - 3, s - 19), (hx - 6, s - 21), g, -1))
+        fig.update(sole(hx - 7, s - 23, 2, 0, g, True))
+        fig.update(leg((hx - 5, s - 15), (hx - 1, s - 19), (hx + 1, s - 21), g, 1))
+        fig.update(sole(hx + 1, s - 23, 1, 0, g, True))
+    else:
+        fig.update(leg((hx - 4, s - 15), (hx - 5, s - 20), (hx - 6, s - 24), g, -1))
+        fig.update(sole(hx - 6, s - 26, 1, 0, g, True))
+        fig.update(leg((hx - 4, s - 15), (hx + 1, s - 19), (hx + 5, s - 22), g, 1))
+        fig.update(sole(hx + 5, s - 25, 1, 1, g, True))
+    fig.update(torso((hx, s - 13), (hx - 4, s - 13), g, 6.4))
+    over(fig, planted(hx, s, (hx, s - 11), g))
+    over(fig, sideways(hx + 2, s - 18))
     return fig
 
 
@@ -332,10 +336,10 @@ def over(fig, part):
 def planted(hx, s, shoulder, g):
     """The arm he stands on: its hand flat on row s, the same in every move, and its sleeve at the top."""
     x, y = shoulder
-    out = thick([(hx, s - 1), (x, y)], g['f'], 2.1)
-    out = {q: p for q, p in out.items() if q[1] < s}
-    out.update({q: g['t'] for q in out if q[1] <= y + 3})
-    out.update({(hx + i, s): g['f'] for i in (-1, 0, 1)})
+    out = {(hx + i, s): g['f'] for i in (-1, 0, 1)}
+    for row in range(y, s):
+        at = hx + round((x - hx) * (s - row) / (s - y))
+        out.update({(at + i, row): g['t' if row <= y + 3 else 'F' if i < 0 else 'f'] for i in (-1, 0)})
     return out
 
 
@@ -344,7 +348,8 @@ def check_planted():
     bad = []
     for art in (False, True):
         for name, draw in PEOPLE(art):
-            rows = [{x for (x, y) in draw(k) if y == SOLES[art]} for k in range(FRAMES)]
+            floor = CLAPPER[art][1] if name == 'clapper' else SOLES[art]
+            rows = [{x for (x, y) in draw(k) if y == floor} for k in range(FRAMES)]
             for k in range(FRAMES):
                 a, b = rows[k], rows[(k + 1) % FRAMES]
                 for run in runs(a):
@@ -366,7 +371,8 @@ def runs(xs):
 
 
 def clapper(art, k):
-    return upright('girl', CLAPPER[art], SOLES[art], sk.pose_at(CLAP, k)[0])
+    cx, s = CLAPPER[art]
+    return upright('girl', cx, s, sk.pose_at(CLAP, k)[0], tail=1)
 
 
 def jumper(k):
@@ -375,8 +381,9 @@ def jumper(k):
 
 
 def PEOPLE(art):
+    """Everyone in the picture, from back to front: (name, the cells in frame k)."""
     out = [('clapper', lambda k: clapper(art, k)), ('breaker', lambda k: breaker(art, k))]
-    return ([('jumper', jumper)] if art else []) + out
+    return out + ([('jumper', jumper)] if art else [])
 
 
 # ---- the street
@@ -399,35 +406,21 @@ def window(f, x0, y0, x1, y1):
     rect(f, x0 - 2, y1 + 1, x1 + 2, y1 + 2, M('bp_stone', 6.4))
 
 
-def stoop(f, x1, rows, foot):
+def stoop(f, x1, rows, foot, shade=0.0, out=2):
     """Steps down from row rows[0]: each a lit tread and a shaded riser, the lower ones wider."""
     for i, y in enumerate(rows):
-        x = x1 + 2 * i
+        x = x1 + out * i
         below = rows[i + 1] - 1 if i + 1 < len(rows) else foot
-        rect(f, 0, y, x, y, M('bp_stone', 8.6))
-        rect(f, 0, y + 1, x, below, M('bp_stone', 4.4))
-        rect(f, 0, y + 1, x, y + 1, M('bp_stone', 3.2))
-        rect(f, x, y + 1, x, below, M('bp_stone', 6.2))
+        rect(f, 0, y, x, y, M('bp_stone', 8.6 - 1.4 * shade))
+        rect(f, 0, y + 1, x, below, M('bp_stone', 4.4 - shade))
+        rect(f, 0, y + 1, x, y + 1, M('bp_stone', 3.2 - shade / 2))
+        rect(f, x, y + 1, x, below, M('bp_stone', 6.2 - shade))
         for j in range(y, below + 1):
             put(f, x + 1, j, C(INK))
 
 
-def rail(f):
-    """The stoop's iron handrail: a round-topped post at the foot of the steps and one bar sloping up from it."""
-    for x, y in line(29, 26, 33, 32):
-        put(f, x, y - 1, C(INK))
-        put(f, x, y, C('#7C7C9C'))
-        put(f, x, y + 1, C(INK))
-    rect(f, 32, 30, 36, 34, C(INK))
-    rect(f, 33, 31, 35, 33, C('#5C5C7C'))
-    put(f, 35, 31, C('#C4C4DC'))
-    rect(f, 33, 35, 35, 48, C(INK))
-    rect(f, 34, 35, 34, 47, C('#7C7C9C'))
-
-
 CHALK = {'w': C('#FFF6E0'), 'y': C('#FFE070'), 'p': C('#FFA4BC'), 'b': C('#A0E0F8'), 'g': C('#B4E89C')}
 SUN = ['y..y..y', '..yyy..', '.y...y.', 'yy...yy', '.y...y.', '..yyy..', 'y..y..y']
-FLOWER = ['..pp.pp..', '.p..p..p.', '..p.y.p..', '.p..p..p.', '..pp.pp..', '....g.gg.', '.gg.ggg..', '...gg....']
 SPIRAL = ['..bbbbb..', '.b.....b.', 'b..bbb..b', 'b.b...b.b', 'b.b.bb..b', 'b..b...b.', '.b..bbb..', '..b......']
 
 
@@ -452,51 +445,34 @@ def shaft(x, y):
 
 
 def street_art(f):
-    """Sky, and the row of houses going away down the street, hazier and more golden with distance."""
+    """Sky, and two plain houses going away down the street, hazier with distance."""
     for y in range(N):
         for x in range(N):
             put(f, x, y, C(stops_colour(SKY, y)))
-    houses = [(36, 46, '#B4503E'), (47, 53, '#C87858'), (54, 58, '#DC9C70'), (59, 61, '#ECBC88')]
-    for x0, x1, c in houses:
-        for x in range(x0, x1 + 1):
-            top = round(9 + (x0 - 36) * 1.2)
-            rect(f, x, top, x, 46, C(mix(c, '#FFDC9C', .12)))
-            put(f, x, top, C(mix(c, '#FFF0C8', .55)))
-            put(f, x, top + 1, C(mix(c, '#5A2830', .4)))
-        w = max(1, (x1 - x0) // 4)
-        gap = (x1 - x0 + 1 - 2 * w) // 3 or 1
-        for n in range(2):
-            wx = x0 + 1 + gap * (n + 1) - 1 + n * w
-            if x1 - x0 < 4 and n:
-                continue
-            for y in range(round(9 + (x0 - 36) * 1.2) + 4, 42, 8 - houses.index((x0, x1, c))):
-                rect(f, wx, y, wx + w - 1, y + 3 - (x0 > 50), C(mix(c, '#4A3048', .5)))
-    rect(f, 36, 44, N - 1, 46, C('#8C6C6C'))
+    for x0, x1, top, c in ((47, 54, 17, '#7C4040'), (55, N - 1, 27, '#9C6454')):
+        rect(f, x0, top, x1, 46, C(c))
+        rect(f, x0, top, x1, top, C(mix(c, '#FFE0B0', .3)))
+    rect(f, 47, 44, N - 1, 46, C('#6C5258'))
 
 
 def setting(art):
     f = {}
     if art:
         street_art(f)
-    edge = 41 if art else N - 1
+    edge = 46 if art else N - 1
     for y in range(PAVE[art]):
         for x in range(edge + 1):
             if art:
-                put(f, x, y, M('bp_brick', bricks(x, y, 4.2 + 1.4 * shaft(x, y))))
+                put(f, x, y, M('bp_brick', bricks(x, y, 3.3 + .7 * shaft(x, y))))
             elif y + x * .16 < 37:                     # the shade of the houses opposite, flat behind the clock
                 joint = y % 3 == 2 or (x + 4 * (y // 3 % 2)) % 8 == 7
                 put(f, x, y, C(mix(stops_colour(WALL, y), '#2C1424', .10 if joint else 0)))
             else:
                 put(f, x, y, M('bp_brick', bricks(x, y, 6.0)))
     if art:
-        rect(f, 42, 0, 42, PAVE[art] - 1, C('#4A2230'))
-        rect(f, 0, 0, 43, 1, M('bp_stone', 6.6))
-        rect(f, 0, 2, 43, 2, M('bp_stone', 2.2))
-        window(f, 35, 8, 39, 25)
-        # the doorway behind the boombox
-        rect(f, 6, 5, 28, 28, M('bp_stone', 4.8))
-        rect(f, 6, 5, 28, 5, M('bp_stone', 7.2))
-        rect(f, 9, 8, 25, 28, M('st_cloth_teal', 2.6))
+        rect(f, 47, 0, 47, PAVE[art] - 1, C('#4A2230'))
+        rect(f, 0, 0, 48, 1, M('bp_stone', 5.4))
+        rect(f, 0, 2, 48, 2, M('bp_stone', 1.8))
     else:
         rect(f, 0, 3, 8, PAVE[art], C('#6E3C34'))
         rect(f, 0, 3, 8, 3, C('#8A5040'))
@@ -508,12 +484,11 @@ def setting(art):
             put(f, x, y, M('bp_pave', 3.7 + 1.8 * (shaft(x, y) if art else shaft(x + 18, y))))
     rect(f, 0, PAVE[art], N - 1, PAVE[art], M('bp_pave', 2.6))
     if art:
-        stoop(f, 31, (29, 34, 39, 44), 48)
-        rail(f)
-        lay(f, sprite(SUN, CHALK, 1, 56), sprite(SPIRAL, CHALK, 12, 56), sprite(FLOWER, CHALK, 53, 56))
-        hopscotch(f, 24, 56)
+        stoop(f, 46, (26, 33, 40), 46, 2.2, 0)
+        lay(f, sprite(SUN, CHALK, 4, 56))
+        hopscotch(f, 26, 56)
     else:
-        stoop(f, 33, (47, 51), 54)
+        stoop(f, 27, (47, 51), 54)
         lay(f, sprite(SUN, CHALK, 3, 56), sprite(SPIRAL, CHALK, 15, 56))
     return f
 
@@ -539,57 +514,62 @@ def rise(k):
     return sk.swell(k, KICK, FREEZE + 4, DOWN - 1, DOWN + 6)
 
 
-def arc_points(k):
-    """The middle of the water: up from the nozzle, over in a round arch, and down to the ground, as
-    (x, y, how far along 0..1), and the top row of the arch."""
-    top = 18 - round(4 * rise(k))
-    mid, rx, ry = 46.75, 9.25, 12.0
-    pts = [(56.0, y) for y in range(46, top + 12, -1)]
-    pts += [(mid + rx * math.cos(math.pi * i / 48), top + ry - ry * math.sin(math.pi * i / 48)) for i in range(49)]
-    pts += [(37.5, y) for y in range(top + 13, 53)]
-    return [(x, y, i / (len(pts) - 1)) for i, (x, y) in enumerate(pts)], top
+RAINBOW = ['#FF8070', '#FFD868', '#84DC90', '#9C94EC']
 
 
-RAINBOW = ['#FF6458', '#FFD048', '#6CD874', '#9C78E8']
+def curve(u, peak, start, end):
+    """A thrown line of water from start to end, `peak` rows above the line between them, highest near the middle."""
+    return start[0] + (end[0] - start[0]) * u, start[1] + (end[1] - start[1]) * u - peak * (1 - abs(2 * u - 1) ** 2.4)
 
 
 def water(f, k):
-    """The spray as one soft shape with slow bands running along it, and the rainbow along its inner side."""
-    pts, top = arc_points(k)
-    bright = .45 + .5 * rise(k)
-    for y in range(8, 56):
-        for x in range(34, 59):
-            d, u = min((math.hypot(x - a, y - b), t) for a, b, t in pts)
-            bow = 7.4 - math.hypot(x - 46.75, y - top - 11)
-            if d <= 1.0 + 1.1 * u:
-                band = .5 + .5 * math.sin(2 * math.pi * (2.5 * u - 4 * k / FRAMES))
-                put(f, x, y, C(stops_colour([(0, '#8CD0F0'), (.5, '#C4ECFA'), (1, '#FFFFFF')], round(band * 3) / 3)))
-            elif 0 <= bow < len(RAINBOW) and y < top + 13:
-                fade = min(1, (top + 13 - y) / 5)                     # it thins out towards its feet
-                here = f[(x, y)]
-                here = here[1] if here[0] == 'c' else sk.shade(here[1], here[2])
-                put(f, x, y, C(mix(here, RAINBOW[int(bow)], round(bright * fade * 8) / 8)))
+    """The spray thrown sideways from the hydrant: one soft fan, narrow at the nozzle and wide where it falls, with
+    slow bands moving along it; a pale mist at its end, with a short piece of rainbow in it."""
+    up = round(3 * rise(k))
+    jets = [((27.5 + 3.5 * n, 52 + min(n, 2)), 21 - 4 * n + up * (1 - .1 * n)) for n in range(5)]
+    veil, streams = {}, {}
+    for i in range(241):
+        u = i / 240
+        row = [curve(u, peak, (56, 45 + n * .6), end) for n, (end, peak) in enumerate(jets)]
+        for (xa, ya), (xb, yb) in zip(row, row[1:]):                  # thin water between the jets
+            for j in range(31):
+                veil[(round(xa + (xb - xa) * j / 30), round(ya + (yb - ya) * j / 30))] = u
+        for n, (x, y) in enumerate(row):
+            streams[(round(x), round(y))] = (u, n)
+            if u > .3:
+                streams.setdefault((round(x), round(y) + 1), (u, n))
+    for (x, y), u in veil.items():
+        put(f, x, y, C(mix(shown(f, x, y), '#8CCFEF', .86)))
+    for (x, y), (u, n) in streams.items():
+        band = .5 + .5 * math.sin(2 * math.pi * (1.5 * u + .23 * n - 3 * k / FRAMES))
+        put(f, x, y, C(stops_colour([(0, '#B4E2F6'), (1, '#FFFFFF')], round(band * 3) / 3)))
+    for y in range(26, 56):                                           # the mist
+        for x in range(24, 46):
+            d = math.hypot((x - 34) / 8, (y - 49) / 6.5)
+            if d < 1:
+                soft = .8 if d < .55 else .55 if d < .8 else .3
+                put(f, x, y, C(mix(shown(f, x, y), '#EAF8FC', soft)))
+    bright = .3 + .5 * rise(k)
+    for y in range(26, 50):
+        for x in range(24, 46):
+            d = 12.5 - math.hypot(x - 42, y - 50 + up / 2)
+            way = math.degrees(math.atan2(50 - up / 2 - y, 42 - x))
+            if 0 <= d < 4 and 12 < way < 75:
+                put(f, x, y, C(mix(shown(f, x, y), RAINBOW[int(d)], round(bright * 8) / 8)))
 
 
-def puddle(f, k):
+def shown(f, x, y):
+    p = f[(x, y)]
+    return p[1] if p[0] == 'c' else sk.shade(p[1], p[2])
+
+
+def puddle(f):
     for y in range(50, 56):
-        for x in range(34, 58):
-            d = math.hypot((x - 44) / 11, (y - 53) / 2.6)
+        for x in range(24, 56):
+            d = math.hypot((x - 40) / 14, (y - 53) / 2.6)
             if d < 1:
                 put(f, x, y, C('#7CB8D4' if d < .8 else '#A8D8E4'))
 
-
-def foam(f, k):
-    """The soft mound where the water lands, a little higher while the spray is up."""
-    tall = 3.4 + 1.2 * round(3 * rise(k)) / 3
-    for y in range(44, 55):
-        for x in range(32, 44):
-            d = math.hypot((x - 37.5) / 4.6, (y - 54) / tall)
-            if d < 1:
-                put(f, x, y, C('#FFFFFF' if d < .55 else '#CDEFFA'))
-
-
-# ---- a frame
 
 def shadow(f, cx, s, half):
     for y, less in ((s, 1), (s + 1, 0)):
@@ -605,15 +585,15 @@ def frames(art):
         f = dict(still)
         boombox(f, art, k)
         if art:
-            puddle(f, k)
+            puddle(f)
             water(f, k)
-            foam(f, k)
             lay(f, outlined(sprite(HYDRANT, {'r': M('st_drum', 6.2), 'R': M('st_drum', 4.2), 'y': M('st_brass', 7),
                                              'w': M('st_chrome', 7)}, HX, HY)))
             shadow(f, JUMPER, SOLES[art], 6)
-        shadow(f, CLAPPER[art], SOLES[art], 7)
+        if not art:
+            shadow(f, *CLAPPER[art], 7)
         move = sk.pose_at(BREAK, k)[0]
-        shadow(f, HAND[art] + 3 if move in ('kick', 'freeze') else BREAKER[art] + (2 if move in ('step', 'drop') else 0),
+        shadow(f, HAND[art] if move in ('kick', 'freeze') else BREAKER[art] + (2 if move in ('step', 'drop') else 0),
                SOLES[art], 8 if move in ('kick', 'freeze', 'step', 'drop') else 7)
         for _, draw in PEOPLE(art):
             lay(f, outlined(sk.rim(draw(k), (1, 0), 1.4)))
