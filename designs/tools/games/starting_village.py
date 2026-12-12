@@ -2,10 +2,11 @@
 from above and a little in front. A village in a forest clearing on a bright morning: an inn with
 a terracotta roof and a hanging sign with a mug on it, a cottage with a blue roof, a market stall
 under a striped awning with crates of apples, oranges and cabbages, a stone well, a pond, a
-fence and flowers along the dirt paths. The inn's door opens and our hero, a traveller in
-a blue coat with a red scarf and a satchel, steps out, walks down the path, looks about and
-goes back in for something forgotten. The well's bucket bobs, the stallkeeper and a villager
-look round, the flowers sway a pixel and a ring spreads on the pond. On the face the forest's
+fence and flowers along the dirt paths. The village is quiet for a while; then the inn's door
+opens and our hero, a traveller in a blue coat with a red scarf and a satchel, steps out,
+walks down the path, looks one way and the other and goes back in for something forgotten,
+and it is quiet again. The well's bucket bobs, the stallkeeper and a villager look round,
+the flowers sway a pixel and rings spread on the pond, each in its own turn. On the face the forest's
 treetops fill the top of the panel, dark and still behind the clock; in the art version the
 village is laid out over the whole panel, with a second cottage and a vegetable garden, and
 the game's hearts and coins are along the top.
@@ -23,9 +24,8 @@ import games_kit as gk  # noqa: E402
 from games_kit import C, N, mix, sprite, at, clip, merged, outlined, noise, near_calm  # noqa: E402
 
 SLUG = 'starting-village'
-FRAMES = 20
+FRAMES = 48
 SPEED = 200
-TICK = 2                              # frames the hero holds each pose
 META = {"title": "Starting Village", "category": "creative",
         "description": "A traveller with a red scarf steps out of the inn into a sunny village with a well, "
                        "a market stall and a pond. #rpg #cozy #pixelart"}
@@ -35,7 +35,8 @@ INK = '#2A1A2C'                       # the dark edge round people and things
 
 class Layout:
     """Where things stand in one version: the top left corner of each (the pond: its middle
-    and radii), the door's threshold row, and how far the hero walks from it."""
+    and radii), the door's threshold row, and how far from it each of the hero's
+    steps lands."""
 
     def __init__(self, art):
         self.art = art
@@ -45,7 +46,7 @@ class Layout:
             self.stall = (47, 29)
             self.well = (1, 28)
             self.pond = (11, 54, 9, 6)
-            self.walk = (4, 8, 13)
+            self.walk = (3, 7, 10, 13)
             self.woman = (36, 37)
             self.trees = [(43, 12, 5)]
             self.flowers = [(37, 54, 'r'), (40, 61, 'y'), (18, 45, 'y'), (18, 62, 'm'), (36, 62, 'm'), (13, 36, 'r')]
@@ -57,7 +58,7 @@ class Layout:
             self.stall = (47, 26)
             self.well = (40, 48)
             self.pond = (8, 56, 8, 5)
-            self.walk = (2, 4, 7)
+            self.walk = (2, 4, 6, 7)
             self.woman = (54, 46)
             self.trees = []
             self.flowers = [(18, 61, 'r'), (33, 59, 'y'), (37, 62, 'm'), (3, 49, 'm'), (11, 48, 'y')]
@@ -65,6 +66,24 @@ class Layout:
             self.garden = None
         self.sill = self.inn[1] + 21     # the row of the hero's feet in the doorway
         self.door = self.inn[0] + 9      # the doorway's left column
+
+
+# ---- whose turn it is to move. Only one kind of small thing changes between any two frames: the
+# flowers on odd frames, the pond on 2, 6, 10.., the bucket on 4, 12, 20.., the heads on 8, 16, 24..
+
+RINGS = (2, 30)                        # the frames a ring starts on the pond
+KEEPER_LOOKS = range(8, 16)            # the stallkeeper looks aside
+WOMAN_LOOKS = range(24, 40)            # the villager watches the hero
+
+
+def sway(i, k):
+    """Flower i's lean at frame k: a pixel over for eight frames, back for eight."""
+    return 1 if (k - 2 * i - 1) % 16 < 8 else 0
+
+
+def dip(k):
+    """The bucket a pixel down for eight frames, up for eight."""
+    return 1 if (k - 4) % 16 < 8 else 0
 
 
 # ---- the ground
@@ -433,9 +452,9 @@ def pond(d, lay):
 
 
 def ripple(lay, k):
-    """One ring spreading on the pond in a loop: four widths, four frames each, then still."""
-    i = k // 4
-    if i == 4:
+    """A ring spreading on the pond, twice in a loop: four widths, four frames each, then still."""
+    i = min((k - start) % FRAMES for start in RINGS) // 4
+    if i >= 4:
         return {}
     cx, cy, _, _ = lay.pond
     cx -= 3
@@ -478,6 +497,7 @@ HERO = {'h': '#7A3E24', 'H': '#B4683A', 'f': '#FFD0A4', 'F': '#E8A47C', 'k': '#2
         'c': '#3C74DC', 'C': '#2A50A4', 'l': '#74A8F8', 's': '#F0C070', 'S': '#B4743C', 'p': '#E8DCC0', 'b': '#5C3828'}
 HEAD = {'front': ['.hHHhh.', 'hHHhhhh', 'hfhffhh', 'hfkfkfh', '.ffffF.'],
         'side':  ['.hHHhh.', 'hHHhhhh', 'fhfhhhh', 'kffkfhh', '.fffFh.'],
+        'right': ['.hHHhh.', 'hHHhhhh', 'hhhhfhf', 'hhfkffk', '.hFfff.'],
         'back':  ['.hHHhh.', 'hHHhhhh', 'hHhhhhh', 'hhhhhhh', '.hhhhh.']}
 BODY = {'front': ['rrrrrrR', 'lcrRscC', 'fcrscCF', '.cscSSS', '.ccCSsS'],
         'back':  ['rrrrrrR', 'lscrRcC', 'fcscrCF', 'SSScCC.', 'SsSCCC.']}
@@ -485,20 +505,25 @@ LEGS = {'stand': ['.pp.pp.', '.bb.bb.'], 'a': ['.pp.bb.', '.bb....'], 'b': ['.bb
 
 
 def hero(face, legs):
-    """The hero, 7 px wide and 12 tall: 'front', 'side' (looking round) or 'back'."""
+    """The hero, 7 px wide and 12 tall: 'front', 'side' or 'right' (looking round) or 'back'."""
     return sprite(HEAD[face] + BODY['back' if face == 'back' else 'front'] + LEGS[legs], HERO)
 
 
 def story(lay):
-    """Each tick: (the door: 0 shut, 1 ajar, 2 open; how far the hero is from it; facing; legs)."""
-    a, b, c = lay.walk
-    return [(0, None, '', ''), (1, None, '', ''),
-            (2, 0, 'front', 'stand'), (2, a, 'front', 'a'), (2, b, 'front', 'b'), (2, c, 'front', 'stand'),
-            (2, c, 'side', 'stand'), (2, (b + a) // 2, 'back', 'a'), (2, 0, 'back', 'b'), (1, None, '', '')]
+    """The hero's poses in turn: (frames held, the door: 0 shut, 1 ajar, 2 open; how far the hero
+    is from it; facing; legs)."""
+    a, b, c, d = lay.walk
+    out = [(10, 0, None, '', ''), (3, 1, None, '', ''), (3, 2, 0, 'front', 'stand'),
+           (2, 2, a, 'front', 'a'), (2, 2, b, 'front', 'b'), (2, 2, c, 'front', 'a'),
+           (3, 2, d, 'front', 'stand'), (4, 2, d, 'side', 'stand'), (4, 2, d, 'right', 'stand'),
+           (2, 2, d, 'back', 'stand'), (2, 2, c, 'back', 'a'), (2, 2, b, 'back', 'b'), (2, 2, a, 'back', 'a'),
+           (2, 2, 0, 'back', 'stand'), (2, 1, None, '', ''), (3, 0, None, '', '')]
+    assert sum(p[0] for p in out) == FRAMES
+    return out
 
 
 def hero_frame(lay, k):
-    door, far, face, legs = story(lay)[k // TICK]
+    door, far, face, legs = [p[1:] for p in story(lay) for _ in range(p[0])][k]
     px = at(sprite(DOORS[door], DOOR_PAL), lay.door, lay.sill - 10)
     if far is None:
         return px
@@ -527,10 +552,10 @@ STAND = {'front': ['..hHh..', '.hHhhh.', '.hfffh.', '.kfkfh.', '..ffF..', '.cwww
 
 def villagers(lay, k):
     x, y = lay.stall
-    out = at(sprite(KEEP['side' if 4 <= k < 14 else 'front'], KEEPER), x + 5, y + 6)
+    out = at(sprite(KEEP['side' if k in KEEPER_LOOKS else 'front'], KEEPER), x + 5, y + 6)
     out = {p: c for p, c in out.items() if p[1] > y + 6}          # under the awning's edge
     wx, wy = lay.woman
-    return merged(out, outlined(at(sprite(STAND['side' if 9 <= k < 18 else 'front'], WOMAN), wx, wy), INK))
+    return merged(out, outlined(at(sprite(STAND['side' if k in WOMAN_LOOKS else 'front'], WOMAN), wx, wy), INK))
 
 
 # ---- the picture
@@ -575,8 +600,8 @@ def frame(lay, base, k):
     d = dict(base)
     d.update(ripple(lay, k))
     for i, (x, y, kind) in enumerate(lay.flowers):
-        d.update(flower(x, y, kind, 1 if (k + 3 * i) % 10 < 5 else 0))
-    d.update(bucket(lay, 1 if 4 <= k % 10 < 9 else 0))
+        d.update(flower(x, y, kind, sway(i, k)))
+    d.update(bucket(lay, dip(k)))
     d.update(villagers(lay, k))
     d.update(hero_frame(lay, k))
     return clip(d, 0, 0, N - 1, N - 1)
@@ -607,6 +632,14 @@ def text_contrast():
     return [round(min(gk.contrast(gk.rgb(t), gk.rgb(c)) for c in space), 2) for t in gk.TEXT]
 
 
+def most_at_once(art):
+    """The most kinds of small thing (flowers, pond, bucket, heads) that change in any one step."""
+    lay = Layout(art)
+    kinds = [lambda k: [sway(i, k) for i in range(len(lay.flowers))], lambda k: ripple(lay, k), dip,
+             lambda k: villagers(lay, k)]
+    return max(sum(f(k) != f((k + 1) % FRAMES) for f in kinds) for k in range(FRAMES))
+
+
 def flash_share(art):
     """The largest share of the panel whose luma jumps by 40 or more in one step."""
     lay = Layout(art)
@@ -623,3 +656,4 @@ if __name__ == '__main__':
              keep={*HERO.values(), *WOMAN.values(), *KEEPER.values(), INK, *gk.TEXT})
     print('least contrast in the clock\'s space (clock, date):', text_contrast())
     print(f'largest jump in one step: face {flash_share(False):.1%}, art {flash_share(True):.1%} of the panel')
+    print('kinds of small thing that move in one step, at most: face', most_at_once(False), 'art', most_at_once(True))
