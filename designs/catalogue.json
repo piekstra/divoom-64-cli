@@ -2669,6 +2669,29 @@
    }
   },
   {
+   "template": "claw-machine",
+   "title": "Claw Machine",
+   "description": "A claw machine in a dark arcade: the claw lowers over a heap of plush toys and grabs the chick, which slips out of the claw and tumbles back onto the pile.",
+   "tags": [
+    "clawmachine",
+    "arcade",
+    "pixelart"
+   ],
+   "collection": "games-arcade-night",
+   "category": "gadget",
+   "face_gif": "gallery/claw-machine.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "claw-machine-art",
+    "title": "Claw Machine",
+    "description": "A claw machine in a dark arcade: the claw lowers over a heap of plush toys and grabs the chick, which slips out of the claw and tumbles back onto the pile.",
+    "gif": "gallery/claw-machine-art.gif"
+   }
+  },
+  {
    "template": "hello-brioche",
    "title": "Hello, I'm Brioche",
    "description": "Dough rises in a night oven, and on the ding a loaf of brioche pops out to say hello.",
@@ -2923,6 +2946,29 @@
    }
   },
   {
+   "template": "valentine-window",
+   "title": "Café for Two",
+   "description": "A red rose and two cups by candlelight at a café window, rain running down the glass in the pink glow of a neon heart.",
+   "tags": [
+    "valentinesday",
+    "rain",
+    "pixelart"
+   ],
+   "collection": "lanterns-and-hearts",
+   "category": "holiday",
+   "face_gif": "gallery/valentine-window.gif",
+   "frames": 20,
+   "speed_ms": 160,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "valentine-window-art",
+    "title": "Café for Two",
+    "description": "A red rose and two cups by candlelight at a café window, rain running down the glass in the pink glow of a neon heart.",
+    "gif": "gallery/valentine-window-art.gif"
+   }
+  },
+  {
    "template": "tokyo-side-street",
    "title": "Tokyo Side Street",
    "description": "A calico cat washes its paw on a step in a lantern-lit Tokyo side street at night, across from a noren doorway and two humming vending machines.",
@@ -2946,6 +2992,29 @@
    }
   },
   {
+   "template": "harbour-lights",
+   "title": "Harbour Lights",
+   "description": "A red-sailed junk crosses Victoria Harbour at night, below the lit towers and the dark green ridge, their lights running long in the black water.",
+   "tags": [
+    "hongkong",
+    "nightcity",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/harbour-lights.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "harbour-lights-art",
+    "title": "Harbour Lights",
+    "description": "A red-sailed junk crosses Victoria Harbour at night, below the lit towers and the dark green ridge, their lights running long in the black water.",
+    "gif": "gallery/harbour-lights-art.gif"
+   }
+  },
+  {
    "template": "synthwave-drive",
    "title": "Synthwave Drive",
    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
@@ -2966,6 +3035,52 @@
     "title": "Synthwave Drive",
     "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
     "gif": "gallery/synthwave-drive-art.gif"
+   }
+  },
+  {
+   "template": "jazz-trio",
+   "title": "Jazz Trio",
+   "description": "A jazz trio plays under one warm spotlight on a small club stage: a double bass, a grand piano and drums, with a candle and a drink on a table in front.",
+   "tags": [
+    "jazz",
+    "livemusic",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/jazz-trio.gif",
+   "frames": 16,
+   "speed_ms": 144,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "jazz-trio-art",
+    "title": "Jazz Trio",
+    "description": "A jazz trio plays under one warm spotlight on a small club stage: a double bass, a grand piano and drums, with a candle and a drink on a table in front.",
+    "gif": "gallery/jazz-trio-art.gif"
+   }
+  },
+  {
+   "template": "blues-porch",
+   "title": "Blues Porch",
+   "description": "A guitarist plays on his porch at dusk beside an empty rocking chair, fireflies drifting over the river beyond the rail.",
+   "tags": [
+    "blues",
+    "porch",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/blues-porch.gif",
+   "frames": 20,
+   "speed_ms": 180,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "blues-porch-art",
+    "title": "Blues Porch",
+    "description": "A guitarist plays on his porch at dusk beside an empty rocking chair, fireflies drifting over the river beyond the rail.",
+    "gif": "gallery/blues-porch-art.gif"
    }
   }
  ]
