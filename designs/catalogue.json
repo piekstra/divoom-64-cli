@@ -122,6 +122,11 @@
    "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."
   },
   {
+   "id": "music-stage-street",
+   "title": "Music II: Stage and Street",
+   "about": "Music genres played outdoors and on small stages, from golden hour to early night."
+  },
+  {
    "id": "artists-colour-light",
    "title": "Artists II: Colour and Light",
    "about": "Modern paintings from Monet to Kandinsky, reinterpreted at 64 pixels, each with a little motion of its own."
@@ -3577,6 +3582,29 @@
    }
   },
   {
+   "template": "flowers-for-mom",
+   "title": "Flowers for Mom",
+   "description": "Morning sun crosses a kitchen table and a peony opens in a bouquet for Mom, beside a hand-drawn card.",
+   "tags": [
+    "mothersday",
+    "flowers",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/flowers-for-mom.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#1C2850",
+   "date": "#8A1248",
+   "art": {
+    "template": "flowers-for-mom-art",
+    "title": "Flowers for Mom",
+    "description": "Morning sun crosses a kitchen table and a peony opens in a bouquet for Mom, beside a hand-drawn card.",
+    "gif": "gallery/flowers-for-mom-art.gif"
+   }
+  },
+  {
    "template": "sea-turtle",
    "title": "Sea Turtle",
    "description": "A green sea turtle glides through sunbeams over a coral reef, out of the deep blue and into the light.",
@@ -3945,6 +3973,52 @@
    }
   },
   {
+   "template": "geyser-basin",
+   "title": "Geyser Basin",
+   "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
+   "tags": [
+    "geyser",
+    "nature",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/geyser-basin.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF6E4",
+   "date": "#FFD9A6",
+   "art": {
+    "template": "geyser-basin-art",
+    "title": "Geyser Basin",
+    "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
+    "gif": "gallery/geyser-basin-art.gif"
+   }
+  },
+  {
+   "template": "victoria-falls",
+   "title": "Smoke That Thunders",
+   "description": "A mile-wide waterfall pours into its gorge at golden hour, and a rainbow brightens in the rising spray.",
+   "tags": [
+    "waterfall",
+    "rainbow",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/victoria-falls.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "victoria-falls-art",
+    "title": "Smoke That Thunders",
+    "description": "A mile-wide waterfall pours into its gorge at golden hour, and a rainbow brightens in the rising spray.",
+    "gif": "gallery/victoria-falls-art.gif"
+   }
+  },
+  {
    "template": "sugar-shack",
    "title": "Sugar Shack",
    "description": "Steam rolls from a small timber sugar house as the last snow melts, and a drop of sap falls into the bucket on an old maple.",
@@ -4057,6 +4131,236 @@
     "title": "Farm Life",
     "description": "Evening comes to a little farm: the lantern warms, a white hen walks up the ramp to bed and a scarecrow minds the pumpkins.",
     "gif": "gallery/farm-life-art.gif"
+   }
+  },
+  {
+   "template": "beach-sound-system",
+   "title": "Beach Sound System",
+   "description": "A hand-painted speaker stack on the sand at sunset: the needle goes down, the bass drops and the dancers rise.",
+   "tags": [
+    "music",
+    "reggae",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/beach-sound-system.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "beach-sound-system-art",
+    "title": "Beach Sound System",
+    "description": "A hand-painted speaker stack on the sand at sunset: the needle goes down, the bass drops and the dancers rise.",
+    "gif": "gallery/beach-sound-system-art.gif"
+   }
+  },
+  {
+   "template": "surf-rock",
+   "title": "Surf Rock",
+   "description": "Blue dusk on a surf beach: a guitarist plays by a driftwood fire while a wave curls in behind her surfboards.",
+   "tags": [
+    "music",
+    "surf",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/surf-rock.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "surf-rock-art",
+    "title": "Surf Rock",
+    "description": "Blue dusk on a surf beach: a guitarist plays by a driftwood fire while a wave curls in behind her surfboards.",
+    "gif": "gallery/surf-rock-art.gif"
+   }
+  },
+  {
+   "template": "block-party",
+   "title": "Block Party",
+   "description": "A boombox on the stoop, chalk on the pavement, and a kid holds a one-handed freeze while the others cheer.",
+   "tags": [
+    "music",
+    "hiphop",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/block-party.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "block-party-art",
+    "title": "Block Party",
+    "description": "A boombox on the stoop, chalk on the pavement, and a kid holds a one-handed freeze while the others cheer.",
+    "gif": "gallery/block-party-art.gif"
+   }
+  },
+  {
+   "template": "marching-band",
+   "title": "Marching Band",
+   "description": "A school band marks time under the stadium lights: a brass sousaphone gleams and a twirler throws her baton.",
+   "tags": [
+    "music",
+    "marchingband",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/marching-band.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "marching-band-art",
+    "title": "Marching Band",
+    "description": "A school band marks time under the stadium lights: a brass sousaphone gleams and a twirler throws her baton.",
+    "gif": "gallery/marching-band-art.gif"
+   }
+  },
+  {
+   "template": "bluegrass-porch",
+   "title": "Bluegrass Porch",
+   "description": "Banjo, mandolin and upright bass on a mountain porch in the morning mist, while a hound naps on the boards.",
+   "tags": [
+    "music",
+    "bluegrass",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/bluegrass-porch.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "bluegrass-porch-art",
+    "title": "Bluegrass Porch",
+    "description": "Banjo, mandolin and upright bass on a mountain porch in the morning mist, while a hound naps on the boards.",
+    "gif": "gallery/bluegrass-porch-art.gif"
+   }
+  },
+  {
+   "template": "mariachi-plaza",
+   "title": "Mariachi Plaza",
+   "description": "Early evening in a plaza under papel picado: a mariachi trumpeter lifts her bell for one long note beside the fountain.",
+   "tags": [
+    "music",
+    "mariachi",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/mariachi-plaza.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "mariachi-plaza-art",
+    "title": "Mariachi Plaza",
+    "description": "Early evening in a plaza under papel picado: a mariachi trumpeter lifts her bell for one long note beside the fountain.",
+    "gif": "gallery/mariachi-plaza-art.gif"
+   }
+  },
+  {
+   "template": "steel-pan",
+   "title": "Steel Pan",
+   "description": "A steel-pan band on a harbour wall at dusk: they lift their sticks, come down on one big chord, and silver runs out over the water to the boats.",
+   "tags": [
+    "music",
+    "steelpan",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/steel-pan.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "steel-pan-art",
+    "title": "Steel Pan",
+    "description": "A steel-pan band on a harbour wall at dusk: they lift their sticks, come down on one big chord, and silver runs out over the water to the boats.",
+    "gif": "gallery/steel-pan-art.gif"
+   }
+  },
+  {
+   "template": "subway-busker",
+   "title": "Subway Busker",
+   "description": "A violinist plays with her eyes closed on an old tiled platform while a train glides by and a coin drops into her open case.",
+   "tags": [
+    "music",
+    "violin",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/subway-busker.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "subway-busker-art",
+    "title": "Subway Busker",
+    "description": "A violinist plays with her eyes closed on an old tiled platform while a train glides by and a coin drops into her open case.",
+    "gif": "gallery/subway-busker-art.gif"
+   }
+  },
+  {
+   "template": "starry-night",
+   "title": "The Starry Night",
+   "description": "After Vincent van Gogh, The Starry Night (1889). The great swirl turns slowly, and a wave of light crosses the sky, waking each star and then the moon.",
+   "tags": [
+    "vangogh",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/starry-night.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "starry-night-art",
+    "title": "The Starry Night",
+    "description": "After Vincent van Gogh, The Starry Night (1889). The great swirl turns slowly, and a wave of light crosses the sky, waking each star and then the moon.",
+    "gif": "gallery/starry-night-art.gif"
+   }
+  },
+  {
+   "template": "castle-and-sun",
+   "title": "Castle and Sun",
+   "description": "After Paul Klee, Castle and Sun (1928). Blocks slide into new places as the sun climbs, and the castle warms in a soft wave.",
+   "tags": [
+    "paulklee",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/castle-and-sun.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "castle-and-sun-art",
+    "title": "Castle and Sun",
+    "description": "After Paul Klee, Castle and Sun (1928). Blocks slide into new places as the sun climbs, and the castle warms in a soft wave.",
+    "gif": "gallery/castle-and-sun-art.gif"
    }
   },
   {
