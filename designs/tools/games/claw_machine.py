@@ -271,31 +271,31 @@ DIM = {16: 0.3, 17: 0.6, 18: 0.6, 19: 0.3}   # the chute's rim dims once, softly
 def story(m):
     """frame: (carriage column, how far the claw swings left of it, how far down, the claw's state, the
     chick). It trails a pixel behind the carriage as it goes, and swings on a pixel when it stops. The
-    chick: on the heap, held, slipping down through the prongs, falling, landing squashed, or hopping
-    a pixel up as it bounces."""
+    chick: its sprite, and its top row below the claw's top or (on the heap) below its own place."""
     g, h = m.grab, m.home
     down = m.hero[1] - 2 - m.idle             # the claw's top row when its prongs are round the chick
+    heap, held, squash = (CHICK, 'heap', 0), (HELD, 'claw', 2), (SQUASH, 'heap', 1)
     return {
-        0: (h, 0, 0, 'open', 'heap'),           # over the chute, where it starts
-        1: (h - 6, -1, 0, 'open', 'heap'),      # rides over to the heap, trailing
-        2: (g + 9, -1, 0, 'open', 'heap'),
-        3: (g + 2, -1, 0, 'open', 'heap'),
-        4: (g, 1, 0, 'open', 'heap'),           # stops, and swings on a pixel
-        5: (g, 0, down // 3, 'open', 'heap'),   # goes down
-        6: (g, 0, 2 * down // 3, 'open', 'heap'),
-        7: (g, 0, down, 'open', 'heap'),
-        8: (g, 0, down, 'grip', 'held'),        # closes on the chick
-        9: (g, 0, down - 3, 'grip', 'held'),    # lifts it a little way off the heap
-        10: (g, 0, down - 6, 'grip', 'held'),
-        11: (g, 0, down - 8, 'loose', 'slip'),  # the chick slides down out of the prongs
-        12: (g, 0, 0, 'shut', 'fall'),          # the claw closes on nothing; the chick drops
-        13: (g + 6, 1, 0, 'shut', 'land'),      # lands, squashing, in its old place; the claw sets off empty
-        14: (g + 16, 1, 0, 'shut', 'hop'),      # bounces once
-        15: (h - 2, 1, 0, 'shut', 'heap'),
-        16: (h, -1, 0, 'open', 'heap'),         # opens over the chute out of habit, and swings to a stop
-        17: (h, 0, 0, 'open', 'heap'),
-        18: (h, 0, 0, 'open', 'heap'),
-        19: (h, 0, 0, 'open', 'heap'),
+        0: (h, 0, 0, 'open', heap),                         # over the chute, where it starts
+        1: (h - 5, -1, 0, 'open', heap),                    # rides over to the heap, trailing
+        2: (g + 11, -1, 0, 'open', heap),
+        3: (g + 4, -1, 0, 'open', heap),
+        4: (g, 1, 0, 'open', heap),                         # stops, and swings on a pixel
+        5: (g, 1, 0, 'open', heap),
+        6: (g, 0, down // 2, 'open', heap),                 # goes down
+        7: (g, 0, down, 'open', heap),
+        8: (g, 0, down, 'grip', held),                      # closes on the chick, and holds it a moment
+        9: (g, 0, down, 'grip', held),
+        10: (g, 0, down - 3, 'grip', held),                 # lifts it a little way off the heap
+        11: (g, 0, down - 6, 'loose', (CHICK, 'claw', 5)),  # the chick slides down out of the prongs
+        12: (g + 4, 1, 0, 'shut', (STARTLED, 'heap', -2)),  # the claw closes on nothing and sets off; it drops
+        13: (g + 9, 1, 0, 'shut', squash),                  # lands squashed in its old place
+        14: (g + 16, 1, 0, 'shut', squash),
+        15: (h - 2, 1, 0, 'shut', (CHICK, 'heap', -1)),     # bounces once
+        16: (h, -1, 0, 'open', heap),                       # opens over the chute out of habit, swings to a stop
+        17: (h, -1, 0, 'open', heap),
+        18: (h, 0, 0, 'open', heap),
+        19: (h, 0, 0, 'open', heap),
     }
 
 
@@ -313,7 +313,7 @@ RIM, RIM_LOW = '#FFD23C', '#7A5614'     # the chute rim's gold, and the dull gol
 
 def joystick(k, m):
     """The joystick in front of the glass's foot, leaning the way the claw goes."""
-    lean = -1 if 1 <= k <= 3 else 1 if 13 <= k <= 15 else 0
+    lean = -1 if 1 <= k <= 3 else 1 if 12 <= k <= 15 else 0
     x, y = 11, m.lip
     d = {(x + (lean > 0), y): '#8E9AC0', (x + lean, y - 1): '#C4CCE4'}
     bx = x + lean
@@ -330,16 +330,12 @@ def action(v, m):
     hx, hy = m.hero
     out = []
     for k in range(FRAMES):
-        cx, swing, down, state, pose = st[k]
+        cx, swing, down, state, (toy, on, dy) = st[k]
         x, y = cx - swing, m.idle + down
-        # the chick: held with its eyes shut, sliding down through the prongs, falling back, landing
-        # squashed on its own feet, a pixel up as it bounces, or sitting on the heap
-        chick = at(*{'held': (HELD, x - 5, y + 2),
-                     'slip': (STARTLED, x - 5, y + 5),
-                     'fall': (STARTLED, hx, hy - 2),
-                     'land': (SQUASH, hx - 1, hy + 1),
-                     'hop': (CHICK, hx, hy - 1),
-                     'heap': (CHICK, hx, hy)}[pose])
+        # the chick, held below the claw's top or sitting (dropping, squashed, bouncing) on its place in the
+        # heap; a wider pose is centred on the same middle
+        left = (x - 5 if on == 'claw' else hx) - (max(i for i, _ in toy) - 9) // 2
+        chick = at(toy, left, (y if on == 'claw' else hy) + dy)
         # the cable, the prong at the back, the chick, and the claw's front
         d = {p: CABLE for p in line((cx, m.rail + 2), (x, y - 1)) if p[1] < y}
         d.update(claw(state, x, y, back=True))
