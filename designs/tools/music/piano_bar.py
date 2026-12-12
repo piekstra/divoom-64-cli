@@ -11,8 +11,9 @@ polished black, its top edge lit, the nameboard and a thin red felt line. The li
 open: its polished front edge runs up from behind the lamp to the panel's right edge, the
 lamp warm in it near the shade, its glossy underside widening to the right over the gold of
 the plate inside, a row of dark dampers along the plate's foot and the prop stick holding
-the lid at the right. At the right the treble cheek carries a heavy rocks glass of whisky with
-an ice cube in it, and beyond the cheek the case's bentside curves away, a band of black
+the lid at the right. At the right the treble cheek carries the tip jar, a brandy snifter
+with no brandy in it: a round belly on a short stem, its rim lit on the lamp's side, a few
+folded bills and two coins in its bottom, a bill's corner standing up; and beyond the cheek the case's bentside curves away, a band of black
 lacquer with its rim lit and the lamp and the window mirrored down it, over a leg and the
 bar's dark plum carpet.
 
@@ -30,8 +31,7 @@ finger on the beat (frames 0-1), the index (3-4), the ring finger (6-8); then it
 the keys (frames 9-12, one row, two, two, one), catching a little more of the lamp, and lands
 on a chord with all four fingers (13-15). Every press is held at least three frames once its
 key has come back up, so no pixel dips, returns and dips again within half a second. A glint runs out along the rim of the
-case's curve once a loop, from the cheek to the panel's edge; the ice cube's bright face
-goes round once a loop; a window high in the far tower goes dark (frames 6-8) and lights
+case's curve once a loop, from the cheek to the panel's edge, passing behind the snifter; a window high in the far tower goes dark (frames 6-8) and lights
 again (13-15). The lamp glows steady. No pixel changes faster than twice a second.
 
 The art version fills the sky: the windows' header along the top, a small brass chandelier
@@ -55,7 +55,7 @@ FRAMES = 16
 SPEED = 197          # 16 frames of 197 ms: 3.15 s, one bar of the tune at 76 bpm (a beat is 4 frames)
 META = {"title": "Piano Bar", "category": "creative",
         "description": "Late in a hotel piano bar: a pianist's hands on the keys of a black grand under a brass "
-                       "lamp, a glass of whisky on the case and the city's lights far below the tall windows. "
+                       "lamp, a brandy glass of tips on the case and the city's lights far below the tall windows. "
                        "#piano #latenight #pixelart"}
 
 mk.register_ramps({
@@ -524,40 +524,32 @@ def rim_colour(x):
     return mix('#4A4060', '#FFE0B0', 0.8 * smoothstep(1 - (x - 49) / 15.0))
 
 
-GLASS = (47, 33)
+GLASS = (46, 32)
+# the tip jar: a brandy snifter, empty of brandy. Its rim a little narrower than its round
+# belly, the glass lit on the lamp's side (left) and dim on the far one, a shine down the
+# belly, the empty glass above the tips dark and clear with the room in it; in its bottom a
+# few folded bills (green, lit and shaded), a bill's folded corner standing up and two brass
+# coins; a short stem and a round foot on the cheek.
 GLASS_ROWS = [
-    "w....g",   # 33 the rim
-    "w....g",   # 34
-    "wAAAAg",   # 35 the whisky's top in the lamplight
-    "wa..ag",   # 36 an ice cube (drawn by ice())
-    "wa..ag",   # 37
-    "waaaag",   # 38
-    "wbbbbg",   # 39
-    "GGGGGG",   # 40 the heavy base
+    ".xxxxx.",   # 32 the rim's far edge, seen a little from above
+    ".wiiig.",   # 33 the rim's near edge
+    "whiiijg",   # 34 the shine; the empty glass
+    "whiiBdg",   # 35 a folded bill's corner standing up
+    "wBbcBbg",   # 36 bills and a coin
+    ".wBkcg.",   # 37 the belly's round bottom
+    "..wbg..",   # 38
+    "...s...",   # 39 the short stem
+    "..GGG..",   # 40 the foot
 ]
-GLASS_LEGEND = {'w': C('#E8E4F0'), 'g': C('#6A6478'), 'G': C('#B8B0C4'), 'A': C('#FFC870'), 'a': C('#D07A24'),
-                'b': C('#8A4416')}
-ICE = (GLASS[0] + 2, GLASS[1] + 3)     # the cube's top-left
+GLASS_LEGEND = {'w': C('#E8E4F0'), 'g': C('#6A6478'), 'x': C('#A8A0B8'), 'h': C('#FFFFFF'), 's': C('#A098AC'),
+                'i': C('#2E2838'), 'j': C('#4A4258'),
+                'G': C('#B8B0C4'), 'B': C('#A8C48C'), 'b': C('#5E7A4C'), 'd': C('#7E9C68'), 'c': C('#F0C860'),
+                'k': C('#A87A30')}
 GLASS_PX = {(i, j) for j, row in enumerate(GLASS_ROWS) for i, ch in enumerate(row)}
 
 
 def glass(v):
     paint_grid(v, grid(GLASS[0], GLASS[1], GLASS_ROWS), GLASS_LEGEND)
-
-
-def ice(v):
-    """The ice cube turning slowly in the whisky: its bright face goes round once a loop."""
-    hi, mid, lo = '#FAF4E8', '#E0C8A8', '#B88A5A'
-    cells = [(0, 0), (1, 0), (1, 1), (0, 1)]
-    out = []
-    for k in range(FRAMES):
-        q = (k * 4) // FRAMES
-        f = {}
-        for i, (dx, dy) in enumerate(cells):
-            j = (i - q) % 4
-            f[(ICE[0] + dx, ICE[1] + dy)] = (hi, mid, lo, mid)[j]
-        out.append(f)
-    return out
 
 
 # ---- the pianist's hands
@@ -718,7 +710,6 @@ def paint(v):
         put(v, x, y, C(c))
     v.anim('hands', moving, lit=False)
     v.anim('glint', glint(v), role='light', lit=False)
-    v.anim('ice', ice(v), lit=False)
     v.anim('far', far_light(v), role='light', lit=False)
     if v.art:
         v.anim('crystals', crystal_glints(v), role='light', lit=False)
