@@ -16,21 +16,23 @@ series' materials (the wp_ ramps) and lights them its own way. A design may also
 materials with paint_kit (M, C, Plane, glow) where that suits it.
 
 Layout every face keeps (the panel draws the time and date): the clock at y 6 and the date
-at y 18, centred, so x 12-52, y 4-24 holds only the sky, running off the panel's edges with
-no box. Shapes stay below row 26 or in the side columns (x 0-10, 54-63), and nothing moves
+at y 18, centred, so x 12-52, y 4-24 holds only the sky (or one even, dark part of the
+place, as Slot Canyon's shaded wall), running off the panel's edges with no box. Shapes stay below row 26 or in the side columns (x 0-10, 54-63), and nothing moves
 within a pixel of the clock's space (paint_kit.near_calm: x 10-54, rows 0-27): press()
 refuses it. Where a place's shape rises high (towers, pillars, falls), the face scales or
 places it so it stays clear of the clock and still reads as itself. The art version paints
 the whole panel and should feel complete.
 
 Every design in the series:
-- clock in deep ink blue and date in deep aubergine (TEXT), the same on every design. The
-  series' skies are light behind the text, so the text is dark: text_contrast() checks it
-  on all three skies (SKY_SUNRISE, SKY_DAY, SKY_DUSK) and build() refuses a pair under
-  MIN_TEXT_CONTRAST (4.5:1) on any of them. A design that wants a darker sky keeps the
-  dark part below row 26;
-- its sky from those three, or stops of its own that stay as light behind the text;
-- 16 to 40 frames at 120-250 ms, every loop seamless;
+- clock in deep ink blue and date in deep aubergine (TEXT) on the light skies:
+  text_contrast() checks the pair on all three (SKY_SUNRISE, SKY_DAY, SKY_DUSK) and build()
+  refuses one under MIN_TEXT_CONTRAST (4.5:1) on any of them. A design whose sky has stops
+  of its own passes them as skies= to build(), which checks those instead; one whose clock
+  sits on its own dark background passes that background the same way, with its own pale
+  pair as text=. Any other dark part of the sky stays below row 26;
+- its sky from those three, or stops of its own;
+- 16 to 48 frames at 120-250 ms, every loop seamless (a 48-frame loop takes about a minute
+  to upload to a panel);
 - the comfort rule: nothing blinks or changes brightness faster than twice a second at any
   pixel (MAX_HZ), no full-panel flash (FLASH_SHARE), and no pixel goes on, off and on again
   (each change at least 12 in luma) in under 0.5 s. build() measures all three on the

@@ -476,9 +476,9 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    wk.text_contrast(skies={'after rain': STOPS})
     _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
-                                 background={"gradient": [STOPS[0][1], STOPS[2][1]]})
+                                 background={"gradient": [STOPS[0][1], STOPS[2][1]]},
+                                 skies={'after rain': STOPS})
     keys = (0, 15, 24, 30)
     wk.review(SLUG, face_keys=keys, art_keys=keys)
     wk.crop_view(SLUG, (0, 24, 63, 44), (0, 12, 15, 18), 'face', scale=6, name='crop-face.png')

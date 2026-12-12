@@ -324,7 +324,8 @@ def grill(v):
     for y in range(52, 62):
         for x in (2, 10):
             put(v, x, y, M('nm_iron', 6.4, 0.8))
-            put(v, x + (1 if x == 2 else -1), y, M('nm_iron', 1.6, 0.6)) if y < 53 else None
+            if y < 53:
+                put(v, x + (1 if x == 2 else -1), y, M('nm_iron', 1.6, 0.6))
     for x in range(3, 10):
         put(v, x, 58, M('nm_iron', 3.4, 0.8))
     # skewers: pieces of meat, pepper and onion on sticks, two lying across the bars

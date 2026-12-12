@@ -29,7 +29,8 @@ Every design in the series:
 - its sky from SKY_MORNING, SKY_MIDDAY or SKY_DUSK. The dusk sky is a pastel early
   evening (lavender over peach), light enough at the top for the ink clock; a design
   that wants a darker dusk keeps it below row 26;
-- 16 to 20 frames at 120-200 ms, every loop seamless;
+- 16 to 48 frames at 120-200 ms, every loop seamless (a 48-frame loop takes about a minute
+  to upload to a panel);
 - the comfort rule: nothing blinks or changes brightness faster than twice a second at
   any pixel (MAX_HZ), and no pixel goes on, off and on again (each change at least 12
   in luma) in under 0.5 s. build() measures both on the written scenes, after the
