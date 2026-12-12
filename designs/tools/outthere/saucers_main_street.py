@@ -319,11 +319,11 @@ def beam(f, pl, k):
 
 # ---- the cow: 14 px long, its face to us
 
-HEADS = {   # 9 columns from column 6, rows 0 to 7
-    'left':  ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..eEwEe..', '..kkwkk..', '.ppppp...', '.pnpnp...', '..ppp....'],
-    'chew':  ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..eEwEe..', '..kkwkk..', '..ppppp..', '..pnpnp..', '...ppp...'],
-    'blink': ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..sswss..', '..kkwkk..', '..ppppp..', '..pnpnp..', '...ppp...'],
-    'look':  ['..h...h..', '.kkkwkkk.', '..eEwEe..', '..kkwkk..', '..kkwkk..', '..pnpnp..', '..ppppp..', '...ppp...'],
+HEADS = {   # 9 columns from column 6, rows 0 to 7. The white blaze stays above the eyes: lower, it makes a cross with them
+    'left':  ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..eEkEe..', '..kkkkk..', '.ppppp...', '.pnpnp...', '..ppp....'],
+    'chew':  ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..eEkEe..', '..kkkkk..', '..ppppp..', '..pnpnp..', '...ppp...'],
+    'blink': ['..h...h..', '.kkkwkkk.', '..kkwkk..', '..sskss..', '..kkkkk..', '..ppppp..', '..pnpnp..', '...ppp...'],
+    'look':  ['..h...h..', '.kkkwkkk.', '..eEkEe..', '..kkkkk..', '..kkkkk..', '..pnpnp..', '..ppppp..', '...ppp...'],
     'wide':  ['..h...h..', '.EEEkEEE.', 'kEeEkEeEk', '.EEEkEEE.', '..kkwkk..', '..ppppp..', '..ppnpp..', '...pnp...'],
 }
 BODY = ['.wkkkwwww', 'wwkkkwwkk', 'wwwkkwwkk', 'wwwwwwwkw', '.ssssssss']     # rows 3 to 7, columns 1 to 9
