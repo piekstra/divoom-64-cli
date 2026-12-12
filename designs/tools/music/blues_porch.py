@@ -591,9 +591,15 @@ FLY = ('#F6FF9A', '#C8E05A')
 GLOW = 0.6          # the share of the loop a firefly glows
 
 
-def fireflies(v):
-    """Each firefly fading in and out once a loop, a bright core and a soft glow round it;
-    on the face none beside the clock."""
+HALO = 0.85         # the glow's spread (px): half strength a pixel from the firefly
+
+
+def fireflies(v, lit_under):
+    """Each firefly fading in and out once a loop as it drifts, a bright core and a soft glow
+    round it, mixed over what is under it in that frame (lit_under: the river's moving light).
+    It moves smoothly between pixels: its strength at a pixel is a smooth bump in time times a
+    round falloff with distance, so every pixel it passes brightens and fades once, never
+    flickering on, off and on again. On the face none beside the clock."""
     out = [dict() for _ in range(FRAMES)]
     for (x0, y0, ph, dx, dy) in FLIES + (ART_FLIES if v.art else []):
         for k in range(FRAMES):
@@ -602,19 +608,21 @@ def fireflies(v):
                 continue
             t = u / GLOW
             b = math.sin(math.pi * t) ** 1.5
-            if b <= 0.08:
-                continue
-            x, y = x0 + int(round(dx * t)), y0 + int(round(dy * t))
-            if not v.art and near_calm(x, y):
-                continue
-            out[k][(x, y)] = mix(mk.under(v, x, y, k), FLY[0], b)
-            for ex, ey, a in ((1, 0, 0.5), (-1, 0, 0.5), (0, 1, 0.5), (0, -1, 0.5),
-                              (1, 1, 0.18), (-1, 1, 0.18), (1, -1, 0.18), (-1, -1, 0.18)):
-                p = (x + ex, y + ey)
-                if not v.art and near_calm(*p):
-                    continue
-                out[k].setdefault(p, mix(mk.under(v, *p, k), FLY[1], a * b))
-    return out
+            fx, fy = x0 + 0.5 + dx * t, y0 + 0.5 + dy * t
+            for y in range(int(fy) - 2, int(fy) + 3):
+                for x in range(int(fx) - 2, int(fx) + 3):
+                    if not (0 <= x < N and 0 <= y < N) or (not v.art and near_calm(x, y)):
+                        continue
+                    d2 = (x + 0.5 - fx) ** 2 + (y + 0.5 - fy) ** 2
+                    s = b * math.exp(-d2 / (2 * HALO * HALO))
+                    if s < 0.05:
+                        continue
+                    under = lit_under[k].get((x, y)) or mk.under(v, x, y, k)
+                    tone = mix(FLY[1], FLY[0], smoothstep((s - 0.4) / 0.5))
+                    prev = out[k].get((x, y))
+                    if prev is None or s > prev[1]:
+                        out[k][(x, y)] = (mix(under, tone, min(1.0, s)), s)
+    return [{p: c for p, (c, _) in f.items()} for f in out]
 
 
 # ---- the picture
@@ -641,7 +649,10 @@ def paint(v):
     v.anim('playing', play, lit=False)
     rk = rocker(v)
     v.anim('rocker', rk, lit=False)
-    flies = mk.spaced(mk.spaced(fireflies(v), [rk, play]), cover)
+    # kept a pixel clear of him, his hand and foot in every pose and the rocker at every lean:
+    # the same pixels in every frame, so the clearance never switches a glow off and on
+    keep_clear = set(cover).union(*rk, *play)
+    flies = mk.spaced(fireflies(v, shimmer), keep_clear)
     v.anim('flies', flies, lit=False)
     if v.art:
         v.anim('stars', mk.twinkle(FRAMES, ART_STARS, seed=5, colours=('#FFFFFF', '#D8CCFF', '#8A78C0')),
