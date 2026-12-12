@@ -13,15 +13,19 @@ red where the light is strongest, highest in the middle; below it the lower slop
 through two bands of red-brown into the deep green forest along the base, a treeline of
 small conifers standing up into the slope and darker tree shapes inside it. Behind, the
 Prussian-blue sky is deepest at the top and thins in bokashi, a colour a row, to a pale
-blue at the horizon. Rows of small white mackerel clouds lie in slanting bands across the
-blue, each puff two white pixels over three. Flat areas only: no grain, no dithering.
+blue at the horizon. Rows of small white mackerel clouds lie in bands that sweep
+diagonally across the blue: rounded puffs 2, 3 and 4 pixels wide and 1 or 2 high, the top
+row a pixel shorter than the base, each with a pale grey-blue underside, spaced unevenly.
+Flat areas only: no grain, no dithering.
 
 The loop, 20 frames at 200 ms (4 s), calm and seamless. The clouds drift right: every row
-of puffs is a conveyor whose puffs step one pixel right every five frames, a whole period
-(four pixels, one puff to the next) a loop, inside the row's fixed span, so frame 19 runs
-into frame 0 with no jump. The rows step at staggered frames, a few at a time; a puff
-forms at a row's upwind end as a one-row wisp and thins to a wisp and is gone at its
-downwind end or behind the mountain. The light warms the face once a loop: the warm block
+is a conveyor of puffs one every 5 or 6 pixels, stepping right a whole pixel at a time, 5
+or 6 steps spread across the loop (one every 3 or 4 frames), so each row moves one full
+period a loop and frame 19 runs into frame 0 with no jump. The rows step at staggered
+frames, a few at a time. A puff's size comes from where it is in its row: it forms small
+at the row's upwind end, swells to the row's largest puff as it drifts in, and thins and
+is gone toward the other end or behind the mountain, never more than a size a step, so no
+pixel is covered twice in a loop. The light warms the face once a loop: the warm block
 climbs the face (five rows on the art version, three and a half on the face), fullest at
 frame 10, and settles back by frame 19, only the pixels along its edge changing at each
 step. Nothing else moves.
@@ -31,8 +35,8 @@ x 12-52, y 4-24, which thins into the sky's bokashi below row 26. The print's pe
 high in that space, so on the face the mountain is lowered and flattened (0.70 down, full
 width): its summit's rim at row 27, its slopes still running off both edges, so the broad
 cone and its red glow read at once; the summit's snow is drawn again shorter
-(SUMMIT_FACE). The clouds keep below row 28, in two bands beside the cone, so nothing
-moves near the clock; the clear deep blue above is the print's own upper sky.
+(SUMMIT_FACE). The clouds keep to row 28 and below, in two bands beside the cone, so
+nothing moves near the clock; the clear deep blue above is the print's own upper sky.
 
 The art version is the print's whole composition: the peak high at row 12, the sky's
 bokashi from the top, and five bands of cloud across the whole sky.
@@ -46,7 +50,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import woodblock_kit as wk  # noqa: E402
-from woodblock_kit import N, hexof, mix, near_calm  # noqa: E402
+from woodblock_kit import N, hexof, mix, near_calm, stops_colour  # noqa: E402
 
 SLUG = 'red-fuji'
 FRAMES = 20
@@ -198,40 +202,75 @@ TREE = {(0, 0): FOREST_DK, (-1, 1): FOREST_DK, (0, 1): FOREST_DK, (1, 1): FOREST
 
 # ---- the mackerel clouds
 
-PERIOD = 4
-# A puff, row by row, by its place in the period: two white pixels over three, a small round
-# fleck of the paper left bare.
-PUFF = [{1: CLOUD, 2: CLOUD}, {0: CLOUD, 1: CLOUD, 2: CLOUD}]
-WIDTH = 1 + max(u for row in PUFF for u in row)
+# The puffs by size, smallest first: their rows from the one above the base row (-1) to the
+# underside (1). 'W' white, the paper left bare; 'p' the pale grey-blue underside, between
+# the white and the sky; '.' nothing. Each is rounded: the top row a pixel shorter than the
+# base, the underside tucked under.
+PUFFS = [
+    {0: 'WW', 1: '.p'},
+    {0: 'WWW', 1: '.pp'},
+    {-1: '.WW', 0: 'WWW', 1: '.pp'},
+    {-1: '.WWW', 0: 'WWWW', 1: '.pp.'},
+]
+GROW = 1.0        # size classes a puff gains each pixel it drifts in from its row's end
 
 
-def band(x, y, spans, step):
-    """A band of mackerel cloud: rows three apart from row y, each (start, length) along
-    from x, every row set `step` px right of the one above (negative: to the left), so the
-    band slants."""
-    return [(y + 3 * i, x + step * i + s0, x + step * i + s0 + ln - 1) for i, (s0, ln) in enumerate(spans)]
+def puff_class(cx, x0, x1, top):
+    """The size of a puff centred at column cx in a row spanning x0-x1, whose puffs grow to
+    class `top` (0-3): an index into PUFFS, or None where the row has none. A puff forms
+    small at the row's upwind end, swells as it drifts in, and thins away toward the other
+    end; it changes by at most one class a pixel, so a pixel a puff passes over is covered
+    once a loop and never blinks."""
+    d = min(cx - x0, x1 - cx)
+    c = min(top, int(math.floor(GROW * d)))
+    return None if c < 0 else c
 
 
-def clouds(L, k, n, sky, face):
-    """Mackerel clouds: rows of small puffs (PUFF) in slanting bands. Each row is a conveyor:
-    its puffs step right a pixel at a time, a whole period (PERIOD px) a loop, inside the
-    row's fixed span, so the loop is seamless; a puff cut by the span's end shows only its
-    lower row (a wisp), and one behind the mountain is hidden. On the face nothing is drawn
-    beside the clock (paint_kit.near_calm)."""
+def phases(rows, n):
+    """Each cloud row's phase (0 .. n-1): when in the loop its steps fall. Chosen row by row
+    so the steps spread as evenly as they can over the frames, weighted by each row's
+    length, and no one step moves many rows at once."""
+    load = [0.0] * n
+    out = []
+    for (y, x0, x1, period, top) in rows:
+        best = None
+        for ph in range(n):
+            steps = [k for k in range(n) if (k * period + ph) // n != ((k - 1) * period + ph) // n]
+            trial = list(load)
+            for k in steps:
+                trial[k] += x1 - x0 + 1
+            score = (max(trial), sum(t * t for t in trial))
+            if best is None or score < best[0]:
+                best = (score, ph, trial)
+        out.append(best[1])
+        load = best[2]
+    return out
+
+
+def clouds(L, k, n, sky, face, stops):
+    """Mackerel clouds: rows of puffs in bands that sweep diagonally. Each row (base row y,
+    span x0-x1, period N, largest class `top`) is a conveyor: puffs one every N px, stepping
+    right a whole pixel at a time, N steps spread across the loop, so it moves one full
+    period a loop and is seamless. A puff's size comes from where it is in its row, so each
+    one forms, swells, thins and is gone as it drifts, and the gaps between them are uneven.
+    A puff is drawn whole inside its row's span; one behind the mountain is hidden, and on
+    the face nothing is drawn beside the clock (paint_kit.near_calm)."""
     out = {}
-    hold = n // PERIOD                                  # frames a puff rests before its next step
-    for i, (y, x0, x1) in enumerate(r for b in L['clouds'] for r in b):
-        lag = (i * (hold - 1)) % hold                   # rows step in turn, never all at once
-        s = (k + lag) // hold + (2 * i) % PERIOD        # and sit staggered, brick-wise
-        for x in range(x0, x1 + 1):
-            u = (x - x0 - s) % PERIOD
-            whole = x0 <= x - u and x - u + WIDTH - 1 <= x1   # one cut by the span's end is a wisp
-            for j, row in enumerate(PUFF):
-                c, p = row.get(u), (x, y + j)
-                if j < len(PUFF) - 1 and not whole:
-                    continue
-                if c and p in sky and not (face and near_calm(*p)):
-                    out[p] = c
+    for (y, x0, x1, period, top), phase in zip(L['clouds'], phases(L['clouds'], n)):
+        s = (k * period + phase) // n
+        for c in range(x0 - period + (s % period), x1 + 1, period):
+            size = puff_class(c + 1.5, x0, x1, top)
+            if size is None:
+                continue
+            shape = PUFFS[size]
+            if c < x0 or c + max(len(r) for r in shape.values()) - 1 > x1:
+                continue
+            for dy, row in shape.items():
+                for dx, ch in enumerate(row):
+                    p = (c + dx, y + dy)
+                    if ch == '.' or p not in sky or (face and near_calm(*p)):
+                        continue
+                    out[p] = CLOUD if ch == 'W' else mix(CLOUD, stops_colour(stops, p[1]), 0.5)
     return out
 
 
@@ -262,11 +301,12 @@ ART = dict(t=(0.0, 0.0, 1.0, 1.0),
                      (52, 2, 3), (56, 3, 3), (59, 1, 1), (62, 2, 3)],
            trees=[(3, 57), (10, 58), (17, 56), (24, 58), (31, 57), (38, 59), (44, 57), (51, 58), (58, 57),
                   (6, 61), (14, 61), (21, 60), (28, 61), (35, 62), (41, 61), (48, 61), (55, 61), (61, 60)],
-           clouds=[band(8, 9, [(0, 13), (0, 14), (0, 14)], -4),
-                   band(12, 21, [(0, 14), (0, 16), (0, 17), (0, 15)], -4),
-                   band(52, 4, [(0, 12), (0, 15)], -4),
-                   band(51, 17, [(0, 13), (-2, 15), (0, 14)], -3),
-                   band(6, 34, [(0, 9), (0, 10)], -4)])
+           # (base row, first and last column, period, largest class), band by band
+           clouds=[(8, 11, 26, 5, 3), (12, 6, 22, 6, 2), (16, 0, 16, 5, 3),
+                   (22, 15, 29, 5, 3), (26, 9, 26, 6, 3), (30, 3, 21, 5, 2),
+                   (35, 5, 15, 5, 2), (39, 0, 11, 6, 3),
+                   (4, 51, 63, 5, 3), (8, 46, 63, 6, 2),
+                   (17, 53, 63, 5, 3), (21, 48, 63, 6, 2), (25, 46, 60, 5, 3)])
 
 FACE = dict(t=(0.0, 18.64, 1.0, 0.70),
             summit=SUMMIT_FACE,
@@ -276,8 +316,8 @@ FACE = dict(t=(0.0, 18.64, 1.0, 0.70),
                       (26, 1, 1), (30, 2, 3), (34, 2, 3), (37, 1, 1), (41, 2, 3), (45, 2, 3), (48, 1, 1),
                       (52, 2, 3), (56, 2, 3), (59, 1, 1), (62, 2, 3)],
             trees=[(4, 60), (12, 61), (19, 59), (27, 61), (34, 60), (41, 61), (49, 60), (56, 61), (62, 59)],
-            clouds=[band(14, 30, [(0, 13), (0, 15), (0, 15), (0, 12)], -4),
-                    band(52, 28, [(0, 12), (-2, 15), (0, 13)], -3)])
+            clouds=[(30, 14, 28, 5, 3), (34, 8, 25, 6, 2), (38, 3, 20, 5, 3), (42, 0, 13, 6, 2),
+                    (29, 52, 63, 5, 3), (33, 48, 63, 6, 2), (37, 49, 63, 5, 3)])
 
 
 def sky_stops(art):
@@ -302,7 +342,7 @@ def paint(v):
     frames = []
     for k in range(n):
         f = {}
-        f.update(clouds(L, k, n, sky, not v.art))
+        f.update(clouds(L, k, n, sky, not v.art, stops))
         f.update(mountain(L, k, n))
         frames.append(f)
     wk.press(v, frames, 'print', role='bg')
@@ -333,6 +373,6 @@ if __name__ == '__main__':
     wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     # the key moments: the light at rest (0), rising (5), at its fullest (10), settling (15)
     wk.review(SLUG, face_keys=(0, 5, 10, 15), art_keys=(0, 5, 10, 15))
-    # one step of every cloud row: each rests five frames, so frames 0-5 show them all move
-    drift_view('face', (0, 26, 31, 42), range(0, 6))
-    drift_view('art', (0, 6, 31, 40), range(0, 6), scale=6)
+    # every cloud row steps once every three or four frames, so frames 0-5 show them all move
+    drift_view('face', (0, 26, 31, 44), range(0, 6))
+    drift_view('art', (0, 6, 31, 41), range(0, 6), scale=6)
