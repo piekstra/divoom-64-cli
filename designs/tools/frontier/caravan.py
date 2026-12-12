@@ -5,14 +5,16 @@ moon hangs at the upper right with a soft halo, and a scatter of stars runs acro
 sky. Far off on the horizon at the left stands a walled oasis city of our own: a long
 crenellated wall in moonlit stone with a gate, domes and flat-roofed houses behind it, a
 tall square tower and a broad dome at its left end, and a few windows warm with lamplight;
-a stand of date palms leans beside it at the oasis's edge. Between the city and us lie
-rank on rank of dunes, each crest a sharp line with its moon side lit silver-blue and its
-other side in deep shadow. Across the middle a long dune crest runs level, catching the
-moon along its edge, and along it a caravan walks left toward the city in silhouette:
-camels in side view, each with its hump, long neck and head carried forward, roped nose
-to tail; by turns a camel with a rider in a long robe and a wrapped headcloth sitting on
-the hump, and a pack camel loaded with rolled bundles and a hanging waterskin, their backs
-and loads rimmed in moonlight. In the foreground a nearer dune sweeps up to the right, its
+a stand of date palms leans beside it at the oasis's edge. Below the city a far
+dune sweeps up in one smooth curve from the left to a shoulder against the sky at the
+right, its knife-edge crest bright and its face turned to the moon, pale silver-blue
+easing softer toward its foot. In front of it the caravan walks left toward the city along
+a second crest, one smooth shallow arc with a lit edge, its near side dropping into deep
+blue shadow: camels in side view, dark against the pale dune, each with its hump, long
+neck and head carried forward, a lead rope hanging from its muzzle; by turns a camel with
+a rider sitting on the hump, in a robe of a warmer dark rimmed by the moon and a pale
+headcloth, and a pack camel loaded with rolled bundles and a hanging waterskin, their
+backs and loads rimmed in moonlight. In the foreground a nearer dune sweeps up to the right, its
 crest bright, and the wind lifts a little sand off it. Nothing is from a film: the
 caravan, its riders and the city are the genre's, drawn our own way, with no script on
 any wall and no real city's skyline.
@@ -20,7 +22,9 @@ any wall and no real city's skyline.
 The loop, 48 frames at 200 ms (9.6 s), calm and seamless. The caravan is a band that
 repeats every PERIOD (32) px and walks left that far a loop in whole-pixel steps: a pixel,
 a one-frame hold, a pixel, a two-frame hold (walked()), 2 px every 3 frames, with a little of
-a camel's rolling lurch in the cadence. Each camel's legs step between two poses (a stride,
+a camel's rolling lurch in the cadence. The pack camels step a frame after the riders'
+camels, so only half the caravan changes at once, and each camel rises and dips with the
+crest's arc on its own steps. Each camel's legs step between two poses (a stride,
 the legs passing) held three frames, the two camels of a period out of step; the riders
 sway forward and back in poses held twelve frames. Every change in the band falls on a
 step frame, so no pixel can go on, off and on again in under 0.6 s. The lamplit windows
@@ -54,8 +58,6 @@ META = {"title": "Caravan", "category": "creative",
                        "with lamplit windows and date palms under a large moon. #desert #film #pixelart"}
 
 HORIZON = 33            # the far horizon, where the city stands
-CREST = 53              # the level crest the caravan walks along (its lit edge)
-FOOT = CREST - 1        # the camels' feet
 PERIOD = 32             # the caravan band repeats every PERIOD px and slides that far a loop
 
 # The sky: the kit's moonlit night down to row 25 (deep enough for the text), then a pale
@@ -66,13 +68,20 @@ STOPS = [(0, '#060A1C'), (14, '#0C1430'), (25, '#16224A'), (29, '#1E2E5A'), (HOR
 # ---- colours of our own
 
 def sand(step):
-    """Moonlit sand: the kit's moonlit blue with a little of the sand's warmth in it."""
-    return mix(hexof('fr_moon', step), hexof('fr_sand', step), 0.16)
+    """Moonlit sand: the kit's moonlit blue with a little of the sand's warmth in it, mixed
+    between the ramps' steps so a long slope eases smoothly rather than in bands."""
+    lo = max(0, min(9, int(math.floor(step))))
+    t = max(0.0, min(1.0, step - lo))
+    def at(i):
+        return mix(hexof('fr_moon', i), hexof('fr_sand', i), 0.16)
+    return mix(at(lo), at(lo + 1), t)
 
 
 SIL = '#0C1024'          # the caravan in silhouette
 SIL_RIM = '#4A6294'      # its top edges catching the moon
-ROBE = '#262C4A'
+LEG_FOOT = '#323C5C'
+ROBE = '#3A2C44'          # a warmer dark than the camel
+ROBE_RIM = '#8A82A8'
 CLOTH = '#4E5C86'        # headcloth, pale cloth in the moon
 CLOTH_RIM = '#AFC2E2'
 PACK = '#241C2C'         # bundles: dark, a little warm
@@ -172,85 +181,50 @@ def cloud(f):
                     f[(x, y + 1)] = mix(f[(x, y + 1)], '#3A4A78', w * 0.8)
 
 
-# ---- the dunes
+# ---- the dunes: two sweeping curves and the near dune, each with a knife-edge crest
 
-# The dunes between the horizon and the caravan's crest, back to front: (base row, bumps,
-# lit step, shadow step, haze, lean). Each bump is a dune (peak x, height, half-width on its
-# shadowed left, half-width on its lit right): a smooth rise to a peak, the crest above the
-# base row by its height.
-DUNES = [
-    (HORIZON + 5.0, [(4, 2.8, 12, 9), (26, 3.6, 14, 10), (50, 2.8, 12, 10), (70, 3.0, 10, 10)], 6.0, 3.0, 0.32, 0.8),
-    (CREST - 5.0, [(-6, 3.0, 12, 12), (16, 4.4, 15, 11), (41, 5.0, 16, 12), (66, 3.4, 12, 10)], 7.0, 3.4, 0.12, 1.0),
-]
+def far_crest(x):
+    """The far dune's crest, behind the caravan: low and level under the city at the left,
+    sweeping up in one smooth curve to a shoulder against the sky at the right."""
+    return 38.0 - 6.2 * fk.smoothstep((x - 12) / 50)
 
 
-def bump(x, b):
-    p, h, wl, wr = b
-    w = wl if x < p else wr
-    t = (x - p) / w
-    return h * (1 - abs(t)) ** 1.6 if abs(t) < 1 else 0.0
-
-
-def dune_crest(layer, x):
-    base, bumps = layer[0], layer[1]
-    return base - max(bump(x, b) for b in bumps)
+def road(x):
+    """The caravan's crest: one smooth, shallow arc, highest a little right of the middle."""
+    return 50.4 + 3.2 * ((x - 38) / 38) ** 2
 
 
 def far_band(f):
-    """The farthest dunes, under the horizon: a low pale band in the moon-haze."""
+    """The farthest desert under the city: a low hazy band between the horizon and the far
+    dune's crest."""
     for x in range(N):
-        top = HORIZON + 0.0 if x < 36 else HORIZON - 1.6 * max(0.0, math.sin((x - 36) / 27 * math.pi)) ** 1.2
-        for y in range(int(math.ceil(top)), CREST):
-            d = y - top
-            c = sand(4.0 - 0.25 * d + (1.0 if d < 1 else 0))
-            f[(x, y)] = mix(c, fk.sky_colour(STOPS, HORIZON), 0.5 * (1 - min(1, d / 6)))
+        for y in range(HORIZON, int(math.ceil(far_crest(x))) + 1):
+            d = y - HORIZON
+            c = sand(3.4 + 0.3 * d + (0.9 if d == 0 else 0))
+            f[(x, y)] = mix(c, fk.sky_colour(STOPS, HORIZON), 0.45 - 0.06 * d)
 
 
 def dunes(f):
-    """The dunes in the moon's light from the right: each dune's face below its crest is lit
-    silver-blue right of a line that runs down from its peak, brightest along that line,
-    and in deep blue left of it, a little lighter where it turns away."""
+    """The far dune's face, turned to the moon: pale silver-blue, brightest along its knife-
+    edge crest and easing smoothly darker toward its foot, with two faint ripple lines. The
+    caravan walks across it, dark on light."""
     far_band(f)
-    for layer in DUNES:
-        base, bumps, lit, dark, hz, lean = layer
-        for x in range(N):
-            top = dune_crest(layer, x)
-            for y in range(int(math.ceil(top)), CREST):
-                d = y - top
-                xs = x + lean * d / (1 + 0.08 * d)
-                b = max(bumps, key=lambda b: bump(xs, b))
-                if bump(xs, b) <= 0.05:
-                    s = (lit + dark) / 2 - 0.15 * d
-                    lit_side = False
-                elif xs >= b[0]:
-                    lit_side = True
-                    s = lit + 1.1 * math.exp(-(xs - b[0]) / 4.0) - 0.22 * d
-                else:
-                    lit_side = False
-                    s = dark + 0.5 * min(1.0, (b[0] - xs) / 9.0) + 0.04 * d
-                if d < 1.0:
-                    s += 1.3 if lit_side else 0.7       # the crest's edge catches the moon
-                c = mix(sand(s), fk.sky_colour(STOPS, HORIZON), hz * (1 - min(1, d / 8)))
-                f[(x, y)] = c
-    # the trough behind the caravan's crest lies in the crest's shadow: the far dune's foot
-    # darkens toward it, so the camels' legs stand on a deep ground, not a bright one
-    for y in range(CREST - 6, CREST):
-        a = TROUGH[y - (CREST - 6)]
-        for x in range(N):
-            f[(x, y)] = mix(f[(x, y)], sand(2.2), a)
-
-
-TROUGH = [0.15, 0.3, 0.45, 0.6, 0.72, 0.8]
-
-
-def near_face(x, y):
-    """The level crest's face toward us, in the moon's shadow, with faint wind ripples."""
-    d = y - CREST
-    s = 2.6 - 0.06 * d
-    rip = math.sin((x * 0.35 + y * 1.9) + 0.6 * math.sin(x / 6.0))
-    if rip > 0.82:
-        s += 0.6
-    return sand(s)
+    for x in range(N):
+        top = far_crest(x)
+        for y in range(int(math.floor(top)), N):
+            d = y + 1 - top
+            if d <= 0:
+                continue
+            if d < 1.0:
+                f[(x, y)] = mix(f[(x, y)], sand(9.0), d)
+                continue
+            # brightest at the crest, easing down to a softer silver at the caravan's feet
+            s = 8.0 - 3.1 * fk.smoothstep((d - 1) / max(4.0, road(x) - top - 1))
+            for (rd, w) in ((5.5, 0.35), (10.5, 0.3)):          # ripple lines along the face
+                ry = top + rd + 0.6 * math.sin(x / 7.0 + rd)
+                if abs(y + 0.5 - ry) < 0.5 and (x // 9 + int(rd)) % 3:
+                    s -= w * 1.6
+            f[(x, y)] = sand(s)
 
 
 def fore_crest(x):
@@ -258,28 +232,40 @@ def fore_crest(x):
     if x < 18:
         return 99
     t = (63 - x) / 45
-    return 56.2 + 8.4 * t ** 1.6
+    return 56.6 + 8.0 * t ** 1.6
 
 
 def foreground(f):
-    """The level crest (the caravan's road) with its moonlit edge, its shadowed face, and the
-    nearer dune sweeping up at the lower right, its crest bright and its slope lit."""
+    """The caravan's crest, a knife edge catching the moon, its near side dropping into deep
+    shadow; and the nearer dune sweeping up at the lower right, its crest bright and its
+    lit slope easing darker in a gentle gradient."""
     for x in range(N):
-        f[(x, CREST)] = sand(7.4 + 0.5 * math.sin(x / 5.0) ** 2)
-        f[(x, CREST + 1)] = sand(4.0)
-        for y in range(CREST + 2, N):
-            f[(x, y)] = near_face(x, y)
-    for x in range(N):
-        top = fore_crest(x)
+        top = road(x)
         for y in range(int(math.floor(top)), N):
-            d = y + 1 - top                       # how far below the crest this row's foot is
+            d = y + 1 - top
             if d <= 0:
                 continue
             if d < 1.0:
-                f[(x, y)] = mix(f[(x, y)], sand(8.8), d)          # the crest's edge, covered by d
+                f[(x, y)] = mix(f[(x, y)], sand(8.4), d)
+            elif d < 2.0:
+                f[(x, y)] = sand(6.6)                                # the knife edge
+            else:
+                s = 1.2 + 0.9 * fk.smoothstep((d - 2) / 10)
+                ry = top + 6.5 + 0.7 * math.sin(x / 8.0)
+                if abs(y + 0.5 - ry) < 0.5 and x % 11 < 7:
+                    s += 0.5                                          # one soft ripple
+                f[(x, y)] = sand(s)
+    for x in range(N):
+        top = fore_crest(x)
+        for y in range(int(math.floor(top)), N):
+            d = y + 1 - top
+            if d <= 0:
                 continue
-            s = 8.0 - 0.55 * (d - 1) - 0.4 * max(0, (40 - x) / 22)
-            f[(x, y)] = sand(s + 0.3 * (noise(x // 3, y, 9) - 0.5))
+            if d < 1.0:
+                f[(x, y)] = mix(f[(x, y)], sand(9.0), d)
+                continue
+            s = 8.2 - 2.6 * fk.smoothstep((d - 1) / 9) - 0.8 * fk.smoothstep((40 - x) / 22)
+            f[(x, y)] = sand(s)
 
 
 # ---- the city
@@ -441,13 +427,13 @@ def parse(rows):
 # head is carried forward and a little low, the neck dipping from it to the chest; the hump
 # rises from a level back.
 CAMEL = parse([
-    "........BB....",
-    ".HH....BBBB...",
-    "HHHH..BBBBBB..",
-    "..NN.BBBBBBBB.",
-    "...NNBBBBBBBBT",
-    "....NBBBBBBBBT",
-    ".....BBBBBBB.T",
+    "........BB...",
+    ".HH....BBBB..",
+    "HHHH..BBBBBB.",
+    "..NN.BBBBBBBB",
+    "...NNBBBBBBBT",
+    "....NBBBBBBBT",
+    ".....BBBBBBBT",
 ])
 BODY_BOTTOM = 6
 LEG_ROWS = 6
@@ -485,19 +471,21 @@ SWAY = [0, 1, 0, 2]
 SWAY_HOLD = 12
 
 # The band: (kind, x in the band, leg phase in frames, sway offset in frames)
-MEMBERS = [('rider', 0, 0, 2), ('pack', 16, 2, 0)]
-CAMEL_W = 14
+# (kind, x in the band, leg phase, sway offset, step lag in frames): each camel's leg poses
+# and sway switch only on its own step frames
+MEMBERS = [('rider', 0, 0, 2, 0), ('pack', 16, 2, 0, 1)]
+CAMEL_W = 13
 
 
-def camel_pixels(x0, kind, leg_pose, sway):
-    """One camel's pixels {(x, y): kind}, its feet on FOOT."""
-    top = FOOT - LEG_ROWS - BODY_BOTTOM
+def camel_pixels(x0, kind, leg_pose, sway, foot):
+    """One camel's pixels {(x, y): kind}, its feet on row foot."""
+    top = foot - LEG_ROWS - BODY_BOTTOM
     out = {}
     for (i, j), ch in CAMEL.items():
         out[(x0 + i, top + j)] = 'B' if ch in 'HNBT' else ch
     for (a, b) in LEGS[leg_pose]:
         for (x, y) in fk.line(a, BODY_BOTTOM + 1, b, BODY_BOTTOM + LEG_ROWS):
-            out[(x0 + x, top + y)] = 'B'
+            out[(x0 + x, top + y)] = 'L'
     if kind == 'rider':
         rx, ry = RIDER_AT
         for (i, j), ch in RIDER[sway].items():
@@ -509,19 +497,23 @@ def camel_pixels(x0, kind, leg_pose, sway):
     return out
 
 
-def draw_camel(f, px):
-    """Lay one camel: silhouette, with the top edges of its back, rider and load catching
-    the moon."""
+def draw_camel(f, px, foot):
+    """Lay one camel: silhouette, with the top edges of its back and load catching the moon,
+    and its rider in a robe of a warmer dark, rimmed on the moon's side."""
     for (x, y), ch in px.items():
         if not (0 <= x < N and 0 <= y < N):
             continue
         open_above = (x, y - 1) not in px
-        if ch == 'B':
-            c = SIL_RIM if open_above and y < FOOT - LEG_ROWS - 3 else SIL
+        open_right = (x + 1, y) not in px or px.get((x + 1, y)) not in 'rwW'
+        if ch == 'L':
+            # legs ease a little lighter toward the feet, as the far dune does toward its foot
+            c = mix(SIL, LEG_FOOT, max(0, y - (foot - LEG_ROWS)) / LEG_ROWS)
+        elif ch == 'B':
+            c = SIL_RIM if open_above and y < foot - LEG_ROWS - 3 else SIL
         elif ch == 'r':
-            c = mix(ROBE, SIL_RIM, 0.6) if open_above else ROBE
+            c = ROBE_RIM if open_above or open_right else ROBE
         elif ch in 'wW':
-            c = CLOTH_RIM if open_above else CLOTH
+            c = CLOTH_RIM if open_above or ch == 'W' else CLOTH
         elif ch == 'P':
             c = PACK_RIM if open_above else PACK
         elif ch == 'p':
@@ -533,43 +525,47 @@ def draw_camel(f, px):
         f[(x, y)] = c
 
 
-def rope(f, xa, xb):
-    """The lead rope from one camel's tail (xa) to the next one's head (xb), sagging."""
-    top = FOOT - LEG_ROWS - BODY_BOTTOM
-    ya, yb = top + 4, top + 2
-    for x in range(xa, xb + 1):
-        t = (x - xa) / max(1, xb - xa)
-        y = int(round(ya + (yb - ya) * t + 1.2 * math.sin(math.pi * t)))
-        if 0 <= x < N and (x, y) in f:
-            f[(x, y)] = ROPE
+def lead_rope(f, x0, foot):
+    """The lead rope hanging from a camel's muzzle toward the camel ahead. It is drawn inside
+    the camel's own span, so it moves only when that camel steps and the camels keep two
+    clear columns between them."""
+    top = foot - LEG_ROWS - BODY_BOTTOM
+    for i, dy in ((0, 3), (1, 4)):
+        q = (x0 + i, top + dy)
+        if 0 <= q[0] < N:
+            f[q] = ROPE
 
 
-def band(f, shift, k, n):
-    """The caravan at integer shift, tiled across the panel."""
-    for (kind, bx, ph, sw) in MEMBERS:
+def band(f, k, n):
+    """The caravan at frame k, tiled across the panel. Each camel stands on the crest where
+    it is; the camel with the rider steps on the frames walked(k) steps on, the pack camel
+    one frame later, so only half the caravan changes in any one step."""
+    for (kind, bx, ph, sw, lag) in MEMBERS:
+        shift = walked(k - lag)
         leg_pose = ((k + ph) // LEG_HOLD) % 2
         sway = SWAY[((k + sw) // SWAY_HOLD) % len(SWAY)] if kind == 'rider' else 0
         for rep in range(-2, N // PERIOD + 3):
             x0 = bx + shift + rep * PERIOD
-            if -CAMEL_W - 4 < x0 < N:
-                rope(f, x0 + CAMEL_W - 1, x0 + 16)
-                draw_camel(f, camel_pixels(x0, kind, leg_pose, sway))
+            if -CAMEL_W - 4 < x0 < N + 3:
+                foot = int(math.ceil(road(x0 + 7.5))) - 1
+                lead_rope(f, x0, foot)
+                draw_camel(f, camel_pixels(x0, kind, leg_pose, sway, foot), foot)
 
 
 def walked(k):
-    """How far the caravan has walked by frame k, in whole pixels (negative: to the left). It
+    """How far a camel has walked by frame k, in whole pixels (negative: to the left). It
     steps a pixel, holds one frame, steps, holds two: 2 px every 3 frames, PERIOD px a loop,
-    with a little of a camel's rolling lurch in the cadence. Every change in the band (a
-    step, a leg pose, a rider's sway) falls on a step frame, and step frames are never
-    closer than 1 and 2 frames apart by turns, so no pixel can go on, off and on again in
-    under 0.6 s, whatever the sprites hold."""
+    with a little of a camel's rolling lurch in the cadence. Every change to a camel (a
+    step, a rise or dip along the crest, a leg pose, a rider's sway) falls on one of its
+    step frames, never closer than 1 and 2 frames apart by turns, so no pixel can go on,
+    off and on again in under 0.6 s, whatever the sprites hold."""
     return -(2 * (k // 3) + (1 if k % 3 else 0))
 
 
 def caravan_frame(f, k, n):
     """The caravan at frame k laid over a copy of f."""
     out = dict(f)
-    band(out, walked(k), k, n)
+    band(out, k, n)
     return out
 
 
@@ -602,7 +598,7 @@ def spindrift(n):
     for j, x in enumerate(xs):
         start = j * n // len(xs)
         y = fore_crest(int(x)) - 0.6
-        out.append(fk.puff(start, x, y, 18, 3.0, 0.8, vx=-0.45, vy=-0.09, grow=0.07, peak=0.7,
+        out.append(fk.puff(start, x, y, 18, 3.0, 0.8, vx=-0.45, vy=-0.09, grow=0.07, peak=0.55,
                            colour=sand(10)))
     return out
 
@@ -637,7 +633,7 @@ def paint(v):
         if not v.free(x, y) and not tw:
             v.back.put(x, y, fk.C(star_colour(sky_with_halo(x, y, v.art), b)))
 
-    drift = fk.veil_frames(spindrift(n), n, levels=5, keep=lambda x, y: y > CREST + 1)
+    drift = fk.veil_frames(spindrift(n), n, levels=5, keep=lambda x, y: y > road(x) + 2)
     bad = fk.veil_problems(drift, n)
     if bad:
         raise ValueError(f"{'art' if v.art else 'face'}: the sand breaks the veil rule: {bad[:4]}")
