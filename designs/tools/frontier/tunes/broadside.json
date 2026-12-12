@@ -1,0 +1,86 @@
+{
+ "tunes": [
+  {
+   "id": "broadside",
+   "title": "Smoke on the Swell",
+   "bpm": 100,
+   "swing": 0,
+   "voices": {
+    "fiddle": {
+     "wave": "saw",
+     "env": "pluck",
+     "vol": 0.6,
+     "vibrato": 0.25,
+     "echo": 0.2,
+     "pan": 0.15
+    },
+    "concertina": {
+     "wave": "pulse25",
+     "env": "stab",
+     "vol": 0.46,
+     "arp": 30,
+     "pan": -0.3
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": "bass",
+     "vol": 0.52
+    },
+    "drum": {
+     "wave": "noise",
+     "vol": 0.52
+    },
+    "pipe": {
+     "wave": "pulse12",
+     "env": "swell",
+     "vol": 0.4,
+     "vibrato": 0.3,
+     "echo": 0.35,
+     "pan": 0.35
+    }
+   },
+   "patterns": {
+    "intro": {
+     "concertina": "!D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min .",
+     "bass": "D2 . . . . . A2 . . . D2 . | D2 . . . . . A2 . . . D2 .",
+     "drum": "!k . . . . . !t . t . . . | k . . . h . t . . . h ."
+    },
+    "A": {
+     "fiddle": "D5 . . . A4 . D5 . E5 F5 G5 . | F5 . E5 . D5 . A4 . . . - . | C5 . . . G4 . C5 . D5 E5 F5 . | E5 . D5 . C5 . G4 . . . - . | F4 . G4 . A4 . Bb4 . . . A4 . | G4 . A4 . C5 . E5 . . . D5 . | E5 . C#5 . A4 . E4 . G4 . A4 . | D5 . . . . . A4 . . . - .",
+     "concertina": "!D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !Bb3:maj . . . ?Bb3:maj . Bb3:maj . . . ?Bb3:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !A3:maj . . . ?A3:maj . A3:maj . . . ?A3:maj . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min .",
+     "bass": "D2 . . . . . A2 . . . D2 . | D2 . . . . . A2 . . . D2 . | C2 . . . . . G2 . . . C2 . | C2 . . . . . G2 . . . C2 . | Bb1 . . . . . F2 . . . Bb1 . | C2 . . . . . G2 . . . C2 . | A1 . . . . . E2 . . . A1 . | D2 . . . . . A2 . . . D2 .",
+     "drum": "k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h ."
+    },
+    "B": {
+     "fiddle": "A5 . . . F5 . C5 . . . F5 . | G5 . . . E5 . C5 . . . E5 . | F5 . E5 . D5 . A4 . . . D5 . | C#5 . . . E5 . A5 . . . - . | Bb5 . . . F5 . D5 . . . F5 . | A5 . G5 . F5 . C5 . . . A4 . | Bb4 . D5 . G5 . E5 . C#5 . A4 . | D5 . . . . . . . . . - .",
+     "pipe": "F5 . . . . . . . . . . . | E5 . . . . . . . . . . . | D5 . . . . . . . . . . . | E5 . . . . . . . . . - . | D5 . . . . . . . . . . . | C5 . . . . . . . . . . . | D5 . . . . . E5 . . . . . | F5 . . . . . . . . . - .",
+     "concertina": "!F4:maj . . . ?F4:maj . F4:maj . . . ?F4:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !A3:maj . . . ?A3:maj . A3:maj . . . ?A3:maj . | !Bb3:maj . . . ?Bb3:maj . Bb3:maj . . . ?Bb3:maj . | !F4:maj . . . ?F4:maj . F4:maj . . . ?F4:maj . | !G3:min . . . ?G3:min . G3:min . . . ?G3:min . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min .",
+     "bass": "F2 . . . . . C3 . . . F2 . | C2 . . . . . G2 . . . C2 . | D2 . . . . . A2 . . . D2 . | A1 . . . . . E2 . . . A1 . | Bb1 . . . . . F2 . . . Bb1 . | F2 . . . . . C3 . . . F2 . | G1 . . . . . D2 . . . G1 . | D2 . . . . . A2 . . . D2 .",
+     "drum": "k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | !k . . . . . !t . t . . . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | !k . . . . . !t . t . . ."
+    },
+    "A2": {
+     "fiddle": "D5 . . . A4 . D5 . E5 F5 G5 . | F5 . E5 . D5 . A4 . . . - . | C5 . . . G4 . C5 . D5 E5 F5 . | E5 . D5 . C5 . G4 . . . - . | F4 . G4 . A4 . Bb4 . . . D5 . | C5 . Bb4 . A4 . G4 . . . E5 . | F5 . E5 . D5 . C#5 . E5 . A4 . | D5 . . . . . . . . . - .",
+     "concertina": "!D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !Bb3:maj . . . ?Bb3:maj . Bb3:maj . . . ?Bb3:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !A3:maj . . . ?A3:maj . A3:maj . . . ?A3:maj . | !D4:min . . . ?D4:min . D4:min . . . ?D4:min .",
+     "bass": "D2 . . . . . A2 . . . D2 . | D2 . . . . . A2 . . . D2 . | C2 . . . . . G2 . . . C2 . | C2 . . . . . G2 . . . C2 . | Bb1 . . . . . F2 . . . Bb1 . | C2 . . . . . G2 . . . C2 . | A1 . . . . . E2 . . . A1 . | D2 . . . . . A2 . . . D2 .",
+     "drum": "k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h . | k . . . h . t . . . h ."
+    },
+    "C": {
+     "fiddle": "D5 . . . . . . . . . - . | A4 . . . . . F4 . . . - . | G4 . . . . . E4 . . . - . | A4 . . . . . . . . . - .",
+     "pipe": "A5 . . . . . . . . . . . | F5 . . . . . . . . . . . | E5 . . . . . . . . . . . | C#5 . . . . . . . . . - .",
+     "concertina": "!D4:min . . . ?D4:min . D4:min . . . ?D4:min . | !Bb3:maj . . . ?Bb3:maj . Bb3:maj . . . ?Bb3:maj . | !C4:maj . . . ?C4:maj . C4:maj . . . ?C4:maj . | !A3:maj . . . ?A3:maj . A3:maj . . . ?A3:maj .",
+     "bass": "D2 . . . . . A2 . . . D2 . | Bb1 . . . . . F2 . . . Bb1 . | C2 . . . . . G2 . . . C2 . | A1 . . . . . E2 . . . A1 .",
+     "drum": "!k . . . . . !t . t . . . | k . . . h . t . . . h . | !k . . . . . !t . t . . . | k . . . h . t . . . h ."
+    }
+   },
+   "intro": [
+    "intro"
+   ],
+   "order": [
+    "A",
+    "B",
+    "A2",
+    "C"
+   ]
+  }
+ ]
+}
