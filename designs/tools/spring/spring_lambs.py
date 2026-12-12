@@ -394,6 +394,17 @@ LAMB_TOP = [".......e..e.",
             ".lL....lL...",
             ".lL....lL...",
             "lL......lL.."]
+# The lamb on the wall, facing left, its head lowered on a short neck toward the field as it
+# watches the jump: ears out to each side, one bright eye; its four legs on the coping.
+LAMB_PERCH = [".....WWWW...",
+              "...wWWWWWWW.",
+              "...WWWWWWWWW",
+              "eKKKeWWWWWWw",
+              ".KoKKwWWWwws",
+              ".KKKkswwwws.",
+              "..Kk..ss.ss.",
+              "......lL.lL.",
+              "......lL.lL."]
 LAMB_LEGEND = {'W': hexof('sp_wool', 9.8), 'w': hexof('sp_wool', 8.4), 's': hexof('sp_wool', 6.6),
                'K': FACE_BLACK, 'k': FACE_LIT, 'o': EYE, 'e': FACE_BLACK, 'p': EAR_PINK,
                'L': FACE_BLACK, 'l': LEG_FAR}
@@ -454,25 +465,23 @@ EWE_HEADS = {
                        "KKKKk...",
                        "KKKk....",
                        ".Kk....."]),
-    'mid': ((-6, 0), ["....cccc",
-                      "..KKcccc",
-                      ".KKKKKe.",
-                      "KKoKKK..",
-                      "KKKKK...",
-                      "KKKk....",
-                      ".kk....."]),
-    'up': ((-5, -4), ["..KKKK..",
-                      ".KKKKKee",
-                      "KKoKKKc.",
-                      "KKKKKcc.",
-                      "KKKkccc.",
-                      ".kk.cccc",
-                      "...ccccc"]),
+    'mid': ((-6, 3), ["....cccc",
+                      ".eKKeccc",
+                      ".KKKKccc",
+                      "KoKKKnc.",
+                      "KKKkn...",
+                      ".Kk.....",]),
+    # lifted no higher than the wall's foot: level, looking across at the jump
+    'up': ((-6, 1), [".eKKe.cc",
+                     ".KKKKccc",
+                     "KoKKKccc",
+                     "KKKKnccc",
+                     "KKk.nn..",]),
 }
 EWE_LEGEND = {'A': hexof('sp_lambs_cream', 9.2), 'B': hexof('sp_lambs_cream', 7.9),
               'C': hexof('sp_lambs_cream', 6.6), 'D': hexof('sp_lambs_cream', 5.2),
-              'c': hexof('sp_lambs_cream', 8.4), 'K': FACE_BLACK, 'k': FACE_LIT, 'o': EYE,
-              'e': '#2A2226', 'L': FACE_BLACK, 'l': LEG_FAR}
+              'c': hexof('sp_lambs_cream', 8.4), 'n': hexof('sp_lambs_cream', 5.6), 'K': FACE_BLACK, 'k': FACE_LIT, 'o': EYE,
+              'e': '#4A3C42', 'L': FACE_BLACK, 'l': LEG_FAR}
 
 
 def ewe(f, x0, y0, head):
@@ -501,7 +510,7 @@ def ewe(f, x0, y0, head):
             f[(hx + gx, hy + gy)] = hexof('sp_grass', 8.2)
     else:
         # she has come up with a daffodil in her mouth
-        mx, my = (hx, hy + 4) if head == 'up' else (hx, hy + 5)
+        mx, my = (hx, hy + 4) if head == 'up' else (hx + 1, hy + 5)
         f[(mx - 1, my)] = hexof('sp_leaf', 5.0)
         f[(mx - 2, my - 1)] = hexof('sp_daffodil', 9.0)
         f[(mx - 3, my)] = hexof('sp_daffodil', 7.8)
@@ -594,7 +603,7 @@ def paint(v):
     perch = wall(still, (wx + 1, wx + 10))
     daffodil_still(still, DAFF_CLUMPS)
     # the lamb on the wall: feet on the coping, looking out over the field
-    lamb(still, wx, min(perch.values()) - 1, LAMB_STAND, face_left=True, shade=0.05)
+    draw(still, wx, min(perch.values()) - len(LAMB_PERCH), LAMB_PERCH, LAMB_LEGEND)
 
     def cloud_keep(x, y):
         return art or not sk.near_calm(x, y)
