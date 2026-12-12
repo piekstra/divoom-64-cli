@@ -70,6 +70,9 @@ COLLECTIONS = [
     ("wild-places", "Wild Places", "The world's most striking natural places, drawn from their shapes and light."),
     ("spring-arrives", "Spring Arrives", "March in fresh spring light, from the last snow to the first green."),
     ("games-quests", "Games II: Quests", "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."),
+    ("artists-colour-light", "Artists II: Colour and Light",
+     "Modern paintings from Monet to Kandinsky, reinterpreted at 64 pixels, each with a little motion of its own."),
+    ("film-out-there", "Film III: Out There", "Science-fiction film genres, each a scene of our own."),
 ]
 
 MEMBERS = {
@@ -111,12 +114,15 @@ MEMBERS = {
                                "vaporwave-mall", "karaoke-booth"],
     "artists-floating-world": ["great-wave", "red-fuji", "plum-garden", "sudden-shower", "evening-snow",
                                "ryogoku-fireworks", "moon-pine"],
-    "days-to-mark": ["sled-dogs", "eid-moon", "glitch"],
+    "days-to-mark": ["sled-dogs", "eid-moon", "glitch", "sea-turtle"],
     "film-frontier": ["high-noon-street", "cattle-drive", "broadside", "jungle-ruins", "samurai-duel",
                       "mountain-temple", "caravan", "open-road", "castle-siege"],
-    "wild-places": ["patagonia-towers", "floating-pillars", "superbloom", "slot-canyon"],
+    "wild-places": ["patagonia-towers", "floating-pillars", "superbloom", "slot-canyon", "lofoten-village",
+                    "baobab-avenue"],
     "spring-arrives": ["sugar-shack"],
     "games-quests": ["starting-village", "dungeon-corridor", "boss-battle", "farm-life"],
+    "artists-colour-light": ["the-kiss", "the-scream", "mondrian-red-plane", "several-circles"],
+    "film-out-there": ["space-station"],
 }
 
 # The gallery's categories (`pixoo --profile <NAME> publish --category`). A design's comes from its meta.json.

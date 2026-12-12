@@ -1,6 +1,6 @@
 # Designs
 
-168 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+176 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -42,6 +42,8 @@ draws them and says how to change one or make your own.
 - [Wild Places](#wild-places)
 - [Spring Arrives](#spring-arrives)
 - [Games II: Quests](#games-quests)
+- [Artists II: Colour and Light](#artists-colour-light)
+- [Film III: Out There](#film-out-there)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -282,6 +284,7 @@ Days worth marking through the year, each with a scene of its own.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/sled-dogs.gif" width="120" alt="Sled Dogs, clock face"> <img src="gallery/sled-dogs-art.gif" width="120" alt="Sled Dogs, art version"><br><b>Sled Dogs</b><br><code>@sled-dogs</code><br><code>@sled-dogs-art</code></td><td align="center" valign="top"><img src="gallery/eid-moon.gif" width="120" alt="Eid al-Fitr, clock face"> <img src="gallery/eid-moon-art.gif" width="120" alt="Eid al-Fitr, art version"><br><b>Eid al-Fitr</b><br><code>@eid-moon</code><br><code>@eid-moon-art</code></td><td align="center" valign="top"><img src="gallery/glitch.gif" width="120" alt="Glitch, clock face"> <img src="gallery/glitch-art.gif" width="120" alt="Glitch, art version"><br><b>Glitch</b><br><code>@glitch</code><br><code>@glitch-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/sea-turtle.gif" width="120" alt="Sea Turtle, clock face"> <img src="gallery/sea-turtle-art.gif" width="120" alt="Sea Turtle, art version"><br><b>Sea Turtle</b><br><code>@sea-turtle</code><br><code>@sea-turtle-art</code></td></tr>
 </table>
 
 <a id="film-frontier"></a>
@@ -304,7 +307,7 @@ The world's most striking natural places, drawn from their shapes and light.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/patagonia-towers.gif" width="120" alt="Patagonia, clock face"> <img src="gallery/patagonia-towers-art.gif" width="120" alt="Patagonia, art version"><br><b>Patagonia</b><br><code>@patagonia-towers</code><br><code>@patagonia-towers-art</code></td><td align="center" valign="top"><img src="gallery/floating-pillars.gif" width="120" alt="Floating Pillars, clock face"> <img src="gallery/floating-pillars-art.gif" width="120" alt="Floating Pillars, art version"><br><b>Floating Pillars</b><br><code>@floating-pillars</code><br><code>@floating-pillars-art</code></td><td align="center" valign="top"><img src="gallery/superbloom.gif" width="120" alt="Superbloom, clock face"> <img src="gallery/superbloom-art.gif" width="120" alt="Superbloom, art version"><br><b>Superbloom</b><br><code>@superbloom</code><br><code>@superbloom-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/slot-canyon.gif" width="120" alt="Slot Canyon, clock face"> <img src="gallery/slot-canyon-art.gif" width="120" alt="Slot Canyon, art version"><br><b>Slot Canyon</b><br><code>@slot-canyon</code><br><code>@slot-canyon-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/slot-canyon.gif" width="120" alt="Slot Canyon, clock face"> <img src="gallery/slot-canyon-art.gif" width="120" alt="Slot Canyon, art version"><br><b>Slot Canyon</b><br><code>@slot-canyon</code><br><code>@slot-canyon-art</code></td><td align="center" valign="top"><img src="gallery/lofoten-village.gif" width="120" alt="Fishing Village, clock face"> <img src="gallery/lofoten-village-art.gif" width="120" alt="Fishing Village, art version"><br><b>Fishing Village</b><br><code>@lofoten-village</code><br><code>@lofoten-village-art</code></td><td align="center" valign="top"><img src="gallery/baobab-avenue.gif" width="120" alt="Avenue of Baobabs, clock face"> <img src="gallery/baobab-avenue-art.gif" width="120" alt="Avenue of Baobabs, art version"><br><b>Avenue of Baobabs</b><br><code>@baobab-avenue</code><br><code>@baobab-avenue-art</code></td></tr>
 </table>
 
 <a id="spring-arrives"></a>
@@ -326,6 +329,27 @@ Games of quests and quiet work, each a game of our own: the starting village, th
 <table>
 <tr><td align="center" valign="top"><img src="gallery/starting-village.gif" width="120" alt="Starting Village, clock face"> <img src="gallery/starting-village-art.gif" width="120" alt="Starting Village, art version"><br><b>Starting Village</b><br><code>@starting-village</code><br><code>@starting-village-art</code></td><td align="center" valign="top"><img src="gallery/dungeon-corridor.gif" width="120" alt="Dungeon Corridor, clock face"> <img src="gallery/dungeon-corridor-art.gif" width="120" alt="Dungeon Corridor, art version"><br><b>Dungeon Corridor</b><br><code>@dungeon-corridor</code><br><code>@dungeon-corridor-art</code></td><td align="center" valign="top"><img src="gallery/boss-battle.gif" width="120" alt="Boss Battle, clock face"> <img src="gallery/boss-battle-art.gif" width="120" alt="Boss Battle, art version"><br><b>Boss Battle</b><br><code>@boss-battle</code><br><code>@boss-battle-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/farm-life.gif" width="120" alt="Farm Life, clock face"> <img src="gallery/farm-life-art.gif" width="120" alt="Farm Life, art version"><br><b>Farm Life</b><br><code>@farm-life</code><br><code>@farm-life-art</code></td></tr>
+</table>
+
+<a id="artists-colour-light"></a>
+
+## Artists II: Colour and Light
+
+Modern paintings from Monet to Kandinsky, reinterpreted at 64 pixels, each with a little motion of its own.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/the-kiss.gif" width="120" alt="The Kiss, clock face"> <img src="gallery/the-kiss-art.gif" width="120" alt="The Kiss, art version"><br><b>The Kiss</b><br><code>@the-kiss</code><br><code>@the-kiss-art</code></td><td align="center" valign="top"><img src="gallery/the-scream.gif" width="120" alt="The Scream, clock face"> <img src="gallery/the-scream-art.gif" width="120" alt="The Scream, art version"><br><b>The Scream</b><br><code>@the-scream</code><br><code>@the-scream-art</code></td><td align="center" valign="top"><img src="gallery/mondrian-red-plane.gif" width="120" alt="Large Red Plane, clock face"> <img src="gallery/mondrian-red-plane-art.gif" width="120" alt="Large Red Plane, art version"><br><b>Large Red Plane</b><br><code>@mondrian-red-plane</code><br><code>@mondrian-red-plane-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/several-circles.gif" width="120" alt="Several Circles, clock face"> <img src="gallery/several-circles-art.gif" width="120" alt="Several Circles, art version"><br><b>Several Circles</b><br><code>@several-circles</code><br><code>@several-circles-art</code></td></tr>
+</table>
+
+<a id="film-out-there"></a>
+
+## Film III: Out There
+
+Science-fiction film genres, each a scene of our own.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/space-station.gif" width="120" alt="Station Window, clock face"> <img src="gallery/space-station-art.gif" width="120" alt="Station Window, art version"><br><b>Station Window</b><br><code>@space-station</code><br><code>@space-station-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>
