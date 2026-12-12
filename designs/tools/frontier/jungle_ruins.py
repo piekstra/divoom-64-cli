@@ -1,13 +1,14 @@
 """jungle-ruins: Jungle Ruins, a design of Film II: Frontier and Adventure (2027-04-02).
 
 The picture. A deep green gorge in the jungle, seen across from its near rim on a humid
-morning. A sagging rope-and-plank bridge leaves the near cliff at the left, on two lashed
-posts, and dips across the gorge to a stone landing at the far side. There an ancient
+morning. A rope-and-plank bridge leaves the near cliff at the left, from a slim post, and hangs
+in a deep curve across the gorge to a stone landing at the far side. There an ancient
 stepped temple rises in three tiers of mossy grey blocks to a small shrine with a flat
 roof slab; a stair climbs its middle, and dark square doorways open in its tiers and in
 the shrine. Vines hang from every ledge, and a strangler tree at its right has sent pale
-roots down over the upper tiers. Across the gorge's far wall a waterfall pours from a
-notch in the rim, falls behind the bridge and vanishes into the mist that fills the
+roots down over the upper tiers. Across the gorge's far wall a waterfall pours over a
+bright crest in the notch of a dark rock buttress, between faces of wet black rock, falls
+behind the bridge and vanishes into the mist that fills the
 gorge's floor. Behind, ridge after ridge of jungle fades into a humid haze under a dusty
 blue sky. Big trees stand at both sides: at the left a buttressed trunk under a dark
 canopy, where a blue-and-gold parrot sits on a branch; at the right the strangler tree,
@@ -68,6 +69,7 @@ ROOT = '#B8A88E'          # the strangler's pale roots
 ROOT_DK = '#7A6A58'
 ROPE = '#C8A46A'          # the bridge's ropes in the sun
 ROPE_DK = '#7A5A3A'
+RAIL = '#A0804E'           # a handrail rope: thinner in the light than the planks
 
 # The parrots.
 MACAW_R = '#D62E26'       # scarlet
@@ -84,7 +86,7 @@ FACE = '#F0EADC'
 
 RIM = 31                  # the gorge's far rim, behind the bridge
 FALL = (19, 21)           # the waterfall's columns at its lip
-FALL_TOP, FALL_FOOT = 31, 58
+FALL_TOP, FALL_FOOT = 30, 58
 LEFT_TOP = 41             # the near cliff's top (the bridge's left landing)
 # The temple's tiers, bottom up: x0, x1, top row (the lit ledge), bottom row.
 TIERS = [(33, 63, 44, 48), (36, 61, 40, 43), (39, 58, 36, 39), (41, 55, 32, 35)]
@@ -174,6 +176,43 @@ def temple_jungle(f):
             f[(x, y)] = aer(hexof('fr_jungle', s), y, 0.12)
 
 
+WET = '#24302E'            # wet rock beside the falling water
+WET_LT = '#3C4E4A'         # its sheen
+
+
+def falls_rock(f):
+    """The rock the waterfall pours from: a dark buttress standing out of the far wall, its
+    rounded top tufted with jungle and lit from the upper left, a notch at FALL_TOP where the
+    water goes over, and dark wet rock either side of the falling water."""
+    cx = (FALL[0] + FALL[1]) / 2 + 0.5
+    for x in range(12, 30):
+        u = (x + 0.5 - cx) / 8.5
+        if abs(u) >= 1:
+            continue
+        top = 27.6 + 3.2 * u * u
+        if FALL[0] - 1 <= x <= FALL[1] + 1:
+            top = FALL_TOP                                      # the notch
+        bot = 40 - 4 * abs(u)
+        for y in range(int(round(top)), int(round(bot)) + 1):
+            d = y - top
+            s_ = 3.4 - 1.4 * max(0.0, u) - 0.12 * d + 0.8 * (smooth(x, y, 161, 1.8) - 0.5)
+            c = hexof('fr_stone', s_ + (1.6 if d < 1 else 0))
+            if d < 1.5 and not FALL[0] - 1 <= x <= FALL[1] + 1 and smooth(x, y, 162, 2.0) > 0.35:
+                c = hexof('fr_jungle', 3.0 + 2.0 * (u < 0) + (1.0 if d < 0.5 else 0))   # jungle tufts on top
+            t = (y - top) / max(1.0, bot - top)
+            f[(x, y)] = mix(c, f.get((x, y), c), round(max(0.0, t - 0.6) * 2.5 * 4) / 4)
+    for y in range(FALL_TOP + 1, 48):
+        t = (y - FALL_TOP) / (FALL_FOOT - FALL_TOP)
+        x0 = FALL[0] - int(round(1.0 * t))
+        x1 = FALL[1] + int(round(1.4 * t))
+        for x in (x0 - 1, x1 + 1):
+            fade = max(0.0, (y - 40) / 8.0)
+            c = WET_LT if (y + x) % 5 == 0 else WET
+            f[(x, y)] = mix(c, f[(x, y)], round(fade * 4) / 4)
+    for x in range(FALL[0] - 2, FALL[1] + 3):
+        f[(x, FALL_TOP + 1)] = WET if x in (FALL[0] - 2, FALL[1] + 2) else f[(x, FALL_TOP + 1)]
+
+
 def gorge_mist(f):
     """The mist lying on the gorge's floor: thickening downward, still."""
     for y in range(50, N):
@@ -208,13 +247,15 @@ def waterfall(f, k):
     """The waterfall at frame k: pale water with white streaks running down each column, each
     column's streaks out of step with its neighbours'; darker at its sides, white where it
     pours over the lip and glassy just under it; it thins into the mist at its foot."""
+    for x in range(FALL[0] - 1, FALL[1] + 2):
+        f[(x, FALL_TOP)] = SPRAY if FALL[0] <= x <= FALL[1] else mix(SPRAY, WATER, 0.4)   # the crest
     for (x, y), edge in WF.items():
         off = int(noise(x, 0, 81) * WF_PERIOD)
         u = (y - WF_SPEED * k + off) % WF_PERIOD
         s = 1.0 if u in (1, 2) else 0.5 if u in (0, 3) else 0.0
         base = WATER_DK if edge else WATER
         if y == FALL_TOP:
-            base, s = SPRAY, 0.0
+            continue
         elif y <= SMOOTH_TO:
             s = 0.35                                           # glassy water just over the lip
         c = mix(base, SPRAY, s * (0.55 if edge else 0.9))
@@ -453,38 +494,46 @@ def vine_moving(j):
 # ---- the bridge
 
 BR_L, BR_R = (12, LEFT_TOP), (32, 44)     # the deck's ends
-RAIL_UP = 4                               # the handrail's height over the deck at the posts
+SAG = 6.0                                 # how far the deck hangs below the straight line, at its middle
+RAIL_UP = 4                               # the near handrail's height over the deck at the posts
+FAR_UP = 2                                # the far handrail's, lower: seen from above, beyond the deck
 
 
 def deck_y(x, sway):
     t = (x - BR_L[0]) / (BR_R[0] - BR_L[0])
-    return BR_L[1] + (BR_R[1] - BR_L[1]) * t + (3.2 + sway) * 4 * t * (1 - t)
+    return BR_L[1] + (BR_R[1] - BR_L[1]) * t + (SAG + sway) * 4 * t * (1 - t)
 
 
-def rail_y(x, sway):
+def rail_y(x, sway, up=RAIL_UP):
+    """A handrail: it hangs from the post tops and sags a little less than the deck."""
     t = (x - BR_L[0]) / (BR_R[0] - BR_L[0])
-    return BR_L[1] - RAIL_UP + (BR_R[1] - BR_L[1]) * t + (2.4 + sway) * 4 * t * (1 - t)
+    return BR_L[1] - up + (BR_R[1] - BR_L[1]) * t + (SAG - 1.0 + sway) * 4 * t * (1 - t)
 
 
 def bridge(f, sway):
-    """The rope bridge: a deck of planks in alternating tones (one missing), the rope under
-    it, a handrail rope above, vertical ties every third plank, and a lashed post at each end."""
+    """The rope bridge, hanging in a deep curve: a walkway of lit planks with a gap every
+    fourth where the rope shows, two thin handrail ropes above (the far one lower and faint),
+    sparse vertical ropes from the near rail to the deck, and a slim post at each
+    end."""
     for x in range(BR_L[0], BR_R[0]):
         y = int(round(deck_y(x, sway)))
-        if x == 25:
-            f[(x, y)] = ROPE_DK                                # a missing plank: only the rope
+        fy = int(round(rail_y(x, sway, FAR_UP)))
+        if fy < y - 1:
+            f[(x, fy)] = mix(f.get((x, fy), RAIL), ROPE_DK, 0.45)          # the far rail, faint
+        if x % 4 == 2:
+            f[(x, y)] = ROPE_DK                                # a gap between planks: the rope shows
         else:
-            f[(x, y)] = hexof('fr_wood', 8.0 if x % 2 else 6.0)
-        f[(x, y + 1)] = ROPE_DK
+            f[(x, y)] = hexof('fr_wood', 9.2)
+            f[(x, y + 1)] = ROPE_DK                            # the plank's shaded edge
         ry = int(round(rail_y(x, sway)))
-        f[(x, ry)] = ROPE
-        if (x - BR_L[0]) % 3 == 0:
+        f[(x, ry)] = RAIL
+        if (x - BR_L[0]) % 5 == 0 and x > BR_L[0]:
             for yy in range(ry + 1, y):
-                f[(x, yy)] = mix(ROPE_DK, ROPE, 0.5)
-    for (px, top, bot) in ((11, BR_L[1] - RAIL_UP - 1, BR_L[1]), (BR_R[0], BR_R[1] - RAIL_UP - 1, BR_R[1])):
+                if (x, yy) in f and f[(x, yy)] != RAIL:
+                    f[(x, yy)] = mix(ROPE_DK, f[(x, yy)], 0.35)
+    for (px, top, bot) in ((11, BR_L[1] - RAIL_UP, BR_L[1] + 1), (BR_R[0], BR_R[1] - RAIL_UP, BR_R[1] + 1)):
         for y in range(top, bot + 1):
-            f[(px, y)] = hexof('fr_wood', 7.0 if y == top else 4.6)
-        f[(px, top + 1)] = ROPE
+            f[(px, y)] = hexof('fr_wood', 8.4 if y == top else 6.0)
 
 
 # ---- the parrots
@@ -648,6 +697,7 @@ def compose_back(art):
         far_peak(f)
     ridges(f)
     temple_jungle(f)
+    falls_rock(f)
     gorge_mist(f)
     return f
 
