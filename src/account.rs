@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use pk_cli_auth::profile::{remove_vault_leftover, store_signin, vault_leftovers, Slot};
 use pk_cli_auth::refresh_lock::RefreshLock;
-use pk_cli_auth::vault::{KeyStore, ProfileRemoval, QuietLoad, Vault};
+use pk_cli_auth::vault::{KeyStore, ProfileRemoval, QuietLoad, Vault, KEY_UNUSABLE};
 use pk_cli_config::profile::command::{update_in, Change, DropEntry, ProfileHost};
 use pk_cli_config::profile::leftovers::{Leftover, Leftovers, LeftoversArgs};
 use pk_cli_config::profile::{
@@ -172,6 +172,26 @@ impl Account {
         }
     }
 
+    /// The session, or `None` also when it is lost: the vault's key is, or
+    /// what is stored does not decrypt or parse. A key or item that was not
+    /// given, with the dialog denied or not answered, is an error: the next
+    /// try may get it. An unanswered dialog has the reason of a damaged entry,
+    /// so the key is read by itself first.
+    fn session_unless_lost(&self, stores: &Stores) -> Result<Option<Session>, CliError> {
+        let raw = match &self.slot {
+            Slot::Keychain(account) => stores.keychain.get(account)?,
+            Slot::Vault(entry) => {
+                let entry = entry.own()?;
+                match stores.vault.names() {
+                    Ok(_) => stores.vault.get(entry).unwrap_or_default(),
+                    Err(e) if e.reason() == Some(KEY_UNUSABLE) => None,
+                    Err(e) => return Err(e),
+                }
+            }
+        };
+        Ok(raw.and_then(|raw| self.parse(&raw).unwrap_or_default()))
+    }
+
     /// The session when it can be read without a keychain dialog, for what
     /// is only better with it: which account a queued post is for. Anything
     /// in the way is `None`.
@@ -254,8 +274,7 @@ impl Account {
             // Not known to be replaceable without it.
             self.session_in(stores)?
         } else if publishing::read(state_dir)?.jobs.iter().any(unnamed) {
-            // What cannot be read cannot be kept either.
-            self.session_in(stores).unwrap_or_default()
+            self.session_unless_lost(stores)?
         } else {
             None
         }
@@ -1334,6 +1353,73 @@ mod tests {
             assert_eq!(sign_in(2).unwrap(), 0);
             assert_eq!(stored(), Some(2));
         }
+    }
+
+    /// A keychain that answers every read with `0`.
+    struct Refusing(CliError);
+
+    impl KeyStore for Refusing {
+        fn get(&self, _: &str) -> Result<Option<Secret>, CliError> {
+            Err(self.0.clone())
+        }
+        fn set(&self, _: &str, _: &Secret) -> Result<(), CliError> {
+            Err(self.0.clone())
+        }
+        fn delete(&self, _: &str) -> Result<bool, CliError> {
+            Err(self.0.clone())
+        }
+    }
+
+    /// With a post waiting that names no account, a sign-in has to know whose
+    /// the stored one is. A keychain that did not say stops it: denied (exit
+    /// 1), refused or not answered (exit 3), or not reached (exit 5). Only a
+    /// session that is lost is taken as none.
+    #[test]
+    fn a_sign_in_goes_on_without_the_stored_one_only_when_that_is_lost() {
+        let me = Session {
+            email: "someone@example.com".into(),
+            user_id: 1,
+            token: 1,
+        };
+        for adopted in [false, true] {
+            let refused = [
+                CliError::Keychain("denied".into()),
+                CliError::Auth("not answered".into()).because(Reason::CredentialUnreadable),
+                CliError::Upstream("not reached".into()).because(Reason::KeychainUnreachable),
+            ];
+            for e in refused {
+                let code = e.exit_code();
+                let f = Fixture::with(match adopted {
+                    true => r#"{"profiles": {"home": {"legacy_credential": "divoom-session"}}}"#,
+                    false => r#"{"profiles": {"home": {}}}"#,
+                });
+                let home = f.account("home");
+                home.save_session(&f.stores(), &me).unwrap();
+                let id = f.queue(Some("home"));
+                let asked = Arc::new(Refusing(e));
+                let stores = Stores {
+                    keychain: asked.clone(),
+                    vault: Vault::new(asked, f.vault.dir()),
+                    lock: f.lock(),
+                };
+                let failed = home.sign_in(&stores, &f.store, None, &me).unwrap_err();
+                assert_eq!(failed.exit_code(), code, "{failed}");
+                let q = crate::publishing::read(&f.state_dir()).unwrap();
+                let job = q.jobs.iter().find(|j| j.id == id).unwrap();
+                assert_eq!(job.user_id, None, "the post was claimed");
+                let stored = home.session_in(&f.stores()).unwrap();
+                assert_eq!(stored.map(|s| s.user_id), Some(1));
+            }
+        }
+        // Damaged, and read: there is no account to keep it for.
+        let f = Fixture::with(r#"{"profiles": {"home": {}}}"#);
+        f.vault.put("home/session", &Secret::new("{nope")).unwrap();
+        f.queue(Some("home"));
+        let claimed = f
+            .account("home")
+            .sign_in(&f.stores(), &f.store, None, &me)
+            .unwrap();
+        assert_eq!(claimed, 1);
     }
 
     #[test]

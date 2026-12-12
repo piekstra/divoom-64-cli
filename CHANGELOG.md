@@ -51,6 +51,10 @@
   (`publish-queue run`), `nothing_to_post` (`publish-design`) and
   `playlist_item_invalid` (`playlist cover`, `custom set` and `custom add`).
   Exit 2 as before.
+- `auth login` stops, with nothing changed, when posts that name no account
+  wait and the keychain does not give the stored sign-in (a dialog denied or
+  not answered, or no access). It took the posts for the new account. Only a
+  sign-in that is lost or damaged is taken as none.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
 - `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
 - Builds between 0.1.x and 0.2.0 that already had profiles kept them under
