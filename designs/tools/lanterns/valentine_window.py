@@ -131,6 +131,91 @@ def under(v, x, y, k=0):
     return v.colour(p, x, y, k) if p else '#000000'
 
 
+def seen(v, x, y, k, over=None):
+    """The colour showing at (x, y) in frame k: a light layer's (the neon's) where `over`,
+    its frames, has the pixel, else the painted scene's."""
+    if over is not None and (x, y) in over[k]:
+        return over[k][(x, y)]
+    return under(v, x, y, k)
+
+
+def calm_runs(frames, avoid, gap=4):
+    """Rain kept clear of `avoid` (frame dicts, the steam) without stutter: wherever a pixel
+    is lit for a run of frames and any frame of that run touches (8-neighbour) an avoided
+    pixel, or the avoided layer lights that same pixel within `gap` frames of the run, the
+    whole run goes, so no pixel lights, goes out and lights again in under `gap` frames."""
+    n = len(frames)
+    near = [{(x + dx, y + dy) for (x, y) in set().union(*(a[k] for a in avoid))
+             for dx in (-1, 0, 1) for dy in (-1, 0, 1)} for k in range(n)]
+    lit_by = [set().union(*(a[k] for a in avoid)) for k in range(n)]
+    out = [dict(f) for f in frames]
+    for p in set().union(*frames):
+        lit = [p in f for f in frames]
+        if all(lit):
+            if any(p in near[k] for k in range(n)):
+                for f in out:
+                    f.pop(p, None)
+            continue
+        start = lit.index(False)
+        k = 0
+        while k < n:
+            i = (start + k) % n
+            if not lit[i]:
+                k += 1
+                continue
+            run = []
+            while k < n and lit[(start + k) % n]:
+                run.append((start + k) % n)
+                k += 1
+            around_run = {(run[0] - d) % n for d in range(1, gap)} | {(run[-1] + d) % n for d in range(1, gap)}
+            if any(p in near[j] for j in run) or any(p in lit_by[j] for j in around_run):
+                for j in run:
+                    out[j].pop(p, None)
+    return out
+
+
+def runs(lit):
+    """The cyclic runs of a pixel's lit (True) and clear (False) frames: [(state, [frames])],
+    in order round the loop; [] when the pixel never changes."""
+    n = len(lit)
+    if all(lit) or not any(lit):
+        return []
+    start = next(k for k in range(n) if lit[k] != lit[k - 1])
+    out = []
+    for i in range(n):
+        k = (start + i) % n
+        if out and out[-1][0] == lit[k]:
+            out[-1][1].append(k)
+        else:
+            out.append((lit[k], [k]))
+    return out
+
+
+def debounce(frames, gap=4):
+    """A layer's frames with no pixel lit, cleared and lit again (or cleared, lit and cleared)
+    in under `gap` frames: wherever a run and the next together last less than `gap`, the
+    shorter goes, a clear run filled with the colour lit before it, a lit run cleared."""
+    out = [dict(f) for f in frames]
+    n = len(out)
+    for p in set().union(*frames):
+        for _ in range(n):
+            rs = runs([p in f for f in out])
+            bad = [i for i in range(len(rs)) if len(rs[i][1]) + len(rs[(i + 1) % len(rs)][1]) < gap]
+            if not bad:
+                break
+            i = min(bad, key=lambda i: min(len(rs[i][1]), len(rs[(i + 1) % len(rs)][1])))
+            a, b = rs[i], rs[(i + 1) % len(rs)]
+            state, ks = a if len(a[1]) <= len(b[1]) else b
+            if state:
+                for k in ks:
+                    out[k].pop(p, None)
+            else:
+                before = out[(ks[0] - 1) % n][p]
+                for k in ks:
+                    out[k][p] = before
+    return out
+
+
 def contact_shadow(v, xs, y, depth=1.2):
     """Darken a row of what is painted there: where a thing stands on it."""
     for x in xs:
@@ -701,10 +786,18 @@ def light_at(v, x, y):
     return tone, 0.55 + 0.3 * max(wn, wg)
 
 
-def falling_rain(v, n, glass, count, seed=5):
+def falling_rain(v, n, glass, count, seed=5, over=None, taken=None, gap=4):
     """Rain falling past the street: faint straight streaks, lit pink near the sign and gold
-    near the bakery's window. Returns n frames of {(x, y): colour}."""
+    near the bakery's window, over what is seen there (`over`: the neon's frames). A streak
+    skips a pixel that a layer in `taken` (each n frame dicts: the running drops, the steam)
+    or an earlier streak lights within `gap` frames, so no pixel flickers on, off and on.
+    Returns n frames of {(x, y): colour}."""
     rnd = random.Random(seed)
+    busy = {}
+    for layer in (taken or []):
+        for k, f in enumerate(layer):
+            for p in f:
+                busy.setdefault(p, set()).add(k)
     speed, length = 3, 3
     y0, y1 = WIN_TOP, LEDGE - 1
     lap = n * speed
@@ -719,16 +812,21 @@ def falling_rain(v, n, glass, count, seed=5):
                 xx = int(fx) % N
                 if not (y0 <= yy <= y1) or (xx, yy) not in glass or not may_move(v, xx, yy):
                     continue
+                ks = busy.get((xx, yy), ())
+                if any(min((k - j) % n, (j - k) % n) < gap for j in ks):
+                    continue
+                busy.setdefault((xx, yy), set()).add(k)
                 tone, strength = light_at(v, xx, yy)
                 a = (0.25 + 0.25 * strength) * (1 - 0.4 * t / max(1, length - 1))
-                out[k][(xx, int(yy))] = mix(under(v, xx, yy, k), tone, a)
+                out[k][(xx, int(yy))] = mix(seen(v, xx, yy, k, over), tone, a)
     return out
 
 
-def running_drops(v, n, glass, tracks):
+def running_drops(v, n, glass, tracks, over=None):
     """Drops running down the glass: each forms as a bead at its track's top, waits, then
     slides down faster and faster with a wet trail behind it and is gone into the ledge;
-    the next forms as the loop comes round. tracks: (x, top, bottom, start frame, wait
+    the next forms as the loop comes round. A pixel brightens as the head reaches it and
+    only fades after, never dipping first. tracks: (x, top, bottom, start frame, wait
     frames). Returns n frames of {(x, y): colour}."""
     out = [dict() for _ in range(n)]
     for (x0, top, bot, start, wait) in tracks:
@@ -744,21 +842,20 @@ def running_drops(v, n, glass, tracks):
                 continue
             hy = int(head)
             trail = min(hy - top, 7)
-            for j in range(-1, trail + 1):
+            for j in range(trail + 1):
                 y = hy - j
                 x = x0 + (1 if math.sin(y * 0.5 + x0) > 0.8 else 0)
                 if (x, y) not in glass or not may_move(v, x, y):
                     continue
                 tone, strength = light_at(v, x, y)
                 bright = mix(tone, '#FFFFFF', 0.45)
-                if j == -1:
-                    c = mix(under(v, x, y, k), '#05040A', 0.45 * grow)         # the drop's dark lower edge
-                elif j == 0:
-                    c = mix(under(v, x, y, k), bright, 0.9 * grow)             # its bright head
+                behind = seen(v, x, y, k, over)
+                if j == 0:
+                    c = mix(behind, bright, 0.9 * grow)                       # its bright head
                 elif j == 1:
-                    c = mix(under(v, x, y, k), bright, 0.6 * grow)
+                    c = mix(behind, bright, 0.6 * grow)
                 else:
-                    c = mix(under(v, x, y, k), tone, 0.42 * (1 - j / (trail + 1.0)))     # the wet trail
+                    c = mix(behind, tone, 0.42 * (1 - j / 8.0))               # the wet trail, fading
                 out[k][(x, y)] = c
     return out
 
@@ -811,16 +908,18 @@ def wet_streaks(v, glass, count, seed=8):
 
 # ---- steam
 
-def steam_frames(v, n, cups):
-    """Thin strands of steam curling up from each cup and fading as they rise; the window
-    shows through them. cups: (middle x, first row, height, phase)."""
+def steam_frames(v, n, cups, over=None):
+    """Thin strands of steam curling up from each cup and fading as they rise, in wisps six
+    rows long with four clear rows between, so a pixel the steam passes stays lit or clear
+    for at least four frames; the window shows through them. cups: (middle x, first row,
+    height, phase)."""
     out = [dict() for _ in range(n)]
     for (x0, y0, height, ph0) in cups:
-        for (dx, ph) in ((-1.5, 0.0), (1.5, 0.5)):
+        for (dx, ph) in ((-2.0, 0.0), (2.0, 0.5)):
             for k in range(n):
                 for h in range(height):
                     u = h - k
-                    if math.floor(u + ph * 10) % 10 < 2:
+                    if math.floor(u + ph * 10) % 10 < 4:
                         continue
                     a = 1.3 * (0.3 + 0.7 * h / height)
                     x = int(round(x0 + dx + 0.06 * h + a * math.sin(2 * math.pi * (u / n + ph + ph0))))
@@ -829,11 +928,7 @@ def steam_frames(v, n, cups):
                         continue
                     t = h / max(1, height - 1)
                     alpha = 0.3 if t < 0.1 else 0.62 if t < 0.5 else 0.45 if t < 0.8 else 0.22
-                    out[k][(x, y)] = mix(under(v, x, y, k), '#FFF4EC', alpha)
-                    # a softer edge beside the strand where it is fullest, on the side it curls to
-                    side = 1 if math.cos(2 * math.pi * (u / n + ph + ph0)) > 0 else -1
-                    if 0.15 < t < 0.6 and may_move(v, x + side, y) and (x + side, y) not in out[k]:
-                        out[k][(x + side, y)] = mix(under(v, x + side, y, k), '#FFF4EC', 0.25)
+                    out[k][(x, y)] = mix(seen(v, x, y, k, over), '#FFF4EC', alpha)
     return out
 
 
@@ -879,25 +974,28 @@ def paint(v):
     wet_streaks(v, wet, 8, seed=8)
     beads(v, wet, 24 if v.art else 16, seed=4)
     bulb_spill(v, bulbs, glass)
-    v.anim('neon', neon_frames(v, n), role='light', lit=False)
+    neon = neon_frames(v, n)
+    v.anim('neon', neon, role='light', lit=False)
     v.anim('flame', flame_frames(n), role='light', lit=False)
     v.anim('bulbs', bulb_frames(v, n, bulbs), role='light', lit=False)
     rise = 18 if v.art else 12
     steam = steam_frames(v, n, ((LEFT_CUP[0], LEFT_CUP[1] - 5, rise, 0.0),
-                                (RIGHT_CUP[0], RIGHT_CUP[1] - 5, rise, 0.35)))
+                                (RIGHT_CUP[0], RIGHT_CUP[1] - 5, rise, 0.35)), over=neon)
+    steam = debounce(steam)
     v.anim('steam', steam, lit=False)
     # (x, top, bottom, the frame it forms, frames it waits): staggered, two or three running at once
     tracks = [(3, 6, LEDGE - 1, 0, 6), (8, 15, LEDGE - 1, 10, 5), (57, 6, LEDGE - 1, 6, 4),
               (62, 13, LEDGE - 1, 15, 7), (23, 29, LEDGE - 1, 13, 5), (41, 28, LEDGE - 1, 3, 8)]
     if v.art:
-        # as many as the face, two of them down the middle of the glass
-        tracks = [(3, 6, LEDGE - 1, 0, 6), (61, 10, LEDGE - 1, 15, 7), (16, 6, LEDGE - 1, 9, 5),
-                  (46, 7, LEDGE - 1, 2, 5), (28, 5, LEDGE - 1, 16, 6), (36, 9, LEDGE - 1, 11, 7)]
-    rain = falling_rain(v, n, wet, 22 if v.art else 24)
-    drops = running_drops(v, n, glass, tracks)
+        # as many as the face, two of them down the middle of the glass, none in the steam
+        tracks = [(3, 6, LEDGE - 1, 0, 6), (61, 10, LEDGE - 1, 15, 7), (21, 6, LEDGE - 1, 9, 5),
+                  (43, 7, LEDGE - 1, 2, 5), (28, 5, LEDGE - 1, 16, 6), (36, 9, LEDGE - 1, 11, 7)]
+    sign = set(neon[0])
+    drops = running_drops(v, n, glass - sign, tracks, over=neon)
+    rain = falling_rain(v, n, wet - sign, 22 if v.art else 24, over=neon, taken=[drops, steam])
     for k in range(n):
         rain[k].update(drops[k])
-    v.anim('rain', lk.spaced(rain, [steam]), lit=False)
+    v.anim('rain', calm_runs(rain, [steam]), lit=False)
 
 
 if __name__ == '__main__':
