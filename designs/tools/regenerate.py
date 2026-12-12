@@ -56,7 +56,8 @@ SEASONAL_ART = "seasonal/art/seasonal_art.py"
 
 
 # The folders whose scripts each draw one design, named after it (alpine-lake: alpine_lake.py).
-COLLECTIONS = ("brioche", "cities", "coffee", "film", "games", "landscape", "lanterns", "music", "portraits", "winter_nights", "woodblock")
+COLLECTIONS = ("brioche", "cities", "coffee", "days", "film", "frontier", "games", "landscape", "lanterns", "music", "portraits", "wild", "winter_nights",
+               "woodblock")
 
 
 def generator(template):

@@ -105,6 +105,16 @@
    "id": "days-to-mark",
    "title": "Days to Mark",
    "about": "Days worth marking through the year, each with a scene of its own."
+  },
+  {
+   "id": "film-frontier",
+   "title": "Film II: Frontier and Adventure",
+   "about": "Adventure film genres, each a scene of our own: the western, the cattle drive, the sea battle, jungle ruins, the duel, the mountain temple, the caravan, the road movie and the siege."
+  },
+  {
+   "id": "wild-places",
+   "title": "Wild Places",
+   "about": "The world's most striking natural places, drawn from their shapes and light."
   }
  ],
  "designs": [
@@ -3094,6 +3104,29 @@
    }
   },
   {
+   "template": "canal-houses",
+   "title": "Canal Houses",
+   "description": "Tall gabled canal houses lean shoulder to shoulder over still water at blue hour, their windows lit, string lights swagged over an old brick bridge.",
+   "tags": [
+    "canalcity",
+    "nightcity",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/canal-houses.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "canal-houses-art",
+    "title": "Canal Houses",
+    "description": "Tall gabled canal houses lean shoulder to shoulder over still water at blue hour, their windows lit, string lights swagged over an old brick bridge.",
+    "gif": "gallery/canal-houses-art.gif"
+   }
+  },
+  {
    "template": "synthwave-drive",
    "title": "Synthwave Drive",
    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
@@ -3459,6 +3492,282 @@
     "title": "Eid al-Fitr",
     "description": "A thin new moon over the rooftops, and a family sets out date cookies, sweets and tea under string lights for Eid. Eid Mubarak!",
     "gif": "gallery/eid-moon-art.gif"
+   }
+  },
+  {
+   "template": "glitch",
+   "title": "Glitch",
+   "description": "A calm lake at sunset, with pines and a log cabin on the shore, glitches for a moment and then snaps back as if nothing happened.",
+   "tags": [
+    "aprilfools",
+    "glitch",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "creative",
+   "face_gif": "gallery/glitch.gif",
+   "frames": 32,
+   "speed_ms": 170,
+   "clock": "#FFF3DC",
+   "date": "#FFD27E",
+   "art": {
+    "template": "glitch-art",
+    "title": "Glitch",
+    "description": "A calm lake at sunset, with pines and a log cabin on the shore, glitches for a moment and then snaps back as if nothing happened.",
+    "gif": "gallery/glitch-art.gif"
+   }
+  },
+  {
+   "template": "high-noon-street",
+   "title": "High Noon",
+   "description": "Two figures face each other down a dusty frontier main street at noon, their long shadows stretching toward each other, as a tumbleweed rolls past the saloon.",
+   "tags": [
+    "western",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/high-noon-street.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "high-noon-street-art",
+    "title": "High Noon",
+    "description": "Two figures face each other down a dusty frontier main street at noon, their long shadows stretching toward each other, as a tumbleweed rolls past the saloon.",
+    "gif": "gallery/high-noon-street-art.gif"
+   }
+  },
+  {
+   "template": "cattle-drive",
+   "title": "Cattle Drive",
+   "description": "Riders drive a herd of longhorn cattle across the plains at sunset, dust glowing in the low sun, the chuckwagon trailing behind.",
+   "tags": [
+    "western",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/cattle-drive.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "cattle-drive-art",
+    "title": "Cattle Drive",
+    "description": "Riders drive a herd of longhorn cattle across the plains at sunset, dust glowing in the low sun, the chuckwagon trailing behind.",
+    "gif": "gallery/cattle-drive-art.gif"
+   }
+  },
+  {
+   "template": "broadside",
+   "title": "Broadside",
+   "description": "Two tall sailing ships pass on a rolling sea in a low gold sun, trading soft clouds of cannon smoke as gulls scatter.",
+   "tags": [
+    "adventure",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/broadside.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "broadside-art",
+    "title": "Broadside",
+    "description": "Two tall sailing ships pass on a rolling sea in a low gold sun, trading soft clouds of cannon smoke as gulls scatter.",
+    "gif": "gallery/broadside-art.gif"
+   }
+  },
+  {
+   "template": "jungle-ruins",
+   "title": "Jungle Ruins",
+   "description": "A sagging rope bridge crosses a misty jungle gorge to a vine-covered stepped temple, as a waterfall pours down the far wall and a red parrot glides through golden shafts of light.",
+   "tags": [
+    "jungle",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/jungle-ruins.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "jungle-ruins-art",
+    "title": "Jungle Ruins",
+    "description": "A sagging rope bridge crosses a misty jungle gorge to a vine-covered stepped temple, as a waterfall pours down the far wall and a red parrot glides through golden shafts of light.",
+    "gif": "gallery/jungle-ruins-art.gif"
+   }
+  },
+  {
+   "template": "samurai-duel",
+   "title": "Duel in the Grass",
+   "description": "Two swordsmen face each other across a field of wind-blown pampas grass under a deep red sky and a low pale sun.",
+   "tags": [
+    "samurai",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/samurai-duel.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "samurai-duel-art",
+    "title": "Duel in the Grass",
+    "description": "Two swordsmen face each other across a field of wind-blown pampas grass under a deep red sky and a low pale sun.",
+    "gif": "gallery/samurai-duel-art.gif"
+   }
+  },
+  {
+   "template": "mountain-temple",
+   "title": "Mountain Temple",
+   "description": "Students practise a martial form in unison in the stone courtyard of a mountain temple as the bronze bell swings and mist drifts between the peaks.",
+   "tags": [
+    "kungfu",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/mountain-temple.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "mountain-temple-art",
+    "title": "Mountain Temple",
+    "description": "Students practise a martial form in unison in the stone courtyard of a mountain temple as the bronze bell swings and mist drifts between the peaks.",
+    "gif": "gallery/mountain-temple-art.gif"
+   }
+  },
+  {
+   "template": "caravan",
+   "title": "Caravan",
+   "description": "A caravan of camels and riders crosses moonlit dunes toward a walled oasis city with lamplit windows and date palms under a large moon.",
+   "tags": [
+    "desert",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/caravan.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "caravan-art",
+    "title": "Caravan",
+    "description": "A caravan of camels and riders crosses moonlit dunes toward a walled oasis city with lamplit windows and date palms under a large moon.",
+    "gif": "gallery/caravan-art.gif"
+   }
+  },
+  {
+   "template": "open-road",
+   "title": "Open Road",
+   "description": "A turquoise convertible cruises down an empty desert highway into the sunset, past red mesas, telephone poles and a starry motel sign.",
+   "tags": [
+    "roadtrip",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/open-road.gif",
+   "frames": 48,
+   "speed_ms": 150,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "open-road-art",
+    "title": "Open Road",
+    "description": "A turquoise convertible cruises down an empty desert highway into the sunset, past red mesas, telephone poles and a starry motel sign.",
+    "gif": "gallery/open-road-art.gif"
+   }
+  },
+  {
+   "template": "castle-siege",
+   "title": "Siege",
+   "description": "A wooden trebuchet lobs a stone toward a castle wall at sunset as banners snap from the towers and archers line the battlements above a besieging camp.",
+   "tags": [
+    "medieval",
+    "film",
+    "pixelart"
+   ],
+   "collection": "film-frontier",
+   "category": "creative",
+   "face_gif": "gallery/castle-siege.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8EC",
+   "date": "#FFE0A0",
+   "art": {
+    "template": "castle-siege-art",
+    "title": "Siege",
+    "description": "A wooden trebuchet lobs a stone toward a castle wall at sunset as banners snap from the towers and archers line the battlements above a besieging camp.",
+    "gif": "gallery/castle-siege-art.gif"
+   }
+  },
+  {
+   "template": "patagonia-towers",
+   "title": "Patagonia",
+   "description": "Three granite towers glow red in the first sun above a hanging glacier and a turquoise glacial lake, as a condor circles.",
+   "tags": [
+    "patagonia",
+    "mountains",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/patagonia-towers.gif",
+   "frames": 40,
+   "speed_ms": 250,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "patagonia-towers-art",
+    "title": "Patagonia",
+    "description": "Three granite towers glow red in the first sun above a hanging glacier and a turquoise glacial lake, as a condor circles.",
+    "gif": "gallery/patagonia-towers-art.gif"
+   }
+  },
+  {
+   "template": "floating-pillars",
+   "title": "Floating Pillars",
+   "description": "Sheer sandstone pillars crowned with pines rise in layers out of drifting morning mist.",
+   "tags": [
+    "zhangjiajie",
+    "mountains",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/floating-pillars.gif",
+   "frames": 40,
+   "speed_ms": 250,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "floating-pillars-art",
+    "title": "Floating Pillars",
+    "description": "Sheer sandstone pillars crowned with pines rise in layers out of drifting morning mist.",
+    "gif": "gallery/floating-pillars-art.gif"
    }
   }
  ]

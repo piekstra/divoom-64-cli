@@ -30,7 +30,7 @@ Every design in the series:
   MIN_TEXT_CONTRAST (4.5:1) on any of them. A design that wants a darker sky keeps the
   dark part below row 26;
 - its sky from those three, or stops of its own that stay as light behind the text;
-- 16 to 20 frames at 120-200 ms, every loop seamless;
+- 16 to 40 frames at 120-250 ms, every loop seamless;
 - the comfort rule: nothing blinks or changes brightness faster than twice a second at any
   pixel (MAX_HZ), no full-panel flash (FLASH_SHARE), and no pixel goes on, off and on again
   (each change at least 12 in luma) in under 0.5 s. build() measures all three on the

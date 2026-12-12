@@ -66,6 +66,9 @@ COLLECTIONS = [
     ("artists-floating-world", "Artists I: The Floating World",
      "Japanese woodblock prints by Hokusai and Hiroshige, redrawn at 64 pixels, each with a little motion of its own."),
     ("days-to-mark", "Days to Mark", "Days worth marking through the year, each with a scene of its own."),
+    ("film-frontier", "Film II: Frontier and Adventure",
+     "Adventure film genres, each a scene of our own: the western, the cattle drive, the sea battle, jungle ruins, the duel, the mountain temple, the caravan, the road movie and the siege."),
+    ("wild-places", "Wild Places", "The world's most striking natural places, drawn from their shapes and light."),
 ]
 
 MEMBERS = {
@@ -102,12 +105,15 @@ MEMBERS = {
     "lanterns-and-hearts": ["lantern-street", "groundhog-day", "lion-dance", "red-envelopes", "firecracker-gate",
                             "year-of-the-goat", "ramadan-lanterns", "mardi-gras-parade", "love-letters",
                             "penguin-pebble", "valentine-window"],
-    "cities-after-dark": ["tokyo-side-street", "harbour-lights", "water-towers"],
+    "cities-after-dark": ["tokyo-side-street", "harbour-lights", "water-towers", "canal-houses"],
     "music-late-night-radio": ["synthwave-drive", "jazz-trio", "blues-porch", "rainy-day-beats", "disco-floor",
                                "vaporwave-mall", "karaoke-booth"],
     "artists-floating-world": ["great-wave", "red-fuji", "plum-garden", "sudden-shower", "evening-snow",
                                "ryogoku-fireworks", "moon-pine"],
-    "days-to-mark": ["sled-dogs", "eid-moon"],
+    "days-to-mark": ["sled-dogs", "eid-moon", "glitch"],
+    "film-frontier": ["high-noon-street", "cattle-drive", "broadside", "jungle-ruins", "samurai-duel",
+                      "mountain-temple", "caravan", "open-road", "castle-siege"],
+    "wild-places": ["patagonia-towers", "floating-pillars"],
 }
 
 # The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.

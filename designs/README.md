@@ -1,6 +1,6 @@
 # Designs
 
-146 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+159 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -39,6 +39,8 @@ draws them and says how to change one or make your own.
 - [Music I: Late Night Radio](#music-late-night-radio)
 - [Artists I: The Floating World](#artists-floating-world)
 - [Days to Mark](#days-to-mark)
+- [Film II: Frontier and Adventure](#film-frontier)
+- [Wild Places](#wild-places)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -253,6 +255,7 @@ Cities at dusk and night, lit by windows, street lamps and shop signs.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td><td align="center" valign="top"><img src="gallery/harbour-lights.gif" width="120" alt="Harbour Lights, clock face"> <img src="gallery/harbour-lights-art.gif" width="120" alt="Harbour Lights, art version"><br><b>Harbour Lights</b><br><code>@harbour-lights</code><br><code>@harbour-lights-art</code></td><td align="center" valign="top"><img src="gallery/water-towers.gif" width="120" alt="Water Towers, clock face"> <img src="gallery/water-towers-art.gif" width="120" alt="Water Towers, art version"><br><b>Water Towers</b><br><code>@water-towers</code><br><code>@water-towers-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/canal-houses.gif" width="120" alt="Canal Houses, clock face"> <img src="gallery/canal-houses-art.gif" width="120" alt="Canal Houses, art version"><br><b>Canal Houses</b><br><code>@canal-houses</code><br><code>@canal-houses-art</code></td></tr>
 </table>
 
 <a id="music-late-night-radio"></a>
@@ -286,7 +289,29 @@ Japanese woodblock prints by Hokusai and Hiroshige, redrawn at 64 pixels, each w
 Days worth marking through the year, each with a scene of its own.
 
 <table>
-<tr><td align="center" valign="top"><img src="gallery/sled-dogs.gif" width="120" alt="Sled Dogs, clock face"> <img src="gallery/sled-dogs-art.gif" width="120" alt="Sled Dogs, art version"><br><b>Sled Dogs</b><br><code>@sled-dogs</code><br><code>@sled-dogs-art</code></td><td align="center" valign="top"><img src="gallery/eid-moon.gif" width="120" alt="Eid al-Fitr, clock face"> <img src="gallery/eid-moon-art.gif" width="120" alt="Eid al-Fitr, art version"><br><b>Eid al-Fitr</b><br><code>@eid-moon</code><br><code>@eid-moon-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/sled-dogs.gif" width="120" alt="Sled Dogs, clock face"> <img src="gallery/sled-dogs-art.gif" width="120" alt="Sled Dogs, art version"><br><b>Sled Dogs</b><br><code>@sled-dogs</code><br><code>@sled-dogs-art</code></td><td align="center" valign="top"><img src="gallery/eid-moon.gif" width="120" alt="Eid al-Fitr, clock face"> <img src="gallery/eid-moon-art.gif" width="120" alt="Eid al-Fitr, art version"><br><b>Eid al-Fitr</b><br><code>@eid-moon</code><br><code>@eid-moon-art</code></td><td align="center" valign="top"><img src="gallery/glitch.gif" width="120" alt="Glitch, clock face"> <img src="gallery/glitch-art.gif" width="120" alt="Glitch, art version"><br><b>Glitch</b><br><code>@glitch</code><br><code>@glitch-art</code></td></tr>
+</table>
+
+<a id="film-frontier"></a>
+
+## Film II: Frontier and Adventure
+
+Adventure film genres, each a scene of our own: the western, the cattle drive, the sea battle, jungle ruins, the duel, the mountain temple, the caravan, the road movie and the siege.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/high-noon-street.gif" width="120" alt="High Noon, clock face"> <img src="gallery/high-noon-street-art.gif" width="120" alt="High Noon, art version"><br><b>High Noon</b><br><code>@high-noon-street</code><br><code>@high-noon-street-art</code></td><td align="center" valign="top"><img src="gallery/cattle-drive.gif" width="120" alt="Cattle Drive, clock face"> <img src="gallery/cattle-drive-art.gif" width="120" alt="Cattle Drive, art version"><br><b>Cattle Drive</b><br><code>@cattle-drive</code><br><code>@cattle-drive-art</code></td><td align="center" valign="top"><img src="gallery/broadside.gif" width="120" alt="Broadside, clock face"> <img src="gallery/broadside-art.gif" width="120" alt="Broadside, art version"><br><b>Broadside</b><br><code>@broadside</code><br><code>@broadside-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/jungle-ruins.gif" width="120" alt="Jungle Ruins, clock face"> <img src="gallery/jungle-ruins-art.gif" width="120" alt="Jungle Ruins, art version"><br><b>Jungle Ruins</b><br><code>@jungle-ruins</code><br><code>@jungle-ruins-art</code></td><td align="center" valign="top"><img src="gallery/samurai-duel.gif" width="120" alt="Duel in the Grass, clock face"> <img src="gallery/samurai-duel-art.gif" width="120" alt="Duel in the Grass, art version"><br><b>Duel in the Grass</b><br><code>@samurai-duel</code><br><code>@samurai-duel-art</code></td><td align="center" valign="top"><img src="gallery/mountain-temple.gif" width="120" alt="Mountain Temple, clock face"> <img src="gallery/mountain-temple-art.gif" width="120" alt="Mountain Temple, art version"><br><b>Mountain Temple</b><br><code>@mountain-temple</code><br><code>@mountain-temple-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/caravan.gif" width="120" alt="Caravan, clock face"> <img src="gallery/caravan-art.gif" width="120" alt="Caravan, art version"><br><b>Caravan</b><br><code>@caravan</code><br><code>@caravan-art</code></td><td align="center" valign="top"><img src="gallery/open-road.gif" width="120" alt="Open Road, clock face"> <img src="gallery/open-road-art.gif" width="120" alt="Open Road, art version"><br><b>Open Road</b><br><code>@open-road</code><br><code>@open-road-art</code></td><td align="center" valign="top"><img src="gallery/castle-siege.gif" width="120" alt="Siege, clock face"> <img src="gallery/castle-siege-art.gif" width="120" alt="Siege, art version"><br><b>Siege</b><br><code>@castle-siege</code><br><code>@castle-siege-art</code></td></tr>
+</table>
+
+<a id="wild-places"></a>
+
+## Wild Places
+
+The world's most striking natural places, drawn from their shapes and light.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/patagonia-towers.gif" width="120" alt="Patagonia, clock face"> <img src="gallery/patagonia-towers-art.gif" width="120" alt="Patagonia, art version"><br><b>Patagonia</b><br><code>@patagonia-towers</code><br><code>@patagonia-towers-art</code></td><td align="center" valign="top"><img src="gallery/floating-pillars.gif" width="120" alt="Floating Pillars, clock face"> <img src="gallery/floating-pillars-art.gif" width="120" alt="Floating Pillars, art version"><br><b>Floating Pillars</b><br><code>@floating-pillars</code><br><code>@floating-pillars-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>
