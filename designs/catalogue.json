@@ -120,6 +120,21 @@
    "id": "games-quests",
    "title": "Games II: Quests",
    "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."
+  },
+  {
+   "id": "music-stage-street",
+   "title": "Music II: Stage and Street",
+   "about": "Music genres played outdoors and on small stages, from golden hour to early night."
+  },
+  {
+   "id": "artists-colour-light",
+   "title": "Artists II: Colour and Light",
+   "about": "Modern paintings from Monet to Kandinsky, reinterpreted at 64 pixels, each with a little motion of its own."
+  },
+  {
+   "id": "film-out-there",
+   "title": "Film III: Out There",
+   "about": "Science-fiction film genres, each a scene of our own."
   }
  ],
  "designs": [
@@ -3567,6 +3582,52 @@
    }
   },
   {
+   "template": "flowers-for-mom",
+   "title": "Flowers for Mom",
+   "description": "Morning sun crosses a kitchen table and a peony opens in a bouquet for Mom, beside a hand-drawn card.",
+   "tags": [
+    "mothersday",
+    "flowers",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/flowers-for-mom.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#1C2850",
+   "date": "#8A1248",
+   "art": {
+    "template": "flowers-for-mom-art",
+    "title": "Flowers for Mom",
+    "description": "Morning sun crosses a kitchen table and a peony opens in a bouquet for Mom, beside a hand-drawn card.",
+    "gif": "gallery/flowers-for-mom-art.gif"
+   }
+  },
+  {
+   "template": "sea-turtle",
+   "title": "Sea Turtle",
+   "description": "A green sea turtle glides through sunbeams over a coral reef, out of the deep blue and into the light.",
+   "tags": [
+    "worldturtleday",
+    "ocean",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/sea-turtle.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#061A40",
+   "date": "#3E0A3C",
+   "art": {
+    "template": "sea-turtle-art",
+    "title": "Sea Turtle",
+    "description": "A green sea turtle glides through sunbeams over a coral reef, out of the deep blue and into the light.",
+    "gif": "gallery/sea-turtle-art.gif"
+   }
+  },
+  {
    "template": "high-noon-street",
    "title": "High Noon",
    "description": "Two figures face each other down a dusty frontier main street at noon, their long shadows stretching toward each other, as a tumbleweed rolls past the saloon.",
@@ -3866,6 +3927,98 @@
    }
   },
   {
+   "template": "lofoten-village",
+   "title": "Fishing Village",
+   "description": "Red cabins on stilts stand over a still inlet under sharp snowy peaks, cod drying on the racks, as a little fishing boat comes home.",
+   "tags": [
+    "fjord",
+    "village",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/lofoten-village.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "lofoten-village-art",
+    "title": "Fishing Village",
+    "description": "Red cabins on stilts stand over a still inlet under sharp snowy peaks, cod drying on the racks, as a little fishing boat comes home.",
+    "gif": "gallery/lofoten-village-art.gif"
+   }
+  },
+  {
+   "template": "baobab-avenue",
+   "title": "Avenue of Baobabs",
+   "description": "An oxcart crosses an avenue of giant baobabs as the sun goes down in Madagascar.",
+   "tags": [
+    "baobab",
+    "sunset",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/baobab-avenue.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF2D6",
+   "date": "#FFC98A",
+   "art": {
+    "template": "baobab-avenue-art",
+    "title": "Avenue of Baobabs",
+    "description": "An oxcart crosses an avenue of giant baobabs as the sun goes down in Madagascar.",
+    "gif": "gallery/baobab-avenue-art.gif"
+   }
+  },
+  {
+   "template": "geyser-basin",
+   "title": "Geyser Basin",
+   "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
+   "tags": [
+    "geyser",
+    "nature",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/geyser-basin.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF6E4",
+   "date": "#FFD9A6",
+   "art": {
+    "template": "geyser-basin-art",
+    "title": "Geyser Basin",
+    "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
+    "gif": "gallery/geyser-basin-art.gif"
+   }
+  },
+  {
+   "template": "victoria-falls",
+   "title": "Smoke That Thunders",
+   "description": "A mile-wide waterfall pours into its gorge at golden hour, and a rainbow brightens in the rising spray.",
+   "tags": [
+    "waterfall",
+    "rainbow",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/victoria-falls.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "victoria-falls-art",
+    "title": "Smoke That Thunders",
+    "description": "A mile-wide waterfall pours into its gorge at golden hour, and a rainbow brightens in the rising spray.",
+    "gif": "gallery/victoria-falls-art.gif"
+   }
+  },
+  {
    "template": "sugar-shack",
    "title": "Sugar Shack",
    "description": "Steam rolls from a small timber sugar house as the last snow melts, and a drop of sap falls into the bucket on an old maple.",
@@ -3978,6 +4131,443 @@
     "title": "Farm Life",
     "description": "Evening comes to a little farm: the lantern warms, a white hen walks up the ramp to bed and a scarecrow minds the pumpkins.",
     "gif": "gallery/farm-life-art.gif"
+   }
+  },
+  {
+   "template": "beach-sound-system",
+   "title": "Beach Sound System",
+   "description": "A hand-painted speaker stack on the sand at sunset: the needle goes down, the bass drops and the dancers rise.",
+   "tags": [
+    "music",
+    "reggae",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/beach-sound-system.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "beach-sound-system-art",
+    "title": "Beach Sound System",
+    "description": "A hand-painted speaker stack on the sand at sunset: the needle goes down, the bass drops and the dancers rise.",
+    "gif": "gallery/beach-sound-system-art.gif"
+   }
+  },
+  {
+   "template": "surf-rock",
+   "title": "Surf Rock",
+   "description": "Blue dusk on a surf beach: a guitarist plays by a driftwood fire while a wave curls in behind her surfboards.",
+   "tags": [
+    "music",
+    "surf",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/surf-rock.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "surf-rock-art",
+    "title": "Surf Rock",
+    "description": "Blue dusk on a surf beach: a guitarist plays by a driftwood fire while a wave curls in behind her surfboards.",
+    "gif": "gallery/surf-rock-art.gif"
+   }
+  },
+  {
+   "template": "block-party",
+   "title": "Block Party",
+   "description": "A boombox on the stoop, chalk on the pavement, and a kid holds a one-handed freeze while the others cheer.",
+   "tags": [
+    "music",
+    "hiphop",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/block-party.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "block-party-art",
+    "title": "Block Party",
+    "description": "A boombox on the stoop, chalk on the pavement, and a kid holds a one-handed freeze while the others cheer.",
+    "gif": "gallery/block-party-art.gif"
+   }
+  },
+  {
+   "template": "marching-band",
+   "title": "Marching Band",
+   "description": "A school band marks time under the stadium lights: a brass sousaphone gleams and a twirler throws her baton.",
+   "tags": [
+    "music",
+    "marchingband",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/marching-band.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "marching-band-art",
+    "title": "Marching Band",
+    "description": "A school band marks time under the stadium lights: a brass sousaphone gleams and a twirler throws her baton.",
+    "gif": "gallery/marching-band-art.gif"
+   }
+  },
+  {
+   "template": "bluegrass-porch",
+   "title": "Bluegrass Porch",
+   "description": "Banjo, mandolin and upright bass on a mountain porch in the morning mist, while a hound naps on the boards.",
+   "tags": [
+    "music",
+    "bluegrass",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/bluegrass-porch.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "bluegrass-porch-art",
+    "title": "Bluegrass Porch",
+    "description": "Banjo, mandolin and upright bass on a mountain porch in the morning mist, while a hound naps on the boards.",
+    "gif": "gallery/bluegrass-porch-art.gif"
+   }
+  },
+  {
+   "template": "mariachi-plaza",
+   "title": "Mariachi Plaza",
+   "description": "Early evening in a plaza under papel picado: a mariachi trumpeter lifts her bell for one long note beside the fountain.",
+   "tags": [
+    "music",
+    "mariachi",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/mariachi-plaza.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "mariachi-plaza-art",
+    "title": "Mariachi Plaza",
+    "description": "Early evening in a plaza under papel picado: a mariachi trumpeter lifts her bell for one long note beside the fountain.",
+    "gif": "gallery/mariachi-plaza-art.gif"
+   }
+  },
+  {
+   "template": "steel-pan",
+   "title": "Steel Pan",
+   "description": "A steel-pan band on a harbour wall at dusk: they lift their sticks, come down on one big chord, and silver runs out over the water to the boats.",
+   "tags": [
+    "music",
+    "steelpan",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/steel-pan.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "steel-pan-art",
+    "title": "Steel Pan",
+    "description": "A steel-pan band on a harbour wall at dusk: they lift their sticks, come down on one big chord, and silver runs out over the water to the boats.",
+    "gif": "gallery/steel-pan-art.gif"
+   }
+  },
+  {
+   "template": "subway-busker",
+   "title": "Subway Busker",
+   "description": "A violinist plays with her eyes closed on an old tiled platform while a train glides by and a coin drops into her open case.",
+   "tags": [
+    "music",
+    "violin",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/subway-busker.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "subway-busker-art",
+    "title": "Subway Busker",
+    "description": "A violinist plays with her eyes closed on an old tiled platform while a train glides by and a coin drops into her open case.",
+    "gif": "gallery/subway-busker-art.gif"
+   }
+  },
+  {
+   "template": "starry-night",
+   "title": "The Starry Night",
+   "description": "After Vincent van Gogh, The Starry Night (1889). The great swirl turns slowly, and a wave of light crosses the sky, waking each star and then the moon.",
+   "tags": [
+    "vangogh",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/starry-night.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "starry-night-art",
+    "title": "The Starry Night",
+    "description": "After Vincent van Gogh, The Starry Night (1889). The great swirl turns slowly, and a wave of light crosses the sky, waking each star and then the moon.",
+    "gif": "gallery/starry-night-art.gif"
+   }
+  },
+  {
+   "template": "castle-and-sun",
+   "title": "Castle and Sun",
+   "description": "After Paul Klee, Castle and Sun (1928). Blocks slide into new places as the sun climbs, and the castle warms in a soft wave.",
+   "tags": [
+    "paulklee",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/castle-and-sun.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "castle-and-sun-art",
+    "title": "Castle and Sun",
+    "description": "After Paul Klee, Castle and Sun (1928). Blocks slide into new places as the sun climbs, and the castle warms in a soft wave.",
+    "gif": "gallery/castle-and-sun-art.gif"
+   }
+  },
+  {
+   "template": "sunflowers",
+   "title": "Sunflowers",
+   "description": "After Vincent van Gogh, Sunflowers (1888). Warm light moves over the bunch, a drooping head nods, and one petal falls to the table.",
+   "tags": [
+    "vangogh",
+    "flowers",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/sunflowers.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#16204C",
+   "date": "#74202A",
+   "art": {
+    "template": "sunflowers-art",
+    "title": "Sunflowers",
+    "description": "After Vincent van Gogh, Sunflowers (1888). Warm light moves over the bunch, a drooping head nods, and one petal falls to the table.",
+    "gif": "gallery/sunflowers-art.gif"
+   }
+  },
+  {
+   "template": "water-lily-bridge",
+   "title": "The Japanese Bridge",
+   "description": "After Claude Monet, Bridge over a Pond of Water Lilies (1899). The water shimmers, and a patch of sunlight crosses the bridge and opens the lilies as it passes.",
+   "tags": [
+    "monet",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/water-lily-bridge.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "water-lily-bridge-art",
+    "title": "The Japanese Bridge",
+    "description": "After Claude Monet, Bridge over a Pond of Water Lilies (1899). The water shimmers, and a patch of sunlight crosses the bridge and opens the lilies as it passes.",
+    "gif": "gallery/water-lily-bridge-art.gif"
+   }
+  },
+  {
+   "template": "impression-sunrise",
+   "title": "Impression, Sunrise",
+   "description": "After Claude Monet, Impression, Sunrise (1872). An orange sun climbs through the harbour mist, its reflection reaches down the water, and a rowing boat slips past.",
+   "tags": [
+    "monet",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/impression-sunrise.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "impression-sunrise-art",
+    "title": "Impression, Sunrise",
+    "description": "After Claude Monet, Impression, Sunrise (1872). An orange sun climbs through the harbour mist, its reflection reaches down the water, and a rowing boat slips past.",
+    "gif": "gallery/impression-sunrise-art.gif"
+   }
+  },
+  {
+   "template": "grande-jatte",
+   "title": "Sunday on the Island",
+   "description": "After Georges Seurat, A Sunday on La Grande Jatte (1884-86). A cloud's shade passes over the park, and the parasols glow as the sun comes back.",
+   "tags": [
+    "seurat",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/grande-jatte.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "grande-jatte-art",
+    "title": "Sunday on the Island",
+    "description": "After Georges Seurat, A Sunday on La Grande Jatte (1884-86). A cloud's shade passes over the park, and the parasols glow as the sun comes back.",
+    "gif": "gallery/grande-jatte-art.gif"
+   }
+  },
+  {
+   "template": "the-kiss",
+   "title": "The Kiss",
+   "description": "After Gustav Klimt, The Kiss (1907-08). A wave of warm light travels down the golden cloak, and petals drift into the meadow.",
+   "tags": [
+    "klimt",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/the-kiss.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "the-kiss-art",
+    "title": "The Kiss",
+    "description": "After Gustav Klimt, The Kiss (1907-08). A wave of warm light travels down the golden cloak, and petals drift into the meadow.",
+    "gif": "gallery/the-kiss-art.gif"
+   }
+  },
+  {
+   "template": "the-scream",
+   "title": "The Scream",
+   "description": "After Edvard Munch, The Scream (1893). The red sky swirls over the fjord and the bridge, and once a loop a wave runs out from the figure's cry.",
+   "tags": [
+    "munch",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/the-scream.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "the-scream-art",
+    "title": "The Scream",
+    "description": "After Edvard Munch, The Scream (1893). The red sky swirls over the fjord and the bridge, and once a loop a wave runs out from the figure's cry.",
+    "gif": "gallery/the-scream-art.gif"
+   }
+  },
+  {
+   "template": "mondrian-red-plane",
+   "title": "Large Red Plane",
+   "description": "After Piet Mondrian, Composition with Large Red Plane, Yellow, Black, Gray and Blue (1921). The arrangement of the smaller planes is our own. The lines stay still while colour passes slowly from plane to plane.",
+   "tags": [
+    "mondrian",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/mondrian-red-plane.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#16204C",
+   "date": "#74202A",
+   "art": {
+    "template": "mondrian-red-plane-art",
+    "title": "Large Red Plane",
+    "description": "After Piet Mondrian, Composition with Large Red Plane, Yellow, Black, Gray and Blue (1921). The arrangement of the smaller planes is our own. The lines stay still while colour passes slowly from plane to plane.",
+    "gif": "gallery/mondrian-red-plane-art.gif"
+   }
+  },
+  {
+   "template": "several-circles",
+   "title": "Several Circles",
+   "description": "After Wassily Kandinsky, Several Circles (1926). Transparent circles drift across a dark ground, and a rose one passes in front of the great blue one.",
+   "tags": [
+    "kandinsky",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/several-circles.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "several-circles-art",
+    "title": "Several Circles",
+    "description": "After Wassily Kandinsky, Several Circles (1926). Transparent circles drift across a dark ground, and a rose one passes in front of the great blue one.",
+    "gif": "gallery/several-circles-art.gif"
+   }
+  },
+  {
+   "template": "space-station",
+   "title": "Station Window",
+   "description": "A blue planet turns past the round window of a space station, and a red mug floats by with its drop of tea as the sun comes up.",
+   "tags": [
+    "space",
+    "scifi",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/space-station.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "space-station-art",
+    "title": "Station Window",
+    "description": "A blue planet turns past the round window of a space station, and a red mug floats by with its drop of tea as the sun comes up.",
+    "gif": "gallery/space-station-art.gif"
    }
   }
  ]
