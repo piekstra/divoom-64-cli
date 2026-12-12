@@ -3,8 +3,8 @@
 The picture. A desert after rain, carpeted in flowers. A few large poppies stand close to us,
 glowing orange with dark hearts, on slender stems over feathery leaves, among spikes of purple
 lupine. Behind them the carpet runs away in bands of orange, violet and yellow, finer and paler
-with distance, up the folds of rounded dry hills; a sandy wash winds down between them, an
-ocotillo and a yucca stand in the middle distance, and blue mountains lie far off. The last of
+with distance, up the folds of rounded dry hills; a sandy wash winds down between them, two
+ocotillos stand in the middle distance, and blue mountains lie far off. The last of
 the rain leaves on the left as a soft grey-violet shower, and clean low light comes from the
 right.
 
@@ -58,7 +58,7 @@ FACE = dict(
     floor=41,
     wash=[(32, 35, 0.6), (33, 38, 1.0), (38, 41, 1.6), (33, 45, 2.2), (21, 49, 3.2), (19, 54, 4.0)],
     near=51,
-    ocotillo=(26, 42, 10), yucca=(43, 38),
+    ocotillos=[(26, 42, 10), (43, 39, 7)],
     # poppies, back to front: (head x, head row, half-width, kind, tilt, foot x, when it leans)
     poppies=[(57.0, 36.0, 6.0, 'open', -0.22, 59, 14), (10.5, 41.0, 7.0, 'open', 0.2, 8, 20),
              (46.0, 46.5, 5.6, 'cup', 0.12, 49, 16), (29.5, 51.5, 6.6, 'open', -0.08, 32, 18)],
@@ -67,7 +67,7 @@ FACE = dict(
     small=[(0, 58, 'wp_poppy'), (10, 58, 'wp_gold'), (12, 61, 'wp_poppy'), (19, 59, 'wp_lupine'), (22, 60, 'wp_poppy'),
            (28, 60, 'wp_gold'), (40, 58, 'wp_poppy'), (43, 60, 'wp_lupine'), (50, 60, 'wp_poppy'), (62, 59, 'wp_lupine')],
     shower=(3, -2, 10),
-    fly=((57.0, 30.0), (11.0, 34.0), -4.0, 0.9),
+    fly=((57.0, 30.0), (11.0, 34.0), -3.0, 0.4),
 )
 
 ART = dict(
@@ -78,7 +78,7 @@ ART = dict(
     floor=41,
     wash=[(33, 35, 0.6), (34, 38, 1.0), (39, 41, 1.6), (41, 45, 2.2), (36, 49, 2.8), (33, 54, 3.4)],
     near=51,
-    ocotillo=(29, 41, 10), yucca=(41, 38),
+    ocotillos=[(29, 41, 10), (41, 39, 7)],
     poppies=[(47.5, 16.0, 10.2, 'open', -0.2, 58, 14), (13.5, 30.0, 9.0, 'open', 0.2, 7, 20),
              (52.0, 41.0, 7.8, 'cup', 0.12, 53, 16), (29.0, 49.0, 8.6, 'open', -0.08, 32, 18)],
     lupines=[(3, 39, 25), (19, 47, 17), (40, 46, 18), (61, 32, 32)],
@@ -195,7 +195,10 @@ def wash(f, L):
 def ocotillo(x, y, h):
     """An ocotillo: a few thin thorny wands fanning wide from one foot, each tipped with red."""
     out = {}
-    for dx, hh in ((-0.62, 0.72), (-0.28, 1.0), (0.12, 0.86), (0.6, 0.94)):
+    wands = ((-0.62, 0.72), (-0.28, 1.0), (0.12, 0.86), (0.6, 0.94))
+    if h < 9:
+        wands = ((-0.6, 0.8), (0.0, 1.0), (0.62, 0.72))           # a small one, so its wands stay apart
+    for dx, hh in wands:
         last = None
         for i in range(int(h * hh) + 1):
             t = i / h
@@ -203,18 +206,6 @@ def ocotillo(x, y, h):
             out[last] = shade('wp_leaf', 2.4 if dx < 0 else 3.4)
         out[last] = '#E04428'
         out[(last[0], last[1] + 1)] = '#B83428'
-    return out
-
-
-def yucca(x, y):
-    """A yucca: a low burst of stiff blades and one tall spike of cream flowers."""
-    out = {}
-    for dx, dy, st in ((-3, -1, 2.4), (-2, 0, 2.0), (-2, -2, 2.6), (-1, -1, 2.2), (0, 0, 1.8), (0, -1, 2.4),
-                       (1, -1, 3.6), (2, 0, 3.4), (2, -2, 4.4), (3, -1, 4.2)):
-        out[(x + dx, y + dy)] = shade('wp_leaf', st)
-    for i in range(2, 8):
-        out[(x, y - i)] = shade('wp_clay', 9.0) if i > 3 else shade('wp_leaf', 4.0)
-    out[(x + 1, y - 5)] = out[(x - 1, y - 6)] = shade('wp_clay', 7.0)
     return out
 
 
@@ -344,7 +335,7 @@ def lupine(x, top, h, wide):
 
 MINI = {
     'wp_poppy': ([" ab ", "abbc", " dd "], {'a': 5.4, 'b': 6.8, 'c': 7.8, 'd': 3.4}),
-    'wp_gold': ([" a ", "bcb", " a "], {'a': 6.6, 'b': 7.6, 'c': 2.6}),
+    'wp_gold': ([" ab", "acb", "aa "], {'a': 6.2, 'b': 7.6, 'c': 2.6}),
     'wp_lupine': ([" a", "bc", "bd", "e "], {'a': 8.0, 'b': 4.6, 'c': 6.4, 'd': 5.4, 'e': 3.6}),
 }
 
@@ -456,9 +447,11 @@ def paint(v):
     hills(ground, L)
     valley(ground, L)
     wash(ground, L)
-    # the two desert plants keep one light: the butterfly crosses them as the sun does, and the
-    # two changes together would flicker on the yucca's pale flowers
-    plants = {**yucca(*L['yucca']), **ocotillo(*L['ocotillo'])}
+    # the ocotillos keep one light: the butterfly crosses them as the sun does, and the two
+    # changes together could flicker
+    plants = {}
+    for (x, y, h) in L['ocotillos']:
+        plants.update(ocotillo(x, y, h))
     near = {}
     near_carpet(near, L)
     big = v.art
