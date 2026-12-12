@@ -316,6 +316,9 @@ FALLS = [(28.0, TOP_RIM + 0.6, 26.4, MID_RIM - 0.8), (35.0, TOP_RIM + 0.6, 36.6,
 STREAM, BEAD = '#C8FFF4', '#FFFFFF'
 BEADS = 2                # beads on each path at once
 LAPS = 4                 # spacings each bead moves a loop: a pixel brightens every FRAMES / LAPS frames
+BLUR = [(-0.5, 0.25), (0.0, 0.5), (0.5, 0.25)]   # a bead's positions over its frame, weighted:
+                                                  # it fades in and out over two frames, never a flash
+BEAD_GAIN = 1.3
 
 
 def path(x0, y0, x1, y1, kind, n=40):
@@ -386,10 +389,11 @@ def water(v):
             L = length(pts)
             gap = L / BEADS
             for j in range(BEADS):
-                s = (gap * (j + LAPS * phase(k)) + 0.37 * i * gap) % L
-                x, y = along(pts, s)
-                fade = smoothstep(s / 1.2) * smoothstep((L - s) / 1.2)
-                deposit(beads, x, y, 1.1 * fade)
+                for (dt, w) in BLUR:
+                    s = (gap * (j + LAPS * phase(k + dt)) + 0.37 * i * gap) % L
+                    x, y = along(pts, s)
+                    fade = smoothstep(s / 1.2) * smoothstep((L - s) / 1.2)
+                    deposit(beads, x, y, BEAD_GAIN * w * fade)
         rings = {}
         for (lx, ly) in RIPPLE_AT:
             for r in range(2):
@@ -769,11 +773,15 @@ def paint(v):
         v.anim('steady', held, role='light', lit=False)
 
 
-# ---- the blink guard: where layers that are each slow enough add up to a quick flicker (a
-# bead passing where a shaft's edge drifts), the pixel holds its light through the dip
+# ---- the flicker guard: no pixel goes on, off and on again (three changes of luma) in under
+# half a second, the owner's 2 Hz. Where layers that are each slow enough add up to a quick
+# cycle (a bead passing where a shaft's edge drifts, two ripples crossing), the pixel holds its
+# light through the gap. The picture is fitted to 240 colours after it is drawn, and the fit can
+# turn a wobble of 4 into a flip of 13 wherever two of its colours meet; so the guard counts a
+# change wherever a pixel's luma crosses any level, the way the fit could split it.
 
-MIN_GAP = math.ceil(1000.0 / (mk.BLINK_LIMIT_HZ * SPEED) - 1e-9)   # frames between two of a pixel's peaks
-SWING = 5.0          # L*: a smaller swing than the kit's 8 counts, a margin for the palette fitted later
+FLICKER_LUMA = 12                    # the luma change the library's single-flicker check counts
+MIN_CYCLE = math.ceil(500.0 / SPEED - 1e-9)   # frames one on-off-on cycle must span at least
 
 
 def compose(v):
@@ -785,37 +793,102 @@ def compose(v):
     return out
 
 
-def close_peaks(L):
-    """Pairs of a pixel's peaks (frames, the second maybe past the loop's end) closer than MIN_GAP."""
-    i0 = int(np.argmin(L))
-    pk = sorted((i0 + q) % FRAMES for q in mk.pixel_blinks(L, SWING))
-    if len(pk) < 2:
-        return []
-    pairs = list(zip(pk, pk[1:])) + [(pk[-1], pk[0] + FRAMES)]
-    return [(a, b) for a, b in pairs if b - a < MIN_GAP]
+def luma(c):
+    r, g, b = mk.rgb(c)
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def turns(lum, delta):
+    """A pixel's turns over the loop: [(k, +1 or -1)] for each change of at least delta from
+    frame k to the next whose direction differs from the turn before (as flicker.py counts)."""
+    n = len(lum)
+    out = []
+    for k in range(n):
+        d = lum[(k + 1) % n] - lum[k]
+        if abs(d) >= delta and (not out or out[-1][1] != (1 if d > 0 else -1)):
+            out.append((k, 1 if d > 0 else -1))
+    if len(out) >= 2 and out[0][1] == out[-1][1]:
+        out = out[1:]
+    return out
+
+
+def shortest_cycle(lum, delta=FLICKER_LUMA):
+    """A pixel's shortest on-off-on cycle in frames, as flicker.py counts it (None: none)."""
+    t = turns(lum, delta)
+    if len(t) < 3:
+        return None
+    n = len(lum)
+    ks = [k for k, _ in t] + [k + n for k, _ in t]
+    return min(ks[i + 2] - ks[i] for i in range(len(t)))
+
+
+def quick_crossing(lum):
+    """The first on-off-on cycle shorter than MIN_CYCLE frames that any level could make of
+    this pixel: (k1, k2, k3, level), the three frames whose step crosses the level, or None."""
+    n = len(lum)
+    vals = sorted(set(round(x, 3) for x in lum))
+    for lo, hi in zip(vals, vals[1:]):
+        level = (lo + hi) / 2
+        cross = [k for k in range(n) if (lum[k] > level) != (lum[(k + 1) % n] > level)]
+        if len(cross) < 3:
+            continue
+        ext = cross + [k + n for k in cross]
+        for i in range(len(cross)):
+            if ext[i + 2] - ext[i] < MIN_CYCLE:
+                return ext[i], ext[i + 1], ext[i + 2], level
+    return None
 
 
 def steady(v):
-    """Each frame's colours for the pixels that would blink too fast, held through their dips."""
+    """Each frame's colours for the pixels some level could split into a quick cycle, with the
+    shorter gap of each such cycle filled by the colour before it (a dark gap by the light
+    before it when the two are as long)."""
     comp = compose(v)
     keys = set().union(*comp)
     out = [dict() for _ in range(FRAMES)]
     for p in keys:
         seq = [comp[k].get(p, '#000000') for k in range(FRAMES)]
+        if len(set(seq)) == 1:
+            continue
         changed = False
-        for _ in range(8):
-            L = mk.lightness([np.array([[mk.rgb(c)]], np.uint8) for c in seq])[:, 0, 0]
-            close = close_peaks(L)
-            if not close:
+        for _ in range(40):
+            lum = [luma(c) for c in seq]
+            q = quick_crossing(lum)
+            if q is None:
                 break
-            a, b = close[0]
-            src = seq[a % FRAMES] if L[a % FRAMES] >= L[b % FRAMES] else seq[b % FRAMES]
-            for kk in range(a + 1, b):
+            k1, k2, k3, level = q
+            first_dark = lum[(k1 + 1) % FRAMES] < level
+            if (k2 - k1 < k3 - k2) or (k2 - k1 == k3 - k2 and first_dark):
+                src, span = seq[k1 % FRAMES], range(k1 + 1, k2 + 1)
+            else:
+                src, span = seq[k2 % FRAMES], range(k2 + 1, k3 + 1)
+            for kk in span:
                 seq[kk % FRAMES] = src
             changed = True
         if changed:
             for k in range(FRAMES):
                 out[k][p] = seq[k]
+    return out
+
+
+def written_flicker():
+    """flicker.py's count on the scenes as written (after the palette fit): for the face and
+    the art version, the pixels whose shortest on-off-on cycle is under half a second."""
+    import json
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'landscape'))
+    from lib import render_frames
+    out = {}
+    for name, rel in (('face', 'scene.json'), ('art', os.path.join('art', 'scene.json'))):
+        sc = json.load(open(os.path.join(OUT, rel)))
+        fr = render_frames(dict(sc, device_text=[]))
+        lum = np.stack([0.299 * f[..., 0].astype(float) + 0.587 * f[..., 1] + 0.114 * f[..., 2] for f in fr])
+        bad = {}
+        for y in range(N):
+            for x in range(N):
+                c = shortest_cycle(list(lum[:, y, x]))
+                if c is not None and c * sc['speed_ms'] < 500:
+                    bad[(x, y)] = c * sc['speed_ms'] / 1000.0
+        out[name] = bad
     return out
 
 
@@ -883,11 +956,18 @@ KEEP = sorted({mk.stops_colour(mk.SKY_TOP, y).upper() for y in range(mk.SKY_TOP[
 
 def paint_noted(v):
     paint(v)
-    print('face' if not v.art else 'art', 'pixels held against a quick blink:', v.notes)
+    print('face' if not v.art else 'art', 'pixels held against a quick flicker:', v.notes)
 
 
 if __name__ == '__main__':
     mk.build(SLUG, paint_noted, META, n=FRAMES, speed_ms=SPEED, keep=KEEP)
+    fl = written_flicker()
+    for name, bad in fl.items():
+        if bad:
+            worst = min(bad, key=bad.get)
+            print(f'{name} flicker: {len(bad)} px cycle on-off-on in under 0.5 s; worst {worst} {bad[worst]:.2f} s')
+        else:
+            print(f'{name} flicker: none under 0.5 s')
     if '--quick' not in sys.argv:
         print(moments(frames=(0,), name='zoom-1.png', scale=10))
         print(moments(frames=(0,), name='zoom-1-art.png', art=True, scale=10))
