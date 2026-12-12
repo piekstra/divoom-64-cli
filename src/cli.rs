@@ -634,7 +634,7 @@ pub enum PublishQueueCmd {
         #[arg(long)]
         all: bool,
     },
-    /// Post the queue one at a time as the signed-in account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces queued posts ask for. Stops at a post that fails for another reason. Asks first unless --force.
+    /// Post the jobs queued under --profile <NAME>, one at a time, as that account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces they ask for. Other profiles' jobs are left and counted. Stops at a post that fails for another reason. Refuses while jobs queued before profiles wait and no profile has adopted the earlier sign-in, and when a job was queued for another Divoom account than the profile is signed in to. Asks first unless --force.
     Run {
         /// Time between posts: 90s, 5m, 1h30m (a bare number is seconds); at most a week.
         #[arg(long, default_value = "5m")]
@@ -1578,7 +1578,7 @@ pub enum AuthCmd {
     /// keychain could not be read (no keychain service, access denied); then
     /// `giphy_key_error` says why. Nothing needs the key, so that is not a failure.
     Status,
-    /// Sign in to your Divoom account for `publish`; the session goes in the keychain.
+    /// Sign in to your Divoom account, as --profile <NAME>; its session is kept in the vault (the vault's key in the keychain), or, for the profile that adopted the sign-in from before profiles, in that keychain item. Refuses to change to another account while posts queued under the profile wait.
     Login(LoginArgs),
     /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
     SetCredential(SetCredentialArgs),
@@ -1588,8 +1588,9 @@ pub enum AuthCmd {
     /// the vault's key once no profile's sign-in is left in it.
     /// A server already running keeps the token it started with.
     Logout(LogoutArgs),
-    /// Read the stored Divoom session from the keychain past every cache and
-    /// say whether macOS had to ask (auth-key/v1). The first command to run
+    /// Read the profile's keychain item (the vault's key, or the session of
+    /// the profile that adopted the earlier sign-in) past every cache and say
+    /// whether macOS had to ask (auth-key/v1). The first command to run
     /// after an install; `--no-dialog` says whether a scheduled job could
     /// read it without anyone at the screen.
     Key(pk_cli_auth::key::KeyArgs),
@@ -3132,6 +3133,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     vault: &vault,
                     state_dir,
                     quiet: cli.common.quiet,
+                    other_config: crate::account::other_config(cli.config.as_ref())?,
                     held: Default::default(),
                 },
                 &cli.common,
@@ -4037,7 +4039,21 @@ fn prepare_upload_as(
 
 /// The Divoom session of the profile `--profile` names.
 fn need_session(cli: &Cli) -> Result<crate::gallery::Session, CliError> {
-    account(cli)?.need_session()
+    let acct = account(cli)?;
+    let session = acct.need_session()?;
+    // Now that the account is known, the profile's queued posts that name
+    // none are its. `publish-queue run` does this itself, and fails if it
+    // cannot; it is no reason to stop another command.
+    let store = crate::config::store(cli.config.as_ref());
+    if let Ok(dir) = crate::config::state_dir(&store) {
+        let _ = crate::publishing::bind(&dir, session.user_id, |j| acct.owns_job(j));
+    }
+    Ok(session)
+}
+
+/// The session a dry run goes by: read only when that raises no dialog.
+fn account_of_dry_run(cli: &Cli) -> Result<Option<crate::gallery::Session>, CliError> {
+    Ok(account(cli)?.session_quiet())
 }
 
 /// The face share `publish --share-face` asks for, checked before anything
@@ -4124,7 +4140,7 @@ fn upload_paced(
     // written down is still waited out.
     let mut own = publishing::Pace::default();
     loop {
-        let on_disk = publishing::read(&dir)?.pace.of(account);
+        let on_disk = publishing::read(&dir)?.pace_of(account).clone();
         let pace = if own.held_until() > on_disk.held_until() {
             own.clone()
         } else {
@@ -4149,7 +4165,7 @@ fn upload_paced(
                 let t = now_s();
                 // The post is up whatever happens to the record.
                 if let Err(e) = publishing::update(&dir, |q| {
-                    q.pace.posted(account, t);
+                    q.pace_mut(account).posted(t);
                     Ok(())
                 }) {
                     note(format!(
@@ -4162,9 +4178,9 @@ fn upload_paced(
             Err(e) if e.reason() == Some(gallery::RATE_LIMITED) => {
                 let t = now_s();
                 own = pace;
-                let secs = own.refused(account, t);
+                let secs = own.refused(t);
                 if let Err(w) = publishing::update(&dir, |q| {
-                    q.pace.refused(account, t);
+                    q.pace_mut(account).refused(t);
                     Ok(())
                 }) {
                     note(format!(
@@ -4243,6 +4259,7 @@ fn publish(
                 publication.title
             ),
         )?;
+        let acct = account(cli)?;
         let id = publishing::add(
             &app.state_dir()?,
             publishing::NewJob {
@@ -4252,7 +4269,8 @@ fn publish(
                 md5,
                 file,
                 share,
-                profile: account(cli)?.name.to_string(),
+                user_id: acct.session_quiet().map(|s| s.user_id),
+                profile: acct.name.to_string(),
             },
             &publishing::stamp(now_s()),
         )?;
@@ -4270,8 +4288,8 @@ fn publish(
     // A refusal of this account still holding stops it here, before asking.
     if !a.wait {
         let pace = publishing::read(&app.state_dir()?)?
-            .pace
-            .of(session.user_id);
+            .pace_of(session.user_id)
+            .clone();
         if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
             return Err(held_error(&pace, until));
         }
@@ -4554,7 +4572,8 @@ fn publish_design(
         None
     };
     // What went out before, by the account it went out as: the signed-in
-    // one for a run, and for a dry run, which reads no sign-in, the
+    // one for a run. A dry run needs no sign-in, so it goes by the one that
+    // can be read without a dialog, or, with a single profile, by the
     // record's only account.
     let session = if a.dry_run {
         None
@@ -4564,10 +4583,14 @@ fn publish_design(
     let rec = record::read(&dir)?;
     let (account, before) = match &session {
         Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t)),
-        None => match rec.only_account() {
-            Some((id, acc)) => (Some(acc.account.clone()), rec.design(id, &t)),
-            None => (None, record::DesignRecord::default()),
-        },
+        None => {
+            let only = app.cfg.profiles.names().count() == 1;
+            match (account_of_dry_run(cli)?, rec.only_account()) {
+                (Some(s), _) => (Some(s.email), rec.design(s.user_id, &t)),
+                (None, Some((id, acc))) if only => (Some(acc.account.clone()), rec.design(id, &t)),
+                _ => (None, record::DesignRecord::default()),
+            }
+        }
     };
     let art_next = record::art_next(before.art.as_ref(), a.again);
     let face_next = record::face_next(before.face.as_ref(), a.again);
@@ -4703,7 +4726,7 @@ fn publish_design(
     }
     // A refusal of this account still holding stops it here, before asking;
     // the face's file goes to the same upload host.
-    let pace = publishing::read(&dir)?.pace.of(session.user_id);
+    let pace = publishing::read(&dir)?.pace_of(session.user_id).clone();
     if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
         return Err(held_error(&pace, until));
     }
@@ -4756,7 +4779,8 @@ fn publish_design(
                     })
                 })?;
                 let _ = publishing::update(&dir, |q| {
-                    q.pace.found(session.user_id, p.posted.unwrap_or(sent_at));
+                    q.pace_mut(session.user_id)
+                        .found(p.posted.unwrap_or(sent_at));
                     Ok(())
                 });
                 v["art"]["state"] = json!("published");
@@ -4861,7 +4885,7 @@ fn publish_design(
                 Err(e) => {
                     if e.reason() == Some(gallery::RATE_LIMITED) {
                         let _ = publishing::update(&dir, |q| {
-                            q.pace.refused(session.user_id, now_s());
+                            q.pace_mut(session.user_id).refused(now_s());
                             Ok(())
                         });
                     }
@@ -5106,6 +5130,15 @@ impl crate::publishing::Effects for LiveQueue<'_> {
     }
 }
 
+/// What a run leaves for other profiles, as the end of its result line.
+fn left_text(left: &std::collections::BTreeMap<String, usize>) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let each: Vec<String> = left.iter().map(|(p, n)| format!("{p} {n}")).collect();
+    format!("; waiting for other profiles: {}", each.join(", "))
+}
+
 fn publish_queue_cmd(
     cli: &Cli,
     cmd: &PublishQueueCmd,
@@ -5117,6 +5150,7 @@ fn publish_queue_cmd(
         json!({
             "id": j.id,
             "profile": j.profile,
+            "user_id": j.user_id,
             "state": j.state.as_str(),
             "title": j.title,
             "visibility": if j.private { "private" } else { "public" },
@@ -5137,11 +5171,36 @@ fn publish_queue_cmd(
             let app = load()?;
             let q = publishing::read(&app.state_dir()?)?;
             let now = now_s();
-            let held = q.pace.held_until().filter(|u| *u > now);
+            // Each account has its own pace. The single fields give the
+            // latest post and the longest hold, and when the first of the
+            // queued posts can go.
+            let paces = || q.paces.values().chain([&q.unnamed_pace]);
+            let refused = paces()
+                .filter(|p| p.refused_at.is_some())
+                .max_by_key(|p| p.held_until());
+            let holds = |p: &publishing::Pace| p.held_until().filter(|u| *u > now);
+            let held = refused.and_then(holds);
             let next = q
-                .next_job(|_| true)
+                .jobs
+                .iter()
                 .filter(|j| j.state == JobState::Queued)
-                .map(|_| q.pace.next_post(publishing::GAP_S).max(now));
+                .map(|j| q.pace_of_job(j).next_post(publishing::GAP_S).max(now))
+                .min();
+            // A hold by the profiles whose posts wait on it.
+            let held_by: Vec<(String, i64, i64)> = paces()
+                .filter_map(|p| {
+                    let until = holds(p)?;
+                    let mut names: Vec<&str> = q
+                        .jobs
+                        .iter()
+                        .filter(|j| j.waits() && std::ptr::eq(q.pace_of_job(j), p))
+                        .filter_map(|j| j.profile.as_deref())
+                        .collect();
+                    names.sort_unstable();
+                    names.dedup();
+                    Some((names.join(", "), p.refused_at?, until))
+                })
+                .collect();
             let jobs: Vec<Value> = q
                 .jobs
                 .iter()
@@ -5151,9 +5210,14 @@ fn publish_queue_cmd(
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "jobs": jobs,
-                "last_post": q.pace.last_post.map(publishing::stamp),
-                "refused_at": q.pace.refused_at.map(publishing::stamp),
+                "last_post": paces().filter_map(|p| p.last_post).max().map(publishing::stamp),
+                "refused_at": refused.and_then(|p| p.refused_at).map(publishing::stamp),
                 "held_until": held.map(publishing::stamp),
+                "holds": held_by.iter().map(|(profiles, at, until)| json!({
+                    "profiles": profiles.split(", ").filter(|p| !p.is_empty()).collect::<Vec<_>>(),
+                    "refused_at": publishing::stamp(*at),
+                    "held_until": publishing::stamp(*until),
+                })).collect::<Vec<_>>(),
                 "next_post": next.map(publishing::stamp),
                 "done": q.count(JobState::Done, |_| true),
             });
@@ -5180,13 +5244,19 @@ fn publish_queue_cmd(
                 } else {
                     pk_cli_core::output::table(&rows);
                 }
-                if let Some(h) = held {
+                for (profiles, at, until) in &held_by {
+                    let whose = if profiles.is_empty() {
+                        "that account's posts".to_string()
+                    } else {
+                        format!("the posts of {profiles}")
+                    };
                     println!(
-                        "the gallery refused a post at {}; the queue holds posts until {}",
-                        q.pace.refused_at.map(publishing::clock).unwrap_or_default(),
-                        publishing::clock(h)
+                        "the gallery refused a post at {}; the queue holds {whose} until {}",
+                        publishing::clock(*at),
+                        publishing::clock(*until)
                     );
-                } else if let Some(n) = next.filter(|n| *n > now) {
+                }
+                if let Some(n) = next.filter(|n| *n > now) {
                     println!("next post at {}", publishing::clock(n));
                 }
                 let unowned = q
@@ -5223,17 +5293,27 @@ fn publish_queue_cmd(
             // Not behind --quiet or --force: no run would ever post them.
             let cfg: crate::config::Config = crate::config::store(cli.config.as_ref()).load()?;
             crate::account::refuse_ownerless_jobs(unowned, &cfg.profiles)?;
-            if unowned > 0 && !acct.adopted() && !cli.common.quiet {
-                eprintln!(
-                    "note: {unowned} job(s) queued before profiles wait for the profile that \
-                     adopted the earlier sign-in, and are not posted by this run; \
-                     `pixoo publish-queue remove <id>` drops one"
-                );
-            }
-            if waiting == 0 && linger == 0 {
-                let v = json!({"schema": publishing::SCHEMA, "posted": 0, "shared": 0, "rate_limited": 0, "queued": 0, "needs_a_look": q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine)});
-                emit(json_mode, &v, |_| println!("nothing to post"));
-                return Ok(());
+            let adopter = cfg.profiles.legacy_owner().map(|n| n.as_str());
+            let left = q.left_for_others(mine, adopter);
+            if !cli.common.quiet {
+                for (other, n) in &left {
+                    let old = if unowned > 0 && adopter == Some(other) {
+                        format!(" ({unowned} queued before profiles)")
+                    } else {
+                        String::new()
+                    };
+                    let next = if cfg.profiles.names().any(|p| p.as_str() == other) {
+                        format!("`pixoo --profile {other} publish-queue run` posts them")
+                    } else {
+                        format!(
+                            "this config has no profile of that name (`pixoo profiles add {other}`)"
+                        )
+                    };
+                    eprintln!(
+                        "note: {n} job(s) wait for profile `{other}`{old} and are not part of \
+                         this run; {next}, and `pixoo publish-queue list` shows them"
+                    );
+                }
             }
             // One run at a time: two would each pace themselves and post
             // twice as often between them.
@@ -5244,7 +5324,29 @@ fn publish_queue_cmd(
                 .write(true)
                 .open(&lock_path)
                 .map_err(|e| CliError::Other(format!("opening {}: {e}", lock_path.display())))?;
-            match run_lock.try_lock() {
+            let locked = run_lock.try_lock();
+            if locked.is_ok() {
+                // A post a run was cut off in is a person's to look up, also
+                // when nothing else is left to post.
+                publishing::mark_cut_off(&dir)?;
+            }
+            if waiting == 0 && linger == 0 {
+                let q = publishing::read(&dir)?;
+                let v = json!({
+                    "schema": publishing::SCHEMA,
+                    "posted": 0,
+                    "shared": 0,
+                    "rate_limited": 0,
+                    "queued": 0,
+                    "needs_a_look": q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine),
+                    "waiting_other_profiles": left,
+                });
+                emit(json_mode, &v, |_| {
+                    println!("nothing to post{}", left_text(&left))
+                });
+                return Ok(());
+            }
+            match locked {
                 Ok(()) => {}
                 Err(std::fs::TryLockError::WouldBlock) => {
                     return Err(CliError::Usage(
@@ -5259,6 +5361,8 @@ fn publish_queue_cmd(
                 }
             }
             let session = need_session(cli)?;
+            publishing::bind(&dir, session.user_id, mine)?;
+            publishing::refuse_other_accounts(&publishing::read(&dir)?, session.user_id, mine)?;
             pk_cli_core::confirm::gate(
                 &cli.common,
                 *force,
@@ -5281,6 +5385,7 @@ fn publish_queue_cmd(
                 device: None,
             };
             let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
+            let left = publishing::read(&dir)?.left_for_others(mine, adopter);
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "posted": s.posted,
@@ -5288,11 +5393,16 @@ fn publish_queue_cmd(
                 "rate_limited": s.rate_limited,
                 "queued": s.queued,
                 "needs_a_look": s.needs_a_look,
+                "waiting_other_profiles": left,
             });
             emit(json_mode, &v, |v| {
                 println!(
-                    "posted {}, shared {}; {} still queued, {} need a look",
-                    v["posted"], v["shared"], v["queued"], v["needs_a_look"]
+                    "posted {}, shared {}; {} still queued, {} need a look{}",
+                    v["posted"],
+                    v["shared"],
+                    v["queued"],
+                    v["needs_a_look"],
+                    left_text(&left)
                 );
             });
         }
@@ -8878,8 +8988,40 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             }
             let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
             let acct = acct()?;
+            let config = crate::config::store(cli.config.as_ref());
+            let dir = crate::config::state_dir(&config)?;
+            let mine = |j: &crate::publishing::Job| acct.owns_job(j);
+            let other = crate::account::other_config(cli.config.as_ref())?;
+            // Which account the profile was signed in to is read only when
+            // something depends on it.
+            let unnamed = crate::publishing::read(&dir)?
+                .jobs
+                .iter()
+                .filter(|j| j.waits() && j.user_id.is_none() && mine(j))
+                .count();
+            let before = match (other, unnamed) {
+                // Not known to be replaceable without it.
+                (true, _) => acct.session()?,
+                (false, 0) => None,
+                // What cannot be read cannot be kept either.
+                (false, _) => acct.session().unwrap_or_default(),
+            }
+            .map(|s| s.user_id);
+            crate::account::refuse_replacing_shared(other, &acct, before, session.user_id)?;
+            crate::publishing::allow_sign_in(&dir, before, session.user_id, mine)?;
             acct.save_session(&session)?;
+            let claimed = crate::publishing::bind(&dir, session.user_id, mine)?;
+            if claimed > 0 {
+                eprintln!(
+                    "warning: {claimed} post(s) queued under profile {} did not say which Divoom \
+                     account they are for; they now go up as the one just signed in \
+                     (`pixoo publish-queue list` shows them, `pixoo publish-queue remove <id>` \
+                     drops one)",
+                    acct.name
+                );
+            }
             let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
+            v["queued_posts_claimed"] = json!(claimed);
             v["profile"] = json!(acct.name.as_str());
             v["divoom_account"] = json!(session.email);
             emit(cli.common.json, &v, |v| {
@@ -8911,7 +9053,28 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         }
         AuthCmd::Logout(a) => {
             // Every deletion runs; failures are reported after the rest.
-            let session = acct()?.delete_session();
+            let acct = acct()?;
+            crate::account::refuse_shared_sign_in(
+                crate::account::other_config(cli.config.as_ref())?,
+                "auth logout",
+                &acct,
+                &store,
+                &crate::account::vault()?,
+            )?;
+            // The profile's queued posts stay this account's, whoever signs
+            // in next.
+            let dir = crate::config::state_dir(&crate::config::store(cli.config.as_ref()))?;
+            let mine = |j: &crate::publishing::Job| acct.owns_job(j);
+            if let Some(s) = acct.session_quiet() {
+                if let Err(e) = crate::publishing::bind(&dir, s.user_id, mine) {
+                    // A queue that cannot be read keeps nobody signed in.
+                    eprintln!(
+                        "warning: the publish queue was not updated: {}",
+                        e.message()
+                    );
+                }
+            }
+            let session = acct.delete_session();
             let giphy = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {

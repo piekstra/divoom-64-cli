@@ -16,7 +16,10 @@
   and only its hash is sent. `pixoo --profile <NAME> auth logout` removes the
   session here, and `pixoo profiles remove <NAME>` removes it with the profile.
   `pixoo --profile <NAME> auth logout --forget` also deletes `vault-key` once
-  nothing is left in the vault.
+  nothing is left in the vault. A sign-in is shared by every config on the
+  computer: a profile of the same name under `--config <PATH>` (or another
+  `XDG_CONFIG_HOME`) uses the same one. Under `--config`, the commands that
+  would move or remove a kept sign-in refuse.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:

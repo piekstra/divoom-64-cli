@@ -2225,6 +2225,7 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
             .success(),
     );
     assert!(l["held_until"].is_string(), "{l}");
+    assert_eq!(l["holds"][0]["profiles"], json!([PROFILE]), "{l}");
     assert_eq!(l["jobs"][0]["state"], "queued");
     // A file from a newer build is left alone.
     std::fs::write(
@@ -2789,6 +2790,7 @@ fn a_queued_post_goes_up_only_as_its_own_profile() {
             .success(),
     );
     assert_eq!(v["posted"], 0);
+    assert_eq!(v["waiting_other_profiles"], json!({PROFILE: 1}));
     // Work's own run goes on to its sign-in, and has none.
     pixoo_as(&dir)
         .args(["publish-queue", "run", "--force"])
@@ -2876,14 +2878,31 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
     };
     let out = run("home").arg("--json").assert().success();
     assert_eq!(json_of(&out)["posted"], 0);
-    out.stderr(predicate::str::contains(
-        "note: 1 job(s) queued before profiles",
-    ));
+    assert_eq!(
+        json_of(&out)["waiting_other_profiles"],
+        json!({"studio": 1, PROFILE: 1})
+    );
+    out.stderr(
+        predicate::str::contains(
+            "note: 1 job(s) wait for profile `studio` (1 queued before profiles)",
+        )
+        .and(predicate::str::contains(
+            "`pixoo --profile work publish-queue run` posts them",
+        )),
+    );
     run("home")
-        .arg("--quiet")
         .assert()
         .success()
-        .stderr(predicate::str::is_empty());
+        .stdout(predicate::str::contains(
+            "nothing to post; waiting for other profiles: studio 1, work 1",
+        ));
+    // --quiet drops the notes; the document still says what is left.
+    let out = run("home").args(["--quiet", "--json"]).assert().success();
+    assert_eq!(
+        json_of(&out)["waiting_other_profiles"],
+        json!({"studio": 1, PROFILE: 1})
+    );
+    out.stderr(predicate::str::is_empty());
     // Work goes on to its own post (and has no sign-in here).
     run(PROFILE)
         .assert()
@@ -2940,6 +2959,90 @@ fn a_profile_is_not_renamed_under_a_running_command() {
         .args(["profiles", "rename", PROFILE, "studio"])
         .assert()
         .success();
+}
+
+/// A run cut off mid-upload leaves its post for a person to look up, also
+/// when nothing else of the profile's waits.
+#[test]
+fn a_run_with_nothing_to_post_still_marks_one_cut_off() {
+    let dir = config_dir();
+    pixoo_as(&dir)
+        .args(["publish", "@fireplace", "--title", "Hearth"])
+        .args(["--queue", "--force"])
+        .assert()
+        .success();
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let mut q: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(q["version"], 2);
+    q["jobs"][0]["state"] = json!("sending");
+    std::fs::write(&path, q.to_string()).unwrap();
+    let v = json_of(
+        &pixoo_as(&dir)
+            .args(["publish-queue", "run", "--force", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!((&v["posted"], &v["needs_a_look"]), (&json!(0), &json!(1)));
+    // So it can now be put back in line.
+    pixoo_in(&dir)
+        .args(["publish-queue", "retry", "1"])
+        .assert()
+        .success();
+}
+
+/// Sign-ins are kept once per user, so a command under another `--config`
+/// does not move or remove one; without `--config`, or naming the default,
+/// nothing is refused for that.
+#[test]
+fn another_config_does_not_move_or_remove_a_sign_in() {
+    use pk_cli_auth::vault::{MemoryKeys, Vault};
+    let dir = config_dir();
+    // The vault file of work's sign-in, sealed with a key only this test has.
+    let vault_dir = dir.join(".config/pixoo/vault");
+    Vault::new(MemoryKeys::new(), &vault_dir)
+        .put("work/session", &pk_cli_secrets::Secret::new("{}"))
+        .unwrap();
+    let files = || -> Vec<_> {
+        let mut names: Vec<_> = std::fs::read_dir(&vault_dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name())
+            .filter(|n| n.to_string_lossy().ends_with(".pkv"))
+            .collect();
+        names.sort();
+        names
+    };
+    let kept = files();
+    assert_eq!(kept.len(), 1);
+    let other = dir.join("other/config.json");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    let config = r#"{"profiles": {"work": {}}}"#;
+    std::fs::write(&other, config).unwrap();
+    for args in [
+        &["profiles", "rename", "work", "studio"][..],
+        &["profiles", "remove", "work", "--force"],
+        &["--profile", "work", "auth", "logout"],
+        &["--profile", "work", "auth", "logout", "--forget"],
+    ] {
+        pixoo_in(&dir)
+            .arg("--config")
+            .arg(&other)
+            .args(args)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("every config on this computer"));
+    }
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), config);
+    assert_eq!(files(), kept);
+    // The default config, also by name, is not stopped by this.
+    for named in [false, true] {
+        let mut c = pixoo_as(&dir);
+        if named {
+            c.arg("--config").arg(dir.join("pixoo/config.json"));
+        }
+        let out = c.args(["auth", "logout"]).assert();
+        let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+        assert!(!err.contains("every config"), "{err}");
+    }
 }
 
 /// Right after an upgrade there is no profile: the error names both ways to

@@ -209,7 +209,13 @@ under: only that profile's `publish-queue run` posts it, and `profiles
 remove` refuses while one waits. Posts queued before profiles go up as the
 profile that adopts the earlier sign-in; until one does, `publish-queue run`
 refuses (exit 2) and posts nothing. `publish-queue list` shows them with the
-profile `(none)`.
+profile `(none)`. A run says what it leaves for other profiles
+(`waiting_other_profiles` in `--json`).
+
+A queued post is also for the Divoom account its profile was signed in to.
+`auth login` refuses to change a profile to another account while its posts
+wait, and a run signed in to another account refuses them: give each account
+its own profile.
 
 `profiles rename` and `profiles remove` refuse (exit 2) while a command is
 running as that profile, such as a `publish-queue run`.
@@ -217,6 +223,13 @@ running as that profile, such as a `publish-queue run`.
 A profile's session is kept in the vault (`~/.config/pixoo/vault/`, its key
 in the keychain). The sign-in from before profiles stays in its keychain
 item, so `profiles adopt` asks the keychain for nothing new.
+
+A profile's sign-in is shared by every config on the computer: with
+`--config other.json`, `--profile work` uses the same sign-in as `work` in
+the default config. So with `--config` naming another config, `profiles
+rename`, `profiles remove` and `auth logout` refuse (exit 2) to move or
+remove a sign-in that is kept, and `auth login` refuses to replace it with
+another account's. Run them without `--config`, or use other profile names.
 
 **Publish to the gallery** the way the Divoom app does, as your account:
 

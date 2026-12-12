@@ -131,7 +131,17 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   and `profiles rename|remove` take the same lock alone and refuse while it
   is held. So a record a post leaves never lands under a name that moved.
   What is kept by Divoom user id (`published-designs.json`, the publish
-  pace) does not follow profile names at all.
+  pace in `Queue::paces`) does not follow profile names at all.
+- The account behind a profile can change, so a queued post also carries the
+  Divoom user id (`Job::user_id`), bound as soon as it is known
+  (`publishing::bind`): a run refuses one for another account, and `auth
+  login` refuses to change the account while the profile's posts wait. Key
+  any new record of what an account did by its user id.
+- The publish queue file is layout 2, which 0.1.x refuses. Raise
+  `FILE_VERSION` again for any field that an older build must not drop.
+- A profile's sign-in is kept once per user, whatever `--config` says.
+  Under another config, `profiles rename`, `profiles remove` and `auth
+  logout` refuse to touch one that is kept (`refuse_shared_sign_in`).
 - Change the config only through `App::update` (or `ConfigStore::update`),
   which applies the change to the file as it is now, under its lock. Do
   panel, network and keychain work before it, never inside it.
@@ -202,8 +212,12 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   needs no sign-in. `avatar set` posts the picture to the gallery privately
   first. `publish --share-face` and `publish-queue run` (for a queued post
   that asks for one) also submit a face to the store; `publish-queue run
-  --force` posts every queued post and its share without asking, so pass
-  it only when the owner asked for that queue to go up.
+  --force` posts every post queued under that profile (and, for the profile
+  that adopted the earlier sign-in, those queued before profiles), with its
+  share, without asking, so pass it only when the owner asked for that
+  profile's queue to go up. Its `queued` and `needs_a_look` count that
+  profile's posts; `waiting_other_profiles` says what it left, and a run
+  that posted nothing has not drained the queue while that is not empty.
 - Every `playlist` and `custom` write changes the owner's account, and
   some change their panel: `playlist play` and `custom play` put a
   playlist or page on it, `playlist play` and `playlist time` change the

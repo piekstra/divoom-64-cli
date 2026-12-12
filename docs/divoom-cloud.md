@@ -157,11 +157,11 @@ How the CLI deals with it:
 
 - A refused upload's `error.reason` is `rate_limited` (exit 5).
 - The CLI keeps a record in `state/publish-queue.json` beside the config:
-  which account it is for, when the last post went up, and when the
+  for each Divoom account, when the last post went up, and when the
   gallery last refused one. After a refusal it holds posts for 20
   minutes, then 40, 80 and at most 120 after each further refusal in a
-  row. A post that goes up starts that over. Another account starts with
-  no record.
+  row. A post that goes up starts that over. Posting as one account
+  leaves another's record alone.
 - While a hold lasts, `publish` refuses before sending (`rate_limited`
   again), so it does not add another refused attempt. `publish --wait`
   waits the hold out and tries again, and keeps doing so until the post
@@ -194,8 +194,12 @@ How the CLI deals with it:
   does a run stopped while sending. An unknown job waits for
   `publish-queue retry` or `remove`, after a look in the app; `retry
   --gallery-id ID` records one found there, so only its face share is
-  left. Queued
-  posts go up as the account signed in when the run reaches them. `--share-face` shares a clock face once its post is up, with
+  left. Each queued post records the profile it was queued under, and only
+  `pixoo --profile <NAME> publish-queue run` for that profile posts it. It
+  also records that profile's Divoom account, when it is queued or once it is
+  known, and a run signed in to another account refuses it (exit 2). Posts
+  queued before profiles go up as the profile that adopted the earlier
+  sign-in; until one has, a run refuses (exit 2). `--share-face` shares a clock face once its post is up, with
   `{file_id}` in a `--share-set` value standing for the post's FileId.
   The FileId comes from `Cloud/GalleryInfo` (a post the run found by
   looking already has it), which can answer "Failed" for a post made

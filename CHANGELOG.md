@@ -32,8 +32,9 @@
   in since. The GIPHY key and the `mcp --http` token stay one keychain item
   each for the machine. `auth logout --forget` signs out only the profile
   named, and deletes those two as before; it never touches another
-  profile's sign-in or the one kept before profiles. It deletes the vault's
-  key too once nothing is left in the vault (`vault_empty` in `--json`).
+  profile's sign-in. The sign-in kept before profiles is removed only when
+  the profile named is the one that adopted it. It deletes the vault's key
+  too once nothing is left in the vault (`vault_empty` in `--json`).
 - The MCP server's instructions and auth errors ask for `pixoo --profile
   <NAME> auth login --account <account>`, and every help text, error and
   remedy that names an account command includes `--profile <NAME>`.
@@ -49,7 +50,35 @@
   such posts wait and no profile has adopted it, `publish-queue run` exits 2
   and posts nothing, with any flags.
   `publish-queue list` shows the profile, `profiles rename` keeps the posts
-  with it, and `profiles remove` refuses (exit 2) while any wait.
+  with it, and `profiles remove` refuses (exit 2) while any wait, saying
+  what to do about each by its state.
+- `publish-queue run`'s `queued` and `needs_a_look` now count only the posts
+  of the profile it runs as. What it leaves is in the new
+  `waiting_other_profiles` (a count per profile), in its result line, and in
+  a note on stderr naming the command that posts each. Its exit code stays 0.
+- A queued post also keeps the Divoom account its profile is signed in to
+  (`user_id` in `publish-queue list --json`), read without a keychain dialog
+  when it is queued, or filled in once that account is known. `publish-queue
+  run` refuses (exit 2) before posting when one is for another account, and
+  `auth login` refuses (exit 2, the sign-in unchanged) to change the account
+  of a profile with posts waiting. When nothing says which account waiting
+  posts are for, `auth login` warns that they go up as the one signed in
+  (`queued_posts_claimed` in `--json`).
+- The time of the last post and the gallery's last refusal are kept per
+  Divoom account, so posting as one no longer clears another's. `publish-queue
+  list` reports each hold in `holds`; its `last_post` is the latest of all
+  accounts, `refused_at` and `held_until` are those of the longest hold, and
+  `next_post` is when the first queued post can go.
+- `state/publish-queue.json` is layout 2. Layout 1 loads and is rewritten at
+  the first change; 0.1.x refuses layout 2 without posting, a run of it still
+  going included.
+- A profile's sign-in is one for every config on the computer. With
+  `--config` naming a config other than the default, `profiles rename`,
+  `profiles remove` and `auth logout` refuse (exit 2, nothing changed) to
+  move or remove one that is kept, and `auth login` refuses to replace it
+  with another account's.
+- `publish-design --dry-run` reports what went out as the profile's own
+  account, not whichever account this computer last posted as.
 - `profiles add` says so when this computer posted to Divoom before its
   first profile, since the new profile does not have that sign-in.
 - `profiles rename` and `profiles remove` refuse (exit 2, nothing changed)
@@ -66,8 +95,18 @@ sign-in still works and a profile signed in since (its session in the vault)
 is not seen. 0.1.x ignores the `profiles` key but drops it the next time it
 saves the config; to go forward again, run `pixoo profiles adopt <NAME>` and
 `pixoo profiles add <NAME>` again (the vault entries are kept), or restore a
-copy of the 0.2.0 config. 0.1.x posts every queued job as the one sign-in
-it reads, whichever profile queued it: empty the queue before rolling back.
+copy of the 0.2.0 config.
+
+0.1.x refuses the publish queue once 0.2.0 has written it ("written by a
+newer pixoo"), an empty one included, and then neither posts, queues nor
+lists anything. That is deliberate: it would post every profile's jobs as the
+one sign-in it reads. Before rolling back, finish the queue with
+`pixoo --profile <NAME> publish-queue run` for each profile (or drop jobs
+with `publish-queue remove <id>`) until `pixoo publish-queue list` is empty,
+then move `~/.config/pixoo/state/publish-queue.json` aside. Do not edit its
+version. The file also holds the publish pace, so after moving it wait two
+hours before posting if the gallery refused a post recently. Keep it: jobs
+still in it are there again once 0.2.0 has the file back.
 
 ## 0.1.0 (unreleased)
 

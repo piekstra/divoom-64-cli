@@ -20,7 +20,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use pk_cli_auth::profile::Slot;
-use pk_cli_auth::vault::{KeyStore, ProfileMove, Vault};
+use pk_cli_auth::vault::{KeyStore, ProfileMove, QuietLoad, Vault};
 use pk_cli_config::profile::command::{update_in, Change, ProfileHost};
 use pk_cli_config::profile::{ProfileArg, ProfileName, Profiles};
 use pk_cli_config::ConfigStore;
@@ -109,9 +109,36 @@ impl Account {
             Slot::Keychain(account) => crate::secrets::store().get(account)?,
             Slot::Vault(entry) => vault()?.get(entry)?,
         };
-        let Some(raw) = raw else {
-            return Ok(None);
+        match raw {
+            Some(raw) => self.parse(&raw),
+            None => Ok(None),
+        }
+    }
+
+    /// The session when it can be read without a keychain dialog, for what
+    /// is only better with it: which account a queued post is for. Anything
+    /// in the way is `None`.
+    pub fn session_quiet(&self) -> Option<Session> {
+        let raw = match &self.slot {
+            Slot::Keychain(account) => match crate::secrets::store().get_quiet(account).ok()? {
+                QuietRead::Found(raw) => raw,
+                _ => return None,
+            },
+            Slot::Vault(entry) => {
+                let vault = vault().ok()?;
+                if !vault.contains(entry).ok()? {
+                    return None;
+                }
+                match vault.load_key_quietly().ok()? {
+                    QuietLoad::Loaded => vault.get(entry).ok()??,
+                    _ => return None,
+                }
+            }
         };
+        self.parse(&raw).ok()?
+    }
+
+    fn parse(&self, raw: &Secret) -> Result<Option<Session>, CliError> {
         serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
             CliError::Auth(format!(
                 "the stored Divoom session of profile `{}` cannot be read; run `{BIN} --profile {} \
@@ -182,10 +209,7 @@ fn open_lock(path: &Path) -> Result<File, CliError> {
 /// would post them, so they would be skipped. Once one has, they are that
 /// profile's.
 pub fn refuse_ownerless_jobs(unowned: usize, profiles: &Profiles) -> Result<(), CliError> {
-    let adopted = profiles
-        .names()
-        .any(|n| profiles.legacy_credential(n).is_some());
-    if unowned == 0 || adopted {
+    if unowned == 0 || profiles.legacy_owner().is_some() {
         return Ok(());
     }
     Err(CliError::Usage(format!(
@@ -197,6 +221,124 @@ pub fn refuse_ownerless_jobs(unowned: usize, profiles: &Profiles) -> Result<(), 
          or drop each job with `{BIN} publish-queue remove <id>` (`{BIN} publish-queue list` \
          shows them)"
     )))
+}
+
+/// Whether `--config` names a config other than the one used without it
+/// (naming that one is not another).
+pub fn other_config(flag: Option<&PathBuf>) -> Result<bool, CliError> {
+    let Some(given) = flag else {
+        return Ok(false);
+    };
+    let full = |p: &Path| {
+        // The file may not exist yet; its directory settles where it is.
+        std::fs::canonicalize(p)
+            .ok()
+            .or_else(|| {
+                let dir = p.parent().filter(|d| !d.as_os_str().is_empty());
+                let dir = std::fs::canonicalize(dir.unwrap_or(Path::new("."))).ok()?;
+                Some(dir.join(p.file_name()?))
+            })
+            .unwrap_or_else(|| p.to_path_buf())
+    };
+    Ok(full(given) != full(&crate::config::store(None).path()?))
+}
+
+/// Refuses to move or remove a sign-in under another config (`other`):
+/// sign-ins are kept once per user, by profile name, so the default config's
+/// profile of that name uses the same one. With none kept there is nothing
+/// to lose. Asks the keychain without a dialog.
+pub fn refuse_shared_sign_in(
+    other: bool,
+    doing: &str,
+    acct: &Account,
+    keychain: &dyn KeyStore,
+    vault: &Vault,
+) -> Result<(), CliError> {
+    let kept = other
+        && match &acct.slot {
+            Slot::Vault(entry) => vault.contains(entry)?,
+            Slot::Keychain(item) => !matches!(
+                keychain.get_quiet(item)?,
+                QuietRead::Absent | QuietRead::AbsentLocked
+            ),
+        };
+    if !kept {
+        return Ok(());
+    }
+    let name = &acct.name;
+    Err(CliError::Usage(format!(
+        "`{doing}` is refused with `--config`: the sign-in of profile `{name}` is kept once for \
+         every config on this computer, and the default config may use it; nothing was changed"
+    ))
+    .with_remedy(format!(
+        "run it without `--config` (a profile that config does not have is first added with \
+         `{BIN} profiles add {name}`, or `{BIN} profiles adopt {name}` for the sign-in from \
+         before profiles)"
+    )))
+}
+
+/// Refuses a sign-in under another config (`other`) that would replace the
+/// one kept for `acct` with a different account, which the default config's
+/// profile of that name would then act as.
+pub fn refuse_replacing_shared(
+    other: bool,
+    acct: &Account,
+    before: Option<i64>,
+    account: i64,
+) -> Result<(), CliError> {
+    if !other || before.is_none_or(|b| b == account) {
+        return Ok(());
+    }
+    Err(CliError::Usage(format!(
+        "profile `{}` is signed in to another Divoom account, and that sign-in is kept once for \
+         every config on this computer; nothing was changed",
+        acct.name
+    ))
+    .with_remedy(
+        "use another profile name for this account, or sign in without `--config` to change it \
+         everywhere",
+    ))
+}
+
+/// Says what can be done with the posts that keep a profile from being
+/// removed, by the state each is in.
+fn waiting_remedy(jobs: &[&crate::publishing::Job], name: &ProfileName) -> String {
+    use crate::publishing::JobState;
+    let ids = |of: &[JobState]| {
+        let ids: Vec<String> = jobs
+            .iter()
+            .filter(|j| of.contains(&j.state))
+            .map(|j| j.id.to_string())
+            .collect();
+        (!ids.is_empty()).then(|| ids.join(", "))
+    };
+    let run = format!("`{BIN} --profile {name} publish-queue run`");
+    let mut say = Vec::new();
+    if let Some(ids) = ids(&[JobState::Queued, JobState::Posted]) {
+        say.push(format!("job {ids}: {run} finishes it"));
+    }
+    if let Some(ids) = ids(&[JobState::Failed]) {
+        say.push(format!(
+            "job {ids} failed: fix the cause (`{BIN} publish-queue list` has it), put it back in \
+             line with `{BIN} publish-queue retry <id>`, then {run}"
+        ));
+    }
+    if let Some(ids) = ids(&[JobState::Unknown]) {
+        say.push(format!(
+            "job {ids} may already be posted: look in the gallery (`{BIN} --profile {name} \
+             community posts`), then `{BIN} publish-queue retry <id> --gallery-id <gallery id>` if \
+             it is there or `{BIN} publish-queue retry <id>` if not, then {run}"
+        ));
+    }
+    if let Some(ids) = ids(&[JobState::Sending]) {
+        say.push(format!(
+            "job {ids} was being sent when its run stopped: {run} marks it unknown, to be looked up"
+        ));
+    }
+    say.push(format!(
+        "`{BIN} publish-queue remove <id>` drops a job instead"
+    ));
+    say.join("; ")
 }
 
 /// The CLI's vault: its key in the keychain service `piekstra.pixoo` (or
@@ -244,6 +386,8 @@ pub struct Host<'a> {
     /// Where the publish queue is: its jobs name their profile.
     pub state_dir: PathBuf,
     pub quiet: bool,
+    /// `--config` names a config other than the default ([`other_config`]).
+    pub other_config: bool,
     /// The profile being renamed or removed, locked until this is dropped,
     /// which is after the change is in the config.
     pub held: RefCell<Option<File>>,
@@ -308,7 +452,15 @@ impl ProfileHost for Host<'_> {
         self.hold_alone(from)?;
         // An adopted session stays in its keychain item: the profile points
         // at it, whatever the profile is called.
-        if self.load()?.legacy_credential(from).is_none() {
+        let profiles = self.load()?;
+        if profiles.legacy_credential(from).is_none() {
+            refuse_shared_sign_in(
+                self.other_config,
+                "profiles rename",
+                &Account::of(from.clone(), &profiles),
+                &*self.keychain,
+                self.vault,
+            )?;
             let done = self.vault.rename_profile(from.as_str(), to.as_str())?;
             self.note(&done, Some(to));
         }
@@ -320,21 +472,21 @@ impl ProfileHost for Host<'_> {
         // Before anything goes: a post left in the queue would go up
         // as whichever account is given this name next.
         let acct = Account::of(name.clone(), &self.load()?);
-        let waiting: Vec<String> = crate::publishing::read(&self.state_dir)?
-            .jobs
-            .iter()
-            .filter(|j| j.waits() && acct.owns_job(j))
-            .map(|j| j.id.to_string())
-            .collect();
-        if !waiting.is_empty() {
+        refuse_shared_sign_in(
+            self.other_config,
+            "profiles remove",
+            &acct,
+            &*self.keychain,
+            self.vault,
+        )?;
+        let queue = crate::publishing::read(&self.state_dir)?;
+        let waiting = |j: &crate::publishing::Job| j.waits() && acct.owns_job(j);
+        if let Some(ids) = queue.ids(waiting) {
+            let jobs: Vec<_> = queue.jobs.iter().filter(|j| waiting(j)).collect();
             return Err(CliError::Usage(format!(
-                "profile `{name}` has posts in the publish queue (job {}); nothing was removed",
-                waiting.join(", ")
+                "profile `{name}` has posts in the publish queue (job {ids}); nothing was removed"
             ))
-            .with_remedy(format!(
-                "post them with `{BIN} --profile {name} publish-queue run`, or drop each with \
-                 `{BIN} publish-queue remove <id>`"
-            )));
+            .with_remedy(waiting_remedy(&jobs, name)));
         }
         if let Some(account) = legacy {
             self.keychain.delete(account)?;
@@ -369,6 +521,31 @@ mod tests {
 
     fn name(n: &str) -> ProfileName {
         ProfileName::parse(n).unwrap()
+    }
+
+    /// A keychain whose quiet answer is chosen, and which counts the full
+    /// reads, the ones that can raise a dialog.
+    struct QuietKeys {
+        quiet: fn() -> QuietRead,
+        /// Whether a full read finds the item.
+        full: bool,
+        asked: std::sync::atomic::AtomicUsize,
+    }
+
+    impl KeyStore for QuietKeys {
+        fn get(&self, _account: &str) -> Result<Option<Secret>, CliError> {
+            self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(self.full.then(|| session("someone@example.com")))
+        }
+        fn set(&self, _account: &str, _value: &Secret) -> Result<(), CliError> {
+            panic!("a look writes nothing")
+        }
+        fn delete(&self, _account: &str) -> Result<bool, CliError> {
+            panic!("a look deletes nothing")
+        }
+        fn get_quiet(&self, _account: &str) -> Result<QuietRead, CliError> {
+            Ok((self.quiet)())
+        }
     }
 
     struct Fixture {
@@ -413,6 +590,7 @@ mod tests {
                 file: vec![1],
                 share: None,
                 profile: profile.unwrap_or_default().into(),
+                user_id: None,
             };
             let id = add(&self.state_dir(), new, "2026-12-01T00:00:00Z").unwrap();
             if profile.is_none() {
@@ -443,6 +621,7 @@ mod tests {
                 vault: &self.vault,
                 state_dir: self.state_dir(),
                 quiet: true,
+                other_config: false,
                 held: RefCell::new(None),
             }
         }
@@ -581,17 +760,146 @@ mod tests {
     #[test]
     fn the_earlier_session_is_found_with_a_quiet_read() {
         let f = Fixture::new();
-        f.keys
-            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+        let look = |quiet: fn() -> QuietRead, full: bool| {
+            let keys = Arc::new(QuietKeys {
+                quiet,
+                full,
+                asked: Default::default(),
+            });
+            let host = Host {
+                keychain: keys.clone(),
+                ..f.host()
+            };
+            let found = host.legacy_credential().unwrap().is_some();
+            (found, keys.asked.load(std::sync::atomic::Ordering::SeqCst))
+        };
+        // A quiet answer settles it: no read that could raise a dialog. The
+        // full read would say otherwise here, so it shows if it is used.
+        let item = || QuietRead::Found(session("someone@example.com"));
+        assert_eq!(look(item, false), (true, 0));
+        assert_eq!(look(|| QuietRead::Absent, true), (false, 0));
+        assert_eq!(look(|| QuietRead::AbsentLocked, true), (false, 0));
+        // Without one, a single full read does.
+        for quiet in [|| QuietRead::NeedsPerson, || QuietRead::Unsupported] {
+            assert_eq!(look(quiet, true), (true, 1));
+            assert_eq!(look(quiet, false), (false, 1));
+        }
+    }
+
+    /// Under another config, a sign-in the default config may use is not
+    /// moved, removed or replaced; a profile with none kept can change.
+    #[test]
+    fn another_config_does_not_touch_a_shared_sign_in() {
+        let f = Fixture::new();
+        let sealed = session("someone@example.com");
+        f.keys.set(SESSION_ACCOUNT, &sealed).unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        for n in ["home", "spare"] {
+            f.run(ProfilesCommand::Add { name: n.into() }).unwrap();
+        }
+        f.vault.put("home/session", &sealed).unwrap();
+        let before = f.profiles();
+        let run = |cmd: ProfilesCommand| {
+            let host = Host {
+                other_config: true,
+                ..f.host()
+            };
+            let common = CommonArgs {
+                json: true,
+                quiet: true,
+                ..CommonArgs::default()
+            };
+            run(&cmd, &host, &common)
+        };
+        let rename = |from: &str, to: &str| {
+            run(ProfilesCommand::Rename {
+                from: from.into(),
+                to: to.into(),
+            })
+        };
+        let remove = |n: &str| {
+            run(ProfilesCommand::Remove {
+                name: n.into(),
+                force: true,
+            })
+        };
+        for e in [rename("home", "family"), remove("home"), remove("work")] {
+            let e = e.unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            assert!(e.message().contains("every config"), "{e:?}");
+        }
+        assert_eq!(f.profiles(), before);
+        assert!(f.vault.get("home/session").unwrap().is_some());
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+
+        let home = Account::of(name("home"), &before);
+        assert!(refuse_replacing_shared(true, &home, Some(1), 2).is_err());
+        refuse_replacing_shared(true, &home, Some(1), 1).unwrap();
+        refuse_replacing_shared(true, &home, None, 2).unwrap();
+        refuse_replacing_shared(false, &home, Some(1), 2).unwrap();
+
+        rename("spare", "other").unwrap();
+        remove("other").unwrap();
+        // Renaming the adopted one moves no sign-in.
+        rename("work", "studio").unwrap();
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+        // And the default config changes its own.
+        f.run(ProfilesCommand::Remove {
+            name: "home".into(),
+            force: true,
+        })
+        .unwrap();
+        assert!(f.vault.get("home/session").unwrap().is_none());
+    }
+
+    #[test]
+    fn naming_the_default_config_is_not_another_one() {
+        let path = crate::config::store(None).path().unwrap();
+        assert!(!other_config(None).unwrap());
+        assert!(!other_config(Some(&path)).unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        assert!(other_config(Some(&dir.path().join("config.json"))).unwrap());
+    }
+
+    /// Each job that blocks a removal gets a way out that works for it.
+    #[test]
+    fn a_refused_removal_says_what_to_do_about_each_job() {
+        use crate::publishing::{update, JobState};
+        let f = Fixture::new();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        let id = f.queue(Some("home"));
+        let remedy = |state: JobState| {
+            update(&f.state_dir(), |q| {
+                q.job_mut(id).unwrap().state = state;
+                Ok(())
+            })
             .unwrap();
-        let reads = f.keys.reads();
-        assert_eq!(
-            f.host().legacy_credential().unwrap().as_deref(),
-            Some(SESSION_ACCOUNT)
-        );
-        // MemoryKeys answers get_quiet itself or through one read; either
-        // way the lookup is a single read, never a retry.
-        assert!(f.keys.reads() - reads <= 1);
+            let e = f
+                .run(ProfilesCommand::Remove {
+                    name: "home".into(),
+                    force: true,
+                })
+                .unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            e.remedy().unwrap().to_string()
+        };
+        for state in [JobState::Queued, JobState::Posted, JobState::Sending] {
+            let r = remedy(state);
+            assert!(r.contains("--profile home publish-queue run"), "{r}");
+            assert!(!r.contains("retry"), "{r}");
+        }
+        let failed = remedy(JobState::Failed);
+        assert!(failed.contains("publish-queue retry <id>"), "{failed}");
+        assert!(!failed.contains("--gallery-id"), "{failed}");
+        let unknown = remedy(JobState::Unknown);
+        assert!(unknown.contains("community posts"), "{unknown}");
+        assert!(unknown.contains("retry <id> --gallery-id"), "{unknown}");
     }
 
     /// A rename cut off after the vault entries moved (before the config
