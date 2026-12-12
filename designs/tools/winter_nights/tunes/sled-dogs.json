@@ -1,0 +1,103 @@
+{
+ "tunes": [
+  {
+   "id": "sled-dogs",
+   "title": "Bound for the Ridge",
+   "bpm": 150,
+   "swing": 0,
+   "voices": {
+    "lead": {
+     "wave": "square",
+     "env": [
+      0.005,
+      0.1,
+      0.55,
+      0.08
+     ],
+     "vol": 0.36,
+     "vibrato": 0.1,
+     "echo": 0.15
+    },
+    "chords": {
+     "wave": "pulse25",
+     "env": [
+      0.005,
+      0.1,
+      0.3,
+      0.08
+     ],
+     "vol": 0.23,
+     "pan": -0.3,
+     "arp": 48
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": [
+      0.005,
+      0.12,
+      0.45,
+      0.05
+     ],
+     "vol": 0.5
+    },
+    "glock": {
+     "wave": "sine",
+     "env": "bell",
+     "vol": 0.24,
+     "pan": 0.4,
+     "echo": 0.35
+    },
+    "drums": {
+     "wave": "noise",
+     "vol": 0.39,
+     "pan": 0.1
+    }
+   },
+   "patterns": {
+    "I": {
+     "chords": ". . . . A3:maj . - . . . . . A3:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - .",
+     "bass": "A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2",
+     "glock": ". . . . . . . . . . . . . . . . | E7 . . . . . . . . . . . . . . .",
+     "drums": "k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h T . T . t . O ."
+    },
+    "A": {
+     "lead": "A5 . . C#6 E6 . C#6 . A5 . B5 . C#6 . . . | D6 . . C#6 B5 . A5 . F#5 . A5 . B5 . . . | E6 . . D6 C#6 . B5 . A5 . E5 . A5 . C#6 . | B5 . . . G#5 . E5 . B5 . . . - . . . | A5 . . C#6 E6 . F#6 . E6 . C#6 . A5 . . . | F#6 . . E6 D6 . C#6 . B5 . D6 . F#6 . . . | E6 . C#6 . A5 . C#6 . B5 . G#5 . E5 . G#5 . | A5 . . . E5 . . . A5 . . . - . . .",
+     "chords": ". . . . A3:maj . - . . . . . A3:maj . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . B3:min . - . . . . . B3:min . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - .",
+     "bass": "A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | D2 . ?D2 D2 A2 . ?A2 A2 D2 . ?D2 D2 A2 . ?A2 A2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | B1 . ?B1 B1 F#2 . ?F#2 F#2 B1 . ?B1 B1 F#2 . ?F#2 F#2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2",
+     "glock": ". . . . . . . . . . . . . . . . | A6 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | E7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | A6 . . . . . . . . . . . . . . .",
+     "drums": "k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . T T t . O ."
+    },
+    "B": {
+     "lead": "F#5 . A5 . C#6 . . . B5 . A5 . F#5 . . . | D5 . F#5 . A5 . . . G#5 . F#5 . D5 . . . | E5 . G#5 . B5 . . . E6 . D6 . B5 . . . | C#6 . . . A5 . . . E6 . . . ~A6 . . - | F#6 . E6 . C#6 . A5 . B5 . C#6 . D6 . . . | E6 . . . B5 . . . G#5 . . . E5 . . . | C#6 . A5 . E5 . A5 . D6 . B5 . F#5 . B5 . | E5 . . . G#5 . B5 . E6 . . . - . . .",
+     "chords": ". . . . F#3:min . - . . . . . F#3:min . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . F#3:min . - . . . . . F#3:min . - . | . . . . E3:maj . - . . . . . E3:maj . - .",
+     "bass": "F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 | D2 . ?D2 D2 A2 . ?A2 A2 D2 . ?D2 D2 A2 . ?A2 A2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | D2 . ?D2 D2 A2 . ?A2 A2 D2 . ?D2 D2 A2 . ?A2 A2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2",
+     "glock": ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | C#7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | B6 . . . . . . . . . . . . . . .",
+     "drums": "k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . T T t . O ."
+    },
+    "A2": {
+     "lead": "A5 . . C#6 E6 . C#6 . A5 . B5 . C#6 . . . | D6 . . C#6 B5 . A5 . F#5 . A5 . B5 . . . | E6 . . D6 C#6 . B5 . A5 . E5 . A5 . C#6 . | B5 . . . G#5 . E5 . B5 . . . - . . . | A5 . . C#6 E6 . F#6 . E6 . C#6 . A5 . . . | F#6 . . E6 D6 . C#6 . B5 . D6 . F#6 . . . | E6 . F#6 . G#6 . E6 . B5 . C#6 . D6 . B5 . | A5 . C#6 . E6 . . . ~A6 . . . - . . .",
+     "chords": ". . . . A3:maj . - . . . . . A3:maj . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . B3:min . - . . . . . B3:min . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - .",
+     "bass": "A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | D2 . ?D2 D2 A2 . ?A2 A2 D2 . ?D2 D2 A2 . ?A2 A2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | B1 . ?B1 B1 F#2 . ?F#2 F#2 B1 . ?B1 B1 F#2 . ?F#2 F#2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2",
+     "glock": ". . . . . . . . . . . . . . . . | A6 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | E7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | A7 . . . . . . . . . . . . . . .",
+     "drums": "k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . ?h h s . ?h h | k . ?h h s . ?h h k . T T t . O ."
+    },
+    "C": {
+     "lead": "A5 . . . E6 . . . C#6 . . . A5 . . . | B5 . . . F#6 . . . D6 . . . B5 . . . | C#6 . . . A6 . . . E6 . . . C#6 . . . | D6 . C#6 . B5 . A5 . G#5 . . . E5 . . . | A5 . . . E6 . . . C#6 . . . A5 . . . | B5 . . . F#6 . . . D6 . . . B5 . . . | C#6 . . . A6 . . . F#6 . . . D6 . . . | E6 . . . B5 . . . G#5 . . . E5 . . -",
+     "chords": ". . . . A3:maj . - . . . . . A3:maj . - . | . . . . B3:min . - . . . . . B3:min . - . | . . . . F#3:min . - . . . . . F#3:min . - . | . . . . E3:maj . - . . . . . E3:maj . - . | . . . . A3:maj . - . . . . . A3:maj . - . | . . . . B3:min . - . . . . . B3:min . - . | . . . . D4:maj . - . . . . . D4:maj . - . | . . . . E3:maj . - . . . . . E3:maj . - .",
+     "bass": "A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | B1 . ?B1 B1 F#2 . ?F#2 F#2 B1 . ?B1 B1 F#2 . ?F#2 F#2 | F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 F#1 . ?F#1 F#1 C#2 . ?C#2 C#2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2 | A1 . ?A1 A1 E2 . ?E2 E2 A1 . ?A1 A1 E2 . ?E2 E2 | B1 . ?B1 B1 F#2 . ?F#2 F#2 B1 . ?B1 B1 F#2 . ?F#2 F#2 | D2 . ?D2 D2 A2 . ?A2 A2 D2 . ?D2 D2 A2 . ?A2 A2 | E2 . ?E2 E2 B2 . ?B2 B2 E2 . ?E2 E2 B2 . ?B2 B2",
+     "glock": ". . . . . . . . E7 . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . C#7 . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . E7 . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . D7 . . . . . . . | . . . . . . . . . . . . . . . .",
+     "drums": ". . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | . . ?h ?h s . ?h h k . ?h ?h s . ?h h | k . ?h h s . ?h h k . T T t . O ."
+    }
+   },
+   "intro": [
+    "I"
+   ],
+   "order": [
+    "A",
+    "B",
+    "C",
+    "A2"
+   ]
+  }
+ ]
+}
