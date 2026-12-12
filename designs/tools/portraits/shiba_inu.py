@@ -33,7 +33,7 @@ from portrait_kit import (N, Fur, View, dome, smax, bump, ellipse_r, tri_sdf, la
                           strands, rim_light, keyed)
 
 SLUG = 'shiba-inu'
-TEXT = ('#FFF4E6', '#FFD6A6')
+TEXT = ('#FFF4E6', '#FFEBD6')
 META = {"title": "Shiba Inu", "category": "nature",
         "description": "A red shiba inu sits for its portrait, tail curled over its back, and gives you "
                        "a long, unimpressed side-eye. #dog #shiba #pixelart"}
@@ -65,7 +65,7 @@ COS, SIN = math.cos(YAW), math.sin(YAW)
 # ---------------------------------------------------------------- the head (model units, eyes at y 0)
 
 EYE_X = 5.6     # each eye's distance from the middle, before the turn
-NOSE_Y = 11.6   # a short fox's muzzle
+NOSE_Y = 13.0   # a fox's muzzle, not long
 
 
 def taper(X, Y, y0, k):
@@ -88,8 +88,8 @@ def skull_h(U, Y):
 def head_h(U, Y):
     """The face, toward the viewer: the skull and cheeks, a short wedge of a
     muzzle standing well out from them, the chin under it, and soft brows."""
-    muzzle = dome(taper(U, Y, 7.0, 0.030), Y, 0, 9.2, 6.6, 6.8, 17)
-    jaw = dome(U, Y, 0, 14.2, 5.0, 2.8, 9)
+    muzzle = dome(taper(U, Y, 7.0, 0.034), Y, 0, 10.2, 6.4, 7.8, 18)
+    jaw = dome(U, Y, 0, 15.4, 4.6, 2.6, 9)
     h = smax(smax(skull_h(U, Y), muzzle, 3), jaw, 2)
     brows = np.maximum(dome(U, Y, -5.4, -3.2, 3.6, 2.0, 0.8), dome(U, Y, 5.4, -3.2, 3.6, 2.0, 0.8))
     h = bump(h, brows)
@@ -237,13 +237,13 @@ def body_h(X, Y):
     shoulder and the back going away to the right."""
     neck = dome(X, Y, 3.0, 14.0, 13.5, 11.0, 12)
     chest = dome(X, Y, -1.0, 36.0, 19.0, 16.0, 12)
-    back = dome(X, Y, 12.0, 29.0, 15.0, 9.0, 8, rot=-0.18)
+    back = dome(X, Y, 16.0, 19.0, 13.0, 8.0, 8, rot=0.25)
     return smax(smax(neck, chest, 5), back, 4)
 
 
 # the tail's curl: a spiral from the root, up over the top and round, the
 # tip ending inside the curl like a cinnamon roll (model units)
-TAIL_C = (20.5, 12.0)
+TAIL_C = (24.0, 5.5)
 TAIL_R = (7.2, 2.6)     # the spiral's radius at the root and the tip
 TAIL_A = (1.3, -4.4)    # angles (radians, y down) from the root round over the top to the tip
 TAIL_W = (4.6, 2.6)     # the tail's half-thickness at the root and the tip
@@ -354,101 +354,72 @@ def dilate1(m):
 
 # ---------------------------------------------------------------- hand-drawn parts
 
-# Eyes: dark almond eyes rimmed black, their outer corners higher. Keys:
-#   r rim   i dark brown iris   p pupil   g catchlight   s the eye's white
-#   w the lower lid's edge   f the fur of the lid, a shade lighter
+# Eyes: small dark almonds, set slanted, the outer corner higher, a thin
+# dark line along the upper lid and one bright catchlight. Keys:
+#   r the lid's dark line   i dark brown iris   p pupil   g catchlight
+#   s the eye's white       f the fur of the lid, a shade lighter
 # Each eye has its poses: rest (looking where the head points, to the
-# viewer's left), half way, the side-eye (the iris slid to the right, toward
-# the viewer, a crescent of white behind it), the side-eye with the lids
-# lowered, and shut. The near eye is on the viewer's right.
+# viewer's left), half way, the side-eye (the iris slid fully into the
+# corner toward the viewer, the white showing behind it), the side-eye with
+# the upper lid dropped to half, and shut. The near eye is on the viewer's
+# right; its outer corner is its right one, the far eye's its left one.
 EYES = {
     ('art', 'near'): {
-        'rest': ["..rrrr.",
-                 ".rgpiir",
-                 "ripiiir",
-                 ".rwwww."],
-        'half': ["..rrrr.",
-                 ".rigpir",
-                 "riipiir",
-                 ".rwwww."],
-        'side': ["..rrrr.",
-                 ".rsigpr",
-                 "rssipir",
-                 ".rwwww."],
-        'lid':  ["..ffff.",
-                 ".rrrrrr",
-                 "rssipir",
-                 ".rwwww."],
-        'shut': ["..ffff.",
-                 ".ffffff",
-                 "rrrrrrr",
-                 ".fffff."]},
+        'rest': [".rrrr",
+                 "rgpii",
+                 "iiir."],
+        'half': [".rrrr",
+                 "rigpi",
+                 "iipr."],
+        'side': [".rrrr",
+                 "ssigp",
+                 "sssp."],
+        'lid':  [".ffff",
+                 "rrrrr",
+                 "sssp."],
+        'shut': [".ffff",
+                 "fffff",
+                 "rrrr."]},
     ('art', 'far'): {
-        'rest': [".rrr.",
-                 "rgpir",
-                 "rpiir",
-                 ".www."],
-        'half': [".rrr.",
-                 "rigpr",
-                 "ripir",
-                 ".www."],
-        'side': [".rrr.",
-                 "rsigr",
-                 "rsipr",
-                 ".www."],
-        'lid':  [".fff.",
-                 "rrrrr",
-                 "rsipr",
-                 ".www."],
-        'shut': [".fff.",
-                 "fffff",
-                 "rrrrr",
-                 ".fff."]},
-    ('face', 'near'): {
-        'rest': [".rrr.",
-                 "rgpir",
-                 "rpiir",
-                 ".www."],
-        'half': [".rrr.",
-                 "rigpr",
-                 "ripir",
-                 ".www."],
-        'side': [".rrr.",
-                 "rsigr",
-                 "rsipr",
-                 ".www."],
-        'lid':  [".fff.",
-                 "rrrrr",
-                 "rsipr",
-                 ".www."],
-        'shut': [".fff.",
-                 "fffff",
-                 "rrrrr",
-                 ".fff."]},
-    ('face', 'far'): {
-        'rest': [".rr.",
-                 "rgpr",
-                 "rpir",
-                 ".ww."],
-        'half': [".rr.",
-                 "rgpr",
-                 "ripr",
-                 ".ww."],
-        'side': [".rr.",
-                 "rsgr",
-                 "rspr",
-                 ".ww."],
-        'lid':  [".ff.",
+        'rest': ["rrr.",
+                 "gpii",
+                 ".iir"],
+        'half': ["rrr.",
+                 "igpi",
+                 ".ipr"],
+        'side': ["rrr.",
+                 "ssgp",
+                 ".ssp"],
+        'lid':  ["fff.",
                  "rrrr",
-                 "rspr",
-                 ".ww."],
-        'shut': [".ff.",
+                 ".ssp"],
+        'shut': ["fff.",
                  "ffff",
-                 "rrrr",
-                 ".ff."]},
+                 ".rrr"]},
+    ('face', 'near'): {
+        'rest': [".gpi",
+                 "iir."],
+        'half': [".igp",
+                 "iip."],
+        'side': [".sgp",
+                 "ssp."],
+        'lid':  [".rrr",
+                 "ssp."],
+        'shut': [".fff",
+                 "rrr."]},
+    ('face', 'far'): {
+        'rest': ["gpi",
+                 ".ir"],
+        'half': ["igp",
+                 ".ip"],
+        'side': ["sgp",
+                 ".sp"],
+        'lid':  ["rrr",
+                 "ssp"],
+        'shut': ["fff",
+                 ".rr"]},
 }
-EYE_KEYS = {'r': '#140A07', 'i': '#3E1E10', 'p': '#060303', 'g': '#F4ECE4', 's': '#D8CCBC',
-            'w': '#3A2016'}
+EYE_KEYS = {'r': '#140A07', 'i': '#3A1C0F', 'p': '#060303', 'g': '#FFFFFF', 's': '#F2EBE0'}
 
 NOSE_KEYS = {'a': '#4E4648', 'b': '#2A2325', 'h': '#B8B2B4', 'c': '#161112', 'o': '#030202'}
 # the nose seen three-quarter: its far side short, the near nostril wider
@@ -460,16 +431,12 @@ NOSE_FACE = [".aaa",
              "ahbb",
              "occo"]
 
-# the mouth: the crease down from the nose and the closed lips running back
-# along the near side of the muzzle, flat, unimpressed
-MOUTH_ART = ["..d.......",
-             "..d.......",
-             ".d.dddd...",
-             "d......ddd"]
-MOUTH_FACE = [".d.....",
-              "d.dddd.",
-              ".....dd"]
-LIP = '#1E1210'
+# the mouth: a short crease under the nose and a small flat line, neutral
+MOUTH_ART = ["..d..",
+             "dd.dd"]
+MOUTH_FACE = [".d.",
+              "d.d"]
+LIP = '#5A3A2E'
 
 
 def stamp_eye(cv, x0, y0, rows):
@@ -509,7 +476,7 @@ def draw(cv, view, k):
     X, Y = view.model()
     s = view.s
 
-    # the tail, behind everything; its tip twitches about the curl's end
+    # the tail, curled over the back; its tip twitches about the curl's end
     root = draw_tail(view, X, Y, 'root')
     tip = draw_tail(view, X, Y, 'tip')
     tw = keyed(k, TAIL_TWITCH)
@@ -519,8 +486,6 @@ def draw(cv, view, k):
         px = view.cx + (TAIL_C[0] + TAIL_SQ[0] * r * math.cos(a)) * s
         py = view.cy + (TAIL_C[1] + TAIL_SQ[1] * r * math.sin(a)) * s
         tip = turned(tip, -tw, px, py)
-    cv.paste(tip)
-    cv.paste(root)
 
     # neck, chest and the near shoulder: the cream bib down the front, the
     # rest red; the head's shadow under the chin
@@ -533,6 +498,9 @@ def draw(cv, view, k):
     body.fill(bm & ~wb, RED, v * 0.86 - 0.05, 'red', jit)
     body.fill(bm & wb, CREAM, v - 0.08, 'cream', jit * 0.7)
     cv.paste(body)
+    # the tail lies on the back, behind the head
+    cv.paste(tip)
+    cv.paste(root)
 
     # the ears, behind the head; the near one flicks back about its base
     flick = keyed(k, EAR_FLICK)
@@ -580,8 +548,8 @@ def draw(cv, view, k):
     x0, y0 = Head.px(view, 0, NOSE_Y - 0.6)
     pk.stamp(cv, x0 - len(rows[0]) // 2, y0 - len(rows) // 2, rows, NOSE_KEYS, 'nose')
     rows = MOUTH_ART if view.art else MOUTH_FACE
-    x0, y0 = Head.px(view, 0, NOSE_Y + 1.8)
-    pk.stamp(cv, x0 - 2 if view.art else x0 - 1, y0, rows, {'d': LIP}, 'lip')
+    x0, y0 = Head.px(view, 0, NOSE_Y + 1.4)
+    pk.stamp(cv, x0 - len(rows[0]) // 2, y0, rows, {'d': LIP}, 'lip')
     pose = keyed(k, GAZE)
     for side, name in ((-1, 'far'), (1, 'near')):
         pat = EYES[(which, name)][pose]
