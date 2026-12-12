@@ -1040,6 +1040,22 @@ pub enum CommunityCmd {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Like a comment, as your account, without replying to it; --undo takes the like back. The thread is read first, and again after to confirm Divoom shows the change; a comment already so is left alone. Asks first unless --force. (`reply --like` does both at once.)
+    Like {
+        /// The post's gallery id.
+        gallery_id: i64,
+        /// The comment to like: one under the post, or a reply in its thread (`community comments <GALLERY_ID>` lists them).
+        comment_id: i64,
+        /// Take your like back instead.
+        #[arg(long)]
+        undo: bool,
+        /// Like without asking.
+        #[arg(long)]
+        force: bool,
+        /// Read the thread and show what would be sent, without sending it.
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 /// `community posts`: the social/v1 profile's post reads.
@@ -5511,6 +5527,29 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 )?;
             }
         }
+        CommunityCmd::Like {
+            gallery_id,
+            comment_id,
+            undo,
+            force,
+            dry_run,
+        } => {
+            if *gallery_id <= 0 || *comment_id <= 0 {
+                return Err(CliError::Usage(
+                    "gallery and comment ids are positive numbers".into(),
+                ));
+            }
+            if !*dry_run {
+                let verb = if *undo { "Unlike" } else { "Like" };
+                pk_cli_core::confirm::gate(
+                    &cli.common,
+                    *force,
+                    &format!(
+                        "{verb} comment {comment_id} on gallery post {gallery_id}, as your Divoom account?"
+                    ),
+                )?;
+            }
+        }
         _ => {}
     }
     let session = need_session()?;
@@ -6264,24 +6303,28 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 json_mode,
                 &json!({"schema": "pixoo-community-comments/v1", "gallery_id": gallery_id, "comments": comments, "truncated": cut}),
                 |v| {
+                    let liked = |c: &Value| {
+                        if c["you_liked"] == true {
+                            "  (liked)"
+                        } else {
+                            ""
+                        }
+                    };
                     for c in v["comments"].as_array().into_iter().flatten() {
                         println!(
                             "{:>9}  {}: {}{}",
                             c["comment_id"],
                             cm::one_line(c["name"].as_str().unwrap_or(""), 30),
                             cm::one_line(c["text"].as_str().unwrap_or(""), 120),
-                            if c["author_liked"] == true {
-                                "  (liked)"
-                            } else {
-                                ""
-                            }
+                            liked(c)
                         );
                         for r in c["replies"].as_array().into_iter().flatten() {
                             println!(
-                                "{:>9}    {}: {}",
+                                "{:>9}    {}: {}{}",
                                 r["comment_id"],
                                 cm::one_line(r["name"].as_str().unwrap_or(""), 30),
-                                cm::one_line(r["text"].as_str().unwrap_or(""), 120)
+                                cm::one_line(r["text"].as_str().unwrap_or(""), 120),
+                                liked(r)
                             );
                         }
                     }
@@ -6330,6 +6373,56 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                         f["error"].as_str().unwrap_or("")
                     );
                 }
+                exit_after_document(&e);
+            }
+        }
+        CommunityCmd::Like {
+            gallery_id,
+            comment_id,
+            undo,
+            dry_run,
+            ..
+        } => {
+            let like = !*undo;
+            let (v, error) = cm::like(
+                *gallery_id,
+                *comment_id,
+                like,
+                *dry_run,
+                || Ok(thread(*gallery_id)?.0),
+                call,
+            )?;
+            emit(json_mode, &v, |v| {
+                let what = format!(
+                    "comment {} on post {} ({}: {})",
+                    v["comment_id"],
+                    v["gallery_id"],
+                    cm::one_line(v["name"].as_str().unwrap_or(""), 30),
+                    cm::one_line(v["text"].as_str().unwrap_or(""), 80)
+                );
+                let verb = if like { "like" } else { "unlike" };
+                let already = v["was_liked"].as_bool() == Some(like);
+                let state = if like { "already like" } else { "do not like" };
+                if already && v["dry_run"] == true {
+                    println!("you {state} {what}; nothing would be sent");
+                } else if already {
+                    println!("you {state} {what}; nothing sent");
+                } else if v["dry_run"] == true {
+                    println!("would {verb} {what}");
+                } else {
+                    match v["confirmed"].as_bool() {
+                        Some(true) => println!("{verb}d {what}"),
+                        Some(false) => {
+                            println!("sent the {verb} for {what}, but Divoom does not show it")
+                        }
+                        None => println!(
+                            "{verb}d {what}: Divoom answered that it is done, but it could not be confirmed ({})",
+                            v["confirm_error"].as_str().unwrap_or("no reason given")
+                        ),
+                    }
+                }
+            });
+            if let Some(e) = error {
                 exit_after_document(&e);
             }
         }
@@ -8798,6 +8891,20 @@ mod tests {
                 like: true,
                 ..
             }
+        ));
+        assert!(matches!(
+            community(&["like", "7", "5"]).unwrap(),
+            CommunityCmd::Like {
+                gallery_id: 7,
+                comment_id: 5,
+                undo: false,
+                force: false,
+                dry_run: false
+            }
+        ));
+        assert!(matches!(
+            community(&["like", "7", "5", "--undo"]).unwrap(),
+            CommunityCmd::Like { undo: true, .. }
         ));
         assert!(community(&["comments"]).is_err(), "no id and no subcommand");
     }

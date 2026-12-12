@@ -117,6 +117,10 @@ First release.
   says whether a reply of the account's answers it. `info` declares
   `social/v1`. The older `community` commands and documents are unchanged.
   cli-common v0.46.0.
+- `community like GALLERY_ID COMMENT_ID [--undo]` likes a comment, or a reply
+  in a thread, without replying to it, and confirms it from the thread
+  afterwards. `community comments` marks the comments and replies you liked
+  (`you_liked` in `--json`).
 - `community following` (who the account follows, and whether each follows
   back), `community follow USER_ID [--undo]` (confirmed from the person's
   profile afterwards), `community messages` (the direct-message threads,

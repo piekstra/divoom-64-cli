@@ -907,6 +907,9 @@ fn community_checks_its_arguments_and_asks_before_replying() {
         &["community", "reply", "7", "5", "   ", "--force"],
         &["community", "reply", "7", "5", &long, "--force"],
         &["community", "reply", "7", "5"],
+        &["community", "like", "0", "5", "--force"],
+        &["community", "like", "7", "-1", "--force"],
+        &["community", "like", "7"],
     ] {
         pixoo().args(args).assert().code(2);
     }
@@ -919,10 +922,19 @@ fn community_checks_its_arguments_and_asks_before_replying() {
         .args(["community", "reply", "7", "5", "Thanks!", "--like"])
         .assert()
         .code(6);
+    // So does a like on its own, and taking it back.
+    for args in [&["7", "5"][..], &["7", "5", "--undo"]] {
+        pixoo()
+            .args(["community", "like"])
+            .args(args)
+            .assert()
+            .code(6);
+    }
     // No session in the test keychain (Linux CI has no keychain: exit 1).
     for args in [
         &["community", "posts", "--json"][..],
         &["community", "unanswered", "--json"],
+        &["community", "like", "7", "5", "--dry-run", "--json"],
         &[
             "community",
             "reply",

@@ -392,6 +392,7 @@ pixoo community contest                   # the running contest's key, entries s
 pixoo community comments <gallery-id>     # a post's comments and the replies under each
 pixoo community unanswered                # comments by others with no reply of yours after them
 pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
+pixoo community like <gallery-id> <comment-id>   # like a comment without replying; --undo takes it back
 ```
 
 `posts` lists every post newest first; `--sort views|likes|comments`
@@ -433,7 +434,13 @@ Divoom sent only part of is refused, since the check cannot see a reply in
 the missing part. When the answer to a reply is lost on the way back, the
 error says it may be posted rather than inviting a retry. If `--like`
 fails, the reply is still posted, and its id is printed before the
-non-zero exit. Reading `inbox` marks its entries read, as opening the
+non-zero exit. `like` likes a comment, or a reply in a thread, without
+replying; `--undo` takes the like back. It asks first and takes `--force`
+and `--dry-run` as `reply` does, sends nothing when the comment is already
+so, and reads the thread again after: `confirmed` says whether Divoom shows
+the change, and is `null`, with `confirm_error` saying why, when that read
+fails or the comment is gone. If Divoom still shows the old state, it exits
+5 after its document. Reading `inbox` marks its entries read, as opening the
 app's messages does.
 
 The same reads and replies also come in the family's `social/v1` shapes
@@ -764,7 +771,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `playlist list\|show\|create\|add\|remove\|rename\|describe\|cover\|hide\|unhide\|delete\|play\|time\|sync` | Playlists on your Divoom account; `play` starts one on the panel, shuffled |
 | `custom pages\|show\|set\|add\|clear\|time\|play\|sync` | Custom pages: posts a face plays in order |
 | `avatar show\|set SRC\|use FILE_ID` | Your Divoom profile picture: read it, set a new one from a picture, GIF or scene, or use an existing drawing |
-| `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT` | Your posts' counts, comments and replies, likes, followers; reply to a comment |
+| `community posts\|inbox\|followers\|comments ID\|unanswered\|reply ID COMMENT TEXT\|like ID COMMENT` | Your posts' counts, comments and replies, likes, followers; reply to a comment, or like one |
 | `community following\|follow USER_ID\|messages\|bio [set TEXT]` | Who you follow; follow or unfollow someone; your message threads; your profile's bio |
 | `community rewards [--shop]`, `community contest` | Your level, points and today's missions, and the points shop; the running contest, its entries and Divoom's announcements |
 | `community accounts list`, `posts list\|get ID`, `comments list ID\|unanswered\|reply ID COMMENT TEXT` | The same in the `social/v1` shapes every social platform's CLI emits |
