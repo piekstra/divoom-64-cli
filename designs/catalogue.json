@@ -4364,6 +4364,98 @@
    }
   },
   {
+   "template": "sunflowers",
+   "title": "Sunflowers",
+   "description": "After Vincent van Gogh, Sunflowers (1888). Warm light moves over the bunch, a drooping head nods, and one petal falls to the table.",
+   "tags": [
+    "vangogh",
+    "flowers",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/sunflowers.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#16204C",
+   "date": "#74202A",
+   "art": {
+    "template": "sunflowers-art",
+    "title": "Sunflowers",
+    "description": "After Vincent van Gogh, Sunflowers (1888). Warm light moves over the bunch, a drooping head nods, and one petal falls to the table.",
+    "gif": "gallery/sunflowers-art.gif"
+   }
+  },
+  {
+   "template": "water-lily-bridge",
+   "title": "The Japanese Bridge",
+   "description": "After Claude Monet, Bridge over a Pond of Water Lilies (1899). The water shimmers, and a patch of sunlight crosses the bridge and opens the lilies as it passes.",
+   "tags": [
+    "monet",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/water-lily-bridge.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "water-lily-bridge-art",
+    "title": "The Japanese Bridge",
+    "description": "After Claude Monet, Bridge over a Pond of Water Lilies (1899). The water shimmers, and a patch of sunlight crosses the bridge and opens the lilies as it passes.",
+    "gif": "gallery/water-lily-bridge-art.gif"
+   }
+  },
+  {
+   "template": "impression-sunrise",
+   "title": "Impression, Sunrise",
+   "description": "After Claude Monet, Impression, Sunrise (1872). An orange sun climbs through the harbour mist, its reflection reaches down the water, and a rowing boat slips past.",
+   "tags": [
+    "monet",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/impression-sunrise.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "impression-sunrise-art",
+    "title": "Impression, Sunrise",
+    "description": "After Claude Monet, Impression, Sunrise (1872). An orange sun climbs through the harbour mist, its reflection reaches down the water, and a rowing boat slips past.",
+    "gif": "gallery/impression-sunrise-art.gif"
+   }
+  },
+  {
+   "template": "grande-jatte",
+   "title": "Sunday on the Island",
+   "description": "After Georges Seurat, A Sunday on La Grande Jatte (1884-86). A cloud's shade passes over the park, and the parasols glow as the sun comes back.",
+   "tags": [
+    "seurat",
+    "art",
+    "pixelart"
+   ],
+   "collection": "artists-colour-light",
+   "category": "creative",
+   "face_gif": "gallery/grande-jatte.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "grande-jatte-art",
+    "title": "Sunday on the Island",
+    "description": "After Georges Seurat, A Sunday on La Grande Jatte (1884-86). A cloud's shade passes over the park, and the parasols glow as the sun comes back.",
+    "gif": "gallery/grande-jatte-art.gif"
+   }
+  },
+  {
    "template": "the-kiss",
    "title": "The Kiss",
    "description": "After Gustav Klimt, The Kiss (1907-08). A wave of warm light travels down the golden cloak, and petals drift into the meadow.",

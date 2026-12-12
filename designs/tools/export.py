@@ -125,7 +125,8 @@ MEMBERS = {
     "games-quests": ["starting-village", "dungeon-corridor", "boss-battle", "farm-life"],
     "music-stage-street": ["beach-sound-system", "surf-rock", "block-party", "marching-band", "bluegrass-porch",
                            "mariachi-plaza", "steel-pan", "subway-busker"],
-    "artists-colour-light": ["starry-night", "castle-and-sun", "the-kiss", "the-scream", "mondrian-red-plane",
+    "artists-colour-light": ["starry-night", "castle-and-sun", "sunflowers", "water-lily-bridge",
+                             "impression-sunrise", "grande-jatte", "the-kiss", "the-scream", "mondrian-red-plane",
                              "several-circles"],
     "film-out-there": ["space-station"],
 }
