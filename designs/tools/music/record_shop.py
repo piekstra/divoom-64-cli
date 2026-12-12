@@ -19,9 +19,10 @@ edge, and a small teal desk lamp at the right end whose warm light falls on the 
 Above the counter two posters of plain shapes hang on the wall; a third, a gig poster with
 a black disc, hangs in the top-left corner beside the clock. At the right edge stands the
 listening booth: a wooden cabinet with a glass door lit warm from a shaded bulb inside, a
-pair of dark headphones on a hook seen three-quarter with a cord hanging, and a stool, with a speaker on its roof in the top-right corner. A
-stack of records lies on the floor in front of the counter. On the face the shop's dark
-upper wall (the kit's calm dark) runs off the top edge behind the clock.
+pair of dark headphones on a hook seen three-quarter with a cord hanging, and a stool, with
+a speaker on its roof in the top-right corner. A stack of records lies on the floor in
+front of the counter. On the face the shop's dark upper wall (the kit's calm dark) runs off
+the top edge behind the clock.
 
 The loop is one bar of the tune (16 frames at 156 ms, 96 bpm). The record turns, its glint
 going round once (so each groove lights once a loop); the two neon words hum slowly, out
@@ -302,26 +303,31 @@ def faced(v):
 
 
 # the tipping sleeve's poses (rows of it showing, how far below the rim its foot is, its face's
-# step): it leans out over the crate's front, its top toward us and down, its face turning
-# away from the light and its top edge catching it
-TIP_POSES = {0: (SLEEVE, 0, 4.0), 1: (5, 0, 3.0), 2: (4, 1, 2.2)}
+# step and how squarely it faces the light): it leans out over the crate's front, its top
+# toward us and down, its face turning away from the light and its top edge catching it.
+# Half-tipped, its face keeps the upright sleeve's colour, so no pixel dips dark on its way
+# between the upright face and the lit edge: each changes in one step each way.
+TIP_POSES = {0: (SLEEVE, 0, 4.0, 0.8), 1: (5, 0, 4.0, 0.8), 2: (4, 1, 2.2, 0.5)}
 TIP = [0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0]
 
 
 def tipper_frames(v):
-    """The red sleeve in the middle crate each frame: upright, then tipped toward us."""
+    """The red sleeve in the middle crate each frame: upright, then tipped toward us. It keeps
+    the light of the loop's first frame and does not breathe with the sign's hum: the hum can
+    tip one of its pixels over a palette step for a single frame, a flicker on top of its own
+    change."""
     x0, ground, shape, ink = TIPPER
     out = []
     for k in range(FRAMES):
-        h, drop, step = TIP_POSES[TIP[k]]
+        h, drop, step, recv = TIP_POSES[TIP[k]]
         f = {}
         if TIP[k] == 0:
             px = sleeve_px(x0, RIM - h, SLEEVE, h, ground, shape, ink)
         else:
-            px = {(x0 + i, RIM - h + drop + j): (M(ground, 6.4, 1.0) if j == 0 else M(ground, step, 0.5))
+            px = {(x0 + i, RIM - h + drop + j): (M(ground, 6.4, 1.0) if j == 0 else M(ground, step, recv))
                   for i in range(SLEEVE) for j in range(h)}
         for (x, y), p in px.items():
-            f[(x, y)] = v.colour(p, x, y, k)
+            f[(x, y)] = v.colour(p, x, y, 0)
         out.append(f)
     return out
 
