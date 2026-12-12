@@ -251,10 +251,11 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    wk.text_contrast(skies={'turquoise evening': [(y, sky_colour(y, FACE['horizon'])) for y in range(30)]})
+    sky = [(y, sky_colour(y, FACE['horizon'])) for y in range(30)]
     _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
                                  background={"gradient": [SKY[-1][1], SKY[4][1]]},
-                                 keep=tuple(JEEP_COLOURS.values()))
+                                 keep=tuple(JEEP_COLOURS.values()),
+                                 skies={'turquoise evening': sky})
     wk.review(SLUG, face_keys=(3, 16, 24, 40), art_keys=(3, 16, 24, 40))
     wk.crop_view(SLUG, (0, 36, 63, 63), range(14, 46, 8), 'face', scale=8, name='crop-wake.png')
     wk.crop_view(SLUG, (0, 28, 63, 63), range(14, 46, 8), 'art', scale=8, name='crop-wake-art.png')

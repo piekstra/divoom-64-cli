@@ -450,9 +450,9 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    wk.text_contrast(skies={'misty morning': [(y, sky_at(32, y)) for y in range(0, 30)]})
     _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
-                                  background={"gradient": [STOPS[0][1], STOPS[2][1]]})
+                                  background={"gradient": [STOPS[0][1], STOPS[2][1]]},
+                                  skies={'misty morning': [(y, sky_at(32, y)) for y in range(0, 30)]})
     wk.review(SLUG, face_keys=(0, 10, 20, 30), art_keys=(0, 10, 20, 30))
     wk.crop_view(SLUG, (0, 26, 63, 63), range(0, 40, 8), 'face', scale=6, name='crop-face.png')
     wk.crop_view(SLUG, (0, 0, 63, 63), range(0, 40, 10), 'art', scale=6, name='crop-art.png')
