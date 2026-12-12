@@ -140,6 +140,16 @@
    "id": "summer-postcards",
    "title": "Summer Postcards",
    "about": "Summer towns and shores, one picture each, like the card you would send home."
+  },
+  {
+   "id": "games-summer",
+   "title": "Games III: Summer Games",
+   "about": "Outdoor and arcade games in summer light, each a game of our own."
+  },
+  {
+   "id": "summer-begins",
+   "title": "Summer Begins",
+   "about": "The first week of summer, one small happy moment in each picture."
   }
  ],
  "designs": [
@@ -3748,6 +3758,52 @@
    }
   },
   {
+   "template": "juneteenth",
+   "title": "Juneteenth",
+   "description": "A family cookout under string lights at dusk, the Juneteenth flag on the porch and the first fireworks over the trees.",
+   "tags": [
+    "juneteenth",
+    "family",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/juneteenth.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF0CC",
+   "date": "#FFC46C",
+   "art": {
+    "template": "juneteenth-art",
+    "title": "Juneteenth",
+    "description": "A family cookout under string lights at dusk, the Juneteenth flag on the porch and the first fireworks over the trees.",
+    "gif": "gallery/juneteenth-art.gif"
+   }
+  },
+  {
+   "template": "fathers-day",
+   "title": "Father's Day",
+   "description": "A father dozes in a hammock on a sunny afternoon until his child tiptoes in with a drawing and a hug.",
+   "tags": [
+    "fathersday",
+    "family",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/fathers-day.gif",
+   "frames": 48,
+   "speed_ms": 220,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "fathers-day-art",
+    "title": "Father's Day",
+    "description": "A father dozes in a hammock on a sunny afternoon until his child tiptoes in with a drawing and a hug.",
+    "gif": "gallery/fathers-day-art.gif"
+   }
+  },
+  {
    "template": "high-noon-street",
    "title": "High Noon",
    "description": "Two figures face each other down a dusty frontier main street at noon, their long shadows stretching toward each other, as a tumbleweed rolls past the saloon.",
@@ -5059,6 +5115,29 @@
    }
   },
   {
+   "template": "time-machine",
+   "title": "Time Machine",
+   "description": "After H. G. Wells, The Time Machine (1895): a brass and crystal machine wakes in a quiet study, and a whole day and year go by outside the window.",
+   "tags": [
+    "timemachine",
+    "scifi",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/time-machine.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "time-machine-art",
+    "title": "Time Machine",
+    "description": "After H. G. Wells, The Time Machine (1895): a brass and crystal machine wakes in a quiet study, and a whole day and year go by outside the window.",
+    "gif": "gallery/time-machine-art.gif"
+   }
+  },
+  {
    "template": "boardwalk",
    "title": "Boardwalk",
    "description": "A Ferris wheel turns over a seaside boardwalk at sunset as its bulbs and the carousel's come on.",
@@ -5194,6 +5273,397 @@
     "title": "Steep Street",
     "description": "Painted wooden houses climb a steep street as fog rolls in over the bay below.",
     "gif": "gallery/steep-street-art.gif"
+   }
+  },
+  {
+   "template": "blue-town",
+   "title": "Blue Town",
+   "description": "Steps climb a blue-washed alley past pots of geraniums, and someone comes out of the blue door to water them.",
+   "tags": [
+    "morocco",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/blue-town.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "blue-town-art",
+    "title": "Blue Town",
+    "description": "Steps climb a blue-washed alley past pots of geraniums, and someone comes out of the blue door to water them.",
+    "gif": "gallery/blue-town-art.gif"
+   }
+  },
+  {
+   "template": "colourful-harbour",
+   "title": "Colourful Harbour",
+   "description": "Painted townhouses glow in the evening sun behind old wooden boats on a Copenhagen canal, and a passing boat waves to the café.",
+   "tags": [
+    "copenhagen",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/colourful-harbour.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "colourful-harbour-art",
+    "title": "Colourful Harbour",
+    "description": "Painted townhouses glow in the evening sun behind old wooden boats on a Copenhagen canal, and a passing boat waves to the café.",
+    "gif": "gallery/colourful-harbour-art.gif"
+   }
+  },
+  {
+   "template": "walled-city",
+   "title": "Walled City",
+   "description": "Terracotta roofs crowd inside old stone walls above a deep blue sea, and someone on the wall waves to a boat coming home.",
+   "tags": [
+    "croatia",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/walled-city.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "walled-city-art",
+    "title": "Walled City",
+    "description": "Terracotta roofs crowd inside old stone walls above a deep blue sea, and someone on the wall waves to a boat coming home.",
+    "gif": "gallery/walled-city-art.gif"
+   }
+  },
+  {
+   "template": "kart-race",
+   "title": "Kart Race",
+   "description": "Three go-karts race round a bend by the sea: two bump side by side, the drivers trade a look, and a striped blimp floats over the beach.",
+   "tags": [
+    "gokart",
+    "racing",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/kart-race.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "kart-race-art",
+    "title": "Kart Race",
+    "description": "Three go-karts race round a bend by the sea: two bump side by side, the drivers trade a look, and a striped blimp floats over the beach.",
+    "gif": "gallery/kart-race-art.gif"
+   }
+  },
+  {
+   "template": "beach-volleyball",
+   "title": "Beach Volleyball",
+   "description": "Golden hour at the beach: a high set, a spike over the net, and a dive in the sand that just saves it.",
+   "tags": [
+    "volleyball",
+    "beach",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/beach-volleyball.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "beach-volleyball-art",
+    "title": "Beach Volleyball",
+    "description": "Golden hour at the beach: a high set, a spike over the net, and a dive in the sand that just saves it.",
+    "gif": "gallery/beach-volleyball-art.gif"
+   }
+  },
+  {
+   "template": "surf-game",
+   "title": "Surf Game",
+   "description": "A surfer drops down a huge turquoise wave, turns in a fan of spray and shoots out of the barrel with one arm up.",
+   "tags": [
+    "surfing",
+    "wave",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/surf-game.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "surf-game-art",
+    "title": "Surf Game",
+    "description": "A surfer drops down a huge turquoise wave, turns in a fan of spray and shoots out of the barrel with one arm up.",
+    "gif": "gallery/surf-game-art.gif"
+   }
+  },
+  {
+   "template": "skate-park",
+   "title": "Skate Park",
+   "description": "A skater drops into a timber half-pipe at sunset, hangs in the air with one hand on her board, and her friends cheer.",
+   "tags": [
+    "skateboarding",
+    "sunset",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/skate-park.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "skate-park-art",
+    "title": "Skate Park",
+    "description": "A skater drops into a timber half-pipe at sunset, hangs in the air with one hand on her board, and her friends cheer.",
+    "gif": "gallery/skate-park-art.gif"
+   }
+  },
+  {
+   "template": "mini-golf",
+   "title": "Mini Golf",
+   "description": "The windmill hole: the ball waits for a sail to pass, slips through the tunnel and rolls round the bend into the cup.",
+   "tags": [
+    "minigolf",
+    "windmill",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/mini-golf.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "mini-golf-art",
+    "title": "Mini Golf",
+    "description": "The windmill hole: the ball waits for a sail to pass, slips through the tunnel and rolls round the bend into the cup.",
+    "gif": "gallery/mini-golf-art.gif"
+   }
+  },
+  {
+   "template": "penalty-kick",
+   "title": "Penalty Kick",
+   "description": "One kick under the evening lights: the keeper flies full stretch, the ball curls into the top corner and the crowd goes up.",
+   "tags": [
+    "football",
+    "soccer",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/penalty-kick.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "penalty-kick-art",
+    "title": "Penalty Kick",
+    "description": "One kick under the evening lights: the keeper flies full stretch, the ball curls into the top corner and the crowd goes up.",
+    "gif": "gallery/penalty-kick-art.gif"
+   }
+  },
+  {
+   "template": "endless-runner",
+   "title": "Rooftop Runner",
+   "description": "A runner leaps from roof to roof over an old sunny town, scarf flying, and slides under a teapot sign while a cat looks on.",
+   "tags": [
+    "runner",
+    "rooftops",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/endless-runner.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "endless-runner-art",
+    "title": "Rooftop Runner",
+    "description": "A runner leaps from roof to roof over an old sunny town, scarf flying, and slides under a teapot sign while a cat looks on.",
+    "gif": "gallery/endless-runner-art.gif"
+   }
+  },
+  {
+   "template": "gem-match",
+   "title": "Gem Match",
+   "description": "Three golden drops line up in a tray of cut gems on the beach and set off a combo, while a little hermit crab cheers.",
+   "tags": [
+    "puzzle",
+    "gems",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/gem-match.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "gem-match-art",
+    "title": "Gem Match",
+    "description": "Three golden drops line up in a tray of cut gems on the beach and set off a combo, while a little hermit crab cheers.",
+    "gif": "gallery/gem-match-art.gif"
+   }
+  },
+  {
+   "template": "stealth-mission",
+   "title": "Stealth Mission",
+   "description": "A sleepy guard's lantern sweeps a moonlit garden while a little ninja tiptoes along the wall to a plate of rice cakes.",
+   "tags": [
+    "ninja",
+    "garden",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/stealth-mission.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "stealth-mission-art",
+    "title": "Stealth Mission",
+    "description": "A sleepy guard's lantern sweeps a moonlit garden while a little ninja tiptoes along the wall to a plate of rice cakes.",
+    "gif": "gallery/stealth-mission-art.gif"
+   }
+  },
+  {
+   "template": "biplane-loop",
+   "title": "Biplane Loop",
+   "description": "A little red biplane loops over summer farm fields, its smoke trail drawing a heart in the sky.",
+   "tags": [
+    "biplane",
+    "heart",
+    "pixelart"
+   ],
+   "collection": "games-summer",
+   "category": "creative",
+   "face_gif": "gallery/biplane-loop.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "biplane-loop-art",
+    "title": "Biplane Loop",
+    "description": "A little red biplane loops over summer farm fields, its smoke trail drawing a heart in the sky.",
+    "gif": "gallery/biplane-loop-art.gif"
+   }
+  },
+  {
+   "template": "midsummer",
+   "title": "Midsummer",
+   "description": "Late sun on a flower meadow, and friends of all ages dance round the maypole until its ribbons make a braid.",
+   "tags": [
+    "midsummer",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-begins",
+   "category": "holiday",
+   "face_gif": "gallery/midsummer.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "midsummer-art",
+    "title": "Midsummer",
+    "description": "Late sun on a flower meadow, and friends of all ages dance round the maypole until its ribbons make a braid.",
+    "gif": "gallery/midsummer-art.gif"
+   }
+  },
+  {
+   "template": "ice-cream-truck",
+   "title": "Ice Cream Truck",
+   "description": "Noon on a sunny street: a scoop slides off its cone, and the ice cream seller leans out with a bigger one.",
+   "tags": [
+    "icecream",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-begins",
+   "category": "everyday",
+   "face_gif": "gallery/ice-cream-truck.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "ice-cream-truck-art",
+    "title": "Ice Cream Truck",
+    "description": "Noon on a sunny street: a scoop slides off its cone, and the ice cream seller leans out with a bigger one.",
+    "gif": "gallery/ice-cream-truck-art.gif"
+   }
+  },
+  {
+   "template": "lemonade-stand",
+   "title": "Lemonade Stand",
+   "description": "Two friends pour a cup of lemonade for a neighbour on a bright summer morning, while the sprinkler makes a rainbow on the lawn.",
+   "tags": [
+    "lemonade",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-begins",
+   "category": "everyday",
+   "face_gif": "gallery/lemonade-stand.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0A1840",
+   "date": "#5C0A38",
+   "art": {
+    "template": "lemonade-stand-art",
+    "title": "Lemonade Stand",
+    "description": "Two friends pour a cup of lemonade for a neighbour on a bright summer morning, while the sprinkler makes a rainbow on the lawn.",
+    "gif": "gallery/lemonade-stand-art.gif"
+   }
+  },
+  {
+   "template": "campfire-night",
+   "title": "Campfire Night",
+   "description": "Marshmallows toast at a lakeside campfire by a glowing tent. A shooting star passes, and one catches fire while nobody looks.",
+   "tags": [
+    "camping",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-begins",
+   "category": "nature",
+   "face_gif": "gallery/campfire-night.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF8E0",
+   "date": "#FFDC7C",
+   "art": {
+    "template": "campfire-night-art",
+    "title": "Campfire Night",
+    "description": "Marshmallows toast at a lakeside campfire by a glowing tent. A shooting star passes, and one catches fire while nobody looks.",
+    "gif": "gallery/campfire-night-art.gif"
    }
   }
  ]
