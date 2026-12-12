@@ -11,18 +11,20 @@ gulal, a child throws yellow, one throws green while a friend sprays her with wa
 brass pichkari, and the one on the balcony sprinkles violet down the wall.
 
 The loop, 20 frames at 200 ms (4 s), seamless. Each thrower winds up and throws, holding
-each pose three frames, and a cloud of powder blooms from the hand: it swells out as soft
-round puffs, then thins away as the powder settles, its ragged edges first and its top
-last. The four blooms are staggered five
-frames apart and sit in their own places, so no pixel is lit by one while another fades
-there. Every pixel of a bloom brightens once and fades once (bloom() makes each pixel's
-level rise and fall once), so the powder never flickers. The pichkari's jet is a pale
+each pose three frames, and the powder leaves the hand as a small bright puff that billows
+up and out along the throw, a plume of lumpy puffs growing bigger and paler as they go; then
+the cloud settles over its thrower and whoever is near and thins away, its speckled edge
+first and its core last. The four throws start five frames apart. Every pixel of a bloom
+brightens once and fades once (bloom() forces each pixel's level to rise and fall once),
+and where two clouds would light one pixel too close in time only the stronger keeps it
+(separate()), so the powder never flickers. The pichkari's jet is a pale
 arc of water with bright droplets running along it, spaced so a pixel is relit only
 every ten frames. Nothing else moves.
 
 The face. The clock and date sit on the midday sky (SKY_MIDDAY) over x 12-52, y 4-24.
 The tree fills the left column and the house the right; the parapet and garland start at
-row 27. Powder blooms below row 28 in the middle and in the side columns only.
+row 27. Each cloud stays within about 12 px of its thrower, below row 28 in the middle and in
+the side columns only.
 
 The art version has the same courtyard with the sky open over it: the palash spreads
 its flowers across the top left, the house's pavilion stands taller, the sun glows in the
@@ -452,84 +454,85 @@ def poses(n, start):
 
 # ---- the powder clouds
 
-def bloom(n, origin, centre, radius, colour, start, seed, life=14, grow=4, rise=1.0,
-          squash=0.85, keep=None):
-    """One cloud of powder over a loop of n frames. Round puffs burst out from the thrower's
-    hand (`origin`) and swell over `grow` frames to fill an ellipse round `centre`; then the
-    cloud thins away as powder settles: each pixel holds, then fades over three frames at its
-    own time, the cloud's ragged edges first and its upper core last, so it seems to drift up
-    as it goes. `rise` > 0 keeps the top longest; < 0 the bottom (powder sprinkled down).
-    Each pixel's colour is fixed for the bloom, from the puff it belongs to: pale where the
-    sun catches the puff's upper left, deeper at its lower-right rim, so the cloud reads as
-    billows. Each pixel's strength rises once and falls once (forced, and held to a few
-    levels). Returns n frames of {(x, y): (alpha, colour)}. keep(x, y): where it may show."""
+def bloom(n, hand, target, spread, colour, start, seed, life=14, grow=5, sink=0.28, keep=None):
+    """One throw of powder over a loop of n frames, cause and effect: it leaves the thrower's
+    `hand` as a small bright puff and billows out along the throw toward `target`, each puff
+    born at the hand a moment after the one before and travelling out as it swells, so for the
+    first frames a plume joins hand and cloud. Puffs farther along the throw are bigger, and
+    the powder is deepest and brightest at the hand, paler as it spreads. Then the cloud
+    settles: it sinks `sink` px a frame and spreads a little, over its thrower and whoever is
+    near, and thins away pixel by pixel, its speckled edge first and its dense core last.
+    The outline is lumpy: many round puffs of different sizes, each lit on its upper left
+    with a deeper rim, and a sparse speckle where the cloud is thin. Each pixel's colour is
+    fixed for the bloom; its strength rises once and falls once (forced) in five levels.
+    Returns n frames of {(x, y): (alpha, colour)}. keep(x, y): where it may show."""
     rnd = random.Random(seed)
-    ox, oy = origin
-    cx, cy = centre
-    puffs = []
-    count = int(radius * 2.6) + 5
-    for _ in range(count):
-        a = rnd.random() * 2 * math.pi
-        r = math.sqrt(rnd.random()) * (radius - 1.2)
-        px, py = cx + math.cos(a) * r, cy + math.sin(a) * r * squash
-        pr = 1.5 + rnd.random() * 1.3 + 0.08 * radius
-        delay = 1.6 * math.hypot(px - ox, py - oy) / max(1.0, radius * 1.6)
-        puffs.append((px, py, pr, delay))
-    puffs.sort(key=lambda p: p[1])           # lower puffs in front
+    hx, hy = hand
+    tx, ty = target
+    L = math.hypot(tx - hx, ty - hy)
+    ux, uy = (tx - hx) / L, (ty - hy) / L
+    nx, ny = -uy, ux                                     # across the throw
+    puffs = [(hx, hy, 1.3, 0.0, 0.0)]                    # the bright puff in the hand
+    for i in range(int(7 + spread * 1.6)):
+        u = min(1.0, rnd.random() ** 0.75 * 1.1)
+        side = (rnd.random() * 2 - 1) * (0.8 + spread * u * 1.05)
+        fx = hx + ux * L * u + nx * side + (rnd.random() - 0.5)
+        fy = hy + uy * L * u + ny * side + (rnd.random() - 0.5)
+        r = 0.8 + spread * 0.36 * u + rnd.random() * (0.6 + 0.9 * u)
+        puffs.append((fx, fy, r, u * grow * 0.55, u))
+    puffs.sort(key=lambda p: p[1])
     light, core = POWDER[colour]
     deep = mix(core, '#5A2850', 0.22)
-    xs = range(int(min(ox, cx) - radius - 6), int(max(ox, cx) + radius + 7))
-    ys = range(int(min(oy, cy) - radius - 6), int(max(oy, cy) + radius + 6))
+    pad = int(spread + 6)
+    xs = range(int(min(hx, tx) - pad), int(max(hx, tx) + pad + 1))
+    ys = range(int(min(hy, ty) - pad), int(max(hy, ty) + pad + sink * life + 2))
 
-    def cover_at(x, y, t):
-        d_all, front = 1.0, None
-        for (px, py, pr, delay) in puffs:
-            g = sk.smoothstep((t + 1 - delay) / grow)
+    def state(x, y, t):
+        d_all, front, near = 1.0, None, 1.0
+        settle = max(0, t - grow)
+        for (fx, fy, r, born, u) in puffs:
+            g = sk.smoothstep((t + 1 - born) / 2.2)
             if g <= 0:
                 continue
-            qx = ox + (px - ox) * (0.2 + 0.8 * g)
-            qy = oy + (py - oy) * (0.2 + 0.8 * g)
-            rr = pr * (0.4 + 0.6 * g)
-            dx, dy = x + 0.5 - qx, (y + 0.5 - qy) / squash
+            qx = hx + (fx - hx) * g
+            qy = hy + (fy - hy) * g + sink * settle * (0.5 + u)
+            rr = r * (0.35 + 0.65 * g) * (1 + 0.025 * settle)
+            dx, dy = x + 0.5 - qx, y + 0.5 - qy
             d = math.hypot(dx, dy)
-            c = max(0.0, min(1.0, (rr + 0.5 - d) / 1.2))
+            c = max(0.0, min(1.0, (rr + 0.7 - d) / 1.5))
             if c > 0:
                 d_all *= 1 - 0.85 * c
                 if d < rr:
-                    front = (dx / rr, dy / rr, d / rr)
-        return 1 - d_all, front
+                    front, near = (dx / rr, dy / rr, d / rr), min(near, u)
+        return 1 - d_all, front, near
 
     frames = [dict() for _ in range(n)]
     for y in ys:
         for x in xs:
             if not (0 <= x < N and 0 <= y < N) or (keep and not keep(x, y)):
                 continue
-            seq = [cover_at(x, y, t)[0] for t in range(grow + 1)]
-            peak, front = cover_at(x, y, grow)
+            st = [state(x, y, t) for t in range(life)]
+            seq = [s[0] for s in st]
             if max(seq) < 0.12:
                 continue
-            # the pixel's colour, from the puff in front at full bloom
-            whole = -(0.6 * (x + 0.5 - cx) + 0.9 * (y + 0.5 - cy)) / radius
+            k_pk = max(range(life), key=lambda i: seq[i])
+            peak, front, near = st[k_pk]
+            grain = noise(x, y, seed + 3)
+            if peak < 0.6 and grain < 0.5:
+                continue                                  # the thin edge is a speckle
             if front:
-                fx, fy, fd = front
-                own = -(fx + fy) * 0.7
-                rim = fd > 0.7 and fx + fy > 0.2
+                fx_, fy_, fd = front
+                own, rim = -(fx_ + fy_) * 0.7, fd > 0.62 and fx_ + fy_ > 0.1
             else:
                 own, rim = -0.2, True
-            tone = 0.42 + 0.32 * own + 0.25 * whole + 0.12 * (noise(x, y, seed) - 0.5)
+            # deep and bright at the hand, paler where it has spread
+            tone = 0.12 + 0.45 * near + 0.42 * own + 0.12 * (grain - 0.5)
             col = mix(core, light, max(0.0, min(1.0, tone)))
             if rim:
-                col = mix(col, deep, 0.35)
-            # when it thins: the edge first, the upper core last
-            depth = min(1.0, peak)
-            up = -(y + 0.5 - cy) / max(1.0, radius * squash) * rise
-            when = 0.38 + 0.32 * depth + 0.12 * up + 0.4 * (noise(x, y // 2, seed + 7) - 0.5)
-            end = grow + 2 + max(0.0, min(1.0, when)) * (life - grow - 3)
-            s = []
-            for t in range(life):
-                a = seq[t] if t <= grow else peak
-                a *= max(0.0, min(1.0, (end - t) / 3.0))
-                s.append(a)
+                col = mix(col, deep, 0.42)
+            when = 0.3 + 0.4 * min(1.0, peak) + 0.15 * near + 0.4 * (noise(x, y // 2, seed + 7) - 0.5)
+            end = grow + 1 + max(0.0, min(1.0, when)) * (life - grow - 2)
+            s = [seq[t] * max(0.0, min(1.0, (end - t) / 3.0)) for t in range(life)]
             pk = max(range(life), key=lambda i: s[i])
             for i in range(1, pk + 1):
                 s[i] = max(s[i], s[i - 1])
@@ -540,6 +543,33 @@ def bloom(n, origin, centre, radius, colour, start, seed, life=14, grow=4, rise=
                 if q > 0:
                     frames[(start + t) % n][(x, y)] = (min(0.92, q), col)
     return frames
+
+
+def separate(clouds, n, gap=4):
+    """Where two blooms light the same pixel too close in time (overlapping, or the second
+    within `gap` frames of the first going dark), keep that pixel only in the one that is
+    strongest there: a pixel never fades in one cloud and brightens in the next at once."""
+    lit = []
+    for cl in clouds:
+        d = {}
+        for k, fr in enumerate(cl):
+            for q, (a, _) in fr.items():
+                d.setdefault(q, {})[k] = a
+        lit.append(d)
+
+    def close(a, b):
+        return any(min((i - j) % n, (j - i) % n) <= gap for i in a for j in b)
+
+    for q in set().union(*lit):
+        have = sorted((i for i in range(len(clouds)) if q in lit[i]), key=lambda i: -max(lit[i][q].values()))
+        kept = []
+        for i in have:
+            if any(close(lit[i][q], lit[j][q]) for j in kept):
+                for k in lit[i][q]:
+                    clouds[i][k].pop(q, None)
+            else:
+                kept.append(i)
+    return clouds
 
 
 def lay_powder(f, clouds, behind):
@@ -634,25 +664,25 @@ def jet(n, p0, apex, p1, spacing=7.0, speed=0.7):
 FACE = dict(
     garland=([(9, 31), (32, 30), (55, 31)], 4),
     throwers=[
-        # (body, arms, x0, y0, skin, stains, powder, mirror, cloud centre, radius, start, seed)
-        ('adult', 9, 45, 0, ('#FFA8D0', '#F6E060', '#9AE0A0'), 'pink', True, (9, 37), 7.5, 0, 101),
-        ('child', 50, 52, 1, ('#9AE0A0', '#FFA8D0', '#FFA8D0'), 'yellow', False, (55, 48), 5.0, 15, 102),
-        ('adult', 39, 44, 2, ('#88CCEE', '#F6E060', '#C8A8F0'), 'green', False, (47, 37), 6.5, 10, 103),
+        # (body, x0, y0, skin, stains, powder, mirror, where the throw goes, its spread, start, seed)
+        ('adult', 9, 45, 0, ('#FFA8D0', '#F6E060', '#9AE0A0'), 'pink', True, (14, 35.5), 5.4, 0, 105),
+        ('child', 50, 52, 1, ('#9AE0A0', '#FFA8D0', '#FFA8D0'), 'yellow', False, (53, 44.5), 3.8, 15, 102),
+        ('adult', 39, 44, 2, ('#88CCEE', '#F6E060', '#C8A8F0'), 'green', False, (49, 35), 4.6, 10, 103),
     ],
     pichkari=(18, 46, 3, ('#FFA8D0', '#9AE0A0', '#F6E060')),
     jet_to=((34.2, 39.2), (41.6, 46.2)),      # the arc's apex and where it lands, on the green thrower
-    balcony=(58, 17, 4, 'violet', (59, 31), 4.5, 5, 104),
+    balcony=(58, 17, 4, 'violet', (59, 29), 3.2, 5, 104),
 )
 ART = dict(
     garland=([(9, 31), (32, 30), (55, 31)], 4),
     throwers=[
-        ('adult', 9, 45, 0, ('#FFA8D0', '#F6E060', '#9AE0A0'), 'pink', True, (17, 20), 12.5, 0, 101),
-        ('child', 50, 52, 1, ('#9AE0A0', '#FFA8D0', '#FFA8D0'), 'yellow', False, (53, 41), 8.0, 15, 102),
-        ('adult', 39, 44, 2, ('#88CCEE', '#F6E060', '#C8A8F0'), 'green', False, (40, 14), 12.0, 10, 103),
+        ('adult', 9, 45, 0, ('#FFA8D0', '#F6E060', '#9AE0A0'), 'pink', True, (17, 26), 7.5, 0, 105),
+        ('child', 50, 52, 1, ('#9AE0A0', '#FFA8D0', '#FFA8D0'), 'yellow', False, (50, 42), 5.0, 15, 102),
+        ('adult', 39, 44, 2, ('#88CCEE', '#F6E060', '#C8A8F0'), 'green', False, (46, 24), 7.5, 10, 103),
     ],
     pichkari=(18, 46, 3, ('#FFA8D0', '#9AE0A0', '#F6E060')),
     jet_to=((34.2, 39.2), (41.6, 46.2)),
-    balcony=(58, 17, 4, 'violet', (57, 28), 6.0, 5, 104),
+    balcony=(58, 17, 4, 'violet', (58, 32), 4.2, 5, 104),
 )
 
 
@@ -681,16 +711,16 @@ def paint(v):
 
     clouds = []
     hands = []
-    for (body, x0, y0, si, stains, colour, mirror, centre, radius, start, seed) in L['throwers']:
+    for (body, x0, y0, si, stains, colour, mirror, target, spread, start, seed) in L['throwers']:
         rows = ADULT if body == 'adult' else CHILD
         arms = ADULT_ARMS if body == 'adult' else CHILD_ARMS
         origin = hand_at(x0, y0, len(rows[0]), arms['throw'], mirror)
-        clouds.append(bloom(n, origin, centre, radius, colour, start, seed, keep=keep))
+        clouds.append(bloom(n, origin, target, spread, colour, start, seed, keep=keep))
         hands.append((rows, arms, x0, y0, SKINS[si], stains, colour, mirror, poses(n, start)))
-    bx, by, bsi, bcol, bcentre, bradius, bstart, bseed = L['balcony']
-    clouds.append(bloom(n, (bx - 1.5, by + 2.5), bcentre, bradius, bcol, bstart, bseed, rise=-1.0,
-                        keep=keep))
+    bx, by, bsi, bcol, btarget, bspread, bstart, bseed = L['balcony']
+    clouds.append(bloom(n, (bx - 1.5, by + 2.5), btarget, bspread, bcol, bstart, bseed, sink=0.1, keep=keep))
     bposes = poses(n, bstart)
+    separate(clouds, n)
     px0, py0, psi, pstains = L['pichkari']
     apex, land = L['jet_to']
     probe = {}
