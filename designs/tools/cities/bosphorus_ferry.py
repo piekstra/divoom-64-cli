@@ -5,9 +5,9 @@ across the picture, side on, bound to the right: a dark hull with a cream sheer 
 white decks with a row of warm lit windows each, a wheelhouse, a slim mast, a cream funnel
 with a black top and nothing on it, and an open top deck where a few passengers stand at
 the rail. Behind it the city's hills lie in three layers of haze, rose-mauve far off and
-violet near: rooftops, trees, domes and slender towers, no one building's portrait, and all
-with plain points. The sky runs from the series' deep blue through violet and rose to apricot
-at the waterline, and the water holds those colours and the ferry's windows in broken strokes.
+violet near: rooftops, trees, domes and slender towers, no one building's portrait: a
+great round dome off the bow, two slim towers astern. The sky runs
+from the series' deep blue through violet and rose to apricot at the waterline, and the water holds those colours and the ferry's windows in broken strokes.
 
 The loop's story (48 frames at 200 ms): gulls hang in the ferry's wake. The ferry eases
 three pixels forward and the city's lights come on one by one. A passenger at the stern
@@ -17,10 +17,10 @@ eases back, the city's lights dim, and it is quiet again at the seam. All the wh
 water streams aft past the hull in slow steps, which is what carries the ferry along.
 
 The face keeps the deep sky behind the clock and date: everything lies below row 26. The
-art version has its own larger ferry, taller domes, long lit clouds, and gulls high in the sky.
+art version has its own larger ferry, the dome higher on its hill, long lit clouds, and gulls high in the sky.
 
 Helpers of this design's own: ramped() (a level that rises and falls once a loop), hill(),
-dome(), minaret() and roofs() (the skyline), ferry() (from a table of measures, one for each
+domes(), tower() and roofs() (the skyline), ferry() (from a table of measures, one for each
 version), people(), gull(), story_place() (the gull that comes for the bread), plume(), stream()
 (strokes of light that slide aft).
 """
@@ -113,52 +113,56 @@ def hill(v, bottom, height, c, rim=None):
         column(v, x, bottom - int(round(height(x))), bottom, c, rim)
 
 
-# A dome's rows from its crown down, as half widths, by its radius: the shell, then the hall.
-DOMES = {2: ([1, 2, 2], [3, 3]), 3: ([1, 2, 3, 3, 3], [5, 5, 6])}
-
-
-def dome(v, cx, base, r, c, rim):
-    """A dome at column cx: a round shell with a row of small lit windows round its foot, standing
-    on a wider hall whose lowest row is `base`; its upper left edge a little lighter, a plain
-    point on top. Returns its pixels."""
-    px = {}
-    shell, hall = DOMES[r]
-    top = base - len(shell) - len(hall) + 1
-    for j, half in enumerate(shell + hall):
+def domes(v, cx, top, shell, c, rim, side=1):
+    """A great dome, round: its shell's rows as half widths from the crown down (wide at once,
+    then straight), a single pixel on top, a low flat drum with a row of small lit windows, and
+    a half dome stepping down in front of it toward `side`, with the hall's flat roof under both.
+    rim is its lit upper left edge. Returns its pixels."""
+    px = {(cx, top - 1): c}
+    for j, half in enumerate(shell):
         for dx in range(-half, half + 1):
-            edge = j < len(shell) and dx <= (0 if j == 0 else 1 - half) or j == len(shell) and abs(dx) > shell[-1]
-            px[(cx + dx, top + j)] = rim if edge else c
-    if r > 2:
-        for dx in range(-2, 3, 2):
-            px[(cx + dx, top + len(shell) - 1)] = mix(c, CITY_LIGHT[1], 0.6)
-    for j in range(1, r):
-        px[(cx, top - j)] = c
+            px[(cx + dx, top + j)] = rim if dx <= (shell[j - 1] * -1 if j else 0) else c
+    r, y = shell[-1], top + len(shell)
+    for x in range(cx - r - 1, cx + r + 2):
+        px[(x, y)] = mix(c, CITY_LIGHT[1], 0.6) if (x - cx) % 2 == 0 and abs(x - cx) < r else c
+        px[(x, y + 1)] = c
+        for yy in range(y + 2, y + 6):
+            px[(x, yy)] = c
+    hx = cx + 3 * side                                          # the half dome, a step lighter
+    for j, half in enumerate([1, 3, 3]):
+        for dx in range(-half, half + 1):
+            px[(hx + dx, y + 2 + j)] = rim if j == 0 or abs(dx) == 3 and j == 1 else mix(c, rim, 0.45)
     for (x, y), col in px.items():
         put(v, x, y, C(col))
     return set(px)
 
 
-def minaret(v, x, top, base, c, rim, w=1):
-    """A slender tower: a pointed cap, two balconies, a shaft w pixels wide with its lit side."""
-    for y in range(top, base + 1):
-        for i in range(w):
-            put(v, x + i, y, C(rim if i == 0 and w > 1 else c))
-    for dy in (5, 8):
-        for i in range(-1, w + 1):
-            put(v, x + i, top + dy, C(c))
+def tower(v, x, top, base, c, rim, balconies):
+    """A slim pencil of a tower: a 1 px tip two rows tall, then a shaft 2 px wide, lit on its left,
+    with a darker row inside the shaft for each balcony (rows below the tip)."""
+    px = {(x, top): c, (x, top + 1): c}                         # the tip
+    for y in range(top + 2, base + 1):
+        px[(x, y)] = px[(x + 1, y)] = c
+        px[(x, y)] = mix(c, rim, 0.55)
+    for b in balconies:
+        px[(x, top + b)] = px[(x + 1, top + b)] = mix(c, '#1C1638', 0.5)
+    for (px_x, y), col in px.items():
+        put(v, px_x, y, C(col))
+    return set(px)
 
 
-def roofs(v, base, c, rim, seed, lo, hi, skip=()):
-    """A run of stepped rooftops and round trees along row `base`."""
-    x = 0
-    i = 0
+def roofs(v, base, c, rim, seed, lo, hi):
+    """A run of low flat roofs along row `base`, and among them round trees, a step bluer."""
+    x = i = 0
     while x < 64:
-        w = 3 + int(noise(i, 1, seed) * 3.5)
+        tree = noise(i, 3, seed) > 0.66
+        w = 5 if tree else 4 + int(noise(i, 1, seed) * 3.5)
         h = lo + int(round(noise(i, 2, seed) * (hi - lo)))
-        tree = noise(i, 3, seed) > 0.72
         for dx in range(w):
-            hh = h - (1 if tree and dx in (0, w - 1) else 0)
-            column(v, x + dx, base - hh, base, mix(c, '#2C4058', 0.3) if tree else c, None if tree else rim)
+            if tree:
+                column(v, x + dx, base - h - (0 if dx in (0, w - 1) else 1), base, mix(c, '#24405A', 0.35))
+            else:
+                column(v, x + dx, base - h, base, c, rim)
         x += w
         i += 1
 
@@ -171,16 +175,19 @@ def skyline(v, m):
     rims = ['#B46A8A', '#8A5086', '#54427A']
     # far: one long soft hill, and far towers on it
     hill(v, h, lambda x: 4.8 + up + 1.4 * math.sin(x / 9.0 + 0.6) + 0.8 * math.sin(x / 4.1), c[0])
-    for (x, t) in ((25, 14),) if not v.art else ((37, 15),):
-        minaret(v, x, h - t - up, h - 6, c[0], c[0])
-    # middle: the domes
+    # middle: the hill under the domes
     mid, rim = c[1], rims[1]
     hill(v, h, lambda x: 3.4 + up + 1.0 * math.sin(x / 7.0 + 3.6) + (x > 50) * 1.0, mid)
-    domes = set()
-    for cx, base, rad in ([(59, h - 5, 3), (4, h - 5, 3)] if v.art else [(59, h - 3, 3), (37, h - 7, 2), (6, h - 5, 2)]):
-        domes |= dome(v, cx, base, rad, mid, rim)
-    for x, t in ([(54, 20), (10, 18)] if v.art else [(53, 16), (1, 14)]):
-        minaret(v, x, h - t, h - 4, mid, rim)
+    roofs(v, h - 4, mid, rim, 58, 0, 2)
+    # the landmarks, where the ferry leaves them in the open: the great dome off the bow, two
+    # towers of different heights astern
+    dark, edge = '#51346F', '#86508A'
+    if v.art:
+        marks = domes(v, 58, 28, [2, 4, 5, 5, 5, 5], dark, edge)
+        marks |= tower(v, 2, 24, h - 4, dark, edge, (6, 10)) | tower(v, 6, 31, h - 4, mid, rim, (4,))
+    else:
+        marks = domes(v, 57, 32, [2, 4, 5, 5, 5], dark, edge)
+        marks |= tower(v, 12, 30, h - 4, dark, edge, (5, 9)) | tower(v, 2, 35, h - 4, mid, rim, (4,))
     # near: rooftops and trees along the shore
     roofs(v, h, c[2], rims[2], 33, 2, 4 + up // 2)
     put_shore = mix(c[2], '#FFC287', 0.12)
@@ -190,7 +197,7 @@ def skyline(v, m):
     for x in range(0, 64):
         for y in range(h - 6 - up, h):
             p = v.base.get(x, y)
-            if (x, y) not in domes and p and p[1] in c and noise(x, y, 91) > 0.62:
+            if (x, y) not in marks and p and p[1] in c and noise(x, y, 91) > 0.62:
                 if all(abs(x - a) + abs(y - b) > 3 for a, b in lights):
                     lights.append((x, y))
     return lights
