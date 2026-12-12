@@ -5,14 +5,14 @@ that died centuries ago and never rotted stands close to us, black and twisted, 
 and wide. Smaller ones stand further back. Behind them rises one huge dune of burnt orange: a
 knife-edged crest comes down its face in a long S, the side toward the sun orange, the other
 deep plum. A second dune stands behind it, under a deep, clear blue sky. The sun is low on
-the left, so the trees' blue shadows run long to the right over the clay. Far off, one oryx.
+the left, so the trees' blue shadows run long to the right over the clay.
 
 The loop, 48 frames at 200 ms (9.6 s), one story with quiet before and after. The sun climbs:
 the line between light and shade slides down the great dune's face (sunlit()), the orange wakes
 from dusky red to full glow, the clay whitens, the near tree's rim warms and its shadow shortens
 a little. At the height of it a thin veil of sand blows off the crest into the shaded side
-and fades (blown()), and the oryx lifts its head. Then the light eases back. Each pixel of the
-light and of the sand rises once and falls once.
+and fades (blown()). Then the light eases back. Each pixel of the light and of the sand rises
+once and falls once. Nothing else moves.
 
 The face. The clock and date stand on clear sky. The near tree stands on the left with one
 branch rising beside the clock, and the dune's summit is at the right edge. The art version
@@ -102,7 +102,6 @@ ART = dict(
         [(27, 29, 1.0), (23.5, 27, 0.8)], [(12, 38, 1.2), (7, 38.6, 0.9), (5.5, 36, 0.7)],
     ],
     small=[(36, 51, 0.75, 0), (61, 52.5, 1.1, 1)],
-    oryx=(41, 34),
     cracks=[[(0, 53), (5, 54), (9, 52), (14, 53)], [(5, 54), (7, 59), (3, 63)], [(7, 59), (13, 61)],
             [(27, 51), (34, 52), (41, 54), (50, 52), (57, 53), (63, 51)], [(34, 52), (31, 56), (36, 60), (33, 63)],
             [(50, 52), (53, 57), (49, 62)], [(53, 57), (63, 59)]],
@@ -129,7 +128,6 @@ FACE = dict(
         [(5, 18, 0.9), (1.5, 14, 0.8), (1.6, 9, 0.7)],
     ],
     small=[(33, 51, 0.85, 0), (60.5, 52, 1.0, 1)],
-    oryx=(40, 34),
     cracks=[[(0, 53), (5, 54)], [(5, 54), (3, 59), (6, 63)],
             [(20, 51), (28, 52), (36, 54), (46, 52), (54, 53), (63, 51)], [(28, 52), (25, 56), (31, 60), (28, 63)],
             [(46, 52), (50, 57), (45, 62)], [(50, 57), (63, 59)]],
@@ -272,40 +270,6 @@ def shadow_cells(limbs, base, length, spread=0.26, least=1.05):
     return fill(flat)
 
 
-# ---- the oryx, facing left: g its fawn-grey coat, w white, k black, b its dark flank. The horns
-# (one line: from the side the two overlap) and the masked head are one sprite, moved whole
-# from pose to pose.
-
-ORYX_HEAD = ["........k",
-             ".......kk",
-             "......kk.",
-             "......k..",
-             "...wkgg..",
-             "..wwkgg..",
-             ".wwk.....",
-             ".ww......"]
-ORYX_BODY = [".....ggggggg..",
-             ".....gggggggg.",
-             ".....gggggggkk",
-             ".....kbbbbbg.k",
-             ".....kwwwwkk.k",
-             ".....kk...kk.k",
-             ".....kk...k.k.",
-             ".....ww...w.w."]
-BODY_DOWN = 6               # rows from the tip of the raised horns to the back
-COAT = {'g': ('#9A8288', '#D2B8A8'), 'w': ('#D8CCCC', '#FFF8EC'), 'k': ('#1E1018', '#1E1018'),
-        'b': ('#3A262E', '#4A3034')}
-
-
-def oryx(f, x, y, k, s):
-    """Paint the oryx into frame f, the tip of its raised horns in row y: its head two rows low at
-    rest, up while the light is at its height, one held pose between."""
-    low = 0 if 21 <= k < 35 else 1 if 18 <= k < 21 or 35 <= k < 38 else 2
-    legend = {ch: mix(*c, s) for ch, c in COAT.items()}
-    wk.sprite(f, x, y + BODY_DOWN, ORYX_BODY, legend)
-    wk.sprite(f, x, y + low, ORYX_HEAD, legend)
-
-
 # ---- the picture
 
 def luma(c):
@@ -355,10 +319,6 @@ def compose(L, parts, k):
     for tree, haze in parts['small']:
         for q, rim in tree.items():
             f[q] = mix(mix(BARK, '#5A2A3C', haze), mix(*RIM, s), 0.55 * rim)
-    ox, oy = L['oryx']
-    for q in parts['oryx_shadow']:
-        f[q] = mix(f[q], '#6C74A4', 0.6)
-    oryx(f, ox, oy, k, s)
     for q, rim in parts['tree'].items():
         f[q] = mix(BARK, mix(*RIM, s), rim) if rim else parts['grain'].get(q, BARK)
     return f
@@ -381,7 +341,6 @@ def prepare(v):
         for (x0, y0), (x1, y1) in zip(path, path[1:]):
             for q in wk.line(x0, y0, x1, y1):
                 cracks[q] = 0.30 + 0.28 * (q[1] - foot) / (N - foot)
-    ox, oy = L['oryx']
     veil = [{q: a for q, w in grid.items() if q[1] < foot and (not w or not w[0])
              and (v.art or not wk.near_calm(*q)) for a in [blown(L, k, *q, w)] if a > 0} for k in range(v.n)]
     grain = {}                                   # the twist of the trunk: a few lines winding up it
@@ -390,7 +349,6 @@ def prepare(v):
         if inner and y > L['base'][1] - 15 and math.sin(x * 1.25 + y * 0.5) > 0.62:
             grain[(x, y)] = BARK_SOFT
     return L, dict(dune=grid, tree=tree, grain=grain, small=small, small_shadow=low, cracks=cracks, veil=veil,
-                   oryx_shadow=[(x, oy + 14) for x in range(ox + 6, ox + 17) if x < N],
                    patch={q: 0.9 * (vnoise(q[0] * 0.45, q[1] * 1.3, 5.0, 31) - 0.5) for q in grid})
 
 
