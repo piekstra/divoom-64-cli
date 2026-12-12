@@ -158,7 +158,7 @@ pub fn library_playlists() -> Vec<LibraryPlaylist> {
         .collect()
 }
 
-/// A built-in design as the catalogue lists it, for `pixoo publish-design`.
+/// A built-in design as the catalogue lists it, for `pixoo --profile <NAME> publish-design`.
 #[derive(Debug, Clone)]
 pub struct Design {
     /// The face's template name, which is the design's name.
@@ -167,7 +167,7 @@ pub struct Design {
     /// Without hashtags; `tags` holds them, without the `#`.
     pub description: String,
     pub tags: Vec<String>,
-    /// The gallery category both posts go under (`pixoo publish --category`).
+    /// The gallery category both posts go under (`pixoo --profile <NAME> publish --category`).
     pub category: Option<String>,
     pub clock: Option<String>,
     pub date: Option<String>,

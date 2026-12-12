@@ -150,15 +150,20 @@ impl App {
         })
     }
 
-    /// Write the panel settings back. The profiles are not this command's
-    /// to change: they are taken from the file as it is now, not from the
-    /// copy loaded before the panel or the network was asked anything, so a
-    /// `profiles` change made meanwhile is kept.
-    pub fn save(&self) -> Result<(), CliError> {
-        let now: Config = self.store.load()?;
-        let mut cfg = self.cfg.clone();
-        cfg.profiles = now.profiles;
-        self.store.save(&cfg)
+    /// Change the config: `change` runs on the file as it is now, under the
+    /// config's lock, so a setting or profile another command wrote since
+    /// this one loaded its copy is kept. Panel, network and keychain work
+    /// comes before this, never inside it.
+    pub fn update<R>(
+        &mut self,
+        change: impl FnOnce(&mut Config) -> Result<R, CliError>,
+    ) -> Result<R, CliError> {
+        let (cfg, out) = self.store.update(|cfg: &mut Config| {
+            let out = change(cfg)?;
+            Ok((cfg.clone(), out))
+        })?;
+        self.cfg = cfg;
+        Ok(out)
     }
 
     pub fn host(&self) -> Result<String, CliError> {

@@ -11,7 +11,7 @@ sends them to the panel over its local HTTP API, and runs a daemon for
 ambient scenes, notifications, data feeds and music. A thin layer over the
 shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
 crates (output, errors, config, secrets, self-update, auth shapes, MCP),
-pinned to tag **v0.49.0**, conforming to its `piekstra-cli/1` spec.
+pinned to tag **v0.50.0**, conforming to its `piekstra-cli/1` spec.
 
 ## Build, test, lint
 
@@ -120,6 +120,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   runs the local daemon needs none; one that may also reach the cloud (as
   `clock <id>` does) needs it. Sessions are read only through
   `Account` (`need_session(cli)`), never from the keychain directly.
+- Change the config only through `App::update` (or `ConfigStore::update`),
+  which applies the change to the file as it is now, under its lock. Do
+  panel, network and keychain work before it, never inside it.
 
 - `--json` on every command: one `schema`-tagged document on stdout.
   Exit codes 0 / 1 other, and `pixoo check` finding an error / 2 usage /

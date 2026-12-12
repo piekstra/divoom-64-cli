@@ -753,9 +753,10 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
             };
             let feed = Feed { name: name.clone(), source, interval: a.interval, template: None, scene: None, enabled: true };
             feeds::validate_feed(&feed)?;
-            app.cfg.feeds.retain(|f| f.name != name);
-            app.cfg.feeds.push(feed);
-            app.save()?;
+            app.update(|cfg| {
+                cfg.put_feed(feed);
+                Ok(())
+            })?;
             let next = if running {
                 Some("restart the daemon to load it: call pixoo_automate with action start_daemon".to_string())
             } else {
@@ -772,12 +773,7 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
         }
         "remove_feed" => {
             let name = a.name.clone().ok_or_else(|| CliError::Usage("remove_feed needs name".into()))?;
-            let before = app.cfg.feeds.len();
-            app.cfg.feeds.retain(|f| f.name != name);
-            if before == app.cfg.feeds.len() {
-                return Err(CliError::NotFound(format!("no feed named {name}")));
-            }
-            app.save()?;
+            app.update(|cfg| cfg.remove_feed(&name))?;
             AutomateOut { action: a.action, done: format!("feed {name} removed"), daemon_running: running, next_step: running.then(|| "restart the daemon to apply: action start_daemon".to_string()) }
         }
         "start_daemon" => {

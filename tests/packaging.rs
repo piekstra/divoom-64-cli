@@ -21,7 +21,10 @@ fn the_manifest_version_is_the_crate_version() {
 
 #[test]
 fn the_manifest_lists_exactly_the_binarys_tools() {
+    let home = tempfile::tempdir().unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_pixoo"))
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
         .args(["mcp", "--list-tools"])
         .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
         .output()

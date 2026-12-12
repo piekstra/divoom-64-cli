@@ -2515,8 +2515,10 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     CliError::NotFound("no Pixoo reported in from this network".into())
                 })?;
                 let mut app = load()?;
-                app.cfg.device = Some(first.ip.clone());
-                app.save()?;
+                app.update(|cfg| {
+                    cfg.device = Some(first.ip.clone());
+                    Ok(())
+                })?;
             }
             let v = json!({"schema": "pixoo-discover/v1", "items": found, "saved": save});
             emit(json_mode, &v, |v| {
@@ -3630,9 +3632,10 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
                 enabled: true,
             };
             feeds::validate_feed(&feed)?;
-            app.cfg.feeds.retain(|f| f.name != feed.name);
-            app.cfg.feeds.push(feed.clone());
-            app.save()?;
+            app.update(|cfg| {
+                cfg.put_feed(feed.clone());
+                Ok(())
+            })?;
             let running = daemon::status(&app).is_some();
             let mut v =
                 json!({"schema": "pixoo-feed/v1", "added": feed.name, "daemon_running": running});
@@ -3654,12 +3657,7 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
             Ok(())
         }
         FeedCmd::Remove { name } => {
-            let before = app.cfg.feeds.len();
-            app.cfg.feeds.retain(|f| &f.name != name);
-            if app.cfg.feeds.len() == before {
-                return Err(CliError::NotFound(format!("no feed named `{name}`")));
-            }
-            app.save()?;
+            app.update(|cfg| cfg.remove_feed(name))?;
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-feed/v1", "removed": name}),
@@ -3845,8 +3843,7 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
             Ok(())
         }
         ConfigCmd::Set { key, value } => {
-            app.cfg.set(key, value)?;
-            app.save()?;
+            app.update(|cfg| cfg.set(key, value))?;
             emit(
                 cli.common.json,
                 &json!({"schema": "pixoo-config/v1", "set": key, "value": value}),
@@ -3861,8 +3858,7 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
                     CONFIG_KEYS.join(", ")
                 )));
             }
-            app.cfg.unset(key)?;
-            app.save()?;
+            app.update(|cfg| cfg.unset(key))?;
             emit(
                 cli.common.json,
                 &json!({"schema": "pixoo-config/v1", "unset": key}),

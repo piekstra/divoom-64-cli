@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use pk_cli_auth::profile::Slot;
 use pk_cli_auth::vault::{KeyStore, ProfileMove, Vault};
-use pk_cli_config::profile::command::ProfileHost;
+use pk_cli_config::profile::command::{update_in, Change, ProfileHost};
 use pk_cli_config::profile::{ProfileArg, ProfileName, Profiles};
 use pk_cli_config::ConfigStore;
 use pk_cli_core::CliError;
@@ -162,13 +162,27 @@ impl ProfileHost for Host<'_> {
     }
 
     fn save(&self, profiles: &Profiles) -> Result<(), CliError> {
-        // Re-read the file, so only the profiles change.
-        let mut cfg: Config = self.store.load()?;
-        if cfg.profiles.is_empty() {
-            keep_pre_profiles_copy(self.store)?;
-        }
-        cfg.profiles = profiles.clone();
-        self.store.save(&cfg)
+        self.update(&mut |now| {
+            *now = profiles.clone();
+            Ok(())
+        })
+    }
+
+    fn update(&self, change: Change<'_>) -> Result<(), CliError> {
+        update_in(
+            self.store,
+            |cfg: &mut Config| &mut cfg.profiles,
+            &mut |profiles| {
+                let first = profiles.is_empty();
+                change(profiles)?;
+                // Under the lock and before the write: the file is still
+                // the one from before profiles.
+                if first && !profiles.is_empty() {
+                    keep_pre_profiles_copy(self.store)?;
+                }
+                Ok(())
+            },
+        )
     }
 
     fn rename_data(&self, from: &ProfileName, to: &ProfileName) -> Result<(), CliError> {
@@ -228,7 +242,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
-            let store = ConfigStore::new(BIN).with_override(Some(dir.path().join("config.json")));
+            let store = crate::config::store(Some(&dir.path().join("config.json")));
             let vault_keys = MemoryKeys::new();
             let vault = Vault::new(vault_keys, dir.path().join("vault"));
             Self {
@@ -496,12 +510,59 @@ mod tests {
         .unwrap();
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), before);
 
-        app.cfg.device = Some("192.0.2.11".into());
-        app.save().unwrap();
+        app.update(|cfg| {
+            cfg.device = Some("192.0.2.11".into());
+            Ok(())
+        })
+        .unwrap();
+        assert!(f.store.lock_path().unwrap().starts_with(f._dir.path()));
         let cfg: Config = f.store.load().unwrap();
         assert_eq!(cfg.device.as_deref(), Some("192.0.2.11"));
         let names: Vec<String> = cfg.profiles.names().map(|n| n.to_string()).collect();
         assert_eq!(names, ["home", "work"]);
+    }
+
+    /// Profiles and panel settings written at once all land.
+    #[test]
+    fn concurrent_config_writers_keep_each_others_changes() {
+        let f = Fixture::new();
+        let path = f.store.path().unwrap();
+        std::thread::scope(|s| {
+            for i in 0..4 {
+                let path = &path;
+                s.spawn(move || {
+                    let mut app = crate::app::App::load(Some(path), None, false).unwrap();
+                    app.update(|cfg| {
+                        cfg.put_feed(crate::config::Feed {
+                            name: format!("feed{i}"),
+                            source: crate::config::FeedSource::Command {
+                                command: "true".into(),
+                            },
+                            interval: None,
+                            template: None,
+                            scene: None,
+                            enabled: true,
+                        });
+                        Ok(())
+                    })
+                    .unwrap();
+                });
+                s.spawn(move || {
+                    update_in(
+                        &crate::config::store(Some(path)),
+                        |cfg: &mut Config| &mut cfg.profiles,
+                        &mut |p| {
+                            p.add(name(&format!("p{i}")));
+                            Ok(())
+                        },
+                    )
+                    .unwrap();
+                });
+            }
+        });
+        let cfg: Config = f.store.load().unwrap();
+        assert_eq!(cfg.feeds.len(), 4);
+        assert_eq!(cfg.profiles.names().count(), 4);
     }
 
     #[test]

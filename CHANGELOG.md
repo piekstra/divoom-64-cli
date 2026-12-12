@@ -36,10 +36,13 @@
 - The MCP server's instructions and auth errors ask for `pixoo --profile
   <NAME> auth login --account <account>`, and every help text, error and
   remedy that names an account command includes `--profile <NAME>`.
-- A panel setting saved by a command (`config set`, `discover --save`,
-  `ambient`, `feed`, the MCP server) keeps the profiles as they are on disk
-  when it writes, not as they were when it started.
-- cli-common v0.49.0.
+- Every config write (`config set|unset`, `discover --save`, `feed
+  add|remove`, the MCP server's feed actions, `profiles`) changes the file
+  as it is now, under a lock (`~/.config/pixoo/config.json.lock`), so two
+  commands at once both keep their change. A command that waits 10 s for
+  the lock fails with exit 5 and writes nothing. 0.1.x takes no lock:
+  restart a running `pixoo mcp` server after upgrading.
+- cli-common v0.50.0.
 
 ### Rolling back to 0.1.x
 
