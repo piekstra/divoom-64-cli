@@ -1,0 +1,99 @@
+{
+ "tunes": [
+  {
+   "id": "open-road",
+   "title": "Two Lanes to the Sunset",
+   "bpm": 144,
+   "swing": 0,
+   "voices": {
+    "lead": {
+     "wave": "pulse25",
+     "env": "pluck",
+     "vol": 0.452,
+     "vibrato": 0.18,
+     "echo": 0.45,
+     "pan": 0.15
+    },
+    "harm": {
+     "wave": "pulse50",
+     "env": "pad",
+     "vol": 0.155,
+     "echo": 0.2,
+     "pan": -0.25
+    },
+    "rhythm": {
+     "wave": "pulse12",
+     "env": [
+      0.005,
+      0.12,
+      0.35,
+      0.08
+     ],
+     "vol": 0.738,
+     "arp": 32,
+     "pan": -0.35
+    },
+    "bass": {
+     "wave": "triangle",
+     "env": "bass",
+     "vol": 0.5
+    },
+    "drums": {
+     "wave": "noise",
+     "vol": 0.321
+    },
+    "bell": {
+     "wave": "triangle",
+     "env": "bell",
+     "vol": 0.226,
+     "echo": 0.4,
+     "pan": 0.35
+    }
+   },
+   "patterns": {
+    "intro": {
+     "bass": "A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | A1 . A2 . E2 . A2 . A1 . E2 . A2 . E2 .",
+     "drums": "k . h . s . h . k . h k s . h . | k . h . s . h . t . t . T . T T",
+     "lead": ". . . . . . . . . . . . . . . . | . . . . . . . . E4 . G#4 . B4 . D5 ."
+    },
+    "A": {
+     "lead": "E5 . E5 . C#5 . E5 . . . F#5 . E5 . C#5 . | A4 . . . . . . . . . B4 . C#5 . . . | D5 . D5 . A4 . D5 . . . E5 . F#5 . D5 . | A4 . . . . . . . B4 . A4 . F#4 . . . | G#4 . B4 . E5 . . . G#5 . . . F#5 . E5 . | F#5 . . . E5 . D5 . . . C#5 . B4 . . . | C#5 . . . A4 . . . E4 . F#4 . A4 . . . | B4 . . . . . . . - . . . E4 . G#4 .",
+     "rhythm": ". . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . ?E3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . - . . .",
+     "bass": "A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | E1 . E2 . B1 . E2 . E1 . E2 . B1 . E2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | E1 . E2 . B1 . E2 . E1 . B1 . E2 . B1 .",
+     "drums": "k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h . t . t . T . T T",
+     "bell": "A5 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | F#5 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | E6 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | C#6 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+    },
+    "B": {
+     "lead": "F#5 F#5 F#5 F#5 F#5 F#5 F#5 F#5 E5 . C#5 . A4 . . . | D5 D5 D5 D5 D5 D5 D5 D5 C#5 . A4 . F#4 . . . | E5 . . . C#5 . . . A4 . C#5 . E5 . A5 . | G#5 . . . . . F#5 . E5 . . . - . . . | A5 A5 A5 A5 A5 A5 A5 A5 G#5 . F#5 . C#5 . . . | F#5 F#5 F#5 F#5 F#5 F#5 F#5 F#5 E5 . D5 . A4 . . . | D#5 . . . F#5 . A5 . . . F#5 . D#5 . B4 . | E5 . . . . . . . - . . . . . . .",
+     "rhythm": ". . . . ?F#3:min . . . . . ?F#3:min . ?F#3:min . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . ?E3:maj . - . | . . . . ?F#3:min . . . . . ?F#3:min . ?F#3:min . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?B3:7 . . . . . ?B3:7 . ?B3:7 . - . | . . . . ?E3:maj . . . . . ?E3:maj . - . . .",
+     "bass": "F#1 . F#2 . C#2 . F#2 . F#1 . F#2 . C#2 . F#2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | E1 . E2 . B1 . E2 . E1 . E2 . B1 . E2 . | F#1 . F#2 . C#2 . F#2 . F#1 . F#2 . C#2 . F#2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | B1 . B2 . F#2 . B2 . B1 . B2 . F#2 . B2 . | E1 . E2 . B1 . E2 . E1 . B1 . E2 . B1 .",
+     "drums": "k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | s . s . t . t . T . T . s s S .",
+     "harm": "D5 . . . . . . . C#5 . . . . . . . | A4 . . . . . . . . . . . - . . . | C#5 . . . . . . . . . . . - . . . | B4 . . . . . . . . . . . - . . . | F#5 . . . . . . . E5 . . . . . . . | D5 . . . . . . . . . . . - . . . | B4 . . . . . . . . . . . - . . . | G#4 . . . . . . . . . . . - . . ."
+    },
+    "A2": {
+     "lead": "E5 . E5 . C#5 . E5 . . . F#5 . E5 . C#5 . | A4 . . . . . . . . . B4 . C#5 . . . | D5 . D5 . A4 . D5 . . . E5 . F#5 . D5 . | A4 . . . . . . . B4 . A4 . F#4 . . . | G#4 . B4 . E5 . . . G#5 . . . F#5 . E5 . | F#5 . . . E5 . D5 . . . C#5 . B4 . . . | C#5 . . . E5 . . . A5 . . . G#5 . E5 . | A5 . . . . . . . - . . . C#5 . E5 .",
+     "rhythm": ". . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . ?E3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . ?A3:maj . - . | . . . . ?A3:maj . . . . . ?A3:maj . - . . .",
+     "bass": "A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | E1 . E2 . B1 . E2 . E1 . E2 . B1 . E2 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | A1 . A2 . E2 . A2 . A1 . A2 . E2 . A2 . | A1 . A2 . E2 . A2 . A1 . E2 . A2 . E2 .",
+     "drums": "k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h . t . t . T . T T",
+     "bell": "A5 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | F#5 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | E6 . . . - . . . . . . . . . . . | . . . . . . . . . . . . . . . . | C#6 . . . - . . . E6 . . . - . . . | A6 . . . - . . . . . . . . . . ."
+    },
+    "C": {
+     "lead": "D4 . D4 . F#4 . A4 . D5 . A4 . F#4 . D4 . | D4 . D4 . F#4 . A4 . B4 . A4 . F#4 . . . | C4 . C4 . E4 . G4 . C5 . G4 . E4 . C4 . | C4 . C4 . E4 . G4 . A4 . G4 . E4 . . . | D4 . D4 . F#4 . A4 . D5 . A4 . F#4 . D4 . | D4 . D4 . F#4 . A4 . B4 . A4 . F#4 . . . | E4 . E4 . G#4 . B4 . E5 . B4 . G#4 . E4 . | E5 . D5 . C#5 . B4 . A4 . G#4 . F#4 . E4 .",
+     "rhythm": ". . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?C3:maj . . . . . ?C3:maj . ?C3:maj . - . | . . . . ?C3:maj . . . . . ?C3:maj . ?C3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?D3:maj . . . . . ?D3:maj . ?D3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . ?E3:maj . - . | . . . . ?E3:maj . . . . . ?E3:maj . - . . .",
+     "bass": "D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | C2 . C3 . G2 . C3 . C2 . C3 . G2 . C3 . | C2 . C3 . G2 . C3 . C2 . C3 . G2 . C3 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | D2 . D3 . A2 . D3 . D2 . D3 . A2 . D3 . | E1 . E2 . B1 . E2 . E1 . E2 . B1 . E2 . | E1 . E2 . B1 . E2 . E1 . B1 . E2 . B1 .",
+     "drums": "k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | k . h . s . h k . k h . s . h . | k . h . s . h . k . h k s . h . | s . s . t . t . T . T . s s S .",
+     "harm": "F#4 . . . . . . . . . . . . . . . | A4 . . . . . . . . . . . - . . . | E4 . . . . . . . . . . . . . . . | G4 . . . . . . . . . . . - . . . | F#4 . . . . . . . . . . . . . . . | A4 . . . . . . . . . . . - . . . | G#4 . . . . . . . . . . . . . . . | B4 . . . . . . . . . . . - . . ."
+    }
+   },
+   "intro": [
+    "intro"
+   ],
+   "order": [
+    "A",
+    "B",
+    "A2",
+    "C"
+   ]
+  }
+ ]
+}
