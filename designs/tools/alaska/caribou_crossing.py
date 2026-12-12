@@ -170,7 +170,7 @@ def behind(art):
 # h face, e eye, t muzzle, a A antlers, f F pale hoofs; the calf: c C q
 
 CARIBOU = {'R': '#B8824C', 'l': '#7E4E34', 'm': '#5E3A2C', 'd': '#432A28', 'k': '#33202A', 'w': '#FFF6E2', 'n': '#F0D8AC',
-           'N': '#C8A47C', 'h': '#6A4234', 'e': '#1A1018', 'a': '#4A2A24', 'A': '#7C4C34', 't': '#D0AC88', 'f': '#B89474',
+           'N': '#C8A47C', 'h': '#6A4234', 'H': '#8A583C', 'e': '#1A1018', 'a': '#4A2A24', 'A': '#7C4C34', 't': '#D0AC88', 'f': '#B89474',
            'c': '#C08A58', 'C': '#9A6844', 'q': '#744A38'}
 BULL = [".....A..A.A..",
         "....Aa.Aaa...",
@@ -194,14 +194,27 @@ COW = ["....A..A...",
        "wmmmmmnN...",
        ".mddmm....."]
 # the mother looks back over her shoulder for the calf
-COW_BACK = ["...A..A....",
-            "..A...A....",
-            "..a...aa...",
-            "...a.aa....",
-            "....haa....",
-            "..hhehn....",
-            "..kh.nnN...",
-            ".....nnN...",
+COW_BACK = ["....aaa.a..",
+            "......aaa..",
+            "........a..",
+            ".......aa..",
+            "....HHHa...",
+            "..HHeHHn...",
+            "..ttHHHnN..",
+            ".....nnnN..",
+            "wRRRRRnnN..",
+            "wlllllmnn..",
+            "wmmmmmmnN..",
+            ".mddmmm...."]
+# half way round: the head up and foreshortened
+COW_TURN = ["....aaa....",
+            "...a.......",
+            "...aa..a...",
+            "....aaaa...",
+            ".....HHH...",
+            "....nHeHH..",
+            "....nnHtt..",
+            ".....nnnN..",
             "wRRRRRnnN..",
             "wlllllmnn..",
             "wmmmmmmnN..",
@@ -242,11 +255,12 @@ CALF_SNIFF = [".cccc...",
 CALF_LEGS = (["q.q.q.q.", "q..qq..q", "q..qq..q"], [".qq.qq..", ".qq.qq..", ".qq.qq.."])
 CALF_STAND = [".q.qq.q.", ".q.q..q.", ".q.q..q."]
 CALF_SNIFFS = ["q..qq.ce", "q..qq..q", "q..qq..."]
-CALF_LEAP = [".......q.",
-             "......ec.",
-             "..ccccctq",
-             ".wcccCcqq",
-             "qqCCC...q",
+CALF_LEAP = [".....q...",
+             ".....ccc.",
+             ".....cect",
+             ".cccccctt",
+             "wcccCCq..",
+             "qqCCC.qq.",
              "q........"]
 
 # the herd behind, going the other way, by length in pixels
@@ -325,7 +339,7 @@ def wade(f, worth, body, legs, x, foot, water, pose):
             if outer and p in water:
                 f[p] = mix(f[p], '#4C7C98', 0.4)
     ak.place(f, worth, legs, CARIBOU, x, foot - len(legs) + 1, where=lambda a, b: b < line or not in_water.get(a - x, False))
-    return ak.place(f, worth, body, CARIBOU, x, top, eyes='e', head='hntaA')
+    return ak.place(f, worth, body, CARIBOU, x, top, eyes='e', head='hHntaA')
 
 
 def near_herd(f, worth, k, art, water):
@@ -343,11 +357,11 @@ def near_herd(f, worth, k, art, water):
         x = MOTHER[s] + lap
         waits = 8 <= s <= 14
         if -11 < x < N:
-            wade(f, worth, COW_BACK if 9 <= s <= 14 else COW, LEGS[11][1 if waits else s % 2], x, FRONT, water, 0 if waits else s % 2)
+            wade(f, worth, COW_TURN if s == 9 else COW_BACK if 10 <= s <= 14 else COW, LEGS[11][1 if waits else s % 2], x, FRONT, water, 0 if waits else s % 2)
         x = CALF_X[s] + lap
         if -8 < x < N:
             if s in CALF_UP:
-                ak.place(f, worth, CALF_LEAP, CARIBOU, x, FRONT - CALF_UP[s] - 5, eyes='e', head='cq')
+                ak.place(f, worth, CALF_LEAP, CARIBOU, x, FRONT - CALF_UP[s] - len(CALF_LEAP) + 1, eyes='e', head='cq')
             elif 7 <= s <= 12:
                 wade(f, worth, CALF_SNIFF if s in (9, 10) else CALF, CALF_SNIFFS if s in (9, 10) else CALF_STAND, x, FRONT, water, 0)
             else:
