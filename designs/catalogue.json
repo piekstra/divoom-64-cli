@@ -95,6 +95,16 @@
    "id": "music-late-night-radio",
    "title": "Music I: Late Night Radio",
    "about": "Music genres late at night, each scene lit by its own music."
+  },
+  {
+   "id": "artists-floating-world",
+   "title": "Artists I: The Floating World",
+   "about": "Japanese woodblock prints by Hokusai and Hiroshige, redrawn at 64 pixels, each with a little motion of its own."
+  },
+  {
+   "id": "days-to-mark",
+   "title": "Days to Mark",
+   "about": "Days worth marking through the year, each with a scene of its own."
   }
  ],
  "designs": [
@@ -2232,6 +2242,52 @@
    }
   },
   {
+   "template": "best-friends",
+   "title": "Best Friends",
+   "description": "A black cocker spaniel and a grey and white tuxedo cat curl up together on the sofa in warm lamplight; the dog sighs and the cat flicks its tail.",
+   "tags": [
+    "loveyourpetday",
+    "dogandcat",
+    "pixelart"
+   ],
+   "collection": "portraits",
+   "category": "nature",
+   "face_gif": "gallery/best-friends.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF4E4",
+   "date": "#FFD49A",
+   "art": {
+    "template": "best-friends-art",
+    "title": "Best Friends",
+    "description": "A black cocker spaniel and a grey and white tuxedo cat curl up together on the sofa in warm lamplight; the dog sighs and the cat flicks its tail.",
+    "gif": "gallery/best-friends-art.gif"
+   }
+  },
+  {
+   "template": "golden-retriever",
+   "title": "Golden Retriever",
+   "description": "A golden retriever sits for its portrait with a big grin and its tongue out, a tennis ball at its paws.",
+   "tags": [
+    "dog",
+    "goldenretriever",
+    "pixelart"
+   ],
+   "collection": "portraits",
+   "category": "nature",
+   "face_gif": "gallery/golden-retriever.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#FFF6E4",
+   "date": "#FFD88E",
+   "art": {
+    "template": "golden-retriever-art",
+    "title": "Golden Retriever",
+    "description": "A golden retriever sits for its portrait with a big grin and its tongue out, a tennis ball at its paws.",
+    "gif": "gallery/golden-retriever-art.gif"
+   }
+  },
+  {
    "template": "noir-office",
    "title": "The Detective's Office",
    "description": "Neon through the blinds lays red bars across a detective at his desk at night.",
@@ -3015,6 +3071,29 @@
    }
   },
   {
+   "template": "water-towers",
+   "title": "Water Towers",
+   "description": "Old wooden water tanks stand on their steel stilts over the brick and tar rooftops of Manhattan at blue hour, as the towers' windows come on behind them.",
+   "tags": [
+    "newyork",
+    "nightcity",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/water-towers.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "water-towers-art",
+    "title": "Water Towers",
+    "description": "Old wooden water tanks stand on their steel stilts over the brick and tar rooftops of Manhattan at blue hour, as the towers' windows come on behind them.",
+    "gif": "gallery/water-towers-art.gif"
+   }
+  },
+  {
    "template": "synthwave-drive",
    "title": "Synthwave Drive",
    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
@@ -3081,6 +3160,305 @@
     "title": "Blues Porch",
     "description": "A guitarist plays on his porch at dusk beside an empty rocking chair, fireflies drifting over the river beyond the rail.",
     "gif": "gallery/blues-porch-art.gif"
+   }
+  },
+  {
+   "template": "rainy-day-beats",
+   "title": "Rainy Day Beats",
+   "description": "A record turns on a wooden turntable by a rain-streaked window while a dog sleeps in the lamplight beside a monstera.",
+   "tags": [
+    "lofi",
+    "vinyl",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/rainy-day-beats.gif",
+   "frames": 20,
+   "speed_ms": 160,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "rainy-day-beats-art",
+    "title": "Rainy Day Beats",
+    "description": "A record turns on a wooden turntable by a rain-streaked window while a dog sleeps in the lamplight beside a monstera.",
+    "gif": "gallery/rainy-day-beats-art.gif"
+   }
+  },
+  {
+   "template": "disco-floor",
+   "title": "Disco Floor",
+   "description": "A mirror ball throws sparkles over a lit dance floor of coloured tiles and dancers in silhouette.",
+   "tags": [
+    "disco",
+    "dancefloor",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/disco-floor.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "disco-floor-art",
+    "title": "Disco Floor",
+    "description": "A mirror ball throws sparkles over a lit dance floor of coloured tiles and dancers in silhouette.",
+    "gif": "gallery/disco-floor-art.gif"
+   }
+  },
+  {
+   "template": "vaporwave-mall",
+   "title": "Empty Mall",
+   "description": "An empty pastel mall at dusk: a tiered fountain on a chequered marble floor, a potted palm, a marble bust and the sunset through a glass vault.",
+   "tags": [
+    "vaporwave",
+    "mall",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/vaporwave-mall.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "vaporwave-mall-art",
+    "title": "Empty Mall",
+    "description": "An empty pastel mall at dusk: a tiered fountain on a chequered marble floor, a potted palm, a marble bust and the sunset through a glass vault.",
+    "gif": "gallery/vaporwave-mall-art.gif"
+   }
+  },
+  {
+   "template": "karaoke-booth",
+   "title": "Karaoke Booth",
+   "description": "A small karaoke room late at night: lyrics fill with colour on the screen, a microphone waits in its stand and coloured lights drift over the walls.",
+   "tags": [
+    "karaoke",
+    "latenight",
+    "pixelart"
+   ],
+   "collection": "music-late-night-radio",
+   "category": "creative",
+   "face_gif": "gallery/karaoke-booth.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#FFF3EA",
+   "date": "#E9A6FF",
+   "art": {
+    "template": "karaoke-booth-art",
+    "title": "Karaoke Booth",
+    "description": "A small karaoke room late at night: lyrics fill with colour on the screen, a microphone waits in its stand and coloured lights drift over the walls.",
+    "gif": "gallery/karaoke-booth-art.gif"
+   }
+  },
+  {
+   "template": "great-wave",
+   "title": "The Great Wave",
+   "description": "After Katsushika Hokusai, Under the Wave off Kanagawa (c. 1831). The great wave rolls, its claw of foam curling over three boats as they rise and dip, with Fuji small and still in the trough.",
+   "tags": [
+    "ukiyoe",
+    "hokusai",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/great-wave.gif",
+   "frames": 16,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "great-wave-art",
+    "title": "The Great Wave",
+    "description": "After Katsushika Hokusai, Under the Wave off Kanagawa (c. 1831). The great wave rolls, its claw of foam curling over three boats as they rise and dip, with Fuji small and still in the trough.",
+    "gif": "gallery/great-wave-art.gif"
+   }
+  },
+  {
+   "template": "red-fuji",
+   "title": "Red Fuji",
+   "description": "After Katsushika Hokusai, Fine Wind, Clear Morning (c. 1831). Rows of mackerel cloud drift slowly across the blue over the red mountain, whose face glows a little warmer and back.",
+   "tags": [
+    "ukiyoe",
+    "hokusai",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/red-fuji.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "red-fuji-art",
+    "title": "Red Fuji",
+    "description": "After Katsushika Hokusai, Fine Wind, Clear Morning (c. 1831). Rows of mackerel cloud drift slowly across the blue over the red mountain, whose face glows a little warmer and back.",
+    "gif": "gallery/red-fuji-art.gif"
+   }
+  },
+  {
+   "template": "plum-garden",
+   "title": "Plum Garden",
+   "description": "After Utagawa Hiroshige, Plum Park in Kameido (1857). Petals fall slowly from the dark plum branch in front of the blossoming grove under a red sky.",
+   "tags": [
+    "ukiyoe",
+    "hiroshige",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/plum-garden.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "plum-garden-art",
+    "title": "Plum Garden",
+    "description": "After Utagawa Hiroshige, Plum Park in Kameido (1857). Petals fall slowly from the dark plum branch in front of the blossoming grove under a red sky.",
+    "gif": "gallery/plum-garden-art.gif"
+   }
+  },
+  {
+   "template": "sudden-shower",
+   "title": "Sudden Shower",
+   "description": "After Utagawa Hiroshige, Sudden Shower over Shin-Ōhashi Bridge and Atake (1857). Fine rain slants over the bridge as small figures hurry across it under hats and umbrellas, and a raftsman poles his logs down the river.",
+   "tags": [
+    "ukiyoe",
+    "hiroshige",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/sudden-shower.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "sudden-shower-art",
+    "title": "Sudden Shower",
+    "description": "After Utagawa Hiroshige, Sudden Shower over Shin-Ōhashi Bridge and Atake (1857). Fine rain slants over the bridge as small figures hurry across it under hats and umbrellas, and a raftsman poles his logs down the river.",
+    "gif": "gallery/sudden-shower-art.gif"
+   }
+  },
+  {
+   "template": "evening-snow",
+   "title": "Evening Snow",
+   "description": "After Utagawa Hiroshige, Night Snow at Kanbara (1833-34). Snow falls softly and steadily on the sleeping village while three travellers bend into it on the road.",
+   "tags": [
+    "ukiyoe",
+    "hiroshige",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/evening-snow.gif",
+   "frames": 18,
+   "speed_ms": 170,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "evening-snow-art",
+    "title": "Evening Snow",
+    "description": "After Utagawa Hiroshige, Night Snow at Kanbara (1833-34). Snow falls softly and steadily on the sleeping village while three travellers bend into it on the road.",
+    "gif": "gallery/evening-snow-art.gif"
+   }
+  },
+  {
+   "template": "ryogoku-fireworks",
+   "title": "Fireworks at Ryōgoku",
+   "description": "After Utagawa Hiroshige, Fireworks at Ryōgoku (1858). One great golden firework opens slowly over the long bridge and droops away in falling sparks, while lantern-lit boats rest on the dark river.",
+   "tags": [
+    "ukiyoe",
+    "hiroshige",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/ryogoku-fireworks.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "ryogoku-fireworks-art",
+    "title": "Fireworks at Ryōgoku",
+    "description": "After Utagawa Hiroshige, Fireworks at Ryōgoku (1858). One great golden firework opens slowly over the long bridge and droops away in falling sparks, while lantern-lit boats rest on the dark river.",
+    "gif": "gallery/ryogoku-fireworks-art.gif"
+   }
+  },
+  {
+   "template": "moon-pine",
+   "title": "Moon Pine",
+   "description": "After Utagawa Hiroshige, Moon Pine, Ueno (1857). Through the looped pine, cherry petals drift down by the far shore, ripples shift on the pond and a small boat rocks.",
+   "tags": [
+    "ukiyoe",
+    "hiroshige",
+    "pixelart"
+   ],
+   "collection": "artists-floating-world",
+   "category": "creative",
+   "face_gif": "gallery/moon-pine.gif",
+   "frames": 20,
+   "speed_ms": 200,
+   "clock": "#F7EEDA",
+   "date": "#F4A27C",
+   "art": {
+    "template": "moon-pine-art",
+    "title": "Moon Pine",
+    "description": "After Utagawa Hiroshige, Moon Pine, Ueno (1857). Through the looped pine, cherry petals drift down by the far shore, ripples shift on the pond and a small boat rocks.",
+    "gif": "gallery/moon-pine-art.gif"
+   }
+  },
+  {
+   "template": "sled-dogs",
+   "title": "Sled Dogs",
+   "description": "A team of huskies in harness bounds down a spruce-lined trail under a green aurora, the musher's headlamp swinging behind them.",
+   "tags": [
+    "huskies",
+    "sleddogs",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "nature",
+   "face_gif": "gallery/sled-dogs.gif",
+   "frames": 16,
+   "speed_ms": 170,
+   "clock": "#F4F7FF",
+   "date": "#FFC870",
+   "art": {
+    "template": "sled-dogs-art",
+    "title": "Sled Dogs",
+    "description": "A team of huskies in harness bounds down a spruce-lined trail under a green aurora, the musher's headlamp swinging behind them.",
+    "gif": "gallery/sled-dogs-art.gif"
+   }
+  },
+  {
+   "template": "eid-moon",
+   "title": "Eid al-Fitr",
+   "description": "A thin new moon over the rooftops, and a family sets out date cookies, sweets and tea under string lights for Eid. Eid Mubarak!",
+   "tags": [
+    "eidmubarak",
+    "eidalfitr",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/eid-moon.gif",
+   "frames": 18,
+   "speed_ms": 170,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "eid-moon-art",
+    "title": "Eid al-Fitr",
+    "description": "A thin new moon over the rooftops, and a family sets out date cookies, sweets and tea under string lights for Eid. Eid Mubarak!",
+    "gif": "gallery/eid-moon-art.gif"
    }
   }
  ]

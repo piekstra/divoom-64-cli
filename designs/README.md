@@ -1,6 +1,6 @@
 # Designs
 
-130 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+146 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -37,6 +37,8 @@ draws them and says how to change one or make your own.
 - [Lanterns and Hearts](#lanterns-and-hearts)
 - [Cities after Dark](#cities-after-dark)
 - [Music I: Late Night Radio](#music-late-night-radio)
+- [Artists I: The Floating World](#artists-floating-world)
+- [Days to Mark](#days-to-mark)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -190,7 +192,8 @@ The café counter and its cups: an espresso pull, latte art, matcha and ube, and
 Close-up portraits of cats and dogs.
 
 <table>
-<tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/tuxedo-cat.gif" width="120" alt="Tuxedo Cat, clock face"> <img src="gallery/tuxedo-cat-art.gif" width="120" alt="Tuxedo Cat, art version"><br><b>Tuxedo Cat</b><br><code>@tuxedo-cat</code><br><code>@tuxedo-cat-art</code></td><td align="center" valign="top"><img src="gallery/cocker-spaniel.gif" width="120" alt="Cocker Spaniel, clock face"> <img src="gallery/cocker-spaniel-art.gif" width="120" alt="Cocker Spaniel, art version"><br><b>Cocker Spaniel</b><br><code>@cocker-spaniel</code><br><code>@cocker-spaniel-art</code></td><td align="center" valign="top"><img src="gallery/best-friends.gif" width="120" alt="Best Friends, clock face"> <img src="gallery/best-friends-art.gif" width="120" alt="Best Friends, art version"><br><b>Best Friends</b><br><code>@best-friends</code><br><code>@best-friends-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/golden-retriever.gif" width="120" alt="Golden Retriever, clock face"> <img src="gallery/golden-retriever-art.gif" width="120" alt="Golden Retriever, art version"><br><b>Golden Retriever</b><br><code>@golden-retriever</code><br><code>@golden-retriever-art</code></td></tr>
 </table>
 
 <a id="film-after-dark"></a>
@@ -249,7 +252,7 @@ The February holidays: Lunar New Year, Groundhog Day, the start of Ramadan, Mard
 Cities at dusk and night, lit by windows, street lamps and shop signs.
 
 <table>
-<tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td><td align="center" valign="top"><img src="gallery/harbour-lights.gif" width="120" alt="Harbour Lights, clock face"> <img src="gallery/harbour-lights-art.gif" width="120" alt="Harbour Lights, art version"><br><b>Harbour Lights</b><br><code>@harbour-lights</code><br><code>@harbour-lights-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td><td align="center" valign="top"><img src="gallery/harbour-lights.gif" width="120" alt="Harbour Lights, clock face"> <img src="gallery/harbour-lights-art.gif" width="120" alt="Harbour Lights, art version"><br><b>Harbour Lights</b><br><code>@harbour-lights</code><br><code>@harbour-lights-art</code></td><td align="center" valign="top"><img src="gallery/water-towers.gif" width="120" alt="Water Towers, clock face"> <img src="gallery/water-towers-art.gif" width="120" alt="Water Towers, art version"><br><b>Water Towers</b><br><code>@water-towers</code><br><code>@water-towers-art</code></td></tr>
 </table>
 
 <a id="music-late-night-radio"></a>
@@ -260,6 +263,30 @@ Music genres late at night, each scene lit by its own music.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/synthwave-drive.gif" width="120" alt="Synthwave Drive, clock face"> <img src="gallery/synthwave-drive-art.gif" width="120" alt="Synthwave Drive, art version"><br><b>Synthwave Drive</b><br><code>@synthwave-drive</code><br><code>@synthwave-drive-art</code></td><td align="center" valign="top"><img src="gallery/jazz-trio.gif" width="120" alt="Jazz Trio, clock face"> <img src="gallery/jazz-trio-art.gif" width="120" alt="Jazz Trio, art version"><br><b>Jazz Trio</b><br><code>@jazz-trio</code><br><code>@jazz-trio-art</code></td><td align="center" valign="top"><img src="gallery/blues-porch.gif" width="120" alt="Blues Porch, clock face"> <img src="gallery/blues-porch-art.gif" width="120" alt="Blues Porch, art version"><br><b>Blues Porch</b><br><code>@blues-porch</code><br><code>@blues-porch-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/rainy-day-beats.gif" width="120" alt="Rainy Day Beats, clock face"> <img src="gallery/rainy-day-beats-art.gif" width="120" alt="Rainy Day Beats, art version"><br><b>Rainy Day Beats</b><br><code>@rainy-day-beats</code><br><code>@rainy-day-beats-art</code></td><td align="center" valign="top"><img src="gallery/disco-floor.gif" width="120" alt="Disco Floor, clock face"> <img src="gallery/disco-floor-art.gif" width="120" alt="Disco Floor, art version"><br><b>Disco Floor</b><br><code>@disco-floor</code><br><code>@disco-floor-art</code></td><td align="center" valign="top"><img src="gallery/vaporwave-mall.gif" width="120" alt="Empty Mall, clock face"> <img src="gallery/vaporwave-mall-art.gif" width="120" alt="Empty Mall, art version"><br><b>Empty Mall</b><br><code>@vaporwave-mall</code><br><code>@vaporwave-mall-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/karaoke-booth.gif" width="120" alt="Karaoke Booth, clock face"> <img src="gallery/karaoke-booth-art.gif" width="120" alt="Karaoke Booth, art version"><br><b>Karaoke Booth</b><br><code>@karaoke-booth</code><br><code>@karaoke-booth-art</code></td></tr>
+</table>
+
+<a id="artists-floating-world"></a>
+
+## Artists I: The Floating World
+
+Japanese woodblock prints by Hokusai and Hiroshige, redrawn at 64 pixels, each with a little motion of its own.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/great-wave.gif" width="120" alt="The Great Wave, clock face"> <img src="gallery/great-wave-art.gif" width="120" alt="The Great Wave, art version"><br><b>The Great Wave</b><br><code>@great-wave</code><br><code>@great-wave-art</code></td><td align="center" valign="top"><img src="gallery/red-fuji.gif" width="120" alt="Red Fuji, clock face"> <img src="gallery/red-fuji-art.gif" width="120" alt="Red Fuji, art version"><br><b>Red Fuji</b><br><code>@red-fuji</code><br><code>@red-fuji-art</code></td><td align="center" valign="top"><img src="gallery/plum-garden.gif" width="120" alt="Plum Garden, clock face"> <img src="gallery/plum-garden-art.gif" width="120" alt="Plum Garden, art version"><br><b>Plum Garden</b><br><code>@plum-garden</code><br><code>@plum-garden-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/sudden-shower.gif" width="120" alt="Sudden Shower, clock face"> <img src="gallery/sudden-shower-art.gif" width="120" alt="Sudden Shower, art version"><br><b>Sudden Shower</b><br><code>@sudden-shower</code><br><code>@sudden-shower-art</code></td><td align="center" valign="top"><img src="gallery/evening-snow.gif" width="120" alt="Evening Snow, clock face"> <img src="gallery/evening-snow-art.gif" width="120" alt="Evening Snow, art version"><br><b>Evening Snow</b><br><code>@evening-snow</code><br><code>@evening-snow-art</code></td><td align="center" valign="top"><img src="gallery/ryogoku-fireworks.gif" width="120" alt="Fireworks at Ryōgoku, clock face"> <img src="gallery/ryogoku-fireworks-art.gif" width="120" alt="Fireworks at Ryōgoku, art version"><br><b>Fireworks at Ryōgoku</b><br><code>@ryogoku-fireworks</code><br><code>@ryogoku-fireworks-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/moon-pine.gif" width="120" alt="Moon Pine, clock face"> <img src="gallery/moon-pine-art.gif" width="120" alt="Moon Pine, art version"><br><b>Moon Pine</b><br><code>@moon-pine</code><br><code>@moon-pine-art</code></td></tr>
+</table>
+
+<a id="days-to-mark"></a>
+
+## Days to Mark
+
+Days worth marking through the year, each with a scene of its own.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/sled-dogs.gif" width="120" alt="Sled Dogs, clock face"> <img src="gallery/sled-dogs-art.gif" width="120" alt="Sled Dogs, art version"><br><b>Sled Dogs</b><br><code>@sled-dogs</code><br><code>@sled-dogs-art</code></td><td align="center" valign="top"><img src="gallery/eid-moon.gif" width="120" alt="Eid al-Fitr, clock face"> <img src="gallery/eid-moon-art.gif" width="120" alt="Eid al-Fitr, art version"><br><b>Eid al-Fitr</b><br><code>@eid-moon</code><br><code>@eid-moon-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>
