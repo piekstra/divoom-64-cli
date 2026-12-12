@@ -25,8 +25,9 @@ for a blink under half a second). The rain is a pale wash of grey over the haze,
 and the deck, and fades out over the dark top of the sky. The figures shuffle: each holds a
 stride for 5 frames (1 s) and then steps, and the raftsman's pole rocks once a loop.
 
-The face. The clock sits on the series' calm Prussian band (woodblock_kit.SKY_TOP) over
-x 12-52, y 4-24, as the storm cloud's dark top, which thins into the pale haze below row 26.
+The face. The clock sits on a calm sumi-indigo storm band (STORM_BAND, in place of the series'
+Prussian SKY_TOP) over x 12-52, y 4-24, the storm cloud's dark top, which grades through
+slate into the pale haze below row 26.
 The far bank, the river, the raft and the bridge fill the panel below it, the bridge a
 little lower and flatter than in the print. The rain falls only from row 28 down, fading in
 over its first rows, so nothing moves beside the clock.
@@ -100,7 +101,9 @@ WAKE = '#A6B5AC'
 RAIN = '#2C3134'                  # the rain's lines: dark grey
 RAIN_ALPHA = 0.5                 # at most this much of it over what is behind
 
-SKY_DEEP = '#0D2343'
+# The face's band behind the clock: the storm cloud's sumi-indigo, near-black blue-grey,
+# in place of the series' Prussian SKY_TOP, which reads as a clear night and fights the storm.
+STORM_BAND = [(0, '#1A1D26'), (12, '#20242E'), (25, '#262B36')]
 
 
 def sky_stops(art):
@@ -112,8 +115,8 @@ def sky_stops(art):
             d = 1.0 - wk.smoothstep((y - 2) / 15.0)
             out.append((y, wk.ink(HAZE, INK, 1.05 * d)))
         return out
-    storm = [(26, '#5C6068'), (29, '#9A9C98'), (32, HAZE), (63, HAZE)]
-    return wk.face_sky(storm, start=26, fade=5)
+    storm = [(26, '#4A4F5A'), (28, '#6E727A'), (30, '#9A9C98'), (33, HAZE), (63, HAZE)]   # slate into haze
+    return wk.face_sky(storm, start=26, fade=5, band=STORM_BAND)
 
 
 # ---- the far bank
@@ -406,7 +409,7 @@ def blink_problems(frames, dt, delta=12, limit=0.5):
     return out
 
 
-def rain_slants(seed, x_from, x_to, gap=(4, 7), periods=(15, 30)):
+def rain_slants(seed, x_from, x_to, gap=(4, 7), periods=(15, 30), length=(4, 7)):
     """The slants, spread `gap` columns apart (never closer than 3, so no two share a pixel),
     each with its own period, length and phase from noise, so they never line up in a grid."""
     out = []
@@ -414,9 +417,9 @@ def rain_slants(seed, x_from, x_to, gap=(4, 7), periods=(15, 30)):
     i = 0
     while x < x_to:
         period = periods[int(noise(i, 1, seed) * len(periods)) % len(periods)]
-        length = 4 + int(noise(i, 2, seed) * 4)
+        ln = length[0] + int(noise(i, 2, seed) * (length[1] - length[0] + 1))
         phase = noise(i, 3, seed) * period
-        out.append((round(x, 2), period, length, round(phase, 2)))
+        out.append((round(x, 2), period, ln, round(phase, 2)))
         x += gap[0] + noise(i, 4, seed) * (gap[1] - gap[0])
         i += 1
     return out
@@ -432,7 +435,8 @@ ART = dict(
     piers=[3, 10, 17, 24, 31, 38, 45, 52, 59],
     figures=[('pair', 9, 0), ('hat', 24, 1), ('umb', 34, 0), ('umb2', 46, 1), ('hat', 53, 0)],
     raft=((5, 31.0), 18, 0.0),
-    rain=rain_slants(41, -2, 78),
+    # denser and longer than the face's, so the shower reads as a shower at 1x
+    rain=rain_slants(41, -2, 78, gap=(3, 5), length=(6, 10)),
 )
 
 FACE = dict(
@@ -522,7 +526,9 @@ def moment_view(version, box, frames, scale=8, name=None):
 
 
 if __name__ == '__main__':
-    wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
+             background={"gradient": [STORM_BAND[0][1], STORM_BAND[-1][1]]})
+    wk.text_contrast({'STORM_BAND': STORM_BAND})
     # the key moments: a stride (0), mid-stride and the rain half a slant on (5), the other
     # stride (10), the pole's second pose (15)
     wk.review(SLUG, face_keys=(0, 5, 10, 15), art_keys=(0, 5, 10, 15))
