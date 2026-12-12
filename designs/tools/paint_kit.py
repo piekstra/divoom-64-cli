@@ -23,6 +23,9 @@ background:
     def build(slug, paint, meta, **kw):
         return pk.build(slug, paint, meta, TEXT, BACKGROUND, **kw)
 
+A generator ends with finish(problems, code), from build()'s results: it exits 1 when a check
+failed, so regenerate.py reports the design as failed.
+
 Layers, bottom first: the backdrop (bg, may fill the clock's space), the still scene (bg),
 the pixels the light changes (light), then each moving thing (anim). The face keeps
 x 12-52, y 4-24 for the backdrop only (Version.free); nothing changes beside the clock.
@@ -222,6 +225,14 @@ def build(slug, paint, meta, text, background, n=16, speed_ms=150, keep=()):
     b = NightBuilder(slug)
     emit(b, face, art, keep=keep)
     return b.finish(background, text, meta, speed_ms=speed_ms, frames=n, zoom=(0, n // 2))
+
+
+def finish(problems, code):
+    """End a generator: exit 1 when build() found a problem or `pixoo check` failed, so
+    regenerate.py reports the design as failed instead of finishing it."""
+    if problems or code:
+        print('PROBLEMS:', problems, 'check exit', code)
+        sys.exit(1)
 
 
 def spaced(frames, avoid):

@@ -103,7 +103,7 @@ from landkit import noise, DESIGNS  # noqa: E402,F401
 from lib import render_frames  # noqa: E402
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced, register_ramps)
+                       finish, in_calm, near_calm, emit, spaced, register_ramps)
 
 # ---- the comfort rule
 
@@ -790,14 +790,6 @@ def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, kee
             print(f'{name} flicker: none')
     print('frontier checks:', found or 'clean')
     return path, problems + found, code
-
-
-def finish(problems, code):
-    """End a generator: exit 1 when build() found a problem or `pixoo check` failed, so
-    regenerate.py reports the design as failed instead of finishing it."""
-    if problems or code:
-        print('PROBLEMS:', problems, 'check exit', code)
-        sys.exit(1)
 
 
 def text_contrast(skies=None, text=TEXT, rows=(4, 25)):

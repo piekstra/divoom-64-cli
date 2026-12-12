@@ -26,7 +26,8 @@ complete.
 
 Every design in the series:
 - clock in mint white and date in neon mint (TEXT), the same on every design;
-- 16 to 20 frames at 120-200 ms, every loop seamless;
+- 16 to 48 frames at 120-200 ms, every loop seamless (a 48-frame loop takes about a minute
+  to upload to a panel);
 - its sky from SKY_BLUE_HOUR or SKY_NIGHT (or blue_hour_sky() / night_sky() with the
   horizon moved): the top 26 rows are the same blue in all of them, so the clock sits on
   the same colour;
@@ -84,7 +85,7 @@ from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, c
 from landkit import noise, DESIGNS  # noqa: E402,F401
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced, register_ramps)
+                       finish, in_calm, near_calm, emit, spaced, register_ramps)
 
 # Nothing in the series swings, hums or changes brightness faster than this.
 MAX_HZ = 2.0
