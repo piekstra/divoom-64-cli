@@ -11,26 +11,29 @@ The floor is square glass tiles in one-point perspective, four rows deep, each l
 dark at its frame, glowing brightest in its middle, every other tile a little dimmer, so it
 reads as a checkerboard; each row runs through magenta, amber, violet and teal, and the far
 rows fade into the haze. Over the floor's back edge the haze glows rose and violet with the
-floor's light, and four dancers of our own stand against it in silhouette, dark shapes with a
-lit edge on the side toward the middle of the room (the haze's colour above the floor, the
-tile's colour below it): at the front left a man in flared trousers with both arms up, at the
-front right a woman turning, one arm curved over her head and the other held out, her skirt
-and long hair swinging; behind them a man who throws one arm straight up on the first beat of
-each bar and a woman with her elbows out. No famous pose: nobody points across the room.
+floor's light, and three dancers of our own stand against it in silhouette, spaced across the
+floor with air round the ball: dark shapes, every limb at least two pixels thick and every
+head round on a narrow neck, each rimmed in the colour of the tile it stands on, strongly on
+the side toward the middle of the room and on top. At the front left a man in flared trousers
+with both arms up in a V, clear of his head; at the front right a woman turning, one arm raised
+clear of her head and the other held out level, her skirt and long hair swinging; at the back
+on the left, smaller, a woman in a short dress with a big round head of hair. No famous pose:
+nobody points across the room.
 
 The loop is two bars of the tune (20 frames of 200 ms, 120 bpm: a beat is 2.5 frames):
 - the ball turns two facets a loop; four glints, set a beat apart, flare on facets across its
   lit side in turn (one every beat), each with a small four-point star;
 - the rays turn with it, one ray's gap a loop, each fading in at one side and out at the other;
-- sparkles (34 on the face, 46 in the art version) drift slowly right across the walls, the
-  dancers and the floor, each fading in and out over 12 frames;
-- the tiles step on round the four colours once a second, the change travelling outward from
-  under the ball in slow rings, so no step changes more than 23% of the floor's tiles, and the
-  haze, the ball's lower facets and the dancers' lit edges follow the tiles they face;
+- sparkles (20 on the face, so the dark wall round the ball stays quiet, and 40 in the art
+  version) drift slowly right across the walls, the dancers and the floor, each fading in and
+  out over 12 frames;
+- each tile swaps to the colour two along and back once each in the loop (every 2 s), the
+  change spreading outward from under the ball in slow rings, so no step changes more than 5
+  of the 44 tiles; the haze, the ball's lower facets and the dancers' rims follow the tiles;
 - the dancers move a beat a pose, each pose held two or three frames: knees bent on beats one
   and three, a step to one side on two and to the other on four; the woman at the front turns
-  once a bar (front, side on, her back, side on), and the man behind her throws his arm up on
-  the first beat of each bar (frames 0-1 and 10-11).
+  once a bar (front, side on, her back, side on), and the woman at the back throws her arm up
+  on the first beat of each bar (frames 0-1 and 10-11).
 No pixel changes faster than twice a second: the dancers' poses are held, the ball's facets
 hold their light through a dip shorter than half a second, and any sparkle that would make a
 pixel blink faster is left out (both measured with a margin, so the palette fitted afterwards
@@ -86,9 +89,11 @@ TILE = {
     'teal':    ('#062A34', '#11808C', '#70E4DC'),
 }
 CYCLE = ['magenta', 'amber', 'violet', 'teal']
-CHANGE = 5               # frames between a tile's colour changes: one a second
-WAVE = 1.25              # frames the change takes to travel a tile outward
-CENTRE = (0.0, 1.5)      # where the wave starts: under the ball
+CHANGE = 10              # frames between a tile's colour changes: one every 2 s, twice a loop
+WAVE = 2.45              # frames the change takes to travel a tile outward
+# where the wave starts: under the ball, a fifth of a tile off the middle, so tiles on either
+# side change a frame apart and never more than 5 of the 44 change at once
+CENTRE = (0.2, 1.5)
 GROUT = '#0A0512'
 HAZE = '#4A2058'         # what the far rows fade toward: the haze
 
@@ -104,13 +109,13 @@ def tile_at(x, y):
 
 def tile_name(i, j, k):
     """The colour tile (i, j) shows in frame k: every row runs through the four colours, the next
-    row two along, and each tile steps on round the cycle every CHANGE frames, the change
-    travelling outward from under the ball in rings."""
+    row two along, and every CHANGE frames each tile swaps to the colour two along (magenta and
+    violet, amber and teal, a change of hue at much the same lightness) and later swaps back, the
+    change spreading outward from under the ball in rings."""
     ci, cj = CENTRE
-    d = math.hypot(i - ci, j - cj)
-    psi = int(round(WAVE * d))
-    step = (k - psi) // CHANGE
-    return CYCLE[(i + 2 * j + step) % 4]
+    psi = int(math.floor(WAVE * math.hypot(i - ci, j - cj) + 0.5))
+    swap = ((k - psi) // CHANGE) % 2
+    return CYCLE[(i + 2 * j + 2 * swap) % 4]
 
 
 def tile_rgb(i, j, k, part=1):
@@ -317,7 +322,7 @@ def rays(v, cx, cy, R, k):
                 d = abs(px * uy - py * ux)
                 s = math.exp(-(d / (0.45 + 0.03 * t)) ** 2)
                 fade = (1 - (t - R) / RAY_LEN) ** 1.3 * smoothstep((t - R) / 3.0)
-                val = (0.34 if v.art else 0.46) * s * fade * edge
+                val = (0.34 if v.art else 0.3) * s * fade * edge
                 if val > 0.02:
                     out[(x, y)] = max(out.get((x, y), 0.0), val)
     return out
@@ -447,24 +452,25 @@ DIP = [1, 0, 1, 0]                    # knees bent on one and three
 
 
 def man_arms_up(k):
-    """A man with both arms up over his head, stepping side to side, in flared trousers."""
+    """A man with both arms up in a V, well clear of his head, stepping side to side in flared
+    trousers."""
     s = SEG[k % BAR]
-    u = STEP[s] * 1.3
+    u = STEP[s] * 1.0
     b = DIP[s] * 1.0
     hx = -0.35 * u
     sh = []
     for side in (-1, 1):
-        sh += limb('leg', [(side * 1.4 + hx, -11.2 + b), (side * 2.1 + 0.3 * hx, -5.8 + 0.6 * b),
-                           (side * 2.9, -0.7)], 1.1, 1.55)
-        sh += limb('arm', [(side * 3.0 + u, -18.4 + b), (side * 5.4 + u, -21.6 + b),
-                           (side * 5.0 + 1.2 * u, -26.0 + b)], 0.95, 0.85)
-        sh.append(('disc', 'hand', side * 4.9 + 1.2 * u, -26.6 + b, 1.05, 1.1))
-    sh.append(('poly', 'body', [(-3.7 + u, -19.6 + b), (3.7 + u, -19.6 + b), (2.3 + hx, -12.8 + b),
-                                (-2.3 + hx, -12.8 + b)]))
-    sh.append(('poly', 'body', [(-2.6 + hx, -13.4 + b), (2.6 + hx, -13.4 + b), (2.8 + hx, -10.6 + b),
-                                (-2.8 + hx, -10.6 + b)]))
-    sh.append(('cap', 'body', u, -19.5 + b, u, -21.0 + b, 0.9, 0.9))
-    sh.append(('disc', 'head', u * 1.1, -22.7 + b, 1.8, 2.15))
+        sh += limb('leg', [(side * 1.5 + hx, -11.2 + b), (side * 2.2 + 0.3 * hx, -5.8 + 0.6 * b),
+                           (side * 3.0, -0.7)], 1.3, 1.7)
+        sh += limb('arm', [(side * 3.1 + u, -18.6 + b), (side * 4.5 + u, -22.2 + b),
+                           (side * 5.7 + 1.1 * u, -26.3 + b)], 1.25, 1.2)
+        sh.append(('disc', 'hand', side * 5.9 + 1.1 * u, -27.0 + b, 1.3, 1.35))
+    sh.append(('poly', 'body', [(-3.9 + u, -19.9 + b), (3.9 + u, -19.9 + b), (2.5 + hx, -12.8 + b),
+                                (-2.5 + hx, -12.8 + b)]))
+    sh.append(('poly', 'body', [(-2.7 + hx, -13.4 + b), (2.7 + hx, -13.4 + b), (2.9 + hx, -10.6 + b),
+                                (-2.9 + hx, -10.6 + b)]))
+    sh.append(('cap', 'body', u, -19.6 + b, u, -21.0 + b, 1.0, 1.0))
+    sh.append(('disc', 'head', u * 1.1, -23.1 + b, 2.15, 2.35))
     return sh
 
 
@@ -474,114 +480,115 @@ TWIRL_SKIRT = [1.0, 0.5, -1.0, -0.5]      # the skirt's swing as she goes round
 
 
 def woman_twirl(k):
-    """A woman turning once a bar: one arm curved over her head, the other held out, her skirt
-    flaring to one side and her long hair to the other. Seen from behind she is her own
-    silhouette mirrored; side on she is narrower, the held-out arm short toward us."""
+    """A woman turning once a bar: one arm raised clear of her head, the other held out level,
+    her skirt flaring to one side and her long hair to the other. Seen from behind she is her
+    own silhouette mirrored; side on she is narrower, the held-out arm short toward us."""
     s = SEG[k % BAR]
     m = TWIRL_FACE[s]
     side_on = m == 0
     sw = TWIRL_SKIRT[s]
     mx = 1.0 if m >= 0 else -1.0
-    w = 0.62 if side_on else 1.0
+    w = 0.66 if side_on else 1.0
     u = 0.4 * sw
     sh = []
     for side in (-1, 1):
-        sh += limb('leg', [(side * 1.0 * w, -8.5), (side * 1.4 * w, -0.8)], 0.8, 0.75)
-        sh.append(('cap', 'leg', side * 1.4 * w, -0.6, side * 1.4 * w + 1.0, -0.4, 0.7, 0.7))
-    hem = (5.0 + 1.0 * abs(sw)) * (0.8 if side_on else 1.0)
-    sh.append(('poly', 'skirt', [(-1.9 * w + u, -14.0), (1.9 * w + u, -14.0), (hem + 1.8 * sw, -7.6),
-                                 (1.2 * sw, -6.9), (-hem + 1.8 * sw, -7.6)]))
-    sh.append(('poly', 'body', [(-2.7 * w + u, -19.4), (2.7 * w + u, -19.4), (1.6 * w + u, -13.6),
-                                (-1.6 * w + u, -13.6)]))
-    sh.append(('cap', 'body', u, -19.3, u, -20.6, 0.8, 0.8))
-    sh.append(('disc', 'head', u + 0.2 * mx, -22.4, 1.65 * (0.9 if side_on else 1.0), 2.0))
-    sh.append(('cap', 'hair', u - 0.3 * mx, -22.8, u - 1.2 * sw - 1.0 * mx, -17.6, 1.6, 1.3))
-    # the arm curved over her head, on her left
-    sh += limb('arm', [(-2.3 * w * mx + u, -18.8), (-4.4 * mx + u, -22.4), (-2.4 * mx + u, -26.2)], 0.85, 0.8)
-    # the other held out at her right; side on it points at us, so it is short
-    reach = 2.0 if side_on else 5.2
-    sh += limb('arm', [(2.3 * w * mx + u, -18.8), ((2.3 + 0.55 * reach) * mx + u, -19.9),
-                       ((2.3 + reach) * mx + u, -21.4)], 0.85, 0.8)
+        sh += limb('leg', [(side * 1.2 * w, -8.5), (side * 1.55 * w, -0.8)], 1.2, 1.15)
+        sh.append(('cap', 'leg', side * 1.5 * w, -0.6, side * 1.5 * w + 1.1, -0.4, 0.8, 0.8))
+    hem = (5.2 + 1.0 * abs(sw)) * (0.8 if side_on else 1.0)
+    sh.append(('poly', 'skirt', [(-2.0 * w + u, -14.0), (2.0 * w + u, -14.0), (hem + 1.8 * sw, -7.4),
+                                 (1.2 * sw, -6.7), (-hem + 1.8 * sw, -7.4)]))
+    sh.append(('poly', 'body', [(-2.9 * w + u, -19.7), (2.9 * w + u, -19.7), (1.8 * w + u, -13.6),
+                                (-1.8 * w + u, -13.6)]))
+    sh.append(('cap', 'body', u, -19.5, u, -20.9, 0.95, 0.95))
+    sh.append(('disc', 'head', u + 0.2 * mx, -22.8, 2.0 * (0.92 if side_on else 1.0), 2.25))
+    sh.append(('cap', 'hair', u - 0.2 * mx, -23.2, u - 1.0 * sw - 1.0 * mx, -18.4, 1.7, 1.35))
+    # the raised arm, on her left, a clear gap between it and her head
+    sh += limb('arm', [(-2.5 * w * mx + u, -19.0), (-4.9 * mx + u, -22.4), (-4.6 * mx + u, -27.6)], 1.25, 1.15)
+    sh.append(('disc', 'hand', -4.6 * mx + u, -28.2, 1.25, 1.3))
+    # the other held out level at her right; side on it points at us, so it is short
+    reach = 2.0 if side_on else REACH
+    sh += limb('arm', [(2.5 * w * mx + u, -18.8), ((2.5 + 0.55 * reach) * mx + u, -19.4),
+                       ((2.5 + reach) * mx + u, -19.9)], 1.25, 1.15)
     return sh
 
 
-THROW = [1, 0, 0, 0]              # his arm goes up on the first beat of each bar (frames 0-1, 10-11)
+REACH = 4.4                       # how far the twirler's held-out arm reaches, facing us or away
 
 
-def man_throw(k):
-    """A man stepping side to side who throws his right arm straight up on the first beat."""
+THROW = [1, 0, 0, 0]              # her arm goes up on the first beat of each bar (frames 0-1, 10-11)
+THROW_SIDE = -1                   # which arm goes up: 1 her right (our right), -1 her left (ours)
+SWAY_PHASE = 0                    # beats her step side to side runs behind the man's
+
+
+def woman_throw(k):
+    """A woman in a short dress with a big round head of hair, stepping side to side, who throws
+    one arm straight up, well clear of her head, on the first beat of each bar. She stands at the
+    back of the floor, drawn smaller, so her shapes are made thicker to stay two pixels wide, and
+    her neck is narrow so her head stays round and clear."""
     s = SEG[k % BAR]
-    u = -STEP[s] * 1.2
-    b = DIP[s] * 0.9
-    sh = []
-    for side in (-1, 1):
-        sh += limb('leg', [(side * 1.4 - 0.3 * u, -11.0 + b), (side * 1.9, -5.8 + 0.5 * b), (side * 2.4, -0.6)],
-                   1.1, 1.35)
-    sh.append(('poly', 'body', [(-3.5 + u, -19.4 + b), (3.5 + u, -19.4 + b), (2.4, -11.4 + b), (-2.4, -11.4 + b)]))
-    sh.append(('cap', 'body', u, -19.3 + b, u, -20.8 + b, 0.9, 0.9))
-    sh.append(('disc', 'head', u * 1.1, -22.5 + b, 1.8, 2.15))
-    sh += limb('arm', [(-3.0 + u, -18.6 + b), (-5.2 + u, -15.4 + b), (-3.0 + u, -13.8 + b)], 0.95)
-    if THROW[s]:
-        sh += limb('arm', [(3.2 + u, -18.8 + b), (5.2 + u, -22.8 + b), (5.6 + u, -27.6 + b)], 1.0, 0.9)
-        sh.append(('disc', 'hand', 5.6 + u, -28.2 + b, 1.1, 1.2))
-    else:
-        sh += limb('arm', [(3.0 + u, -18.6 + b), (5.4 + u, -15.4 + b), (6.4 + u, -12.6 + b)], 0.95)
-    return sh
-
-
-def woman_sway(k):
-    """A woman stepping side to side, her long hair swinging, her elbows out and her hands low
-    in front of her."""
-    s = SEG[k % BAR]
-    u = STEP[(s + 2) % 4] * 1.1
+    u = STEP[(s + SWAY_PHASE) % 4] * 1.1
     b = DIP[s] * 0.8
+    t = THROW_SIDE
     sh = []
     for side in (-1, 1):
-        sh += limb('leg', [(side * 1.1 - 0.3 * u, -9.0 + b), (side * 1.6, -0.7)], 0.9, 0.85)
-    sh.append(('poly', 'skirt', [(-2.1 - 0.3 * u, -13.0 + b), (2.1 - 0.3 * u, -13.0 + b), (3.8 - 0.6 * u, -8.0 + b),
-                                 (-3.8 - 0.6 * u, -8.0 + b)]))
-    sh.append(('poly', 'body', [(-2.8 + u, -19.2 + b), (2.8 + u, -19.2 + b), (1.7, -12.8 + b), (-1.7, -12.8 + b)]))
-    sh.append(('cap', 'body', u, -19.1 + b, u, -20.5 + b, 0.8, 0.8))
-    sh.append(('disc', 'head', u, -22.3 + b, 1.7, 2.0))
-    sh.append(('cap', 'hair', u - 0.2, -23.4 + b, u - 0.9 * u, -17.8 + b, 2.2, 1.9))
+        sh += limb('leg', [(side * 1.3 - 0.3 * u, -9.0 + b), (side * 1.8, -0.7)], 1.55, 1.5)
+    sh.append(('poly', 'skirt', [(-2.2 - 0.3 * u, -13.4 + b), (2.2 - 0.3 * u, -13.4 + b), (4.4 - 0.6 * u, -7.6 + b),
+                                 (-4.4 - 0.6 * u, -7.6 + b)]))
+    sh.append(('poly', 'body', [(-3.2 + u, -19.8 + b), (3.2 + u, -19.8 + b), (2.0, -12.8 + b), (-2.0, -12.8 + b)]))
+    sh.append(('cap', 'body', u, -19.5 + b, u, -21.2 + b, 0.95, 0.95))
+    sh.append(('disc', 'head', u, -24.0 + b, 2.95, 2.95))
     for side in (-1, 1):
-        sh += limb('arm', [(side * 2.6 + u, -18.6 + b), (side * 4.9 + 0.6 * u, -15.0 + b),
-                           (side * 2.4 + 0.3 * u, -13.4 + b)], 0.95, 0.85)
+        if THROW[s] and side == t:
+            sh += limb('arm', [(side * 3.0 + u, -19.2 + b), (side * 5.9 + u, -23.4 + b), (side * 6.3 + u, -29.0 + b)],
+                       1.55, 1.45)
+            sh.append(('disc', 'hand', side * 6.35 + u, -29.8 + b, 1.6, 1.7))
+        else:
+            sh += limb('arm', [(side * 2.9 + u, -18.9 + b), (side * 3.7 + 0.6 * u, -15.2 + b),
+                               (side * 3.5 + 0.3 * u, -11.4 + b)], 1.55, 1.45)
     return sh
 
 
 # (pose, feet x, feet y, scale)
-DANCERS = [(man_arms_up, 7.0, 63.0, 1.0), (woman_twirl, 55.5, 63.0, 1.0),
-           (man_throw, 18.0, 50.5, 0.68), (woman_sway, 46.0, 50.0, 0.68)]
+DANCERS = [(man_arms_up, 7.0, 63.0, 0.9), (woman_twirl, 56.5, 63.0, 0.9), (woman_throw, 19.0, 48.0, 0.69)]
 
 TONE = {'leg': '#0D0816', 'body': '#140C20', 'skirt': '#1A0E24', 'arm': '#120A1E', 'hand': '#120A1E',
         'head': '#140C1E', 'hair': '#0C0612'}
 
 
 def dancers_frame(k):
-    """All the dancers in frame k, nearest last: {(x, y): part}."""
-    out = {}
+    """The dancers in frame k, nearest last: a {(x, y): part} each, and the tile each stands on."""
+    out = []
     for (pose, fx, fy, s) in sorted(DANCERS, key=lambda d: d[2]):
-        out.update(raster(pose(k), fx, fy, s))
+        i, j, _, _ = tile_at(fx + 0.5, fy - 0.5)
+        out.append((raster(pose(k), fx, fy, s), (i, max(0, min(ROWS - 1, j)))))
     return out
 
 
-def shade_dancers(px, haze, k):
-    """Colour the dancers: dark tones, a lit edge on the side toward the middle of the room where
-    the haze behind them glows, and a faint warm edge on top from the ball's light."""
+RIM_IN, RIM_TOP, RIM_OUT = 0.72, 0.5, 0.32      # the rim's strength: toward the middle, on top, outside
+
+
+def shade_dancers(figs, k):
+    """Colour the dancers: dark tones with a rim in the colour of the tile each stands on, lit
+    from below. Above the floor's back edge the rim is strong on the side toward the middle of
+    the room and on tops that face up (not the steps of a slanting arm, so an arm keeps a dark
+    side), and fainter on the outer side where the shape is wide enough to keep its dark middle
+    (never a head's, which would read as a ring); in front of the floor only a faint rim shows,
+    as the tiles behind outline the legs already."""
     out = {}
-    for (x, y), part in px.items():
-        c = TONE[part]
-        toward = (x + 1, y) if x < VX else (x - 1, y)
-        if toward not in px and y < FLOOR_TOP + 1:
-            h = haze_colour(x, k)
-            c = mix(c, lit(h, 1.3), 0.25 + 0.4 * smoothstep((y - HAZE_TOP) / 12.0))
-        elif toward not in px:
-            i, j, _, _ = tile_at(toward[0] + 0.5, y + 0.5)
-            c = mix(c, tile_rgb(i, max(0, min(ROWS - 1, j)), k, 1), 0.38)
-        elif (x, y - 1) not in px:
-            c = mix(c, '#C8A0B8', 0.22)
-        out[(x, y)] = c
+    for px, (ti, tj) in figs:
+        rim = TILE[tile_name(ti, tj, k)][2]
+        for (x, y), part in px.items():
+            c = TONE[part]
+            inward = 1 if x < VX else -1
+            toward, away = (x + inward, y), (x - inward, y)
+            up = y <= FLOOR_TOP
+            if toward not in px:
+                c = mix(c, rim, RIM_IN if up else 0.3)
+            elif up and not any((x + dx, y - 1) in px for dx in (-1, 0, 1)):
+                c = mix(c, lit(rim, 1.15), RIM_TOP)          # a top that faces up: heads, shoulders, hands
+            elif up and part != 'head' and away not in px and (x + 2 * inward, y) in px:
+                c = mix(c, rim, RIM_OUT)
+            out[(x, y)] = c
     return out
 
 
@@ -645,7 +652,7 @@ def sparkle_light(v, spots, drop=()):
 
 
 SPOT_C = '#FFF4E2'
-SPOTS = {False: 34, True: 46}      # the sparkles on the face and in the art version
+SPOTS = {False: 20, True: 40}      # the sparkles on the face and in the art version
 
 
 # L*: our own checks count a smaller swing than the kit's 8, a margin for the palette fitting
@@ -767,10 +774,7 @@ def paint(v):
                 b = b if isinstance(b, str) else b[1]
                 hazes[k][(x, y)] = mix(b, RAY_C, a)
     under0 = {p: c[1] for p, c in v.back.px.items()}
-    dancer_px = [dancers_frame(k) for k in range(FRAMES)]
-    dancers = []
-    for k in range(FRAMES):
-        dancers.append(shade_dancers(dancer_px[k], hazes[k], k))
+    dancers = [shade_dancers(dancers_frame(k), k) for k in range(FRAMES)]
 
     def under(k):
         u = dict(under0)
