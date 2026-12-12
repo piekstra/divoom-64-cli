@@ -4263,6 +4263,13 @@ fn publish(
         return Ok(());
     }
     if a.queue {
+        let question = format!(
+            "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
+             Divoom gallery{and_share} when `pixoo {PF} publish-queue run` reaches it?",
+            publication.title
+        );
+        // Nothing reads the keychain for a question that cannot be asked.
+        pk_cli_core::confirm::require_confirmable(a.force, cli.common.interactive(), &question)?;
         let acct = account(cli)?;
         let stores = Stores::real()?;
         // Before asking, and also with `--quiet`: nothing else says that the
@@ -4275,15 +4282,7 @@ fn publish(
                 waiting = w.jobs;
             }
         }
-        pk_cli_core::confirm::gate(
-            &cli.common,
-            a.force,
-            &format!(
-                "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
-                 Divoom gallery{and_share} when `pixoo {PF} publish-queue run` reaches it?",
-                publication.title
-            ),
-        )?;
+        pk_cli_core::confirm::confirm(a.force, &question)?;
         let id = acct.queue(
             &stores,
             &app.state_dir()?,

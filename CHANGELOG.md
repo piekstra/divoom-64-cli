@@ -46,11 +46,11 @@
   those jobs' ids. The refusal or warning comes before the question. "A lost config" in the README puts such posts back under their
   profile. What went out is recorded by Divoom account, so `publish-design`
   never depends on the config for that.
-- These refusals name a profile in their text and are not about a missing or
-  unknown one, so they carry a reason: `queued_for_another_account`
+- These refusals now carry a reason: `queued_for_another_account`
   (`publish-queue run`, `auth login`), `queued_before_profiles`
   (`publish-queue run`), `nothing_to_post` (`publish-design`) and
-  `playlist_item_invalid` (`playlist`). Exit 2 as before.
+  `playlist_item_invalid` (`playlist cover`, `custom set` and `custom add`).
+  Exit 2 as before.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
 - `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
 - Builds between 0.1.x and 0.2.0 that already had profiles kept them under

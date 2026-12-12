@@ -2938,8 +2938,7 @@ fn the_queue_shows_a_profile_by_the_name_it_has_now() {
 }
 
 /// The README's "A lost config": a post queued under the profile of the lost
-/// one is warned of when it is queued again, before the question and also
-/// with `--quiet`, and is the profile's again once its storage name is put
+/// one is warned of when it is queued again, also with `--quiet`, and is the profile's again once its storage name is put
 /// back. That is so for a profile that was added and for one that had adopted
 /// the sign-in from before profiles. `adopt` reads the keychain, so the test
 /// marks that one as `adopt` does; `account.rs` runs `adopt` itself.
@@ -2968,13 +2967,24 @@ fn a_lost_configs_queued_post_is_put_back_by_its_storage_name() {
         std::fs::remove_file(&config).unwrap();
 
         make();
-        // Nobody is there to ask: the warning came first.
+        // With nobody to ask it ends there, before anything is looked for.
         pixoo_in(&dir)
             .args(home)
             .args(post)
             .assert()
             .code(6)
-            .stderr(predicate::str::contains(warning));
+            .stderr(predicate::str::contains(warning).not());
+        // `--again` queues it without a look.
+        let out = pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .args(["--again", "--force", "--json"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains("warning").not());
+        let v = json_of(&out);
+        assert_eq!(v["waiting_for_no_profile"], json!([]));
+        run(&["publish-queue", "remove", &v["job"].to_string()]);
         let out = pixoo_in(&dir)
             .args(home)
             .args(post)
@@ -2982,8 +2992,9 @@ fn a_lost_configs_queued_post_is_put_back_by_its_storage_name() {
             .assert()
             .success()
             .stderr(predicate::str::contains(warning));
-        assert_eq!(json_of(&out)["waiting_for_no_profile"], json!([1]));
-        run(&["publish-queue", "remove", "2"]);
+        let v = json_of(&out);
+        assert_eq!(v["waiting_for_no_profile"], json!([1]));
+        run(&["publish-queue", "remove", &v["job"].to_string()]);
 
         let v = run(&["profiles", "leftovers"]);
         let storage = v["leftovers"][0]["storage_name"].clone();
