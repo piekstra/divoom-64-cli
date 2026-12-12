@@ -26,9 +26,10 @@ x 12-52, y 4-24 and nothing moves within a pixel of it.
 The loop is one bar of the tune (16 frames of 197 ms, 3.15 s at 76 bpm, a beat every four
 frames). The left hand presses its chord on beats one and three (frames 0-1, 8-9): its
 fingers curl a row and the keys under them dip. The right hand plays a phrase: the middle
-finger on the beat (frames 0-1), the index (3-4), the ring finger (6-7); then it lifts off
-the keys (frames 9-12, one row, two, two, one), catching a little more of the lamp, lands
-(13) and plays a chord with all four fingers (14-15). A glint runs out along the rim of the
+finger on the beat (frames 0-1), the index (3-4), the ring finger (6-8); then it lifts off
+the keys (frames 9-12, one row, two, two, one), catching a little more of the lamp, and lands
+on a chord with all four fingers (13-15). Every press is held at least three frames once its
+key has come back up, so no pixel dips, returns and dips again within half a second. A glint runs out along the rim of the
 case's curve once a loop, from the cheek to the panel's edge; the ice cube's bright face
 goes round once a loop; a window high in the far tower goes dark (frames 6-8) and lights
 again (13-15). The lamp glows steady. No pixel changes faster than twice a second.
@@ -610,7 +611,7 @@ LH_AT = (0, 45)
 # the right hand lifts after the phrase and lands again (rows up, each frame)
 RH_LIFT = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0]
 # which fingers are down in each frame
-RH_DOWN = ['m', 'm', '', 'i', 'i', '', 'r', 'r', '', '', '', '', '', '', 'imrp', 'imrp']
+RH_DOWN = ['m', 'm', '', 'i', 'i', '', 'r', 'r', 'r', '', '', '', '', 'imrp', 'imrp', 'imrp']
 LH_DOWN = ['imrp', 'imrp', '', '', '', '', '', '', 'imrp', 'imrp', '', '', '', '', '', '']
 
 
