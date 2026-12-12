@@ -5,29 +5,31 @@ composition: never copied, traced or downsampled from a scan or a photograph.
 
 The picture. A quiet village at night under deep snow. Behind it a great snowy hill rises
 steeply on the right toward the top corner, its snow a pale blue-grey cut by shadowed
-folds, a few dark trees buried in it; farther back on the left, a low two-humped hill, its
+folds, loose groups of small dark trees half buried in it, each with a cap of snow; farther back on the left, a low two-humped hill, its
 snow lying thick on the crest and thinning in flat bands toward its dark foot. A dark grove
 of snow-laden cedars stands behind the village. The village climbs the slope on the left:
 three thatched houses step up to the left on stone terrace walls, with a fourth roof behind
 them, each roof a heavy mound of snow over a dark eave, their walls sumi and slate with
 posts and a lattice door; in one a paper window glows a dim warm straw, the picture's one
 warm note. A trodden road runs along the bottom. Three small travellers are on it, bent
-against the snow: one under a dark umbrella with snow on its top, one in a straw cape and
-hat leaning on a staff, one in a wide straw hat with a bundle on the back. The sky is night
+against the snow: one under a shallow dark umbrella dome with a cap of snow, tilted into
+the wind; one in a keylined straw cape and wide-brimmed hat leaning on a long dark staff; one in a wide straw hat with a bundle on the back. The sky is night
 grey-blue, nearly black at the top and thinning toward the hills (the print's bokashi).
 Near-monochrome: greys, blue-greys and white, the straw a muted ochre. Flat areas only: no
 grain, no dithering.
 
 The loop, 18 frames at 170 ms (about 3 s), calm and seamless. Snow falls softly and
-steadily: every flake is in a chain, a column of flakes spaced D rows apart falling
-straight down, each D/18 of a row a frame, so frame 17 runs into frame 0 with every flake
-where the next one was. The chains stand three columns apart, so no two ever cross the
-same pixel (the generator checks a five-frame spacing anyway and refuses a loop that
-breaks it). A flake is a one-pixel box at its sub-pixel row, printed over what is behind
-by how much of each pixel it covers, in three levels, a half-covered pixel at the lowest:
-each pixel it crosses brightens once and fades once. Near flakes are a pale grey-white,
-12 rows apart, two thirds of a row a frame; far ones a dimmer grey, 8 rows apart, under
-half a row a frame; neither is pure white. The flakes pass behind the travellers. The
+steadily and scattered: every flake is in a chain, a line of flakes spaced D rows apart,
+each falling D/18 of a row a frame, so frame 17 runs into frame 0 with every flake where the
+next one was. The chains stand an uneven 2 to 4.5 columns apart, each shifted by a fraction
+of a pixel and at its own phase; near and far chains mix at random, and about one in four
+drifts a little sideways with the wind (a slanted line of flakes). The generator takes the
+first seed whose chains never light a pixel twice within five frames. A flake is a
+one-pixel box at its sub-pixel place, printed over what is behind by how much of each
+pixel it covers, in three levels, a half-covered pixel at the lowest: each pixel it
+crosses brightens once and fades once. Near flakes are a pale grey-white, 12 rows apart,
+two thirds of a row a frame; far ones a dimmer grey, 11 rows apart; neither is pure white.
+The flakes pass behind the travellers. The
 umbrella and the cape take a step, each pose held three frames. Nothing else moves.
 
 The face. The clock sits on the night sky's calm dark band over x 12-52, y 4-24. The great
@@ -41,6 +43,7 @@ village higher on the slope, and snow falling over the whole sky.
 import json
 import math
 import os
+import random
 import sys
 
 from PIL import Image, ImageDraw
@@ -70,7 +73,8 @@ FAR = '#283149'                   # the far hill
 FAR_SNOW = '#7C879C'              # snow lying on it
 CEDAR = '#151A26'                 # cedars, sumi with blue in it
 CEDAR_SNOW = '#A4ADBE'
-CLUMP = '#384052'                 # trees buried in the hill's snow
+CLUMP = '#3A4356'                 # trees buried in the hill's snow
+CLUMP_DK = '#262C3C'
 EAVE = '#2E2A26'                  # thatch under the snow
 WALL = '#22262F'
 POST = '#3A404D'
@@ -88,6 +92,8 @@ ROBE = '#33405E'                  # indigo
 ROBE_DK = '#232C44'
 STRAW = '#8C7C5A'                 # straw hat and cape: muted ochre
 STRAW_DK = '#62573F'
+CAPE_KEY = '#3E3628'              # the cape's keyline: a dark tone of the straw
+STAFF = '#2A251E'
 HAT = '#A8976C'                   # a straw hat, paler than the cape
 LEG = '#14161E'
 
@@ -181,14 +187,19 @@ def grove(trees):
 
 
 def clump(x, y, w):
-    """Trees buried in the hill's snow: a short dark run `w` wide under a ledge of snow,
-    a dark pixel hanging under its middle."""
+    """A loose group of `w` small trees half buried in the hill's snow: each a dark top one
+    or two pixels wide under a cap of snow, its foot lost in the drift; spread unevenly."""
     out = {}
     for i in range(w):
-        out[(x + i, y)] = CLUMP
-    out[(x + w // 2, y + 1)] = CLUMP
-    for i in range(-1, w + 1):
-        out[(x + i, y - 1)] = SNOW
+        tx = x + int(round(i * 2.4 + 1.2 * (noise(x, y + i, 61) - 0.5)))
+        ty = y + int(round(2.0 * (noise(x + i, y, 63) - 0.5)))
+        wide = noise(tx, ty, 67) > 0.45
+        out[(tx, ty - 1)] = SNOW
+        out[(tx, ty)] = CLUMP
+        out[(tx, ty + 1)] = CLUMP_DK
+        if wide:
+            out[(tx + 1, ty + 1)] = CLUMP
+            out[(tx + 1, ty)] = SNOW_SH
     return out
 
 
@@ -281,39 +292,45 @@ def ground(L):
 
 TRAVELLERS = {
     # under a dark umbrella with snow on it, walking left
-    'umbrella': (["..wwwww..",
-                  ".uuuuuuu.",
-                  "uUUUUUUUu",
-                  "....h....",
-                  "...rrR...",
-                  "...rrR...",
+    'umbrella': (["...uvvu..",
+                  "..uvvvvu.",
+                  ".uuuuuuuU",
+                  "Uuuuuuuu.",
+                  ".U..h....",
+                  "...frr...",
+                  "..rrrR...",
                   "..rrrRR..",
-                  "...l.l..."],
-                 ["..wwwww..",
-                  ".uuuuuuu.",
-                  "uUUUUUUUu",
-                  "....h....",
-                  "...rrR...",
-                  "...rrR...",
+                  "..l...l.."],
+                 ["...uvvu..",
+                  "..uvvvvu.",
+                  ".uuuuuuuU",
+                  "Uuuuuuuu.",
+                  ".U..h....",
+                  "...frr...",
+                  "..rrrR...",
                   "..rrrRR..",
                   "....ll..."]),
-    # in a straw cape under a wide straw hat, bent forward, leaning on a staff ahead
-    'cape': ([".www.....",
-              "kkkkkk...",
-              ".s.ccc...",
-              ".sccccc..",
-              "s.cccccc.",
-              "s.cCcCcCc",
-              "s..CcCcC.",
-              "s..l..l.."],
-             [".www.....",
-              "kkkkkk...",
-              ".s.ccc...",
-              ".sccccc..",
-              "s.cccccc.",
-              "s.cCcCcCc",
-              "s..CcCcC.",
-              "s...ll..."]),
+    # in a straw cape under a wide straw hat, bent forward, leaning on a long staff ahead
+    'cape': ([".swww.....",
+              ".skkkk....",
+              "skkkkkkk..",
+              "s.dcccd...",
+              "s.dccccd..",
+              "s.dcCcCcd.",
+              "s..dcCcCcd",
+              "s...ddddd.",
+              "s...l...l.",
+              "s..l....l."],
+             [".swww.....",
+              ".skkkk....",
+              "skkkkkkk..",
+              "s.dcccd...",
+              "s.dccccd..",
+              "s.dcCcCcd.",
+              "s..dcCcCcd",
+              "s...ddddd.",
+              "s....ll...",
+              "s....l.l.."]),
     # in a wide straw hat with a bundle on the back, walking right
     'hat': (["..www...",
              "kkkkkkk.",
@@ -332,8 +349,8 @@ TRAVELLERS = {
              "..rrRR..",
              "...ll..."]),
 }
-LEGEND = {'w': SNOW, 'u': UMB, 'U': UMB_DK, 'h': LEG, 'r': ROBE, 'R': ROBE_DK, 'l': LEG, 'k': HAT,
-          'K': STRAW_DK, 'c': STRAW, 'C': STRAW_DK, 's': '#5A4E3C', 'f': '#7E6A58', 'b': '#5C5A62'}
+LEGEND = {'w': SNOW, 'v': SNOW_SH, 'u': UMB, 'U': UMB_DK, 'h': LEG, 'r': ROBE, 'R': ROBE_DK, 'l': LEG, 'k': HAT,
+          'K': STRAW_DK, 'c': STRAW, 'C': STRAW_DK, 'd': CAPE_KEY, 's': STAFF, 'f': '#7E6A58', 'b': '#5C5A62'}
 
 
 def traveller(kind, x0, y0, pose):
@@ -357,28 +374,31 @@ def cover(c, o, size=1.0):
 
 
 def snow_frames(chains, n, keep):
-    """Chains of flakes: (column, phase in rows, D rows apart, colour). Flake j of a chain is
-    at row s = phase + j*D + k*D/n of frame k, straight down its column. Each covers a
-    one-pixel box; a pixel's weight is the share it covers times keep(x, y) (0..1, a soft
-    mask), in three levels, a half-covered pixel at the lowest. Returns n frames of
-    {(x, y): (weight, colour)} and each pixel's frames lit per chain, for the spacing check."""
+    """Chains of flakes: (x at row 0, phase in rows, D rows apart, slope, colour). Flake j of
+    a chain is at row s = phase + j*D + k*D/n of frame k and column x + slope*s, so a chain
+    that drifts is a slanted line of flakes; at frame n every flake is where the next one
+    was. Each covers a one-pixel box at its sub-pixel place; a pixel's weight is the share it
+    covers times keep(x, y) (0..1, a soft mask), in three levels, a half-covered pixel at the
+    lowest. Returns n frames of {(x, y): (weight, colour)} and each pixel's frames lit per
+    chain, for the spacing check."""
     out = [dict() for _ in range(n)]
     lit = {}
-    for idx, (x, ph, D, colour) in enumerate(chains):
+    for idx, (x0, ph, D, slope, colour) in enumerate(chains):
         for k in range(n):
             for j in range(-2, int(N / D) + 3):
                 s = ph + j * D + k * D / n
-                oy0 = math.floor(s)
-                for oy in (oy0, oy0 + 1):
-                    if not (0 <= oy < N):
-                        continue
-                    w = cover(s + 0.5, oy) * keep(x, oy)
-                    lv = max(0, round(w * 3 - 0.25)) / 3
-                    if lv <= 0:
-                        continue
-                    lit.setdefault((x, oy), {}).setdefault(idx, set()).add(k)
-                    if lv > out[k].get((x, oy), (0, None))[0]:
-                        out[k][(x, oy)] = (lv, colour)
+                cx, cy = x0 + slope * s + 0.5, s + 0.5
+                for ox in (math.floor(cx - 0.5), math.floor(cx - 0.5) + 1):
+                    for oy in (math.floor(cy - 0.5), math.floor(cy - 0.5) + 1):
+                        if not (0 <= ox < N and 0 <= oy < N):
+                            continue
+                        w = cover(cx, ox) * cover(cy, oy) * keep(ox, oy)
+                        lv = max(0, round(w * 3 - 0.25)) / 3
+                        if lv <= 0:
+                            continue
+                        lit.setdefault((ox, oy), {}).setdefault(idx, set()).add(k)
+                        if lv > out[k].get((ox, oy), (0, None))[0]:
+                            out[k][(ox, oy)] = (lv, colour)
     return out, lit
 
 
@@ -395,16 +415,30 @@ def spacing_problems(lit, n, gap=5):
     return bad
 
 
-def chains_for(xs, seed, near_share=0.45):
-    """A chain a column in xs: near (12 rows apart, two thirds of a row a frame, pale) or
-    far (8 rows apart, under half a row a frame, dimmer), each at its own phase."""
+def chains_for(seed, near_share=0.55):
+    """Scattered chains: columns an uneven 2-4.5 pixels apart, each jittered by a fraction of
+    a pixel, with its own phase; near (12 rows apart, two thirds of a row a frame, pale) or
+    far (11 rows apart, a little slower, dimmer), mixed at random; about one in four drifts a
+    little sideways with the wind."""
+    rng = random.Random(seed)
     out = []
-    for i, x in enumerate(xs):
-        near = noise(i, 5, seed) < near_share
-        D = 12 if near else 8
-        ph = noise(i, 9, seed + 1) * D
-        out.append((x, ph, D, FLAKE_NEAR if near else FLAKE_FAR))
+    x = rng.uniform(0.0, 2.0)
+    while x < N - 0.5:
+        near = rng.random() < near_share
+        D = 12 if near else 11
+        slope = rng.choice((0.0, 0.0, 0.0, 0.09, 0.14))
+        out.append((x - slope * 20, rng.uniform(0, D), D, slope, FLAKE_NEAR if near else FLAKE_FAR))
+        x += rng.uniform(2.0, 4.5)
     return out
+
+
+def scattered_snow(n, keep, seed=1):
+    """The first seed from `seed` whose chains pass the five-frame spacing rule."""
+    for sd in range(seed, seed + 400):
+        frames, lit = snow_frames(chains_for(sd), n, keep)
+        if not spacing_problems(lit, n):
+            return frames, lit, sd
+    raise ValueError('no seed gives snow that keeps five frames apart')
 
 
 # ---- the two versions
@@ -414,7 +448,7 @@ ART = dict(
                  ((44.0, 30.0), (50.0, 18.0), (57.0, 9.0)), ((60.0, 5.0), (62.0, 2.0), (66.0, -2.0))),
     folds=[((55.0, 17.0), ((52.0, 24.0), (48.0, 31.0), (41.0, 40.0))),
            ((61.0, 14.0), ((59.0, 26.0), (55.0, 36.0), (47.0, 48.0)))],
-    clumps=[(47, 28, 3), (52, 20, 3), (55, 33, 4), (59, 25, 3), (42, 37, 3), (50, 44, 3)],
+    clumps=[(46, 29, 3), (53, 21, 2), (55, 35, 3), (59, 26, 2), (41, 39, 2), (51, 45, 3)],
     far=wk.path((-2.0, 27.0), ((3.0, 24.0), (8.0, 21.0), (12.0, 22.0)), ((15.0, 23.0), (17.0, 26.0), (21.0, 25.0)),
                 ((25.0, 24.0), (30.0, 26.0), (34.0, 30.0)), ((38.0, 33.0), (41.0, 35.0), (46.0, 38.0))),
     ground=[(0, 44), (14, 46), (28, 51), (44, 55), (63, 56)],
@@ -425,15 +459,15 @@ ART = dict(
     grove=[(3, 35, 6, 5), (7, 34, 8, 6), (12, 35, 7, 5), (17, 37, 10, 7), (22, 42, 8, 6), (27, 43, 9, 6),
            (31, 46, 8, 5), (36, 48, 6, 5)],
     cedars=[(15, 45, 8, 5)],
-    travellers=[('hat', 7, 53, 0), ('umbrella', 23, 54, 0), ('cape', 47, 51, 3)],
-    chains=list(range(1, 64, 3)),
+    travellers=[('hat', 7, 53, 0), ('umbrella', 23, 53, 0), ('cape', 47, 49, 3)],
+    snow_seed=1,
 )
 
 FACE = dict(
     hill=wk.path((20.0, 64.0), ((28.0, 56.0), (36.0, 48.0), (43.0, 42.0)),
                  ((49.0, 36.0), (52.0, 31.0), (55.0, 24.0)), ((58.0, 15.0), (61.0, 8.0), (66.0, 4.0))),
     folds=[((57.0, 22.0), ((55.0, 30.0), (51.0, 38.0), (45.0, 46.0)))],
-    clumps=[(50, 37, 3), (57, 29, 3), (45, 44, 3), (58, 44, 3)],
+    clumps=[(49, 38, 3), (57, 30, 2), (44, 45, 2), (57, 45, 3)],
     far=wk.path((-2.0, 32.0), ((3.0, 30.0), (8.0, 28.0), (12.0, 28.5)), ((15.0, 29.0), (17.0, 31.0), (21.0, 30.5)),
                 ((25.0, 30.0), (30.0, 32.0), (34.0, 35.0)), ((38.0, 37.0), (41.0, 39.0), (46.0, 42.0))),
     ground=[(0, 47), (14, 49), (28, 53), (44, 56), (63, 57)],
@@ -444,8 +478,8 @@ FACE = dict(
     grove=[(4, 40, 5, 5), (8, 39, 6, 6), (13, 40, 5, 5), (18, 42, 7, 6), (23, 46, 6, 6), (28, 47, 7, 6),
            (33, 50, 5, 5)],
     cedars=[],
-    travellers=[('hat', 7, 55, 0), ('umbrella', 23, 55, 0), ('cape', 47, 54, 3)],
-    chains=list(range(1, 64, 3)),
+    travellers=[('hat', 7, 55, 0), ('umbrella', 23, 54, 0), ('cape', 47, 53, 3)],
+    snow_seed=1,
 )
 
 
@@ -503,7 +537,8 @@ def paint(v):
             return min(1.0, (y - 27) / 4.0)
         return 1.0
 
-    sf, lit = snow_frames(chains_for(L['chains'], 3), n, keep)
+    sf, lit, sd = scattered_snow(n, keep, L['snow_seed'])
+    print(f"{'art' if v.art else 'face'} snow seed {sd}")
     bad = spacing_problems(lit, n)
     if bad:
         raise ValueError(f"{'art' if v.art else 'face'}: snow crosses a pixel too close together: {bad[:6]}")
