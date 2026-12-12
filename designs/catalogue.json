@@ -119,7 +119,7 @@
   {
    "id": "games-quests",
    "title": "Games II: Quests",
-   "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."
+   "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle, the farm, the fishing pier, the adventure, the tower defense and the cave."
   },
   {
    "id": "music-stage-street",
@@ -135,6 +135,11 @@
    "id": "film-out-there",
    "title": "Film III: Out There",
    "about": "Science-fiction film genres, each a scene of our own."
+  },
+  {
+   "id": "summer-postcards",
+   "title": "Summer Postcards",
+   "about": "Summer towns and shores, one picture each, like the card you would send home."
   }
  ],
  "designs": [
@@ -3582,6 +3587,75 @@
    }
   },
   {
+   "template": "seder-table",
+   "title": "Seder Table",
+   "description": "Passover by candlelight: the seder plate, covered matzah and wine, and the door eased open for Elijah under a full moon. Chag sameach!",
+   "tags": [
+    "passover",
+    "pesach",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/seder-table.gif",
+   "frames": 44,
+   "speed_ms": 200,
+   "clock": "#FFF3E2",
+   "date": "#FFCB6B",
+   "art": {
+    "template": "seder-table-art",
+    "title": "Seder Table",
+    "description": "Passover by candlelight: the seder plate, covered matzah and wine, and the door eased open for Elijah under a full moon. Chag sameach!",
+    "gif": "gallery/seder-table-art.gif"
+   }
+  },
+  {
+   "template": "earth-day",
+   "title": "Earth Day",
+   "description": "A little planet with woods, a mountain, a sea and a town with solar roofs, and a seedling that grows as the day goes round.",
+   "tags": [
+    "earthday",
+    "planet",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "nature",
+   "face_gif": "gallery/earth-day.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF1D2",
+   "date": "#FFC88C",
+   "art": {
+    "template": "earth-day-art",
+    "title": "Earth Day",
+    "description": "A little planet with woods, a mountain, a sea and a town with solar roofs, and a seedling that grows as the day goes round.",
+    "gif": "gallery/earth-day-art.gif"
+   }
+  },
+  {
+   "template": "carp-streamers",
+   "title": "Carp Streamers",
+   "description": "Carp streamers fill with the wind and swim above a tiled roof on a clear May day.",
+   "tags": [
+    "koinobori",
+    "childrensday",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/carp-streamers.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#10245C",
+   "date": "#641244",
+   "art": {
+    "template": "carp-streamers-art",
+    "title": "Carp Streamers",
+    "description": "Carp streamers fill with the wind and swim above a tiled roof on a clear May day.",
+    "gif": "gallery/carp-streamers-art.gif"
+   }
+  },
+  {
    "template": "flowers-for-mom",
    "title": "Flowers for Mom",
    "description": "Morning sun crosses a kitchen table and a peony opens in a bouquet for Mom, beside a hand-drawn card.",
@@ -3625,6 +3699,52 @@
     "title": "Sea Turtle",
     "description": "A green sea turtle glides through sunbeams over a coral reef, out of the deep blue and into the light.",
     "gif": "gallery/sea-turtle-art.gif"
+   }
+  },
+  {
+   "template": "poppy-field",
+   "title": "Poppy Field",
+   "description": "Red poppies lean in a slow breath of wind under a pale dawn sky, with a small flag at half-staff far off.",
+   "tags": [
+    "memorialday",
+    "poppies",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/poppy-field.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#1C2444",
+   "date": "#5A1230",
+   "art": {
+    "template": "poppy-field-art",
+    "title": "Poppy Field",
+    "description": "Red poppies lean in a slow breath of wind under a pale dawn sky, with a small flag at half-staff far off.",
+    "gif": "gallery/poppy-field-art.gif"
+   }
+  },
+  {
+   "template": "pride-parade",
+   "title": "Pride Parade",
+   "description": "Friends carry a great rainbow flag down a sunny street, with confetti and a small dog in a bandana.",
+   "tags": [
+    "pride",
+    "rainbow",
+    "pixelart"
+   ],
+   "collection": "days-to-mark",
+   "category": "holiday",
+   "face_gif": "gallery/pride-parade.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#10205C",
+   "date": "#7A0C48",
+   "art": {
+    "template": "pride-parade-art",
+    "title": "Pride Parade",
+    "description": "Friends carry a great rainbow flag down a sunny street, with confetti and a small dog in a bandana.",
+    "gif": "gallery/pride-parade-art.gif"
    }
   },
   {
@@ -3950,6 +4070,29 @@
    }
   },
   {
+   "template": "limestone-bay",
+   "title": "Limestone Bay",
+   "description": "A wooden junk with fan-ribbed russet sails glides over a still jade bay among limestone islands in late golden light.",
+   "tags": [
+    "halongbay",
+    "sailing",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/limestone-bay.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "limestone-bay-art",
+    "title": "Limestone Bay",
+    "description": "A wooden junk with fan-ribbed russet sails glides over a still jade bay among limestone islands in late golden light.",
+    "gif": "gallery/limestone-bay-art.gif"
+   }
+  },
+  {
    "template": "baobab-avenue",
    "title": "Avenue of Baobabs",
    "description": "An oxcart crosses an avenue of giant baobabs as the sun goes down in Madagascar.",
@@ -3973,6 +4116,29 @@
    }
   },
   {
+   "template": "dead-valley",
+   "title": "Dead Valley",
+   "description": "Black dead trees stand on a white clay pan as the morning sun slides down a great orange dune.",
+   "tags": [
+    "desert",
+    "namibia",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/dead-valley.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DC",
+   "date": "#FFD79A",
+   "art": {
+    "template": "dead-valley-art",
+    "title": "Dead Valley",
+    "description": "Black dead trees stand on a white clay pan as the morning sun slides down a great orange dune.",
+    "gif": "gallery/dead-valley-art.gif"
+   }
+  },
+  {
    "template": "geyser-basin",
    "title": "Geyser Basin",
    "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
@@ -3993,6 +4159,52 @@
     "title": "Geyser Basin",
     "description": "A geyser erupts at sunrise beside a steaming hot spring ringed in blue, green, yellow and orange.",
     "gif": "gallery/geyser-basin-art.gif"
+   }
+  },
+  {
+   "template": "giant-tortoise",
+   "title": "Giant Tortoise",
+   "description": "A giant tortoise plods past tree cactus on a volcanic island, with a turquoise bay behind.",
+   "tags": [
+    "galapagos",
+    "tortoise",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/giant-tortoise.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "giant-tortoise-art",
+    "title": "Giant Tortoise",
+    "description": "A giant tortoise plods past tree cactus on a volcanic island, with a turquoise bay behind.",
+    "gif": "gallery/giant-tortoise-art.gif"
+   }
+  },
+  {
+   "template": "salt-flat-mirror",
+   "title": "Salt Flat Mirror",
+   "description": "A red jeep crosses a flooded salt flat that mirrors great evening clouds.",
+   "tags": [
+    "saltflat",
+    "reflection",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/salt-flat-mirror.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "salt-flat-mirror-art",
+    "title": "Salt Flat Mirror",
+    "description": "A red jeep crosses a flooded salt flat that mirrors great evening clouds.",
+    "gif": "gallery/salt-flat-mirror-art.gif"
    }
   },
   {
@@ -4131,6 +4343,144 @@
     "title": "Farm Life",
     "description": "Evening comes to a little farm: the lantern warms, a white hen walks up the ramp to bed and a scarecrow minds the pumpkins.",
     "gif": "gallery/farm-life-art.gif"
+   }
+  },
+  {
+   "template": "fishing-pier",
+   "title": "Fishing Pier",
+   "description": "First light on a mountain lake: the bobber dips, the rod bends and a big coral fish leaps beside the pier.",
+   "tags": [
+    "fishing",
+    "lake",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/fishing-pier.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "fishing-pier-art",
+    "title": "Fishing Pier",
+    "description": "First light on a mountain lake: the bobber dips, the rod bends and a big coral fish leaps beside the pier.",
+    "gif": "gallery/fishing-pier-art.gif"
+   }
+  },
+  {
+   "template": "adventure-room",
+   "title": "Adventure Room",
+   "description": "A sea captain's study at night: a pointer clicks the glowing book, a page turns and a small key rises.",
+   "tags": [
+    "adventuregame",
+    "retrogaming",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/adventure-room.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "adventure-room-art",
+    "title": "Adventure Room",
+    "description": "A sea captain's study at night: a pointer clicks the glowing book, a page turns and a small key rises.",
+    "gif": "gallery/adventure-room-art.gif"
+   }
+  },
+  {
+   "template": "tower-defense",
+   "title": "Tower Defense",
+   "description": "Dusk in a mossy garden: a crystal tower beams at a line of hopping slimes on the way to the castle gate, and gold coins pop.",
+   "tags": [
+    "towerdefense",
+    "slime",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/tower-defense.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "tower-defense-art",
+    "title": "Tower Defense",
+    "description": "Dusk in a mossy garden: a crystal tower beams at a line of hopping slimes on the way to the castle gate, and gold coins pop.",
+    "gif": "gallery/tower-defense-art.gif"
+   }
+  },
+  {
+   "template": "cave-explorer",
+   "title": "Cave Explorer",
+   "description": "Deep in a glowing cave, a little caver leaps from wall to wall up to a golden winged boot.",
+   "tags": [
+    "platformer",
+    "retrogaming",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/cave-explorer.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "cave-explorer-art",
+    "title": "Cave Explorer",
+    "description": "Deep in a glowing cave, a little caver leaps from wall to wall up to a golden winged boot.",
+    "gif": "gallery/cave-explorer-art.gif"
+   }
+  },
+  {
+   "template": "garage-band",
+   "title": "Garage Band",
+   "description": "Dusk in an open garage under fairy lights: a drummer keeps the beat and a guitarist leaps with hair flying.",
+   "tags": [
+    "music",
+    "garageband",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/garage-band.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "garage-band-art",
+    "title": "Garage Band",
+    "description": "Dusk in an open garage under fairy lights: a drummer keeps the beat and a guitarist leaps with hair flying.",
+    "gif": "gallery/garage-band-art.gif"
+   }
+  },
+  {
+   "template": "honky-tonk",
+   "title": "Honky-Tonk",
+   "description": "Three line dancers kick up their heels in a little wooden dance hall, under a glowing pink neon boot.",
+   "tags": [
+    "music",
+    "linedance",
+    "pixelart"
+   ],
+   "collection": "music-stage-street",
+   "category": "creative",
+   "face_gif": "gallery/honky-tonk.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF4DE",
+   "date": "#FFD27E",
+   "art": {
+    "template": "honky-tonk-art",
+    "title": "Honky-Tonk",
+    "description": "Three line dancers kick up their heels in a little wooden dance hall, under a glowing pink neon boot.",
+    "gif": "gallery/honky-tonk-art.gif"
    }
   },
   {
@@ -4568,6 +4918,282 @@
     "title": "Station Window",
     "description": "A blue planet turns past the round window of a space station, and a red mug floats by with its drop of tea as the sun comes up.",
     "gif": "gallery/space-station-art.gif"
+   }
+  },
+  {
+   "template": "voyage-to-the-moon",
+   "title": "Voyage to the Moon",
+   "description": "After Georges Méliès, A Trip to the Moon (1902). A riveted shell lands in the eye of a grumpy plaster moon, which puffs out its cheeks and blows it away.",
+   "tags": [
+    "moon",
+    "silentfilm",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/voyage-to-the-moon.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "voyage-to-the-moon-art",
+    "title": "Voyage to the Moon",
+    "description": "After Georges Méliès, A Trip to the Moon (1902). A riveted shell lands in the eye of a grumpy plaster moon, which puffs out its cheeks and blows it away.",
+    "gif": "gallery/voyage-to-the-moon-art.gif"
+   }
+  },
+  {
+   "template": "rocket-launch",
+   "title": "Rocket to the Moon",
+   "description": "A silver rocket with red fins lifts off from the desert at dawn in billowing smoke, bound for the full moon, while three people watch beside their car.",
+   "tags": [
+    "rocket",
+    "scifi",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/rocket-launch.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "rocket-launch-art",
+    "title": "Rocket to the Moon",
+    "description": "A silver rocket with red fins lifts off from the desert at dawn in billowing smoke, bound for the full moon, while three people watch beside their car.",
+    "gif": "gallery/rocket-launch-art.gif"
+   }
+  },
+  {
+   "template": "saucers-main-street",
+   "title": "Saucers over Main Street",
+   "description": "A brass flying saucer lifts a startled cow off a 1950s main street, thinks again and puts it gently back.",
+   "tags": [
+    "ufo",
+    "cow",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/saucers-main-street.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "saucers-main-street-art",
+    "title": "Saucers over Main Street",
+    "description": "A brass flying saucer lifts a startled cow off a 1950s main street, thinks again and puts it gently back.",
+    "gif": "gallery/saucers-main-street-art.gif"
+   }
+  },
+  {
+   "template": "harbour-monster",
+   "title": "Harbour Monster",
+   "description": "A giant barnacled crab rises behind a harbour town as searchlights find it, and gently sets a lost fishing boat down at the quay.",
+   "tags": [
+    "monster",
+    "scifi",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/harbour-monster.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "harbour-monster-art",
+    "title": "Harbour Monster",
+    "description": "A giant barnacled crab rises behind a harbour town as searchlights find it, and gently sets a lost fishing boat down at the quay.",
+    "gif": "gallery/harbour-monster-art.gif"
+   }
+  },
+  {
+   "template": "robot-in-the-rain",
+   "title": "Robot in the Rain",
+   "description": "A tall, rusty robot stands in the rain under a streetlamp and holds its umbrella over one small yellow flower.",
+   "tags": [
+    "robot",
+    "rain",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/robot-in-the-rain.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "robot-in-the-rain-art",
+    "title": "Robot in the Rain",
+    "description": "A tall, rusty robot stands in the rain under a streetlamp and holds its umbrella over one small yellow flower.",
+    "gif": "gallery/robot-in-the-rain-art.gif"
+   }
+  },
+  {
+   "template": "neon-megacity",
+   "title": "Neon Megacity",
+   "description": "High over a rain-soaked street canyon, a flying car slips between dark towers hung with glowing signs.",
+   "tags": [
+    "scifi",
+    "neon",
+    "pixelart"
+   ],
+   "collection": "film-out-there",
+   "category": "creative",
+   "face_gif": "gallery/neon-megacity.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F2F7FF",
+   "date": "#FFD88A",
+   "art": {
+    "template": "neon-megacity-art",
+    "title": "Neon Megacity",
+    "description": "High over a rain-soaked street canyon, a flying car slips between dark towers hung with glowing signs.",
+    "gif": "gallery/neon-megacity-art.gif"
+   }
+  },
+  {
+   "template": "boardwalk",
+   "title": "Boardwalk",
+   "description": "A Ferris wheel turns over a seaside boardwalk at sunset as its bulbs and the carousel's come on.",
+   "tags": [
+    "ferriswheel",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/boardwalk.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "boardwalk-art",
+    "title": "Boardwalk",
+    "description": "A Ferris wheel turns over a seaside boardwalk at sunset as its bulbs and the carousel's come on.",
+    "gif": "gallery/boardwalk-art.gif"
+   }
+  },
+  {
+   "template": "lighthouse-fog",
+   "title": "Lighthouse",
+   "description": "A striped lighthouse on the rocks sweeps its beam through the evening fog as a small boat sails home.",
+   "tags": [
+    "lighthouse",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/lighthouse-fog.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFF6DC",
+   "date": "#FFE2B4",
+   "art": {
+    "template": "lighthouse-fog-art",
+    "title": "Lighthouse",
+    "description": "A striped lighthouse on the rocks sweeps its beam through the evening fog as a small boat sails home.",
+    "gif": "gallery/lighthouse-fog-art.gif"
+   }
+  },
+  {
+   "template": "five-villages",
+   "title": "Five Villages",
+   "description": "Pastel houses climb a sea cliff above a turquoise cove, and someone at a window waves to a passing boat.",
+   "tags": [
+    "italy",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/five-villages.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "five-villages-art",
+    "title": "Five Villages",
+    "description": "Pastel houses climb a sea cliff above a turquoise cove, and someone at a window waves to a passing boat.",
+    "gif": "gallery/five-villages-art.gif"
+   }
+  },
+  {
+   "template": "narrowboats",
+   "title": "Narrowboats",
+   "description": "Painted narrowboats lie below a canal lock on a summer morning as a family of ducks paddles past.",
+   "tags": [
+    "narrowboat",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/narrowboats.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "narrowboats-art",
+    "title": "Narrowboats",
+    "description": "Painted narrowboats lie below a canal lock on a summer morning as a family of ducks paddles past.",
+    "gif": "gallery/narrowboats-art.gif"
+   }
+  },
+  {
+   "template": "overwater-huts",
+   "title": "Overwater Huts",
+   "description": "A spotted ray glides beneath thatched huts on stilts over a clear turquoise lagoon.",
+   "tags": [
+    "lagoon",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/overwater-huts.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "overwater-huts-art",
+    "title": "Overwater Huts",
+    "description": "A spotted ray glides beneath thatched huts on stilts over a clear turquoise lagoon.",
+    "gif": "gallery/overwater-huts-art.gif"
+   }
+  },
+  {
+   "template": "steep-street",
+   "title": "Steep Street",
+   "description": "Painted wooden houses climb a steep street as fog rolls in over the bay below.",
+   "tags": [
+    "fog",
+    "summer",
+    "pixelart"
+   ],
+   "collection": "summer-postcards",
+   "category": "nature",
+   "face_gif": "gallery/steep-street.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0B1238",
+   "date": "#34082E",
+   "art": {
+    "template": "steep-street-art",
+    "title": "Steep Street",
+    "description": "Painted wooden houses climb a steep street as fog rolls in over the bay below.",
+    "gif": "gallery/steep-street-art.gif"
    }
   }
  ]
