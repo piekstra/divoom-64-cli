@@ -64,9 +64,9 @@ TEAL = (20, 150, 140)
 VIOLET = (110, 50, 170)
 
 COATS = {
-    # black-and-white: saddle, side, white, white in shade
-    'black': {'K': '#1C1E28', 'G': '#363A4A', 'W': '#EEF2FA', 'S': '#9CA6BE', 'M': '#F6F8FF'},
-    'grey': {'K': '#555D70', 'G': '#7C8498', 'W': '#EEF2FA', 'S': '#A2AABE', 'M': '#F6F8FF'},
+    # saddle, side, white, white in shade, mask, the neck ruff
+    'black': {'K': '#1C1E28', 'G': '#363A4A', 'W': '#EEF2FA', 'S': '#9CA6BE', 'M': '#F6F8FF', 'U': '#6E7588'},
+    'grey': {'K': '#555D70', 'G': '#7C8498', 'W': '#EEF2FA', 'S': '#A2AABE', 'M': '#F6F8FF', 'U': '#B8BFD0'},
 }
 COMMON = {'E': '#12121A', 'N': '#0E0E14', 'P': '#EE6E86'}
 HARNESS = {'red': ('#E03A36',), 'blue': ('#3A7CE8',)}
@@ -78,60 +78,75 @@ GANGLINE = '#262030'
 # P tongue, H harness.
 
 LEAD_BODY = [
-    "..KKK.........K.K.....",
-    ".KWWWK........KKKK....",
-    "KWK..K.......KKMEMK...",
-    "KK.KKKKKKKKKKKHMMMMMN.",
-    "..KKKKKKKKKKKKHMMMMM..",
-    "..HHHHHHHHHHHHHGMPP...",
-    "..GGGGGGGGGGGGHG......",
-    "...WWWWWWWWWWWWW......",
+    "...............K..K..",
+    "..KKK..........KK.KK.",
+    ".KWWWK........KKKKKK.",
+    "KWW.KKK......UKKMEKK.",
+    "KW...KKKKKKKUUKKMMMMN",
+    ".K...KKKKKKKKUUKMMMP.",
+    ".....HHHHHHHHHUWW....",
+    ".....GKKKKKKGHWWWW...",
+    ".....GGGG..GGHWWWW...",
+    "......WW....WWWWW....",
 ]
 LEAD_LEGS = [
-    # 0: stretched out in the air, front legs reaching, hind legs streaming back
-    [".WWW.S.......WWWW.....",
-     "WWS..S...........WWW..",
-     "WS..............S...WW",
-     "S................S...."],
-    # 1: front feet land under the chest, hind legs swinging forward
-    ["..WWS........WWS......",
-     "...WWS......WW.S......",
-     "....WW.S...WW..S......",
-     ".....WW.S..W...SS....."],
-    # 2: gathered: hind feet reach in under the belly past the front ones
-    ["...WWWS...SWWW........",
-     ".....WWSS.SWW.........",
-     "......SWWWW...........",
-     "......S..WW..........."],
-    # 3: hind feet push off, front legs lift and fold forward
-    ["..WWS.........WWW.....",
-     ".WW.S...........WWW...",
-     "WW..S...........SS....",
-     "W..SS................."],
+    # 0: stretched out in the air, forelegs reaching, hind legs streaming back
+    [".....WWS.....SWW.....",
+     "....WWS.......SWW....",
+     "...WW.S........S.WW..",
+     "..WW..S.........S..W.",
+     ".WW..S...........S.WW",
+     "WW..SS............SS."],
+    # 1: forefeet land under the chest, hind legs swinging forward
+    [".....WWS.....WWS.....",
+     "......WWS....WW.S....",
+     ".......WWS..WW..S....",
+     "........WS..WW...S...",
+     "........WWS.W....S...",
+     ".........W.SWW...SS.."],
+    # 2: gathered: hind feet reach under the belly, forelegs fold back under the chest
+    [".....WWS.....WWW.....",
+     "......WWS...WW.S.....",
+     ".......WWS.WWSS......",
+     "........WWS..........",
+     "........WW.S........."],
+    # 3: hind feet push off, forelegs lift and fold forward
+    [".....WWS......WWW....",
+     "....WW.S.......WWW...",
+     "...WW..S........SSW..",
+     "..WW..S.........S....",
+     ".WW..S...............",
+     "WW..SS..............."],
 ]
 LEAD_BOB = [0, 1, -1, 0]
 
 WHEEL_BODY = [
-    ".KKK.......K.K..",
-    "KWWK.......KKK..",
-    "KK.KKKKKKKKMEK..",
-    "..HHHHHHHHHMMMN.",
-    "..GGGGGGGGHMP...",
-    "...WWWWWWWWW....",
+    "...........K..K.",
+    ".KKK.......KKKK.",
+    "KWWKK.....UKMEK.",
+    "KW..KKKKKKUKKMMN",
+    "....HHHHHHHUKMP.",
+    "....GKKKKGHWWW..",
+    "....GG...GHWW...",
+    ".....W....WWW...",
 ]
 WHEEL_LEGS = [
-    [".WW.S......WWW..",
-     "WS..S.........WW",
-     "S.............S."],
-    ["..WWS......WS...",
-     "...WW.S...W.S...",
-     "....WW.S..W..S..",],
-    ["...WWS..SWW.....",
-     ".....WSSWW......",
-     ".....S.WW......."],
-    ["..WS.......WWW..",
-     ".WW.S.........WW",
-     "W..SS..........."],
+    ["...WWS....SWW...",
+     "..WW.S.....S.WW.",
+     ".WW..S......S..W",
+     "WW..S........S.."],
+    ["....WWS...WWS...",
+     ".....WWS..W.S...",
+     "......WS.WW..S..",
+     "......WWSW...SS."],
+    ["....WWS...WWW...",
+     ".....WWS.WWS....",
+     "......WWS.......",
+     "......WW.S......"],
+    ["....WWS....WWW..",
+     "...WW.S.....WWW.",
+     "..WW..S.....SS..",
+     ".WW..SS........."],
 ]
 WHEEL_BOB = [0, 1, -1, 0]
 
@@ -180,10 +195,10 @@ LAMP_AT = (6.5, 1.0)          # the headlamp in the musher sprite
 # ---- where everything stands (body top-left), the pairs' phases in the gallop
 
 SLED = (4, 32)
-WHEEL_FAR = (18, 38)
-WHEEL_NEAR = (17, 44)
-LEAD_FAR = (35, 43)
-LEAD_NEAR = (33, 51)
+WHEEL_FAR = (18, 35)
+WHEEL_NEAR = (17, 42)
+LEAD_FAR = (33, 38)
+LEAD_NEAR = (35, 47)
 PHASE = {'lead_near': 0, 'lead_far': 1, 'wheel_near': 2, 'wheel_far': 3}
 
 
@@ -430,10 +445,10 @@ def blob(acc, x, y, r, w):
 
 # each dog: (name, body, legs, coat, harness, body top-left, shade, muzzle in body, hind foot)
 DOGS = [
-    ('wheel_far', WHEEL_BODY, WHEEL_LEGS, 'black', 'blue', WHEEL_FAR, 0.0, (15, 3), (0, 8)),
-    ('wheel_near', WHEEL_BODY, WHEEL_LEGS, 'grey', 'blue', WHEEL_NEAR, 0.0, (15, 3), (0, 8)),
-    ('lead_far', LEAD_BODY, LEAD_LEGS, 'grey', 'red', LEAD_FAR, 0.0, (20, 3), (0, 11)),
-    ('lead_near', LEAD_BODY, LEAD_LEGS, 'black', 'red', LEAD_NEAR, 0.0, (20, 3), (0, 11)),
+    ('wheel_far', WHEEL_BODY, WHEEL_LEGS, 'black', 'blue', WHEEL_FAR, 0.0, (15, 3), (1, 11)),
+    ('wheel_near', WHEEL_BODY, WHEEL_LEGS, 'grey', 'blue', WHEEL_NEAR, 0.0, (15, 3), (1, 11)),
+    ('lead_far', LEAD_BODY, LEAD_LEGS, 'grey', 'red', LEAD_FAR, 0.0, (20, 4), (0, 15)),
+    ('lead_near', LEAD_BODY, LEAD_LEGS, 'black', 'red', LEAD_NEAR, 0.0, (20, 4), (0, 15)),
 ]
 
 
@@ -480,9 +495,9 @@ def team_frames(v, under):
         wn = pose_at(k, PHASE['wheel_near'])
         ln = pose_at(k, PHASE['lead_near'])
         a = (sx + 12, sy + 11)
-        b = (WHEEL_NEAR[0] + 2, WHEEL_NEAR[1] + 3 + WHEEL_BOB[wn])
-        c = (WHEEL_NEAR[0] + 12, WHEEL_NEAR[1] + 2 + WHEEL_BOB[wn])
-        d = (LEAD_NEAR[0] + 3, LEAD_NEAR[1] + 4 + LEAD_BOB[ln])
+        b = (WHEEL_NEAR[0] + 4, WHEEL_NEAR[1] + 4 + WHEEL_BOB[wn])
+        c = (WHEEL_NEAR[0] + 11, WHEEL_NEAR[1] + 5 + WHEEL_BOB[wn])
+        d = (LEAD_NEAR[0] + 5, LEAD_NEAR[1] + 6 + LEAD_BOB[ln])
         for p, q in ((a, b), (c, d)):
             m = max(abs(q[0] - p[0]), abs(q[1] - p[1]), 1)
             for t in range(m + 1):
