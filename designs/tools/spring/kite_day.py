@@ -6,10 +6,11 @@ white clouds: a red and yellow diamond with a long bowed tail, a blue box kite w
 streamers, a striped delta and an orange fish kite with a forked tail and ribbons. The
 wind blows from the left, so the kites ride to the right of their flyers, their strings
 sag gently down to the flyers' raised hands, and their tails stream to the right. At
-the left edge of the hill stands a bare tree just coming into bud, and a small teal
-diamond kite is caught in its branches, tilted, its string snagged, its tail hanging
-down. Behind the crest, hazy far hills with hedgerows; on the near slope, fresh grass
-combed by the wind and dandelions.
+the left edge of the hill stands a bare tree just coming into bud, and a red and white
+diamond kite is caught on the end of a thin side branch, tipped over, sky all round it,
+its tail hanging straight down in a loose S with one bow knot. Behind the crest, hazy
+far hills with hedgerows; on the near slope, fresh grass combed by the wind and
+dandelions.
 
 The loop, 20 frames at 200 ms (4 s), calm and seamless. Each kite rides a pixel to and
 fro on the wind and rests between moves (spring_kit.glide and bob, each kite on its own
@@ -20,11 +21,16 @@ across the meadow (spring_kit.drift_frames). Nothing else moves.
 
 The face. The clock and date sit on the morning sky over x 12-52, y 4-24, with nothing
 there and nothing moving beside it. The diamond kite flies tall in the right column, its
-tail streaming down the edge; the tree and the caught kite stand in the left column; the
-delta, the box kite and the fish fly low over the far hills, below row 28.
+tail streaming down the edge; the tree climbs the left edge; the caught kite, the delta,
+the box kite and the fish are low over the far hills, below row 26.
 
 The art version flies every kite high across the whole sky on long strings, with more
 clouds, the sun's soft glow at the upper left and more seeds on the wind.
+
+Kit candidates (to move into spring_kit at landing): tail_pixels() and lay_tail(), a
+ribbon tail rippled by a travelling wave with two-level soft cover, stripes, a still
+bend and bow knots; diamond_px(), a diamond kite's pixels at any tilt; clouds() with
+drift(), soft two-level clouds drifting at sub-pixel places.
 """
 import math
 import os
@@ -170,46 +176,41 @@ def stroke(f, pts, r0, r1, seed):
         f[(x, y)] = hexof('sp_bark', step)
 
 
-TREE_TRUNK = [(9.0, 64), (9.5, 56), (8.5, 48), (9.5, 40), (8.4, 32), (9.0, 24), (7.8, 16), (8.2, 9), (7.0, 2)]
+TREE_TRUNK = [(2.5, 64), (3.0, 56), (2.2, 48), (3.0, 40), (2.2, 32), (2.8, 24), (1.8, 16), (2.2, 9), (1.2, 0)]
 # limbs and twigs: (polyline, thickness at its start, at its end)
 TREE_BRANCHES = [
-    ([(9.2, 41), (11.5, 37), (13, 35), (14, 34)], 1.0, 0.4),
-    ([(13.0, 35.5), (14, 32), (14.5, 30)], 0.5, 0.4),
-    ([(11.5, 37.5), (13.5, 38.5), (15.5, 39)], 0.5, 0.4),
-    ([(8.6, 36), (6, 33), (4, 31.5), (2, 31)], 0.9, 0.4),
-    ([(5.0, 32.5), (3.5, 35), (2, 36.5)], 0.5, 0.4),
-    ([(9.0, 28), (10.5, 25.5), (11, 23), (11, 21)], 0.7, 0.4),
-    ([(8.6, 24), (6, 22.5), (4.5, 22.5)], 0.6, 0.4),
-    ([(7.9, 17), (10, 14), (11, 11), (11, 8)], 0.6, 0.4),
-    ([(7.8, 13), (5, 11), (3, 10), (1, 10)], 0.6, 0.4),
-    ([(7.8, 7), (9.5, 4), (10.5, 2), (11, 0)], 0.5, 0.4),
-    ([(7.4, 4), (5, 1.5), (4, 0)], 0.5, 0.4),
-    ([(9.0, 47), (6, 44.5), (4, 43.5)], 0.7, 0.4),
+    ([(2.6, 31.5), (5, 30), (7, 29), (8.6, 28.2)], 0.6, 0.4),     # the thin side branch the kite hangs from
+    ([(2.4, 22), (5, 19), (7.5, 16), (9.5, 13), (10.5, 11)], 0.7, 0.4),
+    ([(6.5, 17.2), (8.5, 17.5), (10, 17)], 0.5, 0.4),
+    ([(2.0, 13), (4.5, 10), (6.5, 7), (7.5, 4)], 0.6, 0.4),
+    ([(5.2, 9), (7.5, 8.5), (9, 7.5)], 0.5, 0.4),
+    ([(1.8, 6), (3.5, 3), (4.5, 0)], 0.5, 0.4),
+    ([(2.8, 39), (4.5, 37.5), (5.5, 37)], 0.5, 0.4),
+    ([(2.5, 46), (4.5, 44.5)], 0.6, 0.4),
 ]
 # where the buds are: twig tips and along the branches
-TREE_BUDS = [(14, 33), (15, 34), (14, 29), (15, 39), (2, 30), (1, 31), (2, 37), (11, 20), (12, 22), (4, 22),
-             (11, 7), (12, 10), (0, 10), (11, 0), (10, 1), (4, 0), (5, 2), (4, 43), (12, 25), (6, 12),
-             (3, 32), (12, 36), (10, 15), (11, 3), (14, 34), (1, 9)]
+TREE_BUDS = [(9, 28), (6, 29), (11, 10), (10, 12), (11, 16), (10, 18), (8, 3), (7, 5), (10, 7), (9, 9),
+             (5, 0), (4, 2), (6, 36), (5, 38), (5, 44), (8, 15), (4, 21), (3, 11), (5, 6)]
 
 
 def tree(f):
     """The bare tree at the left edge, just in bud: a dark trunk swelling at its foot,
     limbs that fork into thin twigs, fresh green buds at the twig tips and a few pink ones."""
     stroke(f, TREE_TRUNK, 1.7, 0.5, 3)
-    for (x, y) in ((6, 61), (5, 62), (11, 60), (12, 61), (13, 62)):
+    for (x, y) in ((0, 61), (5, 61), (6, 62)):
         f[(x, y)] = hexof('sp_bark', 2.6)                     # the roots' flare
     for i, (pts, r0, r1) in enumerate(TREE_BRANCHES):
         stroke(f, pts, r0, r1, 10 + i)
     # the trunk's shade on the grass, falling to the lower right
-    for x in range(12, 20):
-        for y in (61 + (x - 12) // 3, 62 + (x - 12) // 3):
+    for x in range(5, 13):
+        for y in (61 + (x - 5) // 3, 62 + (x - 5) // 3):
             if (x, y) in f:
                 f[(x, y)] = mix(f[(x, y)], hexof('sp_grass', 2.0), 0.35)
     for i, q in enumerate(TREE_BUDS):
         f[q] = hexof('sp_leaf', 8.8) if i % 4 else hexof('sp_blossom', 7.4)
 
 
-CAUGHT = dict(cx=4.0, cy=15.0, angle=-0.25, w=3.8, ht=3.6, hb=6.0)
+CAUGHT = dict(cx=11.0, cy=32.5, angle=-0.52, w=4.0, ht=4.0, hb=6.0)
 
 
 def diamond_px(cx, cy, w, ht, hb, angle=0.0):
@@ -230,28 +231,36 @@ def diamond_px(cx, cy, w, ht, hb, angle=0.0):
     return out
 
 
+def caught_point(u, v):
+    """A point on the caught kite, given across (u) and along (v) it, on the panel."""
+    c = CAUGHT
+    ca, sa = math.cos(c['angle']), math.sin(c['angle'])
+    return (c['cx'] + u * ca - v * sa, c['cy'] + u * sa + v * ca)
+
+
 def caught_tail_start():
     """The caught kite's bottom tip, where its tail hangs from."""
-    c = CAUGHT
-    return (c['cx'] - c['hb'] * math.sin(c['angle']) + 0.5, c['cy'] + c['hb'] * math.cos(c['angle']) + 0.5)
+    x, y = caught_point(0, CAUGHT['hb'] + 0.6)
+    return (x + 0.5, y + 0.5)
 
 
 def caught_kite(f):
-    """The small red and white diamond caught in the tree, tipped over against the trunk,
-    its string snagged round the limb above it."""
+    """The red and white diamond caught in the tree, flat and whole, tipped about 30 degrees,
+    its top tip snagged on the end of the thin side branch with sky all round it, and a
+    clear cross spar."""
     c = CAUGHT
-    px = diamond_px(c['cx'], c['cy'], c['w'], c['ht'], c['hb'], c['angle'])
-    for (x, y), (u, v) in px.items():
+    for (x, y), (u, v) in diamond_px(c['cx'], c['cy'], c['w'], c['ht'], c['hb'], c['angle']).items():
         if (u < 0) == (v < 0):
-            col = hexof('sp_rose', 6.6 if v < 0 else 5.4)
+            col = hexof('sp_rose', 6.6 if u < 0 else 5.8)
         else:
-            col = hexof('sp_wool', 9.8 if v < 0 else 8.4)
-        if abs(u) < 0.5 or abs(v) < 0.5:
-            col = hexof('sp_wood', 5.6)                      # the spars
+            col = hexof('sp_wool', 9.8 if u < 0 else 8.8)
         f[(x, y)] = col
-    # the snagged string: from its middle up over the limb above, hanging in a short loop
-    for q in ((5, 13), (6, 12), (6, 11), (7, 11)):
-        f[q] = mix(f.get(q, sky_at(*q)), '#F4F0E6', 0.75)
+    # the cross spar, tip to tip
+    for (a, b) in (((0, -c['ht']), (0, c['hb'])), ((-c['w'], 0), (c['w'], 0))):
+        p0, p1 = caught_point(*a), caught_point(*b)
+        for q in sk.line(p0[0], p0[1], p1[0], p1[1]):
+            if q in f:
+                f[q] = hexof('sp_wood', 3.6)
 
 
 # ---- kites
@@ -349,11 +358,14 @@ def fish_kite(f, x0, y0):
 
 # ---- tails, strings, figures
 
-def tail_pixels(start, direction, length, amp, wavelength, k, n, lag_offset=None, sag=0.0, width=1.0):
+def tail_pixels(start, direction, length, amp, wavelength, k, n, lag_offset=None, sag=0.0, width=1.0,
+                bend=None, bows=()):
     """A ribbon tail as two-level soft pixels: {(x, y): (level, s)}. It runs from `start` along
     `direction` (dx, dy per pixel of length), sagging by sag * s^2, and a wave travels down
     it once a loop: its sideways offset at distance s is amp(s) * sin(2 pi (k/n - s/wavelength)).
     lag_offset(s) adds the kite's own movement reaching down the tail late and softly.
+    bend(s): a still sideways offset (a loose S). bows: distances down the tail where a bow
+    knot sits, a pixel out to each side; its pixels come back with s = -1.
     Each pixel's cover is the most any point of the tail gives it; >= 0.6 is full, >= 0.25
     half, so a pixel brightens once and fades once as a crest passes."""
     dx, dy = direction
@@ -364,18 +376,22 @@ def tail_pixels(start, direction, length, amp, wavelength, k, n, lag_offset=None
     s = 0.0
     while s <= length:
         a = amp(s) if callable(amp) else amp
-        off = a * math.sin(2 * math.pi * (k / n - s / wavelength))
+        off = a * math.sin(2 * math.pi * (k / n - s / wavelength)) + (bend(s) if bend else 0.0)
         cx = start[0] + dx * s + px * off
         cy = start[1] + dy * s + py * off + sag * s * s
         if lag_offset:
             ox, oy = lag_offset(s)
             cx, cy = cx + ox, cy + oy
-        for ox_ in range(math.floor(cx - width / 2), math.floor(cx + width / 2) + 1):
-            for oy_ in range(math.floor(cy - 0.5), math.floor(cy + 0.5) + 1):
-                w = sk.cover(cx, ox_, width) * sk.cover(cy, oy_, 1.0)
-                if w > cells.get((ox_, oy_), (0, 0))[0]:
-                    cells[(ox_, oy_)] = (w, s)
-        s += 0.2
+        pts = [(cx, cy, s)]
+        if any(abs(s - b) < 0.1 for b in bows):
+            pts += [(cx - px * 1.0, cy - py * 1.0, -1), (cx + px * 1.0, cy + py * 1.0, -1)]
+        for (qx, qy, tag) in pts:
+            for ox_ in range(math.floor(qx - width / 2), math.floor(qx + width / 2) + 1):
+                for oy_ in range(math.floor(qy - 0.5), math.floor(qy + 0.5) + 1):
+                    w = sk.cover(qx, ox_, width) * sk.cover(qy, oy_, 1.0)
+                    if w > cells.get((ox_, oy_), (0, 0))[0]:
+                        cells[(ox_, oy_)] = (w, tag)
+        s = round(s + 0.2, 6)
     out = {}
     for q, (w, s) in cells.items():
         lv = 1.0 if w >= 0.6 else 0.5 if w >= 0.25 else 0.0
@@ -384,14 +400,17 @@ def tail_pixels(start, direction, length, amp, wavelength, k, n, lag_offset=None
     return out
 
 
-def lay_tail(f, cells, colour, behind, colour2=None, every=3):
+def lay_tail(f, cells, colour, behind, colour2=None, every=3, bow=None):
     """Paint a tail's soft pixels: full in its colour (alternating with colour2 every `every`
-    pixels down the tail, a striped ribbon), half mixed with what is behind."""
+    pixels down the tail, a striped ribbon; a bow knot's pixels in `bow`), half mixed with
+    what is behind."""
     for q, (lv, s) in cells.items():
         if not (0 <= q[0] < N and 0 <= q[1] < N):
             continue
         c = colour
-        if colour2 and int(s / every) % 2:
+        if s < 0 and bow:
+            c = bow
+        elif colour2 and int(s / every) % 2:
             c = colour2
         under = f.get(q) or behind(*q)
         f[q] = c if lv >= 1.0 else mix(under, c, 0.5)
@@ -447,10 +466,10 @@ def figure(f, x, rows, jacket, hair=HAIR):
 
 # Layouts. Kites: kind, place, its flyer's (column, build, jacket, hair), the motion's phases.
 FACE = dict(
-    kites=dict(diamond=(59, 7), delta=(21, 29), box=(32, 29), fish=(41, 30)),
+    kites=dict(diamond=(59, 7), delta=(24, 29), box=(33, 29), fish=(41, 30)),
     flyers=dict(diamond=(52, ADULT, hexof('sp_rose', 6.0), HAIR),
-                delta=(13, ADULT, hexof('sp_daffodil', 7.4), HAIR_FAIR),
-                box=(25, CHILD, hexof('sp_kd_cobalt', 6.0), HAIR),
+                delta=(19, ADULT, hexof('sp_daffodil', 7.4), HAIR_FAIR),
+                box=(27, CHILD, hexof('sp_kd_cobalt', 6.0), HAIR),
                 fish=(35, ADULT, hexof('sp_leaf', 4.4), HAIR)),
     seeds=[(0, 14.0, 52.0, 19, 0.4, -0.06), (7, 30.0, 58.0, 19, 0.4, -0.04), (13, 44.0, 51.0, 18, 0.38, -0.08),
            (3, 2.0, 60.0, 19, 0.42, -0.05)],
@@ -469,7 +488,7 @@ CLOUDS_FACE = [
     (59.0, 34.4, [(-3, 0.4, 2.0), (0, -0.4, 2.6), (3.5, 0.4, 2.0)], 1.5, 0.35),
 ]
 CLOUDS_ART = [
-    (13.0, 26.0, [(-5, 0.6, 2.0), (-2, -0.6, 2.8), (1.5, -1, 3.0), (5, 0.3, 2.2), (7.5, 0.8, 1.4)], 1.5, 0.1),
+    (14.0, 21.0, [(-5, 0.6, 2.0), (-2, -0.6, 2.8), (1.5, -1, 3.0), (5, 0.3, 2.2), (7.5, 0.8, 1.4)], 1.5, 0.1),
     (34.0, 6.0, [(-4, 0.5, 2.2), (-1, -0.6, 2.8), (2.5, 0, 2.4), (5.5, 0.6, 1.6)], 1.5, 0.45),
     (57.0, 26.0, [(-4, 0.4, 2.0), (-1, -0.6, 2.8), (2.5, 0.2, 2.2), (5, 0.6, 1.5)], 1.5, 0.7),
 ] + CLOUDS_FACE
@@ -559,9 +578,12 @@ def paint(v):
         clouds(f, CLOUDS_ART if v.art else CLOUDS_FACE, k, n, glow_at)
         f.update(still)
         bk = lambda x, y: f.get((x, y)) or behind(x, y)    # noqa: E731
-        # the caught kite's tail: it hangs, and only its lower half sways a little
-        ct = tail_pixels(caught_tail_start(), (0.1, 1.0), 11.0, lambda s: 0.7 * min(1.0, s / 5), 9.0, k, n)
-        lay_tail(f, ct, hexof('sp_daffodil', 8.4), bk, hexof('sp_kd_cobalt', 6.4), every=2)
+        # the caught kite's tail: it hangs straight down in a loose S, one bow knot on it,
+        # rippling only slightly
+        ct = tail_pixels(caught_tail_start(), (0.0, 1.0), 9.0, lambda s: 0.4 * min(1.0, s / 4), 10.0, k, n,
+                         bend=lambda s: 0.9 * math.sin(math.pi * s / 4.5) * min(1.0, s / 2), bows=(4.4,))
+        lay_tail(f, ct, hexof('sp_daffodil', 8.4), bk, hexof('sp_kd_cobalt', 6.4), every=2,
+                 bow=hexof('sp_rose', 5.6))
         # the strings first, then the kites over their ends, then the tails
         drawn = {}
         for name, (kx, ky) in L['kites'].items():
@@ -593,7 +615,7 @@ def paint(v):
                                     lambda s: 0.9 * min(1.0, s / 5), 9.0, k, n, lagf, sag=0.0)
                 lay_tail(f, cells, hexof('sp_rose', 6.6), bk, hexof('sp_daffodil', 8.6), every=3)
             elif name == 'delta':
-                cells = tail_pixels((kx + 0.0, ky + 8.0), (1.0, 0.45), 9.0,
+                cells = tail_pixels((kx + 0.0, ky + 8.0), (1.0, 0.7), 8.0,
                                     lambda s: 0.8 * min(1.0, s / 4), 8.0, k, n, lagf)
                 lay_tail(f, cells, hexof('sp_kd_violet', 6.0), bk)
             elif name == 'box':
@@ -617,6 +639,7 @@ if __name__ == '__main__':
     sk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     sk.review(SLUG, face_keys=(0, 5, 10, 15), art_keys=(0, 5, 10, 15))
     sk.crop_view(SLUG, (40, 0, 63, 30), range(0, 20, 2), 'face', scale=8, name='crop-diamond.png')
-    sk.crop_view(SLUG, (0, 4, 20, 34), range(0, 20, 2), 'face', scale=8, name='crop-tree.png')
+    sk.crop_view(SLUG, (0, 22, 22, 50), range(0, 20, 2), 'face', scale=8, name='crop-tree.png')
+    sk.crop_view(SLUG, (0, 22, 22, 50), range(0, 20, 2), 'art', scale=8, name='crop-tree-art.png')
     sk.crop_view(SLUG, (10, 26, 60, 50), range(0, 20, 4), 'face', scale=6, name='crop-face.png')
     sk.crop_view(SLUG, (0, 0, 63, 63), range(0, 20, 4), 'art', scale=6, name='crop-art.png')
