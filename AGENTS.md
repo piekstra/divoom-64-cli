@@ -120,13 +120,17 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   runs the local daemon needs none; one that may also reach the cloud (as
   `clock <id>` does) needs it. Sessions are read only through
   `Account` (`need_session(cli)`), never from the keychain directly.
+- A message that names an account command writes `pixoo {PF} …`
+  (`account::PF`): the profile in use, or `<NAME>` when there is none.
+- A queued post carries its profile (`Job::profile`); `Account::owns_job`
+  says whose it is.
 - Change the config only through `App::update` (or `ConfigStore::update`),
   which applies the change to the file as it is now, under its lock. Do
   panel, network and keychain work before it, never inside it.
 
 - `--json` on every command: one `schema`-tagged document on stdout.
   Exit codes 0 / 1 other, and `pixoo check` finding an error / 2 usage /
-  3 auth / 4 not found / 5 upstream / 6 confirmation (a send the check
+  3 auth / 4 not found / 5 upstream, or the config lock held for 10 s / 6 confirmation (a send the check
   refused is 6, reason `check_failed`).
 - Validate arguments before contacting the panel, the network or the keychain.
 - A frame costs ~1.4 s to upload at 64 px. Keep templates at 8 to 20 frames,

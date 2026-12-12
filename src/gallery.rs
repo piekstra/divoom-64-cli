@@ -9,6 +9,7 @@
 //!   drawing in Divoom's own format (part `pixelFile`) and the request JSON
 //!   (field `json`).
 
+use crate::account::PF;
 use std::collections::HashMap;
 
 use image::RgbImage;
@@ -390,7 +391,7 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
             state: "in_review",
             gallery_id,
         }),
-        Some(11) => Err(CliError::Auth(EXPIRED.into())),
+        Some(11) => Err(expired()),
         Some(16) => Err(CliError::Upstream(
             "the gallery already has a drawing with exactly these pixels, perhaps an earlier \
              attempt whose outcome was unknown; look in your gallery in the Divoom app"
@@ -401,10 +402,10 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
             "the gallery says this account is publishing too often; try later".into(),
         )
         .because(RATE_LIMITED)
-        .with_remedy(
-            "`pixoo --profile <NAME> publish --wait` waits it out; `pixoo --profile <NAME> publish --queue` adds the post to a \
-             queue that `pixoo --profile <NAME> publish-queue run` posts paced for the limit",
-        )),
+        .with_remedy(format!(
+            "`pixoo {PF} publish --wait` waits it out; `pixoo {PF} publish --queue` adds the post to a \
+             queue that `pixoo {PF} publish-queue run` posts paced for the limit"
+        ))),
         Some(24) => Err(CliError::Upstream(
             "the gallery does not let this account publish".into(),
         )),
@@ -539,7 +540,7 @@ pub fn stored_outcome(v: &Value) -> Result<String, CliError> {
                     "storing the drawing: Divoom answered 0 but no FileId: unexpected shape".into(),
                 )
             }),
-        Some(11) => Err(CliError::Auth(EXPIRED.into())),
+        Some(11) => Err(expired()),
         Some(19) => Err(CliError::Upstream(
             "storing the drawing: Divoom says this account is uploading too often; try later"
                 .into(),
@@ -583,8 +584,11 @@ fn upload_local_to(upload: &str, session: &Session, file: Vec<u8>) -> Result<Str
     stored_outcome(&reply(what, r)?)
 }
 
-const EXPIRED: &str =
-    "the Divoom session has expired; sign in again with `pixoo --profile <NAME> auth login --account <account>`";
+fn expired() -> CliError {
+    CliError::Auth(format!(
+        "the Divoom session has expired; sign in again with `pixoo {PF} auth login --account <account>`"
+    ))
+}
 
 /// The commands that sign in or register: `pixoo --profile <NAME> auth login` signs in, and
 /// these must not carry the stored session.
@@ -617,7 +621,7 @@ pub fn check_command(command: &str) -> Result<(), CliError> {
     }
     if SIGN_IN.contains(&command) {
         return Err(CliError::Usage(format!(
-            "{command} signs in or registers; sign in with `pixoo --profile <NAME> auth login --account <account>`"
+            "{command} signs in or registers; sign in with `pixoo {PF} auth login --account <account>`"
         )));
     }
     Ok(())
@@ -772,7 +776,7 @@ fn envelope(session: &Session, command: &str, fields: &Value) -> Result<Value, C
 fn call_outcome(what: &str, v: Value) -> Result<Value, CliError> {
     match return_code(&v) {
         Some(0) => Ok(v),
-        Some(11) => Err(CliError::Auth(EXPIRED.into())),
+        Some(11) => Err(expired()),
         Some(10) => Err(CliError::NotFound(format!(
             "{what}: Divoom does not know the command (ReturnCode 10)"
         ))),
@@ -808,7 +812,7 @@ pub fn delete(session: &Session, gallery_id: i64) -> Result<(), CliError> {
 fn delete_outcome(v: &Value) -> Result<(), CliError> {
     match return_code(v) {
         Some(0) => Ok(()),
-        Some(11) => Err(CliError::Auth(EXPIRED.into())),
+        Some(11) => Err(expired()),
         code => Err(CliError::Upstream(format!(
             "the gallery did not remove it (ReturnCode {})",
             code.map_or("missing".into(), |c| c.to_string())

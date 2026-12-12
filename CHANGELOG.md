@@ -42,18 +42,26 @@
   commands at once both keep their change. A command that waits 10 s for
   the lock fails with exit 5 and writes nothing. 0.1.x takes no lock:
   restart a running `pixoo mcp` server after upgrading.
+- A post added with `publish --queue` belongs to the profile it was queued
+  under, and only that profile's `publish-queue run` posts it. One queued
+  by 0.1.x goes up as the profile that adopts the earlier sign-in.
+  `publish-queue list` shows the profile, `profiles rename` keeps the posts
+  with it, and `profiles remove` refuses (exit 2) while any wait.
+- `profiles add` says so when this computer posted to Divoom before its
+  first profile, since the new profile does not have that sign-in.
+- Commands printed in hints and errors name the profile in use.
 - cli-common v0.50.0.
 
 ### Rolling back to 0.1.x
 
-The first `profiles` write copies the config once to
-`config.json.pre-profiles` beside it. 0.1.x reads the Divoom session from
+No setting moved, so 0.1.x reads the same config. It reads the Divoom session from
 the keychain item `divoom-session` only, so after a rollback the adopted
 sign-in still works and a profile signed in since (its session in the vault)
 is not seen. 0.1.x ignores the `profiles` key but drops it the next time it
 saves the config; to go forward again, run `pixoo profiles adopt <NAME>` and
 `pixoo profiles add <NAME>` again (the vault entries are kept), or restore a
-copy of the 0.2.0 config.
+copy of the 0.2.0 config. 0.1.x posts every queued job as the one sign-in
+it reads, whichever profile queued it: empty the queue before rolling back.
 
 ## 0.1.0 (unreleased)
 

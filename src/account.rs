@@ -13,7 +13,8 @@
 //! over. The GIPHY key and the `mcp --http` token are not an account's:
 //! they stay single keychain items for the machine.
 
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 
 use pk_cli_auth::profile::Slot;
 use pk_cli_auth::vault::{KeyStore, ProfileMove, Vault};
@@ -58,6 +59,21 @@ impl Account {
         }
     }
 
+    /// Whether this profile adopted the sign-in kept before profiles.
+    pub fn adopted(&self) -> bool {
+        matches!(self.slot, Slot::Keychain(_))
+    }
+
+    /// Whether this profile may post `job` from the publish queue: one
+    /// queued under it, or, for the adopted profile, one from before
+    /// profiles.
+    pub fn owns_job(&self, job: &crate::publishing::Job) -> bool {
+        match &job.profile {
+            Some(p) => p == self.name.as_str(),
+            None => self.adopted(),
+        }
+    }
+
     /// The profile's Divoom session, when it is signed in.
     pub fn session(&self) -> Result<Option<Session>, CliError> {
         let raw = match &self.slot {
@@ -69,8 +85,8 @@ impl Account {
         };
         serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
             CliError::Auth(format!(
-                "the stored Divoom session of profile `{}` cannot be read; run `{BIN} auth login \
-                 --profile {}` again",
+                "the stored Divoom session of profile `{}` cannot be read; run `{BIN} --profile {} \
+                 auth login` again",
                 self.name, self.name
             ))
         })
@@ -80,7 +96,7 @@ impl Account {
     pub fn need_session(&self) -> Result<Session, CliError> {
         self.session()?.ok_or_else(|| {
             CliError::Auth(format!(
-                "profile `{}` is not signed in to Divoom; run `{BIN} auth login --profile {} \
+                "profile `{}` is not signed in to Divoom; run `{BIN} --profile {} auth login \
                  --account <account>`",
                 self.name, self.name
             ))
@@ -110,24 +126,34 @@ pub fn vault() -> Result<Vault, CliError> {
     Vault::for_binary(BIN)
 }
 
-/// Before the first write that adds profiles, copy the config once to
-/// `config.json.pre-profiles`: the file as 0.1.x knew it, for a rollback
-/// (CHANGELOG, "Rolling back"). An existing copy is never replaced.
-fn keep_pre_profiles_copy(store: &ConfigStore) -> Result<(), CliError> {
-    let path = store.path()?;
-    let mut copy = path.clone().into_os_string();
-    copy.push(".pre-profiles");
-    let copy = std::path::PathBuf::from(copy);
-    if !path.exists() || copy.exists() {
-        return Ok(());
+static ACTIVE: RwLock<Option<String>> = RwLock::new(None);
+
+/// Remember the profile this process runs as, for [`PF`].
+pub fn set_active(name: &ProfileName) {
+    *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = Some(name.to_string());
+}
+
+/// The profile flag a printed command carries: `--profile work` for the
+/// profile this process runs as, `--profile <NAME>` when it runs as none.
+/// Write `{PF}` in every message that names an account command.
+pub struct ProfileFlag;
+pub const PF: ProfileFlag = ProfileFlag;
+
+impl std::fmt::Display for ProfileFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &*ACTIVE.read().unwrap_or_else(|e| e.into_inner()) {
+            Some(name) => write!(f, "--profile {name}"),
+            None => f.write_str("--profile <NAME>"),
+        }
     }
-    std::fs::copy(&path, &copy).map(|_| ()).map_err(|e| {
-        CliError::Other(format!(
-            "copying {} to {}: {e}",
-            path.display(),
-            copy.display()
-        ))
-    })
+}
+
+/// Whether this computer posted to Divoom before a profile was made, by the
+/// records posting leaves. Looks at files only, never the keychain.
+pub fn used_before_profiles(state_dir: &Path) -> bool {
+    ["publish-queue.json", "published-designs.json"]
+        .iter()
+        .any(|f| state_dir.join(f).exists())
 }
 
 /// The `profiles` command's view of pixoo: the profiles in its config, each
@@ -136,17 +162,22 @@ pub struct Host<'a> {
     pub store: &'a ConfigStore,
     pub keychain: Arc<dyn KeyStore>,
     pub vault: &'a Vault,
+    /// Where the publish queue is: its jobs name their profile.
+    pub state_dir: PathBuf,
     pub quiet: bool,
 }
 
 impl Host<'_> {
-    fn note(&self, done: &ProfileMove) {
+    /// `now`: the name to sign in under again, when the profile is kept.
+    fn note(&self, done: &ProfileMove, now: Option<&ProfileName>) {
         if done.unreadable > 0 && !self.quiet {
             eprintln!(
                 "note: {} file(s) in {} do not decrypt and were left as they are; they may \
-                 hold this profile's sign-in, which `{BIN} auth login --profile <NAME>` replaces",
+                 hold this profile's sign-in{}",
                 done.unreadable,
-                self.vault.dir().display()
+                self.vault.dir().display(),
+                now.map(|n| format!(", which `{BIN} --profile {n} auth login` replaces"))
+                    .unwrap_or_default()
             );
         }
     }
@@ -169,40 +200,45 @@ impl ProfileHost for Host<'_> {
     }
 
     fn update(&self, change: Change<'_>) -> Result<(), CliError> {
-        update_in(
-            self.store,
-            |cfg: &mut Config| &mut cfg.profiles,
-            &mut |profiles| {
-                let first = profiles.is_empty();
-                change(profiles)?;
-                // Under the lock and before the write: the file is still
-                // the one from before profiles.
-                if first && !profiles.is_empty() {
-                    keep_pre_profiles_copy(self.store)?;
-                }
-                Ok(())
-            },
-        )
+        update_in(self.store, |cfg: &mut Config| &mut cfg.profiles, change)
     }
 
     fn rename_data(&self, from: &ProfileName, to: &ProfileName) -> Result<(), CliError> {
         // An adopted session stays in its keychain item: the profile points
         // at it, whatever the profile is called.
-        if self.load()?.legacy_credential(from).is_some() {
-            return Ok(());
+        if self.load()?.legacy_credential(from).is_none() {
+            let done = self.vault.rename_profile(from.as_str(), to.as_str())?;
+            self.note(&done, Some(to));
         }
-        let done = self.vault.rename_profile(from.as_str(), to.as_str())?;
-        self.note(&done);
-        Ok(())
+        crate::publishing::rename_profile(&self.state_dir, from.as_str(), to.as_str())
     }
 
     fn remove_data(&self, name: &ProfileName, legacy: Option<&str>) -> Result<(), CliError> {
+        // First, before anything goes: a post left in the queue would go up
+        // as whichever account is given this name next.
+        let acct = Account::of(name.clone(), &self.load()?);
+        let waiting: Vec<String> = crate::publishing::read(&self.state_dir)?
+            .jobs
+            .iter()
+            .filter(|j| j.waits() && acct.owns_job(j))
+            .map(|j| j.id.to_string())
+            .collect();
+        if !waiting.is_empty() {
+            return Err(CliError::Usage(format!(
+                "profile `{name}` has posts in the publish queue (job {}); nothing was removed",
+                waiting.join(", ")
+            ))
+            .with_remedy(format!(
+                "post them with `{BIN} --profile {name} publish-queue run`, or drop each with \
+                 `{BIN} publish-queue remove <id>`"
+            )));
+        }
         if let Some(account) = legacy {
             self.keychain.delete(account)?;
             return Ok(());
         }
         let done = self.vault.remove_profile(name.as_str())?;
-        self.note(&done);
+        self.note(&done, None);
         Ok(())
     }
 
@@ -253,11 +289,56 @@ mod tests {
             }
         }
 
+        fn state_dir(&self) -> PathBuf {
+            self._dir.path().join("state")
+        }
+
+        fn queue(&self, profile: Option<&str>) -> u32 {
+            use crate::publishing::{add, update, NewJob};
+            std::fs::create_dir_all(self.state_dir()).unwrap();
+            let new = NewJob {
+                source: "x.json".into(),
+                publication: crate::gallery::Publication {
+                    title: "Tiny Lake".into(),
+                    description: String::new(),
+                    category: 5,
+                    private: true,
+                    locked: false,
+                },
+                frames: 1,
+                md5: String::new(),
+                file: vec![1],
+                share: None,
+                profile: profile.unwrap_or_default().into(),
+            };
+            let id = add(&self.state_dir(), new, "2026-12-01T00:00:00Z").unwrap();
+            if profile.is_none() {
+                update(&self.state_dir(), |q| {
+                    q.job_mut(id).unwrap().profile = None;
+                    Ok(())
+                })
+                .unwrap();
+            }
+            id
+        }
+
+        fn owned(&self, profile: &str) -> Vec<u32> {
+            let acct = Account::of(name(profile), &self.profiles());
+            crate::publishing::read(&self.state_dir())
+                .unwrap()
+                .jobs
+                .iter()
+                .filter(|j| acct.owns_job(j))
+                .map(|j| j.id)
+                .collect()
+        }
+
         fn host(&self) -> Host<'_> {
             Host {
                 store: &self.store,
                 keychain: self.keys.clone(),
                 vault: &self.vault,
+                state_dir: self.state_dir(),
                 quiet: true,
             }
         }
@@ -488,10 +569,58 @@ mod tests {
         );
     }
 
-    /// The first write that adds profiles keeps the file as 0.1.x knew it,
-    /// once; a panel setting saved later keeps the profiles on disk.
+    /// A queued post belongs to the profile it was queued under, through a
+    /// rename (the adopted profile's included); one from before profiles is
+    /// the adopted profile's; and a profile with posts waiting is not removed.
     #[test]
-    fn the_config_before_profiles_is_kept_and_panel_saves_keep_profiles() {
+    fn queued_posts_stay_with_their_profile() {
+        let f = Fixture::new();
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        let old = f.queue(None);
+        let work = f.queue(Some("work"));
+        let home = f.queue(Some("home"));
+        assert_eq!(f.owned("work"), [old, work]);
+        assert_eq!(f.owned("home"), [home]);
+
+        for (from, to) in [("work", "studio"), ("home", "family")] {
+            f.run(ProfilesCommand::Rename {
+                from: from.into(),
+                to: to.into(),
+            })
+            .unwrap();
+        }
+        assert_eq!(f.owned("studio"), [old, work]);
+        assert_eq!(f.owned("family"), [home]);
+
+        let remove = || {
+            f.run(ProfilesCommand::Remove {
+                name: "studio".into(),
+                force: true,
+            })
+        };
+        assert_eq!(remove().unwrap_err().exit_code(), 2);
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+        for id in [old, work] {
+            crate::publishing::remove(&f.state_dir(), id).unwrap();
+        }
+        remove().unwrap();
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_none());
+        assert_eq!(f.owned("family"), [home]);
+    }
+
+    /// A panel setting saved later keeps the profiles on disk.
+    #[test]
+    fn panel_saves_keep_profiles_added_since_they_loaded() {
         let f = Fixture::new();
         let path = f.store.path().unwrap();
         std::fs::write(&path, r#"{"device": "192.0.2.10"}"#).unwrap();
@@ -501,14 +630,10 @@ mod tests {
             name: "home".into(),
         })
         .unwrap();
-        let copy = path.with_file_name("config.json.pre-profiles");
-        let before = std::fs::read_to_string(&copy).unwrap();
-        assert!(before.contains("192.0.2.10") && !before.contains("profiles"));
         f.run(ProfilesCommand::Add {
             name: "work".into(),
         })
         .unwrap();
-        assert_eq!(std::fs::read_to_string(&copy).unwrap(), before);
 
         app.update(|cfg| {
             cfg.device = Some("192.0.2.11".into());

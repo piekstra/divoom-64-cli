@@ -2,6 +2,7 @@
 //! cloud per panel and played in order. docs/divoom-app.md, "Gallery and
 //! playlists", has the commands and what was tried.
 
+use crate::account::PF;
 use pk_cli_core::CliError;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -81,7 +82,7 @@ pub fn pages(mine: &[Value], store: &[Value]) -> Vec<Page> {
 pub fn find(pages: &[Page], page: u32) -> Result<&Page, CliError> {
     pages.iter().find(|p| p.page == page).ok_or_else(|| {
         CliError::NotFound(format!(
-            "the account has no custom page {page} (`pixoo --profile <NAME> custom pages` lists them)"
+            "the account has no custom page {page} (`pixoo {PF} custom pages` lists them)"
         ))
     })
 }

@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::account::PF;
 use crate::app::{App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer};
 use crate::live::{daemon, feeds, notify::Notification, service};
@@ -376,14 +377,11 @@ fn info(p: &crate::app::Prepared) -> RenderInfo {
     }
 }
 
-/// What the server asks the user to run when a Divoom sign-in is missing.
-const SIGN_IN: &str = "pixoo --profile <NAME> auth login --account <account>";
-
 impl Toolset for PixooTools {
     fn server(&self) -> Server {
         Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo")
             // A Divoom sign-in belongs to a profile; there is no default one.
-            .sign_in_command(SIGN_IN)
+            .sign_in_command(format!("pixoo {PF} auth login --account <account>"))
             .instructions(format!(
             "These tools drive the user's Divoom Pixoo 64 LED panel on their home network. Design with pixoo_preview \
              (offline, returns an image path you can open) before pixoo_show. Paths are on the user's computer.\n\n{}\n\

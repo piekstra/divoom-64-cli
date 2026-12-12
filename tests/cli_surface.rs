@@ -2738,3 +2738,74 @@ fn profiles_list_add_rename_remove_and_adopt() {
     assert_eq!(v["profile"], PROFILE);
     assert_eq!(v["divoom_account"], Value::Null);
 }
+
+/// A post queued under one profile is not another's to post, whatever is
+/// signed in, and a printed command names the profile in use.
+#[test]
+fn a_queued_post_goes_up_only_as_its_own_profile() {
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args(["profiles", "add", "home"])
+        .assert()
+        .success();
+    pixoo_as(&dir)
+        .args(["publish", "@fireplace", "--title", "Hearth"])
+        .args(["--queue", "--force"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "`pixoo --profile work publish-queue run` posts it",
+        ));
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["publish-queue", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["jobs"][0]["profile"], PROFILE);
+    // Nothing of home's is waiting, so it stops before its sign-in is read.
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["--profile", "home", "publish-queue", "run"])
+            .args(["--force", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["posted"], 0);
+    // Work's own run goes on to its sign-in, and has none.
+    pixoo_as(&dir)
+        .args(["publish-queue", "run", "--force"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("nothing to post").not());
+    pixoo_in(&dir)
+        .args(["profiles", "remove", PROFILE, "--force"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("publish queue"));
+}
+
+/// `profiles add` says when this computer posted before profiles, since the
+/// new profile does not have that sign-in; only for the first one, and from
+/// files alone.
+#[test]
+fn the_first_profile_added_after_earlier_posts_names_adopt() {
+    let dir = config_dir();
+    std::fs::write(dir.join("pixoo/config.json"), "{}").unwrap();
+    std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
+    std::fs::write(dir.join("pixoo/state/publish-queue.json"), "{}").unwrap();
+    let add = |name: &str| {
+        pixoo_in(&dir)
+            .args(["profiles", "add", name])
+            .assert()
+            .success()
+    };
+    add("home").stderr(predicate::str::contains("profiles adopt"));
+    add("work").stderr(predicate::str::contains("profiles adopt").not());
+    let kept: Vec<_> = std::fs::read_dir(dir.join("pixoo"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains("pre-profiles"))
+        .collect();
+    assert!(kept.is_empty(), "{kept:?}");
+}

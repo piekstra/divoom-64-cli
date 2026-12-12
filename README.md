@@ -204,6 +204,10 @@ pixoo profiles remove studio              # and signs it out here; asks first
 pixoo profiles adopt work                 # names the sign-in kept before profiles, where it is
 ```
 
+A post added with `publish --queue` belongs to the profile it was queued
+under: only that profile's `publish-queue run` posts it, and `profiles
+remove` refuses while one waits.
+
 A profile's session is kept in the vault (`~/.config/pixoo/vault/`, its key
 in the keychain). The sign-in from before profiles stays in its keychain
 item, so `profiles adopt` asks the keychain for nothing new.
@@ -822,7 +826,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 
 Every command takes `--json` (one document on stdout) and exits 0 on
 success, 2 on bad usage, 3 when a sign-in is missing or expired, 4 when
-something named does not exist, 5 when the panel or a service fails, and 6
+something named does not exist, 5 when the panel or a service fails or
+another pixoo held the config file for 10 s (run it again), and 6
 when confirmation is needed (`--force`).
 
 ## Notes

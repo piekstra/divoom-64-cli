@@ -9,9 +9,10 @@
 //! `publish-queue run` both keep it, so neither posts into a refusal the
 //! other has just met. The record names the account it was measured for:
 //! the limit is the gallery's per account, so another account starts clean.
-//! The queued posts name no account; they go up as the one signed in when
-//! `publish-queue run` reaches them, which its confirmation names.
+//! Each queued post names the profile it was queued under, and only a
+//! `publish-queue run` of that profile posts it.
 
+use crate::account::PF;
 use std::path::{Path, PathBuf};
 
 use pk_cli_core::CliError;
@@ -189,6 +190,11 @@ impl Share {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Job {
     pub id: u32,
+    /// The profile it was queued under, which alone may post it. `None` for
+    /// one queued before profiles: the profile that adopted the sign-in of
+    /// then posts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
     pub added_at: String,
     /// What it was made from, as given.
     pub source: String,
@@ -219,6 +225,11 @@ pub struct Job {
 }
 
 impl Job {
+    /// Whether anything is left to do for it, a look by a person included.
+    pub fn waits(&self) -> bool {
+        self.state != JobState::Done
+    }
+
     pub fn publication(&self) -> Publication {
         Publication {
             title: self.title.clone(),
@@ -238,6 +249,7 @@ pub struct NewJob {
     pub md5: String,
     pub file: Vec<u8>,
     pub share: Option<Share>,
+    pub profile: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -256,19 +268,21 @@ pub struct Queue {
 impl Queue {
     /// The job to work on next: the oldest one posted but not yet shared,
     /// else the oldest queued one. Failed and unknown ones wait for `retry`.
-    pub fn next_job(&self) -> Option<&Job> {
-        self.jobs
-            .iter()
-            .find(|j| j.state == JobState::Posted)
-            .or_else(|| self.jobs.iter().find(|j| j.state == JobState::Queued))
+    /// Only jobs `mine` picks are looked at.
+    pub fn next_job(&self, mine: impl Fn(&Job) -> bool) -> Option<&Job> {
+        let first = |state| self.jobs.iter().find(|j| j.state == state && mine(j));
+        first(JobState::Posted).or_else(|| first(JobState::Queued))
     }
 
     pub fn job_mut(&mut self, id: u32) -> Option<&mut Job> {
         self.jobs.iter_mut().find(|j| j.id == id)
     }
 
-    pub fn count(&self, state: JobState) -> usize {
-        self.jobs.iter().filter(|j| j.state == state).count()
+    pub fn count(&self, state: JobState, mine: impl Fn(&Job) -> bool) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.state == state && mine(j))
+            .count()
     }
 }
 
@@ -363,6 +377,7 @@ pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
         q.next_id = id;
         q.jobs.push(Job {
             id,
+            profile: Some(new.profile),
             added_at: now.to_string(),
             source: new.source,
             title: new.publication.title,
@@ -382,6 +397,21 @@ pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
             done_at: None,
         });
         Ok(id)
+    })
+}
+
+/// Hands the jobs queued under profile `from` to its new name. Run again,
+/// it finds none left and changes nothing.
+pub fn rename_profile(dir: &Path, from: &str, to: &str) -> Result<(), CliError> {
+    let of = |j: &Job| j.profile.as_deref() == Some(from);
+    if !read(dir)?.jobs.iter().any(of) {
+        return Ok(());
+    }
+    update(dir, |q| {
+        for j in q.jobs.iter_mut().filter(|j| of(j)) {
+            j.profile = Some(to.to_string());
+        }
+        Ok(())
     })
 }
 
@@ -554,6 +584,8 @@ pub struct Summary {
 /// How a running queue reaches the gallery and the clock, so the loop
 /// itself can be tested offline.
 pub trait Effects {
+    /// Whether the profile this run posts as may post `job`.
+    fn owns(&self, job: &Job) -> bool;
     fn now(&self) -> i64;
     fn sleep(&mut self, secs: u64);
     /// Upload a job's encoded drawing.
@@ -744,7 +776,7 @@ pub fn run(
     let mut told_waiting: Option<i64> = None;
     loop {
         let q = read(dir)?;
-        let Some(job) = q.next_job().cloned() else {
+        let Some(job) = q.next_job(|j| fx.owns(j)).cloned() else {
             let now = fx.now();
             let since = *idle_since.get_or_insert(now);
             let left = (since + linger as i64) - now;
@@ -982,8 +1014,9 @@ pub fn run(
         }
     }
     let q = read(dir)?;
-    summary.queued = q.count(JobState::Queued) + q.count(JobState::Posted);
-    summary.needs_a_look = q.count(JobState::Failed) + q.count(JobState::Unknown);
+    let mine = |j: &Job| fx.owns(j);
+    summary.queued = q.count(JobState::Queued, mine) + q.count(JobState::Posted, mine);
+    summary.needs_a_look = q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine);
     Ok(summary)
 }
 
@@ -1007,7 +1040,7 @@ fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
     });
     let next = if state == JobState::Unknown {
         format!(
-            "look in your gallery (`pixoo --profile <NAME> community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
+            "look in your gallery (`pixoo {PF} community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
         )
     } else {
         format!("fix the cause, then `pixoo publish-queue retry {id}`")
@@ -1113,6 +1146,7 @@ mod tests {
             md5: "00".into(),
             file: vec![1, 2, 3],
             share,
+            profile: "work".into(),
         }
     }
 
@@ -1166,6 +1200,9 @@ mod tests {
     }
 
     impl Effects for Fake {
+        fn owns(&self, job: &Job) -> bool {
+            job.profile.as_deref() == Some("work")
+        }
         fn now(&self) -> i64 {
             self.now
         }
@@ -1914,6 +1951,9 @@ mod tests {
             added: bool,
         }
         impl Effects for Late<'_> {
+            fn owns(&self, job: &Job) -> bool {
+                self.fake.owns(job)
+            }
             fn now(&self) -> i64 {
                 self.fake.now
             }
