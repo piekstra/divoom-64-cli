@@ -92,9 +92,15 @@ mod tests {
                 _ => {}
             }
         }
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+        let mut paths =
+            vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")];
+        let mut upgrade_ids = 0;
+        while let Some(path) = paths.pop() {
+            if path.is_dir() {
+                let inside = std::fs::read_dir(&path).unwrap();
+                paths.extend(inside.map(|e| e.unwrap().path()));
+                continue;
+            }
             if path.extension().and_then(|e| e.to_str()) != Some("json") {
                 continue;
             }
@@ -109,6 +115,7 @@ mod tests {
                 for key in [
                     "DeviceId",
                     "UserId",
+                    "user_id",
                     "Token",
                     "AckUserId",
                     "SomeOneUserId",
@@ -119,6 +126,7 @@ mod tests {
                         .as_u64()
                         .or_else(|| d[key].as_str().and_then(|s| s.parse().ok()));
                     if let Some(id) = id.filter(|id| *id != 0) {
+                        upgrade_ids += usize::from(key == "user_id");
                         assert!(
                             (100000001..=100000099).contains(&id),
                             "{}: {key} {id}",
@@ -147,5 +155,6 @@ mod tests {
                 }
             }
         }
+        assert!(upgrade_ids > 0, "the fixtures in subfolders were not read");
     }
 }

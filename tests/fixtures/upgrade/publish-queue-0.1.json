@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "next_id": 2,
+  "pace": {},
+  "jobs": [
+    {
+      "id": 1,
+      "added_at": "2026-12-01T10:00:00Z",
+      "source": "@fireplace",
+      "title": "Hearth 1",
+      "description": "",
+      "category": 18,
+      "private": false,
+      "locked": false,
+      "frames": 12,
+      "md5": "00000000000000000000000000000000",
+      "state": "queued",
+      "tries": 0
+    }
+  ]
+}

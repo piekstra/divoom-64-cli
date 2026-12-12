@@ -22,11 +22,45 @@
   <NAME>`. It names the Divoom session kept before profiles (the keychain
   item `divoom-session`) as that profile without moving it, so macOS asks
   nothing new. Then pass `--profile <NAME>` everywhere the account is used.
-- `profiles list|add|rename|remove|adopt` (profile-list/v1,
+- `profiles list|add|rename|remove|adopt|leftovers` (profile-list/v1,
   profile-change/v1). A profile added since keeps its session in the vault
-  (`~/.config/pixoo/vault/`, entry `<profile>/session`, its key the keychain
-  item `vault-key`); `rename` moves it and `remove` deletes it, with the
-  profile's sign-in. Removing the adopted profile deletes `divoom-session`.
+  (`~/.config/pixoo/vault/`, entry `<storage name>/session`, its key the
+  keychain item `vault-key`), and `remove` deletes it. Removing the adopted
+  profile deletes `divoom-session`.
+- A profile's sign-in and queued posts are kept under its storage name,
+  which it gets when it is added or adopted and keeps through `profiles
+  rename`, so a rename moves nothing, can run while a command runs as the
+  profile, and cannot be cut off halfway. A profile removed and added again
+  has none of the earlier one's sign-in or posts, and a sign-in that ends
+  after its profile was removed is not stored (exit 1).
+- `profiles leftovers` (profile-leftovers/v1) lists what is kept under a
+  storage name no profile has, a sign-in or posts still waiting, and
+  `--remove <STORAGE_NAME>` removes it (profile-leftover-removed/v1). That
+  cannot be undone: it asks first unless `--force`, and another `--config` may
+  have a profile stored there. A note on stderr names the posts it would drop.
+- `publish --queue` refuses (exit 2) a drawing that waits in the queue for the
+  same Divoom account and a profile the config no longer has, as after a
+  config was lost, with the reason `already_queued`; `--again` queues it. When the waiting
+  post is for another account, or it can't tell, it warns on stderr, also with
+  `--quiet`, and queues the drawing; `waiting_for_no_profile` in `--json` has
+  those jobs' ids. The refusal or warning comes before the question. "A lost config" in the README puts such posts back under their
+  profile. What went out is recorded by Divoom account, so `publish-design`
+  never depends on the config for that.
+- These refusals now carry a reason: `queued_for_another_account`
+  (`publish-queue run`, `auth login`), `queued_before_profiles`
+  (`publish-queue run`), `nothing_to_post` (`publish-design`) and
+  `playlist_item_invalid` (`playlist cover`, `custom set` and `custom add`).
+  Exit 2 as before.
+- `auth login` stops, with nothing changed, when posts that name no account
+  wait and the keychain does not give the stored sign-in (a dialog denied or
+  not answered, or no access). It took the posts for the new account. Only a
+  sign-in that is lost or damaged is taken as none.
+- `profiles remove` needs no vault key, so a lost one does not stop it.
+- `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
+- Builds between 0.1.x and 0.2.0 that already had profiles kept them under
+  their names. Their config, vault and queue work as they are, with no new
+  sign-in. Once a profile is added, adopted or renamed by this version, those
+  builds refuse the config.
 - `auth status` and `auth login` report `profile`. `auth key` checks the
   adopted profile's keychain item, or the vault's key for a profile signed
   in since. The GIPHY key and the `mcp --http` token stay one keychain item
@@ -49,12 +83,16 @@
   by 0.1.x goes up as the profile that adopts the earlier sign-in; while
   such posts wait and no profile has adopted it, `publish-queue run` exits 2
   and posts nothing, with any flags.
-  `publish-queue list` shows the profile, `profiles rename` keeps the posts
-  with it, and `profiles remove` refuses (exit 2) while any wait, saying
+  `publish-queue list` shows the profile by the name it has now, or for one the
+  config no longer has its storage name with `profile_removed` true (in text
+  `(removed)`; a hold lists those in `removed_profiles`). `profiles
+  rename` keeps the posts with it, and `profiles remove` refuses (exit 2) while any wait, saying
   what to do about each by its state.
 - `publish-queue run`'s `queued` and `needs_a_look` now count only the posts
   of the profile it runs as. What it leaves is in the new
-  `waiting_other_profiles` (a count per profile) and in its result line. That
+  `waiting_other_profiles` (a count per profile), in
+  `waiting_removed_profiles` (the same by storage name, for profiles the
+  config no longer has) and in its result line. That
   counts every post that is not done, so unlike `queued` it includes ones
   that failed or may already be posted and need a look. A note on stderr says
   which command posts those that can go, and to use `publish-queue list` and
@@ -75,22 +113,24 @@
 - `state/publish-queue.json` is layout 2. Layout 1 loads and is rewritten at
   the first change; 0.1.x refuses layout 2 without posting, a run of it still
   going included.
-- A profile's sign-in is one for every config on the computer. With
-  `--config` naming a config other than the default, `profiles rename`,
-  `profiles remove` and `auth logout` refuse (exit 2, nothing changed) to
-  move or remove one that is kept, and `auth login` refuses to replace it
-  with another account's.
+- The vault is one for every config on the computer. With `--config` naming
+  a config other than the default, `profiles remove` and `auth logout` refuse
+  (exit 2, nothing changed) to remove a sign-in that a profile of the default
+  config uses too, `profiles leftovers --remove` refuses a storage name that a
+  profile of the default config has, and `auth login` refuses to replace it with another
+  account's. That is so for the sign-in from before profiles, and for two
+  profiles with one storage name, as in a copy of the config.
 - `publish-design --dry-run` reports what went out as the profile's own
   account, not whichever account this computer last posted as. When it cannot
   tell which account that is, it says the record was not checked
   (`record_checked` false in `--json`).
 - `profiles add` says so when this computer posted to Divoom before its
   first profile, since the new profile does not have that sign-in.
-- `profiles rename` and `profiles remove` refuse (exit 2, nothing changed)
-  while a command is running as that profile, a post or a queue run
-  included, and a command that starts during one waits up to 10 s for it.
+- `profiles remove` refuses (exit 2, nothing changed) while a command is
+  running as that profile, a post or a queue run included, and a command
+  that starts during one waits up to 10 s for it.
 - Commands printed in hints and errors name the profile in use.
-- cli-common v0.51.0.
+- cli-common v0.55.0.
 
 ### Rolling back to 0.1.x
 
@@ -172,8 +212,10 @@ profiles remove <NAME>`. Keep the adopted one: removing it deletes the sign-in
 `saved-0.1`, if there is one) once 0.1.x works.
 
 Without the saved files, run `pixoo profiles adopt <NAME>` and `pixoo profiles
-add <NAME>` again, with the same names: the sign-ins in the vault are kept
-under them. With `XDG_CONFIG_HOME` set, the directory is
+add <NAME>` again, and sign in to each one added: the earlier sign-ins and
+queued posts belong to profiles the config no longer has. `pixoo profiles
+leftovers` lists those still kept. Do not queue or post again first: "A lost
+config" in the README puts each back under its profile. With `XDG_CONFIG_HOME` set, the directory is
 `$XDG_CONFIG_HOME/pixoo`.
 
 ## 0.1.0 (unreleased)

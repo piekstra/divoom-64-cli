@@ -18,7 +18,7 @@ use crate::account::PF;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::{Deserialize, Serialize};
 
 use crate::gallery::{self, Publication};
@@ -178,9 +178,11 @@ impl Share {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Job {
     pub id: u32,
-    /// The profile it was queued under, which alone may post it. `None` for
-    /// one queued before profiles: the profile that adopted the sign-in of
-    /// then posts it.
+    /// The profile it was queued under, which alone may post it, by its
+    /// storage name: a rename leaves it, and no later profile has it. For a
+    /// profile from before storage names that is the name it had then. `None`
+    /// for one queued before profiles: the profile that adopted the sign-in of
+    /// then posts it. `account::shown` gives the name to show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     /// The Divoom account (user id) it is for: the one the profile was
@@ -251,6 +253,7 @@ pub struct NewJob {
 
 /// Whose a new post is. `Account::queue` fills it in.
 pub struct Owner {
+    /// The profile's storage name.
     pub profile: String,
     /// The account the profile is signed in to, when that is known.
     pub user_id: Option<i64>,
@@ -310,7 +313,7 @@ impl Queue {
     }
 
     /// How many posts wait for each profile other than the one `mine`
-    /// picks. Posts queued before profiles are `adopter`'s.
+    /// picks, by storage name. Posts queued before profiles are `adopter`'s.
     pub fn left_for_others(
         &self,
         mine: impl Fn(&Job) -> bool,
@@ -520,12 +523,17 @@ pub fn allow_sign_in(
             "this profile has posts in the publish queue for the Divoom account it was signed in \
              to before (job {ids}), and this is another account; the sign-in was not changed"
         ))
+        .because(OTHER_ACCOUNT)
         .with_remedy(
             "give this account a profile of its own (`pixoo profiles add <NAME>`), or first post \
              those or drop each with `pixoo publish-queue remove <id>`",
         )),
     }
 }
+
+/// `error.reason` when a post waiting in the queue is for another Divoom
+/// account than the one its profile is, or would be, signed in to.
+pub const OTHER_ACCOUNT: Reason = Reason::Provider("queued_for_another_account");
 
 /// Refuses to post when a job `mine` picks is for an account other than
 /// `account`.
@@ -541,6 +549,7 @@ pub fn refuse_other_accounts(
             "job {ids} in the publish queue was queued for another Divoom account than the one \
              this profile is signed in to now, so it was not posted"
         ))
+        .because(OTHER_ACCOUNT)
         .with_remedy(format!(
             "sign in as that account again (`pixoo {PF} auth login --account <account>`), or drop \
              each with `pixoo publish-queue remove <id>` and queue it again"
@@ -560,21 +569,6 @@ pub fn mark_cut_off(dir: &Path) -> Result<(), CliError> {
             j.state = JobState::Unknown;
             j.error =
                 Some("a run stopped while this was being sent, so it may already be posted".into());
-        }
-        Ok(())
-    })
-}
-
-/// Hands the jobs queued under profile `from` to its new name. Run again,
-/// it finds none left and changes nothing.
-pub fn rename_profile(dir: &Path, from: &str, to: &str) -> Result<(), CliError> {
-    let of = |j: &Job| j.profile.as_deref() == Some(from);
-    if !read(dir)?.jobs.iter().any(of) {
-        return Ok(());
-    }
-    update(dir, |q| {
-        for j in q.jobs.iter_mut().filter(|j| of(j)) {
-            j.profile = Some(to.to_string());
         }
         Ok(())
     })
@@ -2121,6 +2115,7 @@ mod tests {
         let mut fx = Fake::new(vec![]);
         let e = run(&d, ME, 0, 0, &mut fx).unwrap_err();
         assert_eq!(e.exit_code(), 2);
+        assert_eq!(e.reason(), Some(OTHER_ACCOUNT));
         assert!(e.message().contains("job 2 "), "{}", e.message());
         assert!(fx.posts.is_empty());
         assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Queued);
@@ -2153,6 +2148,7 @@ mod tests {
         // The sign-in being replaced says whose it is.
         let e = allow_sign_in(&d, Some(ME), ME + 1, mine).unwrap_err();
         assert_eq!(e.exit_code(), 2);
+        assert_eq!(e.reason(), Some(OTHER_ACCOUNT));
         assert_eq!(read(&d).unwrap().jobs[0].user_id, Some(ME));
         // So after signing out, the job still does.
         assert!(allow_sign_in(&d, None, ME + 1, mine).is_err());

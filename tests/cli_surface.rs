@@ -771,9 +771,10 @@ fn publish_design_refuses_what_the_catalogue_cannot_post() {
     );
     // The Holiday Hearth has no art version, and no colours for a share.
     pixoo_account()
-        .args(["publish-design", "fireplace", "--dry-run"])
+        .args(["publish-design", "fireplace", "--dry-run", "--json"])
         .assert()
         .code(2)
+        .stdout(predicate::str::contains(r#""reason": "nothing_to_post""#))
         .stderr(predicate::str::contains("no art version"));
     pixoo_account()
         .args(["publish-design", "fireplace", "--part", "face", "--dry-run"])
@@ -2251,7 +2252,41 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
     );
     assert!(l["held_until"].is_string(), "{l}");
     assert_eq!(l["holds"][0]["profiles"], json!([PROFILE]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([]), "{l}");
     assert_eq!(l["jobs"][0]["state"], "queued");
+    // By the name the profile has now, and by its storage name once the
+    // config has it no more.
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "family"])
+        .assert()
+        .success();
+    let list = |args: &[&str]| {
+        pixoo_in(&dir)
+            .args(["publish-queue", "list"])
+            .args(args)
+            .assert()
+            .success()
+    };
+    let l = json_of(&list(&["--json"]));
+    assert_eq!(l["holds"][0]["profiles"], json!(["family"]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([]), "{l}");
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    let gone = cfg["profiles"]
+        .as_object_mut()
+        .unwrap()
+        .remove("family")
+        .unwrap();
+    let storage = gone["storage_name"].as_str().unwrap_or(PROFILE);
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let l = json_of(&list(&["--json"]));
+    assert_eq!(l["holds"][0]["profiles"], json!([]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([storage]), "{l}");
+    let text = String::from_utf8(list(&[]).get_output().stdout.clone()).unwrap();
+    let held = text.lines().find(|l| l.contains("refused")).unwrap();
+    assert!(held.contains(&format!("{storage} (removed)")), "{text}");
+    cfg["profiles"][PROFILE] = gone;
+    std::fs::write(&config, cfg.to_string()).unwrap();
     // A file from a newer build is left alone.
     std::fs::write(
         dir.join("pixoo/state/publish-queue.json"),
@@ -2829,6 +2864,152 @@ fn a_queued_post_goes_up_only_as_its_own_profile() {
         .stderr(predicate::str::contains("publish queue"));
 }
 
+/// The queue names a profile by its storage name; what is printed is the
+/// name it has now, also after a rename, and a removed one is marked apart
+/// from the name.
+#[test]
+fn the_queue_shows_a_profile_by_the_name_it_has_now() {
+    let dir = config_dir();
+    let run = |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
+    run(&["profiles", "add", "home"]);
+    for title in ["Hearth", "Embers"] {
+        let args = ["--profile", "home", "publish", "@fireplace", "--title"];
+        pixoo_in(&dir)
+            .args(args)
+            .args([title, "--queue", "--force"])
+            .assert()
+            .success();
+    }
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let queue: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let storage = queue["jobs"][0]["profile"].as_str().unwrap().to_string();
+    assert!(storage.starts_with("home."), "{storage}");
+    run(&["profiles", "rename", "home", "family"]);
+    // Another account under the earlier name is not shown as theirs.
+    run(&["profiles", "add", "home"]);
+
+    let whose = |v: &Value| (v["profile"].clone(), v["profile_removed"].clone());
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(whose(&v["jobs"][0]), (json!("family"), json!(false)));
+    let other = ["--profile", "home", "publish-queue", "run", "--force"];
+    let v = run(&other);
+    assert_eq!(v["waiting_other_profiles"], json!({"family": 2}));
+    assert_eq!(v["waiting_removed_profiles"], json!({}));
+    pixoo_in(&dir)
+        .args(other)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "waiting for other profiles: family 2",
+        ))
+        .stderr(predicate::str::contains(
+            "`pixoo --profile family publish-queue run` posts 2",
+        ));
+    let v = run(&["publish-queue", "remove", "2"]);
+    assert_eq!(whose(&v["removed"]), (json!("family"), json!(false)));
+
+    // With the profile out of the config, the storage name, marked.
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    cfg["profiles"].as_object_mut().unwrap().remove("family");
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(whose(&v["jobs"][0]), (json!(storage), json!(true)));
+    let v = run(&other);
+    assert_eq!(v["waiting_other_profiles"], json!({}));
+    assert_eq!(v["waiting_removed_profiles"], json!({storage.as_str(): 1}));
+    pixoo_in(&dir)
+        .args(["publish-queue", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("{storage} (removed)")));
+
+    // What `files` counts is said before the question, which nobody is here
+    // to answer.
+    pixoo_in(&dir)
+        .args(["profiles", "leftovers", "--remove", &storage, "--force"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "counts 1 post(s) waiting in the publish queue (job 1)",
+        ));
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(v["jobs"], json!([]));
+}
+
+/// The README's "A lost config": a post queued under the profile of the lost
+/// one is warned of when it is queued again, also with `--quiet`, and is the profile's again once its storage name is put
+/// back. That is so for a profile that was added and for one that had adopted
+/// the sign-in from before profiles. `adopt` reads the keychain, so the test
+/// marks that one as `adopt` does; `account.rs` runs `adopt` itself.
+#[test]
+fn a_lost_configs_queued_post_is_put_back_by_its_storage_name() {
+    for legacy in [None, Some("divoom-session")] {
+        let dir = config_dir();
+        let run =
+            |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
+        let config = dir.join("pixoo/config.json");
+        let make = || {
+            run(&["profiles", "add", "home"]);
+            if let Some(legacy) = legacy {
+                let text = std::fs::read(&config).unwrap();
+                let mut cfg: Value = serde_json::from_slice(&text).unwrap();
+                cfg["profiles"]["home"]["legacy_credential"] = legacy.into();
+                std::fs::write(&config, cfg.to_string()).unwrap();
+            }
+        };
+        let home = ["--profile", "home"];
+        let post = ["publish", "@fireplace", "--title", "Hearth", "--queue"];
+        let warning = "warning: the same drawing waits in the queue already (job 1)";
+        make();
+        let v = run(&[&home[..], &post, &["--force"]].concat());
+        assert_eq!(v["waiting_for_no_profile"], json!([]));
+        std::fs::remove_file(&config).unwrap();
+
+        make();
+        // With nobody to ask it ends there, before anything is looked for.
+        pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .assert()
+            .code(6)
+            .stderr(predicate::str::contains(warning).not());
+        // `--again` queues it without a look.
+        let out = pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .args(["--again", "--force", "--json"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains("warning").not());
+        let v = json_of(&out);
+        assert_eq!(v["waiting_for_no_profile"], json!([]));
+        run(&["publish-queue", "remove", &v["job"].to_string()]);
+        let out = pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .args(["--force", "--quiet", "--json"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains(warning));
+        let v = json_of(&out);
+        assert_eq!(v["waiting_for_no_profile"], json!([1]));
+        run(&["publish-queue", "remove", &v["job"].to_string()]);
+
+        let v = run(&["profiles", "leftovers"]);
+        let storage = v["leftovers"][0]["storage_name"].clone();
+        let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+        let kept = &cfg["profiles"]["home"]["legacy_credential"];
+        assert_eq!(kept.as_str(), legacy, "{cfg}");
+        cfg["profiles"]["home"]["storage_name"] = storage;
+        std::fs::write(&config, cfg.to_string()).unwrap();
+        let v = run(&["publish-queue", "list"]);
+        assert_eq!(v["jobs"][0]["profile"], "home");
+        assert_eq!(v["jobs"][0]["profile_removed"], false);
+        assert_eq!(run(&["profiles", "leftovers"])["leftovers"], json!([]));
+    }
+}
+
 /// A post queued before profiles is never skipped quietly: with the
 /// earlier sign-in adopted by no profile, a run refuses before anything
 /// else, whatever flags it has; with it adopted by another profile, the run
@@ -2866,6 +3047,10 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
             assert!(err.contains(want), "{extra:?}: {err}");
         }
         assert_eq!(queue(), before, "{extra:?}");
+        if extra.contains(&"--json") {
+            let e = json_of(&out);
+            assert_eq!(e["error"]["reason"], "queued_before_profiles", "{e}");
+        }
     }
 
     // The list shows it, as having no profile, with and without the flag.
@@ -2936,10 +3121,10 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
     assert_eq!(queue(), before);
 }
 
-/// While a command runs as a profile, that profile is not renamed or
-/// removed under it.
+/// While a command runs as a profile, that profile is not removed under it.
+/// It can be renamed, which moves nothing the command uses.
 #[test]
-fn a_profile_is_not_renamed_under_a_running_command() {
+fn a_profile_is_not_removed_under_a_running_command() {
     use std::io::{BufRead, Write};
     let dir = config_dir();
     // Waits for its password on stdin, then finds it empty and stops, so
@@ -2963,16 +3148,23 @@ fn a_profile_is_not_renamed_under_a_running_command() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(held(), "the command never held its profile");
-    for args in [
-        &["profiles", "rename", PROFILE, "studio"][..],
-        &["profiles", "remove", PROFILE, "--force"],
-    ] {
-        pixoo_in(&dir)
-            .args(args)
-            .assert()
-            .code(2)
-            .stderr(predicate::str::contains("running as profile `work`"));
-    }
+    let remove = |name: &str| {
+        let mut c = pixoo_in(&dir);
+        c.args(["profiles", "remove", name, "--force"]);
+        c
+    };
+    remove(PROFILE)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("running as profile `work`"));
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "studio"])
+        .assert()
+        .success();
+    remove("studio")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("running as profile `studio`"));
     running.stdin.take().unwrap().write_all(b"\n").unwrap();
     assert_eq!(running.wait().unwrap().code(), Some(2));
     let mut line = String::new();
@@ -2980,10 +3172,6 @@ fn a_profile_is_not_renamed_under_a_running_command() {
         .read_line(&mut line)
         .unwrap();
     assert!(line.contains("password"), "{line}");
-    pixoo_in(&dir)
-        .args(["profiles", "rename", PROFILE, "studio"])
-        .assert()
-        .success();
 }
 
 /// A run cut off mid-upload leaves its post for a person to look up, also
@@ -3016,10 +3204,10 @@ fn a_run_with_nothing_to_post_still_marks_one_cut_off() {
 }
 
 /// Sign-ins are kept once per user, so a command under another `--config`
-/// does not move or remove one; without `--config`, or naming the default,
+/// does not remove one the default config's profile uses; without `--config`, or naming the default,
 /// nothing is refused for that.
 #[test]
-fn another_config_does_not_move_or_remove_a_sign_in() {
+fn another_config_does_not_remove_a_shared_sign_in() {
     use pk_cli_auth::vault::{MemoryKeys, Vault};
     let dir = config_dir();
     // The vault file of work's sign-in, sealed with a key only this test has.
@@ -3043,8 +3231,7 @@ fn another_config_does_not_move_or_remove_a_sign_in() {
     let config = r#"{"profiles": {"work": {}}}"#;
     std::fs::write(&other, config).unwrap();
     for args in [
-        &["profiles", "rename", "work", "studio"][..],
-        &["profiles", "remove", "work", "--force"],
+        &["profiles", "remove", "work", "--force"][..],
         &["--profile", "work", "auth", "logout"],
         &["--profile", "work", "auth", "logout", "--forget"],
     ] {

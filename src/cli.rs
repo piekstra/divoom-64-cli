@@ -1,6 +1,6 @@
 //! The command tree and its handlers.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -8,13 +8,13 @@ use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 use pk_cli_auth::{AuthStatus, LogoutArgs, SetCredentialArgs};
 use pk_cli_config::profile::command::ProfilesCommand;
-use pk_cli_config::profile::ProfileArg;
+use pk_cli_config::profile::{ProfileArg, Profiles};
 use pk_cli_core::info::{AuthInfo, CliInfo};
-use pk_cli_core::{output, CliError, CommonArgs};
+use pk_cli_core::{output, CliError, CommonArgs, Reason};
 use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
 use serde_json::{json, Value};
 
-use crate::account::{Account, Stores, PF};
+use crate::account::{Account, Shown, Stores, PF};
 use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
 use crate::device::{self, discover, tools};
@@ -249,8 +249,8 @@ pub enum Command {
     #[command(subcommand)]
     Auth(AuthCmd),
     /// The profiles (one Divoom account each) this CLI keeps: list, add,
-    /// rename, remove, or adopt the sign-in kept before profiles. Every
-    /// command that acts on a Divoom account needs `--profile <NAME>`.
+    /// rename, remove, adopt the sign-in kept before profiles, or find and
+    /// remove what is kept for no profile (`leftovers`). Every command that acts on a Divoom account needs `--profile <NAME>`.
     #[command(subcommand)]
     Profiles(ProfilesCommand),
     /// Serve this CLI's tools to Claude and other MCP clients over stdio.
@@ -586,6 +586,9 @@ pub struct PublishArgs {
     /// Add it to the publish queue instead of posting now; `pixoo --profile <NAME> publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
     #[arg(long, conflicts_with = "dry_run")]
     pub queue: bool,
+    /// Queue it even where the queue holds the same drawing for this account under a storage name no profile of the config has, as after the config was lost.
+    #[arg(long, requires = "queue")]
+    pub again: bool,
     /// Then share this face with Divoom's face store, as `face share` does: for a clock face whose picture is this drawing.
     #[arg(long, value_name = "FACE_ID")]
     pub share_face: Option<u32>,
@@ -2504,18 +2507,20 @@ pub fn acts_on_account(cmd: &Command) -> bool {
 pub fn run(cli: &Cli) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     QUIET.store(cli.common.quiet, std::sync::atomic::Ordering::Relaxed);
-    // Held to the end of the command, so its profile is neither renamed nor
-    // removed under a post in progress.
+    // Held to the end of the command, so its profile is not removed
+    // under a post in progress.
     let mut _in_use = None;
     if acts_on_account(&cli.command) {
         // First, before the panel, the network or the keychain.
-        let (acct, held) = Account::hold(&cli.profile, &crate::config::store(cli.config.as_ref()))?;
-        crate::account::set_active(&acct.name);
+        let store = crate::config::store(cli.config.as_ref());
+        let (acct, held) = Account::hold(&cli.profile, &store)?;
+        crate::account::set_active(&acct, &store);
+        let _ = HELD.set(acct);
         _in_use = Some(held);
     } else if cli.profile.profile.is_some() {
         // Not needed here, but a hint this command prints can name it.
         if let Ok(a) = account(cli) {
-            crate::account::set_active(&a.name);
+            crate::account::set_active(&a, &crate::config::store(cli.config.as_ref()));
         }
     }
     let load = || App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose);
@@ -3132,8 +3137,9 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     keychain: std::sync::Arc::new(crate::secrets::store()),
                     vault: &vault,
                     state_dir,
+                    lock: pk_cli_auth::refresh_lock::RefreshLock::for_binary(BIN)?,
                     quiet: cli.common.quiet,
-                    other_config: crate::account::other_config(cli.config.as_ref())?,
+                    default_config: crate::account::other_config(cli.config.as_ref())?,
                     held: Default::default(),
                 },
                 &cli.common,
@@ -3931,10 +3937,17 @@ fn shown_panel_text(
     Ok(Some(p.device_text).filter(|t| !t.is_empty()))
 }
 
+/// The account [`run`] held for this command. A rename meanwhile moves
+/// nothing it keeps, so the command goes on with what it started with.
+static HELD: std::sync::OnceLock<Account> = std::sync::OnceLock::new();
+
 /// The profile `--profile` names, for a command that acts on a Divoom
 /// account. Reads the config only, so a missing flag stops the command
 /// (exit 2, listing the profiles) before any keychain or network work.
 fn account(cli: &Cli) -> Result<Account, CliError> {
+    if let Some(held) = HELD.get() {
+        return Ok(held.clone());
+    }
     Account::select(&cli.profile, &crate::config::store(cli.config.as_ref()))
 }
 
@@ -4250,18 +4263,28 @@ fn publish(
         return Ok(());
     }
     if a.queue {
-        pk_cli_core::confirm::gate(
-            &cli.common,
-            a.force,
-            &format!(
-                "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
-                 Divoom gallery{and_share} when `pixoo {PF} publish-queue run` reaches it?",
-                publication.title
-            ),
-        )?;
+        let question = format!(
+            "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
+             Divoom gallery{and_share} when `pixoo {PF} publish-queue run` reaches it?",
+            publication.title
+        );
+        // Nothing reads the keychain for a question that cannot be asked.
+        pk_cli_core::confirm::require_confirmable(a.force, cli.common.interactive(), &question)?;
         let acct = account(cli)?;
+        let stores = Stores::real()?;
+        // Before asking, and also with `--quiet`: nothing else says that the
+        // drawing may go up twice.
+        let mut waiting = Vec::new();
+        if !a.again {
+            let dir = app.state_dir()?;
+            if let Some(w) = acct.waits_unowned(&stores, &dir, &app.cfg.profiles, &md5)? {
+                eprintln!("warning: {}", w.warning);
+                waiting = w.jobs;
+            }
+        }
+        pk_cli_core::confirm::confirm(a.force, &question)?;
         let id = acct.queue(
-            &Stores::real()?,
+            &stores,
             &app.state_dir()?,
             publishing::NewJob {
                 source: source_label(&a.source.src),
@@ -4275,6 +4298,7 @@ fn publish(
         )?;
         v["job"] = json!(id);
         v["state"] = json!("queued");
+        v["waiting_for_no_profile"] = json!(waiting);
         emit(cli.common.json, &v, |v| {
             println!(
                 "queued as job {}; `pixoo {PF} publish-queue run` posts it",
@@ -4424,6 +4448,9 @@ fn post_prepared(
 /// The face DIY Digital Clock, whose picture and colours a design's face share sets.
 const DESIGN_FACE: u32 = 284;
 
+/// `error.reason` of a `publish-design` for a design with nothing it posts.
+const NOTHING_TO_POST: Reason = Reason::Provider("nothing_to_post");
+
 /// `publish`'s arguments for one of a design's posts, from the catalogue.
 fn design_publish_args(
     src: String,
@@ -4456,6 +4483,7 @@ fn design_publish_args(
         override_check: false,
         wait: false,
         queue: false,
+        again: false,
         share_face: None,
         share_name: None,
         share_description: None,
@@ -4504,7 +4532,8 @@ fn publish_design(
             return Err(CliError::Usage(format!(
                 "{t} has no art version and no clock and date colours in the catalogue, so \
                  publish-design cannot post it; `pixoo {PF} publish @{t}` posts the design itself"
-            )))
+            ))
+            .because(NOTHING_TO_POST))
         }
         (None, Some(_)) if art => {
             return Err(CliError::Usage(format!(
@@ -5145,7 +5174,7 @@ impl crate::publishing::Effects for LiveQueue<'_> {
 }
 
 /// What a run leaves for other profiles, as the end of its result line.
-fn left_text(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> String {
+fn left_text(left: &LeftBy) -> String {
     if left.is_empty() {
         return String::new();
     }
@@ -5156,26 +5185,56 @@ fn left_text(left: &std::collections::BTreeMap<String, crate::publishing::Left>)
     format!("; waiting for other profiles: {}", each.join(", "))
 }
 
-/// `waiting_other_profiles`: how many posts wait for each.
-fn left_json(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> Value {
+/// `waiting_other_profiles` (`removed` false): how many posts wait for each
+/// profile. `waiting_removed_profiles` (`removed` true): the same by the
+/// storage name of one this config no longer has, apart as another profile
+/// can be called that.
+fn left_json(left: &LeftBy, removed: bool) -> Value {
     json!(left
         .iter()
-        .map(|(p, n)| (p, n.total()))
+        .filter(|(p, _)| p.removed == removed)
+        .map(|(p, n)| (p.name.as_str(), n.total()))
         .collect::<std::collections::BTreeMap<_, _>>())
 }
 
+/// The names in `profiles` of those that are `removed`, or that are not.
+fn names_of(profiles: &[Shown], removed: bool) -> Vec<&str> {
+    let of = profiles.iter().filter(|p| p.removed == removed);
+    of.map(|p| p.name.as_str()).collect()
+}
+
+/// The config as it is after a run, which can take hours, for the names the
+/// profiles have now. One that no longer reads does not cost the run its
+/// result: then it is `before`, as the run read it.
+fn config_now(
+    store: &pk_cli_config::ConfigStore,
+    before: crate::config::Config,
+) -> crate::config::Config {
+    store.load().unwrap_or(before)
+}
+
+/// What waits for each profile a run leaves posts of.
+type LeftBy = std::collections::BTreeMap<Shown, crate::publishing::Left>;
+
 /// What to do about the posts a run leaves for profile `other`. `old`: how
-/// many of them are from before profiles. `known`: this config has it.
-fn left_note(other: &str, left: crate::publishing::Left, old: usize, known: bool) -> String {
+/// many of them are from before profiles.
+fn left_note(other: &Shown, left: crate::publishing::Left, old: usize) -> String {
+    let Shown {
+        name: other,
+        removed,
+    } = other;
     let mut note = format!("note: {} job(s) wait for profile `{other}`", left.total());
     if old > 0 {
         note.push_str(&format!(" ({old} queued before profiles)"));
     }
     note.push_str(" and are not part of this run");
-    if !known {
-        note.push_str(&format!(
-            "; this config has no profile of that name (`pixoo profiles add {other}`)"
-        ));
+    if *removed {
+        note.push_str(
+            "; no profile of this config is stored as that: run it with the `--config` that has \
+             it, put its storage name back (\"A lost config\" in the README), or drop one with \
+             `pixoo publish-queue remove <id>`",
+        );
+        return note;
     }
     if left.goes > 0 {
         note.push_str(&format!(
@@ -5200,10 +5259,18 @@ fn publish_queue_cmd(
 ) -> Result<(), CliError> {
     use crate::publishing::{self, JobState};
     let json_mode = cli.common.json;
-    let job_json = |j: &publishing::Job| {
+    // The queue names a profile by its storage name; what is shown is the
+    // name this config has for it now.
+    let named = |profiles: &Profiles, j: &publishing::Job| {
+        j.profile
+            .as_deref()
+            .map(|p| crate::account::shown(profiles, p))
+    };
+    let job_json = |profiles: &Profiles, j: &publishing::Job| {
         json!({
             "id": j.id,
-            "profile": j.profile,
+            "profile": named(profiles, j).map(|p| p.name),
+            "profile_removed": named(profiles, j).is_some_and(|p| p.removed),
             "user_id": j.user_id,
             "state": j.state.as_str(),
             "title": j.title,
@@ -5241,25 +5308,25 @@ fn publish_queue_cmd(
                 .map(|j| q.pace_of_job(j).next_post(publishing::GAP_S).max(now))
                 .min();
             // A hold by the profiles whose posts wait on it.
-            let held_by: Vec<(String, i64, i64)> = paces()
+            let held_by: Vec<(Vec<Shown>, i64, i64)> = paces()
                 .filter_map(|p| {
                     let until = holds(p)?;
-                    let mut names: Vec<&str> = q
+                    let mut names: Vec<Shown> = q
                         .jobs
                         .iter()
                         .filter(|j| j.waits() && std::ptr::eq(q.pace_of_job(j), p))
-                        .filter_map(|j| j.profile.as_deref())
+                        .filter_map(|j| named(&app.cfg.profiles, j))
                         .collect();
                     names.sort_unstable();
                     names.dedup();
-                    Some((names.join(", "), p.refused_at?, until))
+                    Some((names, p.refused_at?, until))
                 })
                 .collect();
             let jobs: Vec<Value> = q
                 .jobs
                 .iter()
                 .filter(|j| *all || j.state != JobState::Done)
-                .map(job_json)
+                .map(|j| job_json(&app.cfg.profiles, j))
                 .collect();
             let v = json!({
                 "schema": publishing::SCHEMA,
@@ -5268,7 +5335,8 @@ fn publish_queue_cmd(
                 "refused_at": refused.and_then(|p| p.refused_at).map(publishing::stamp),
                 "held_until": held.map(publishing::stamp),
                 "holds": held_by.iter().map(|(profiles, at, until)| json!({
-                    "profiles": profiles.split(", ").filter(|p| !p.is_empty()).collect::<Vec<_>>(),
+                    "profiles": names_of(profiles, false),
+                    "removed_profiles": names_of(profiles, true),
                     "refused_at": publishing::stamp(*at),
                     "held_until": publishing::stamp(*until),
                 })).collect::<Vec<_>>(),
@@ -5285,12 +5353,20 @@ fn publish_queue_cmd(
                         if let Some(f) = j["share"]["face"].as_u64() {
                             what.push_str(&format!(" (then share face {f})"));
                         }
+                        let whose = match j["profile"].as_str() {
+                            Some(name) => Shown {
+                                name: name.into(),
+                                removed: j["profile_removed"] == true,
+                            }
+                            .to_string(),
+                            None => "(none)".into(),
+                        };
                         let note = match (j["gallery_id"].as_i64(), j["error"].as_str()) {
                             (_, Some(e)) => e.to_string(),
                             (Some(g), None) => format!("gallery id {g}"),
                             _ => String::new(),
                         };
-                        json!({"id": j["id"], "profile": j["profile"].as_str().unwrap_or("(none)"), "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
+                        json!({"id": j["id"], "profile": whose, "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
                     })
                     .collect();
                 if rows.is_empty() {
@@ -5302,7 +5378,8 @@ fn publish_queue_cmd(
                     let whose = if profiles.is_empty() {
                         "that account's posts".to_string()
                     } else {
-                        format!("the posts of {profiles}")
+                        let profiles: Vec<_> = profiles.iter().map(Shown::to_string).collect();
+                        format!("the posts of {}", profiles.join(", "))
                     };
                     println!(
                         "the gallery refused a post at {}; the queue holds {whose} until {}",
@@ -5347,15 +5424,25 @@ fn publish_queue_cmd(
             // Not behind --quiet or --force: no run would ever post them.
             let cfg: crate::config::Config = crate::config::store(cli.config.as_ref()).load()?;
             crate::account::refuse_ownerless_jobs(unowned, &cfg.profiles)?;
-            let adopter = cfg.profiles.legacy_owner().map(|n| n.as_str());
+            let adopter = match cfg.profiles.legacy_owner() {
+                Some(name) => Some(cfg.profiles.stored(name)?.storage().to_string()),
+                None => None,
+            };
+            let adopter = adopter.as_deref();
             let left = q.left_for_others(mine, adopter);
+            let names = |left: BTreeMap<String, publishing::Left>| -> LeftBy {
+                left.into_iter()
+                    .map(|(p, n)| (crate::account::shown(&cfg.profiles, &p), n))
+                    .collect()
+            };
             if !cli.common.quiet {
                 for (other, n) in &left {
                     let old = if adopter == Some(other) { unowned } else { 0 };
-                    let known = cfg.profiles.names().any(|p| p.as_str() == other);
-                    eprintln!("{}", left_note(other, *n, old, known));
+                    let whose = crate::account::shown(&cfg.profiles, other);
+                    eprintln!("{}", left_note(&whose, *n, old));
                 }
             }
+            let left = names(left);
             // One run at a time: two would each pace themselves and post
             // twice as often between them.
             let lock_path = dir.join("publish-queue.run.lock");
@@ -5380,7 +5467,8 @@ fn publish_queue_cmd(
                     "rate_limited": 0,
                     "queued": 0,
                     "needs_a_look": q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine),
-                    "waiting_other_profiles": left_json(&left),
+                    "waiting_other_profiles": left_json(&left, false),
+                    "waiting_removed_profiles": left_json(&left, true),
                 });
                 emit(json_mode, &v, |_| {
                     println!("nothing to post{}", left_text(&left))
@@ -5426,7 +5514,12 @@ fn publish_queue_cmd(
                 device: None,
             };
             let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
-            let left = publishing::read(&dir)?.left_for_others(mine, adopter);
+            let cfg = config_now(&crate::config::store(cli.config.as_ref()), cfg);
+            let left = publishing::read(&dir)?
+                .left_for_others(mine, adopter)
+                .into_iter()
+                .map(|(p, n)| (crate::account::shown(&cfg.profiles, &p), n))
+                .collect();
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "posted": s.posted,
@@ -5434,7 +5527,8 @@ fn publish_queue_cmd(
                 "rate_limited": s.rate_limited,
                 "queued": s.queued,
                 "needs_a_look": s.needs_a_look,
-                "waiting_other_profiles": left_json(&left),
+                "waiting_other_profiles": left_json(&left, false),
+                "waiting_removed_profiles": left_json(&left, true),
             });
             emit(json_mode, &v, |v| {
                 println!(
@@ -5469,7 +5563,8 @@ fn publish_queue_cmd(
         PublishQueueCmd::Remove { id } => {
             let app = load()?;
             let j = publishing::remove(&app.state_dir()?, *id)?;
-            let v = json!({"schema": publishing::SCHEMA, "removed": job_json(&j)});
+            let v =
+                json!({"schema": publishing::SCHEMA, "removed": job_json(&app.cfg.profiles, &j)});
             emit(json_mode, &v, |v| {
                 let r = &v["removed"];
                 println!(
@@ -5614,6 +5709,7 @@ fn avatar_cmd(
                 override_check: a.override_check,
                 wait: false,
                 queue: false,
+                again: false,
                 share_face: None,
                 share_name: None,
                 share_description: None,
@@ -8982,7 +9078,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                 Err(e) => (None, Some(e.message().to_string())),
             };
             let mut v = s.to_json();
-            v["profile"] = json!(acct.name.as_str());
+            v["profile"] = json!(acct.called().as_str());
             v["divoom_account"] = json!(account);
             if let Some(e) = account_error {
                 v["divoom_account_error"] = json!(e);
@@ -9030,9 +9126,8 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
             let acct = acct()?;
             let config = crate::config::store(cli.config.as_ref());
-            let dir = crate::config::state_dir(&config)?;
-            let other = crate::account::other_config(cli.config.as_ref())?;
-            let claimed = acct.sign_in(&Stores::real()?, &dir, other, &session)?;
+            let default = crate::account::other_config(cli.config.as_ref())?;
+            let claimed = acct.sign_in(&Stores::real()?, &config, default.as_ref(), &session)?;
             // Not behind --quiet: posts may now go up as another account than
             // the one they were queued for, and nothing else says so there.
             if claimed > 0 {
@@ -9041,12 +9136,12 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                      account they are for; they now go up as the one just signed in \
                      (`pixoo publish-queue list` shows them, `pixoo publish-queue remove <id>` \
                      drops one)",
-                    acct.name
+                    acct.called()
                 );
             }
             let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
             v["queued_posts_claimed"] = json!(claimed);
-            v["profile"] = json!(acct.name.as_str());
+            v["profile"] = json!(acct.called().as_str());
             v["divoom_account"] = json!(session.email);
             emit(cli.common.json, &v, |v| {
                 eprintln!(
@@ -9079,7 +9174,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             // Every deletion runs; failures are reported after the rest.
             let acct = acct()?;
             crate::account::refuse_shared_sign_in(
-                crate::account::other_config(cli.config.as_ref())?,
+                crate::account::other_config(cli.config.as_ref())?.as_ref(),
                 "auth logout",
                 &acct,
                 &store,
@@ -9214,6 +9309,31 @@ mod tests {
             Command::Community(c) => Ok(c),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// A run that has posted reports it, whatever the config has become.
+    #[test]
+    fn a_finished_run_names_profiles_by_the_config_it_can_read() {
+        let path = std::env::temp_dir()
+            .join(format!("pixoo-config-now-{}", std::process::id()))
+            .join("config.json");
+        let store = crate::config::store(Some(&path));
+        let with = |name: &str| {
+            let mut cfg = crate::config::Config::default();
+            cfg.profiles
+                .add(pk_cli_config::profile::ProfileName::parse(name).unwrap());
+            cfg
+        };
+        let names = |before| -> Vec<String> {
+            let cfg = config_now(&store, before);
+            cfg.profiles.names().map(|n| n.to_string()).collect()
+        };
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::to_string(&with("family")).unwrap()).unwrap();
+        assert_eq!(names(with("home")), ["family"]);
+        std::fs::write(&path, "{nope").unwrap();
+        assert_eq!(names(with("home")), ["home"]);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]
@@ -9442,19 +9562,28 @@ mod tests {
     #[test]
     fn the_note_on_another_profiles_posts_goes_by_their_state() {
         use crate::publishing::Left;
+        let home = |removed| Shown {
+            name: "home".into(),
+            removed,
+        };
         let run = "`pixoo --profile home publish-queue run` posts 2";
         let retry = "publish-queue retry <id>";
-        let n = left_note("home", Left { goes: 2, look: 0 }, 0, true);
+        let n = left_note(&home(false), Left { goes: 2, look: 0 }, 0);
         assert!(n.contains("note: 2 job(s)") && n.contains(run), "{n}");
         assert!(!n.contains(retry) && !n.contains("before profiles"), "{n}");
-        let n = left_note("home", Left { goes: 0, look: 3 }, 1, true);
+        let n = left_note(&home(false), Left { goes: 0, look: 3 }, 1);
         assert!(n.contains("3 failed or may") && n.contains(retry), "{n}");
         assert!(n.contains("publish-queue list"), "{n}");
         assert!(n.contains("(1 queued before profiles)"), "{n}");
         assert!(!n.contains("publish-queue run"), "{n}");
-        let n = left_note("home", Left { goes: 2, look: 1 }, 0, false);
-        assert!(n.contains("note: 3 job(s)") && n.contains(run), "{n}");
-        assert!(n.contains(retry) && n.contains("profiles add home"), "{n}");
+        let n = left_note(&home(true), Left { goes: 2, look: 1 }, 0);
+        assert!(
+            n.contains("note: 3 job(s)") && n.contains("--config"),
+            "{n}"
+        );
+        assert!(n.contains("publish-queue remove <id>"), "{n}");
+        // Nothing here can post them, so no command is named that would not.
+        assert!(!n.contains(run) && !n.contains("profiles add"), "{n}");
     }
 
     #[test]

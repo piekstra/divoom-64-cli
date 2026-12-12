@@ -1,0 +1,52 @@
+{
+  "version": 2,
+  "next_id": 4,
+  "jobs": [
+    {
+      "id": 1,
+      "added_at": "2026-12-01T10:00:00Z",
+      "source": "@fireplace",
+      "title": "Hearth 1",
+      "description": "",
+      "category": 18,
+      "private": false,
+      "locked": false,
+      "frames": 12,
+      "md5": "00000000000000000000000000000000",
+      "state": "queued",
+      "tries": 0
+    },
+    {
+      "id": 2,
+      "profile": "work",
+      "user_id": 100000001,
+      "added_at": "2026-12-01T10:00:00Z",
+      "source": "@fireplace",
+      "title": "Hearth 2",
+      "description": "",
+      "category": 18,
+      "private": false,
+      "locked": false,
+      "frames": 12,
+      "md5": "00000000000000000000000000000000",
+      "state": "queued",
+      "tries": 0
+    },
+    {
+      "id": 3,
+      "profile": "home",
+      "user_id": 100000002,
+      "added_at": "2026-12-01T10:00:00Z",
+      "source": "@fireplace",
+      "title": "Hearth 3",
+      "description": "",
+      "category": 18,
+      "private": false,
+      "locked": false,
+      "frames": 12,
+      "md5": "00000000000000000000000000000000",
+      "state": "queued",
+      "tries": 0
+    }
+  ]
+}

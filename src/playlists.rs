@@ -5,7 +5,7 @@
 use crate::account::PF;
 use std::collections::{HashMap, HashSet};
 
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -194,7 +194,8 @@ pub fn parse_source(s: &str) -> Result<Source, CliError> {
     }
     Err(CliError::Usage(format!(
         "`{s}` is neither a gallery id (`pixoo {PF} community posts`) nor a FileId (group1/M00/…)"
-    )))
+    ))
+    .because(BAD_ITEM))
 }
 
 /// Remove duplicates, keeping the first of each; answers the ones dropped.
@@ -252,6 +253,10 @@ pub struct SyncFile {
     pub playlists: Vec<PlaylistSpec>,
     pub custom_pages: Vec<PageSpec>,
 }
+
+/// `error.reason` of a playlist item that names no post. The message names a
+/// command with `--profile`, and is not about the profile.
+pub const BAD_ITEM: Reason = Reason::Provider("playlist_item_invalid");
 
 /// The longest time per item `custom time` and the file take, in seconds.
 pub const MAX_SECONDS: u32 = 3600;
@@ -877,6 +882,7 @@ mod tests {
         for bad in ["0", "abc", "", "a b/c", &"9".repeat(20)] {
             assert_eq!(parse_source(bad).unwrap_err().exit_code(), 2, "{bad}");
         }
+        assert_eq!(parse_source("abc").unwrap_err().reason(), Some(BAD_ITEM));
         assert_eq!(dedupe(&[3, 1, 3, 2, 1]), (vec![3, 1, 2], vec![3, 1]));
     }
 

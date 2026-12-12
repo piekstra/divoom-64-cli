@@ -201,7 +201,7 @@ and nor does `auth set-credential`: the GIPHY key is one for the machine.
 ```sh
 pixoo profiles add work                   # then: pixoo --profile work auth login --account …
 pixoo profiles list
-pixoo profiles rename work studio         # moves its sign-in too
+pixoo profiles rename work studio         # keeps its sign-in and its queued posts
 pixoo profiles remove studio              # and signs it out here; asks first
 pixoo profiles adopt work                 # names the sign-in kept before profiles, where it is
 ```
@@ -212,26 +212,74 @@ remove` refuses while one waits. Posts queued before profiles go up as the
 profile that adopts the earlier sign-in; until one does, `publish-queue run`
 refuses (exit 2) and posts nothing. `publish-queue list` shows them with the
 profile `(none)`. A run says what it leaves for other profiles
-(`waiting_other_profiles` in `--json`).
+(`waiting_other_profiles` in `--json`). A post whose profile is no longer in
+the config is shown by its storage name, marked `(removed)`; in `--json` the
+name stays plain, with `profile_removed` true, and a run counts it in
+`waiting_removed_profiles`.
 
 A queued post is also for the Divoom account its profile was signed in to.
 `auth login` refuses to change a profile to another account while its posts
 wait, and a run signed in to another account refuses them: give each account
 its own profile.
 
-`profiles rename` and `profiles remove` refuse (exit 2) while a command is
-running as that profile, such as a `publish-queue run`.
+`profiles remove` refuses (exit 2) while a command is running as that
+profile, such as a `publish-queue run`. `profiles rename` moves nothing and
+can run at any time.
 
 A profile's session is kept in the vault (`~/.config/pixoo/vault/`, its key
 in the keychain). The sign-in from before profiles stays in its keychain
 item, so `profiles adopt` asks the keychain for nothing new.
 
-A profile's sign-in is shared by every config on the computer: with
-`--config other.json`, `--profile work` uses the same sign-in as `work` in
-the default config. So with `--config` naming another config, `profiles
-rename`, `profiles remove` and `auth logout` refuse (exit 2) to move or
-remove a sign-in that is kept, and `auth login` refuses to replace it with
-another account's. Run them without `--config`, or use other profile names.
+A profile's sign-in and queued posts are kept under its storage name, which
+it gets when it is added and keeps through renames. A profile removed and
+added again under the same name is a new one: it has no sign-in, and posts
+nothing queued by the earlier one. A profile made before storage names is
+kept under the name it had then, and goes on working as it is.
+
+`pixoo profiles leftovers` lists what is kept under a storage name no profile
+has. `--remove <STORAGE_NAME>` deletes it for good: the sign-in, and posts
+still waiting in the queue, which `files` counts and a note names by id. It
+asks first unless `--force`. Profiles of another `--config` are listed too, so
+look before removing one. Under another `--config`, `--remove` refuses (exit
+2) a storage name that a profile of the default config has.
+
+#### A lost config
+
+The config says which storage name is whose. With one that was lost, made
+anew or put back from before the profile was added, the profile's sign-in and
+queued posts are kept, but no profile has them, and no run posts them.
+`publish --queue` refuses (exit 2, reason `already_queued`) a drawing that
+waits there for the same Divoom account, unless `--again`. When the waiting
+post is for another account, or it can't tell, it warns on stderr and queues
+the drawing; `waiting_for_no_profile` in `--json` has those jobs' ids. To put
+them back:
+
+1. `pixoo profiles add work`, if `work` is not there. For the profile that
+   had adopted the sign-in from before profiles, run `pixoo profiles adopt
+   work` instead: that sign-in is kept apart from the others. If step 2 then
+   lists nothing for it, nothing of it waits and it is done.
+2. `pixoo profiles leftovers` lists the earlier storage name, say
+   `work.0123456789abcdef`.
+3. In the config file (`~/.config/pixoo/config.json`), change the profile's
+   `storage_name` under `profiles` to it. Change only that and keep the
+   profile's other keys:
+   `"work": {"storage_name": "work.0123456789abcdef", …}`.
+4. `pixoo --profile work auth status` shows the account again, and `pixoo
+   publish-queue list` the posts as `work`'s.
+
+Posts queued since the loss stay under the name step 3 replaced. Run them
+first (`pixoo --profile work publish-queue run`), or queue nothing before.
+
+What went out already is recorded by Divoom account, not by profile, so it is
+not lost with the config.
+
+The vault is one for every config on the computer. A profile in another
+config (`--config other.json`) has the same sign-in as one in the default
+config when both have the same storage name, as in a copy of the config, or
+when both adopted the sign-in from before profiles. Then, with `--config`
+naming that other config, `profiles remove` and `auth logout` refuse (exit 2)
+to remove the sign-in, and `auth login` refuses to replace it with another
+account's. Run them without `--config`.
 
 **Publish to the gallery** the way the Divoom app does, as your account:
 
@@ -847,7 +895,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `auth login\|status\|logout --profile NAME` | A profile's Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community` |
 | `auth set-credential` | The GIPHY key (one for the machine; no `--profile`) |
 | `auth key [--no-dialog] --profile NAME` | Read the profile's stored Divoom session (the adopted keychain item, or the vault's key) and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
-| `profiles list\|add\|rename\|remove\|adopt` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1) |
+| `profiles list\|add\|rename\|remove\|adopt\|leftovers` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1), and what is kept for none of them (profile-leftovers/v1, profile-leftover-removed/v1) |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on
