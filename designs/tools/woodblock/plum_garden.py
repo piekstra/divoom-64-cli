@@ -16,20 +16,25 @@ low wooden fence runs across the field with a few tiny visitors at it. The sky i
 print's: a red bokashi at the horizon behind the grove, thinning up through cream to a
 deep Prussian-blue band at the top. Flat areas only: no grain, no dithering.
 
-The loop, 20 frames at 200 ms (4 s), calm and seamless. Petals fall: each one leaves a
-blossom or drifts in, falls slowly on a straight slant (half a pixel a
-frame), fades in and fades out, and is drawn at its sub-pixel place with a soft weight
-shared over the pixels it covers, so each pixel it crosses brightens once and fades once.
-No two petals cross the same pixel within five frames of each other (the generator checks
-this and refuses a loop that breaks it). Nothing else moves.
+The loop, 20 frames at 200 ms (4 s), calm and seamless. Petals fall: each one hangs still
+by a blossom while it fades in, falls slowly on a straight slant (half a pixel a frame),
+and hangs again while it fades out. A petal is pale pink (or a whiter pink), a small box
+about two pixels wide at its sub-pixel place: its most-covered pixel is the petal's own
+colour and a half-covered one its pink edge laid over what is behind, so it keeps its hue
+on the blue, the red and the field and never fades through grey. Each pixel it crosses
+brightens once and fades once, and no two petals cross the same pixel within five frames
+of each other (the generator checks this and refuses a loop that breaks it). Nothing else
+moves.
 
 The face. The clock sits on the series' calm Prussian band (woodblock_kit.SKY_TOP) over
 x 12-52, y 4-24, which thins into the cream and red of the print's sky below row 26. The
 print's tree rises through that space, so on the face the trunk climbs the left side
-column instead (x 0-10) and its great branch sweeps right below the clock (rows 28-39) to
-the right edge, where a shoot rises up the right side column; the grove, the fence and the
-visitors stand behind it on the field. The petals fall below row 28 and in the side
-columns, so nothing moves near the clock.
+column instead (x 0-10) and its great branch, two or three pixels thick and tapering,
+sweeps right below the clock to the right edge: it dips, rises to row 28 and dips again,
+with the cream and red sky showing above and below it and blossoming twigs off it. A
+second, thinner branch runs lower, in front of the grove, and a shoot rises up the right
+side column. The grove, the fence and the visitors stand behind on the field. The petals
+fall below row 28 and in the side columns, so nothing moves near the clock.
 
 The art version is the print's whole composition: the trunk rising from the bottom left of
 centre and leaning up to the right, out of the top of the panel, one great branch reaching
@@ -66,8 +71,9 @@ WHITE = '#FBF6EE'                 # blossom: the paper left bare
 PINK = '#F3C4CA'                  # pale-pink blossom
 HEART = '#C9343C'                 # a blossom's red heart
 BUD = '#D7506C'                   # deep-pink buds
-PETAL = '#FFF6F2'                 # a falling petal
-PETAL_PINK = '#F2A6B6'
+PETAL = '#F6D3DA'                 # a falling petal: pale pink
+PETAL_PINK = '#FFF1F2'            # a whiter one
+PETAL_EDGE = '#F4A0BC'            # a petal's half-covered pixel, laid over what is behind
 
 FIELD_TOP = '#CDD5AC'             # the pale green field at the horizon
 FIELD_LOW = '#7C9868'             # deepening to green at the bottom
@@ -262,37 +268,47 @@ def ground(stops, horizon):
 
 # ---- the falling petals
 
-SIZE = 1.4     # a petal's side in pixels
+SIZE = (1.8, 1.0)     # a petal's width and height in pixels: often a bright pixel and a half one
 
 
-def cover(c, o):
-    """How much of pixel column (or row) o a petal centred at c, SIZE wide, covers (0..1)."""
-    return max(0.0, min(c + SIZE / 2, o + 1) - max(c - SIZE / 2, o))
+def cover(c, o, size):
+    """How much of pixel column (or row) o a petal centred at c, `size` across, covers (0..1)."""
+    return max(0.0, min(c + size / 2, o + 1) - max(c - size / 2, o))
 
 
 def petal_frames(petals, n, keep):
     """Petals at sub-pixel places: (start frame, x0, y0, dx, dy a frame, frames it lasts,
-    colour). Each fades in over its first frames and out over its last, and its weight is
-    shared over the pixels it covers (a 1.4 px square), so a pixel brightens once as it passes and
-    fades once. Returns n frames of {(x, y): (weight, colour)} (the heaviest petal a pixel),
-    and each pixel's frames lit per petal, for the spacing check."""
+    colour). Each covers a small oval-ish box (SIZE); its most-covered pixel is printed in the
+    petal's own colour and the others by their share, in two levels only: 'full' (the petal's
+    colour) and 'half' (its pink edge laid over what is behind), so a petal keeps its hue and
+    never fades through grey. It hangs still while it fades in (as if leaving a blossom) and
+    again while it fades out, as its middle pixel alone, at half and then full. Each pixel it crosses brightens once and fades once. Returns n frames of
+    {(x, y): (level, colour)} and each pixel's frames lit per petal, for the spacing check."""
     out = [dict() for _ in range(n)]
     lit = {}
+    sw, sh = SIZE
     for idx, (start, x0, y0, dx, dy, life, colour) in enumerate(petals):
         for i in range(life):
             env = min(1.0, (i + 1) / 3.0, (life - i) / 3.0)
-            cx, cy = x0 + dx * i, y0 + dy * i
-            for ox in range(math.floor(cx - SIZE / 2), math.floor(cx + SIZE / 2) + 1):
-                for oy in range(math.floor(cy - SIZE / 2), math.floor(cy + SIZE / 2) + 1):
-                    w = cover(cx, ox) * cover(cy, oy)
-                    p = (ox, oy)
-                    k = (start + i) % n
-                    a = env * min(1.0, w)
-                    if a < 0.04 or not (0 <= p[0] < N and 0 <= p[1] < N) or not keep(*p):
-                        continue
-                    lit.setdefault(p, {}).setdefault(idx, set()).add(k)
-                    if a > out[k].get(p, (0, None))[0]:
-                        out[k][p] = (a, colour)
+            m = min(max(i, 2), life - 3)    # it hangs still while it fades in and out
+            cx, cy = x0 + dx * m, y0 + dy * m
+            k = (start + i) % n
+            cells = {}
+            for ox in range(math.floor(cx - sw / 2), math.floor(cx + sw / 2) + 1):
+                for oy in range(math.floor(cy - sh / 2), math.floor(cy + sh / 2) + 1):
+                    cells[(ox, oy)] = cover(cx, ox, sw) * cover(cy, oy, sh)
+            top = max(cells.values())
+            for p, w in cells.items():
+                if env < 1.0:           # fading: only its middle pixel, at half or full
+                    level = (1.0 if env >= 0.75 else 0.5) if w == top else 0.0
+                else:
+                    a = w / top
+                    level = 1.0 if a >= 0.75 else 0.5 if a >= 0.3 else 0.0
+                if not level or not (0 <= p[0] < N and 0 <= p[1] < N) or not keep(*p):
+                    continue
+                lit.setdefault(p, {}).setdefault(idx, set()).add(k)
+                if level > out[k].get(p, (0, None))[0]:
+                    out[k][p] = (level, colour)
     return out, lit
 
 
@@ -361,21 +377,29 @@ FACE = dict(
         (wk.path((5.0, 66.0), ((10.0, 56.0), (4.0, 48.0), (7.0, 41.0)),
                  ((9.0, 34.0), (3.0, 26.0), (5.0, 17.0)), ((6.0, 10.0), (3.0, 4.0), (4.0, -3.0))),
          5.4, 2.8, 11),
-        (wk.path((7.0, 41.0), ((13.0, 34.0), (18.0, 39.5), (25.0, 35.0)),
-                 ((31.0, 30.5), (37.0, 37.0), (44.0, 33.0)), ((50.0, 29.5), (56.0, 36.5), (66.0, 32.0))),
-         3.3, 1.5, 12),
-        (wk.path((51.0, 32.5), ((55.0, 28.0), (56.0, 21.0), (59.0, 16.0)), ((61.0, 11.0), (60.0, 5.0), (62.0, -2.0))),
-         1.5, 0.8, 13),
-        (wk.path((6.0, 48.0), ((3.0, 51.0), (1.0, 53.0), (-2.0, 53.0))), 1.6, 1.0, 14),
+        # the great branch: thin, dipping and rising below the clock, tapering to the right
+        (wk.path((7.0, 41.0), ((14.0, 36.0), (18.0, 42.0), (25.0, 37.5)),
+                 ((30.0, 34.0), (33.0, 29.5), (39.0, 30.0)), ((45.0, 30.5), (47.0, 37.0), (53.0, 35.5)),
+                 ((57.0, 34.0), (60.0, 29.5), (66.0, 28.5))),
+         1.9, 0.8, 12, 0.25),
+        # a second, thinner branch lower down, in front of the grove
+        (wk.path((8.0, 50.0), ((15.0, 46.0), (21.0, 49.0), (29.0, 46.0)), ((33.0, 44.5), (36.0, 45.0), (40.0, 42.5))),
+         1.3, 0.6, 15, 0.2),
+        # the shoot up the right side column
+        (wk.path((54.0, 35.0), ((56.0, 28.0), (56.0, 21.0), (59.0, 16.0)), ((61.0, 11.0), (60.0, 5.0), (62.0, -2.0))),
+         1.3, 0.8, 13, 0.3),
+        (wk.path((6.0, 48.0), ((3.0, 51.0), (1.0, 53.0), (-2.0, 53.0))), 1.6, 1.0, 14, 0.45),
     ],
-    spots=[(5, 50, 'l'), (3, 30, 'l'), (17, 37, 'l'), (8, 57, 'k')],
-    shoots=[(20, 36, 22, 29), (40, 34, 43, 28), (13, 36, 11, 31), (8, 20, 10, 15)],
-    blossoms=[('big', 23, 32, 'w'), ('mid', 15, 37, 'p'), ('big', 35, 29, 'w'), ('mid', 44, 34, 'p'),
-              ('small', 28, 36, 'w'), ('dot', 41, 29, 'w'),
-              ('big', 53, 33, 'w'), ('mid', 59, 35, 'p'), ('small', 56, 22, 'w'), ('bud', 58, 15, 'b'),
+    spots=[(5, 50, 'l'), (3, 30, 'l'), (8, 57, 'k')],
+    # twigs off the branches, each strung with a blossom and a bud
+    shoots=[(16, 39, 14, 34), (28, 35, 30, 30), (46, 33, 48, 29), (49, 36, 51, 40), (23, 40, 25, 44),
+            (8, 20, 10, 15), (24, 47, 26, 43), (35, 45, 37, 48)],
+    blossoms=[('big', 20, 35, 'w'), ('small', 12, 37, 'p'), ('dot', 27, 33, 'w'), ('mid', 32, 30, 'p'),
+              ('big', 37, 26, 'w'), ('bud', 42, 29, 'b'), ('mid', 44, 32, 'p'), ('big', 51, 32, 'w'),
+              ('small', 58, 30, 'w'), ('mid', 61, 26, 'p'), ('small', 56, 22, 'w'), ('bud', 58, 15, 'b'),
               ('mid', 60, 8, 'p'), ('small', 7, 25, 'w'), ('mid', 1, 31, 'p'), ('bud', 8, 13, 'b'),
               ('big', 6, 5, 'w'), ('small', 0, 17, 'w'), ('mid', 9, 45, 'w'), ('dot', 2, 54, 'p'),
-              ('small', 47, 31, 'w')],
+              ('mid', 17, 46, 'w'), ('small', 30, 44, 'p'), ('dot', 39, 41, 'w')],
     grove=[(16, 48, 4, 3, 3, 21, 0.2), (25, 47, 3, 2, 2, 22, 0.45), (35, 48, 4, 3, 3, 23, 0.15),
            (45, 47, 3, 2, 2, 24, 0.45), (55, 48, 5, 3, 3, 25, 0.2), (63, 47, 3, 2, 2, 26, 0.4),
            (22, 57, 6, 4, 4, 28, 0.0), (48, 58, 5, 4, 4, 29, 0.0)],
@@ -405,7 +429,7 @@ def compose_still(L, stops):
     for (cx, by, rx, ry, trunk, seed, far) in trees:
         if by > L['fence'][2] + 1:
             f.update(grove_tree(cx, by, rx, ry, trunk, seed, far))
-    area = tree_area([stroke(p, r0, r1, s) for (p, r0, r1, s) in L['strokes']])
+    area = tree_area([stroke(st[0], st[1], st[2], st[3], *st[4:]) for st in L['strokes']])
     f.update(bark(area, 31, L['spots']))
     f.update(shoots(L['shoots']))
     f.update(blossoms(L['blossoms']))
@@ -428,8 +452,8 @@ def paint(v):
     frames = []
     for k in range(n):
         f = dict(still)
-        for p, (a, c) in pf[k].items():
-            f[p] = mix(f[p], c, a)
+        for p, (level, c) in pf[k].items():
+            f[p] = c if level == 1.0 else mix(f[p], PETAL_EDGE, 0.7)
         frames.append(f)
     wk.press(v, frames, 'petals', role='anim')
 
