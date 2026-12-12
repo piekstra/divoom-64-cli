@@ -4,8 +4,9 @@ A hotel's piano bar late at night, seen from just behind the pianist's right sho
 over the keys of a black grand. The keyboard runs across the lower half in the near view, its
 ivory warm under a brass piano lamp that stands on the music desk with its long shade over
 the keys. Two hands play: dark dinner-jacket sleeves rising from the panel's foot, white shirt
-cuffs, the right hand in the lamp's light and the left in the shadow at the edge, fingers
-curved down onto the keys between the black ones. Behind the keys stand the music desk's
+cuffs, the right hand in the lamp's light and the left dimmer at the edge of its pool, the
+lamp rimming its finger tops, knuckles, thumb and cuff, fingers curved down onto the keys
+between the black ones. Behind the keys stand the music desk's
 polished black, its top edge lit, the nameboard and a thin red felt line. The lid is propped
 open: its polished front edge runs up from behind the lamp to the panel's right edge, the
 lamp warm in it near the shade, its glossy underside widening to the right over the gold of
@@ -34,7 +35,11 @@ again (13-15). The lamp glows steady. No pixel changes faster than twice a secon
 
 The art version fills the sky: the windows' header along the top, a small brass chandelier
 hanging in front of the middle window with its crystals glinting in turn, a skyline of far
-towers across the horizon with a few lit windows and a second beacon, and more stars.
+towers across the horizon with a few lit windows and a second beacon, and more stars. With no
+clock to keep clear, its lid stands high on the long stick, about 31 degrees: the polished
+front edge rises from behind the lamp across the windows and off the panel's top right, the
+glossy underside below it warm with the lamp beside the shade and carrying the gold plate's
+mirror image, the city and the prop stick showing in the gap between the lid and the case.
 """
 import math
 import os
@@ -306,6 +311,86 @@ def prop(v):
         put(v, PROP_X + 1, y, C('#120E16'))
 
 
+# The art version has no clock to keep clear, so its lid stands on the long stick, about 31
+# degrees up: its front edge runs from behind the lamp across the windows to the upper right,
+# its glossy underside widens under it, and through the gap between the lid and the case the
+# windows show, crossed by the prop stick.
+HIGH_L, HIGH_R = (14.0, 36.5), (64.0, 6.0)
+HIGH_PROP_X = 61
+
+
+def high_edge(x):
+    """The row where the high lid's polished front edge starts at column x."""
+    (x0, y0), (x1, y1) = HIGH_L, HIGH_R
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+
+
+def high_under(x):
+    """Where the high lid's underside ends at column x: its far, curved edge seen from below."""
+    t = max(0.0, (x - HIGH_L[0]) / (HIGH_R[0] - HIGH_L[0]))
+    return high_edge(x) + 1.3 + 15.0 * t - 3.0 * math.sin(math.pi * t)
+
+
+def plate_top(x):
+    """The first row of the gold plate seen over the rim under the high lid."""
+    t = max(0.0, (x - HIGH_L[0]) / (HIGH_R[0] - HIGH_L[0]))
+    return floor_y(x) - 2.0 - 2.5 * t
+
+
+def under_colour(v, x, y):
+    """What shows at (x, y) behind the lid: the night outside (the mullion behind the gap is left
+    out, so only the prop stick stands in it)."""
+    p = v.back.get(x, y)
+    return p[1] if p else '#000000'
+
+
+def underside(x, y, e, u):
+    """The high lid's glossy black underside at (x, y), `e` and `u` its front and far edges in
+    this column: the windows' violet mirrored near the front edge, the gold plate's mirror image
+    in a band near the far edge, and the lamp's warm glow spread in it beside the shade."""
+    t = min(1.0, max(0.0, (y - e - 1) / max(1.0, u - e - 1)))
+    c = mix('#0A0810', '#18121C', t)
+    c = mix(c, '#3E3456', 0.4 * math.exp(-((t - 0.25) / 0.18) ** 2))
+    gold = 0.75 * math.exp(-((t - 0.78) / 0.2) ** 2) * smoothstep(min(1.0, (x - 24) / 10.0))
+    c = mix(c, '#7A5426', gold)
+    return mix(c, '#E8A860', 0.85 * lamp_spec(x, y, 26, 1.4))
+
+
+def lid_high(v):
+    """The art version's lid on the long stick: its polished front edge, warm where it mirrors
+    the lamp; the glossy underside, the lamp's glow spread in it near the shade and a faint lit
+    line along its curved far edge; the windows through the gap under it; and the gold plate
+    over the rim. Each pixel mixes what it covers, so the long edges are smooth."""
+    for x in range(int(HIGH_L[0]), N):
+        e, u, pt = high_edge(x), high_under(x), plate_top(x)
+        fl = floor_y(x)
+        pt = max(pt, u)
+        hi = mix('#6A5A84', '#FFEAC0', lamp_spec(x, e, 40, 2.0))
+        far = mix('#3A2E48', '#C89060', 0.6 * lamp_spec(x, u, 30, 1.6))
+        for y in range(int(math.floor(e - 0.5)), fl):
+            a, b = y - 0.5, y + 0.5
+            behind = under_colour(v, x, y)
+            parts = [(overlap(-99, e, a, b), behind),
+                     (overlap(e, e + 1.0, a, b), hi),
+                     (overlap(e + 1.0, u - 0.7, a, b), underside(x, y, e, u)),
+                     (overlap(u - 0.7, u, a, b), far),
+                     (overlap(u, pt, a, b), behind),
+                     (overlap(pt, 99, a, b), interior(v, x, y, pt))]
+            r = g = bl = 0.0
+            for w, c in parts:
+                cr = mk.rgb(c)
+                r, g, bl = r + w * cr[0], g + w * cr[1], bl + w * cr[2]
+            put(v, x, y, C(mk.hexc((r, g, bl))))
+
+
+def prop_high(v):
+    """The long prop stick under the high lid, standing on the rim, lit along its left side."""
+    top = int(math.floor(high_under(HIGH_PROP_X)))
+    for y in range(top, int(rim_y(HIGH_PROP_X)) + 1):
+        put(v, HIGH_PROP_X, y, C('#6A5664'))
+        put(v, HIGH_PROP_X + 1, y, C('#140F18'))
+
+
 def desk(v):
     """The music desk standing at the back of the keys: black lacquer that mirrors the lamp,
     its top edge lit, the nameboard's edge and the red felt strip along the keys."""
@@ -498,6 +583,7 @@ RIGHT = [
     "sSSSSSSSSSSs..",
 ]
 LEFT = [r[::-1] for r in RIGHT]
+LEFT[8] = "....cCCCCe...."   # the cuff, its end toward the lamp lit
 # each finger's columns in the sprite, thumb first
 FINGERS_R = {'i': (2, 3), 'm': (5, 6), 'r': (8, 9), 'p': (11,)}
 HAND_LEGEND = {
@@ -507,6 +593,18 @@ HAND_LEGEND = {
     'c': M('ivory', 6.0, 0.8), 'C': M('ivory', 8.0, 1.0),
     's': M('pbar_suit', 3.0, 0.4), 'S': M('pbar_suit', 4.4, 0.5),
 }
+# The left hand lies at the edge of the lamp's pool, so it is drawn in its own fixed colours,
+# dimmer than the right: the lamp, above and to its right, rims the top of each finger, the
+# knuckles, the thumb and the cuff's end; the back of the hand and the fingers' far sides stay
+# in shadow.
+LH_LEGEND = dict(HAND_LEGEND, **{
+    'F': C('#9A603A'), 'f': C('#4E3222'),
+    'K': C('#B47246'), 'k': C('#6A422E'),
+    'H': C('#5C3A28'), 'h': C('#3E281C'), 't': C('#A0663E'),
+    'c': C('#8C7E6C'), 'C': C('#D2C4AE'), 'e': C('#EEE0C6'),
+})
+# the top pixel of each finger, where the lamp catches it
+LH_RIM = {'F': C('#CC8650'), 'f': C('#8A5634')}
 RH_AT = (23, 45)
 LH_AT = (0, 45)
 # the right hand lifts after the phrase and lands again (rows up, each frame)
@@ -516,9 +614,10 @@ RH_DOWN = ['m', 'm', '', 'i', 'i', '', 'r', 'r', '', '', '', '', '', '', 'imrp',
 LH_DOWN = ['imrp', 'imrp', '', '', '', '', '', '', 'imrp', 'imrp', '', '', '', '', '', '']
 
 
-def hand(spr, x0, y0, down, mirrored, lift=0):
+def hand(spr, x0, y0, down, mirrored, lift=0, legend=HAND_LEGEND, rim=None):
     """{(x, y): paint} for a hand, and the white keys its pressed fingers hold down. A pressed
-    finger curls: its tip drops a row. A lifted hand rises into a little more of the lamp's light."""
+    finger curls: its tip drops a row. A lifted hand rises into a little more of the lamp's light.
+    With `rim`, the top pixel of each finger, pressed or not, takes the rim's colour."""
     out = {}
     keys = set()
     w = len(spr[0])
@@ -529,17 +628,21 @@ def hand(spr, x0, y0, down, mirrored, lift=0):
     for (x, y), ch in grid(x0, y0, spr).items():
         i, j = x - x0, y - y0
         f = cols.get(i)
-        if f and f in down and j < 4:
+        p = legend[ch]
+        if f and j < 4:
             top = min(jj for jj, row in enumerate(spr) if row[i] != '.')
-            if j == top:
-                continue
-        p = HAND_LEGEND[ch]
+            if f in down:
+                if j == top:
+                    continue
+                top += 1
+            if rim and j == top:
+                p = rim[ch]
         out[(x, y)] = M(p[1], p[2] + 0.35 * lift, p[3]) if lift and ch not in 'sScC' else p
     last = len(spr) - 1
     for i, ch in enumerate(spr[-1]):          # the sleeve runs on off the panel's foot
         if ch != '.':
             for y in range(y0 + last + 1, N):
-                out[(x0 + i, y)] = HAND_LEGEND[ch]
+                out[(x0 + i, y)] = legend[ch]
     for f in down:
         cs = FINGERS_R[f]
         c = (w - 1 - cs[0]) if mirrored else cs[0]
@@ -550,7 +653,7 @@ def hand(spr, x0, y0, down, mirrored, lift=0):
 def keyboard_frames(v):
     frames = []
     for k in range(FRAMES):
-        lh, lk = hand(LEFT, LH_AT[0], LH_AT[1], LH_DOWN[k], True)
+        lh, lk = hand(LEFT, LH_AT[0], LH_AT[1], LH_DOWN[k], True, legend=LH_LEGEND, rim=LH_RIM)
         rh, rk = hand(RIGHT, RH_AT[0], RH_AT[1] - RH_LIFT[k], RH_DOWN[k] if not RH_LIFT[k] else '', False,
                       RH_LIFT[k])
         g = key_px(lk | rk)
@@ -598,8 +701,12 @@ def paint(v):
     windows(v)
     if v.art:
         chandelier(v)
-    lid(v)
-    prop(v)
+    if v.art:
+        lid_high(v)
+        prop_high(v)
+    else:
+        lid(v)
+        prop(v)
     desk(v)
     case(v)
     glass(v)
