@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- **Profiles, and `--profile <NAME>` is required on every command that acts
+  on a Divoom account.** There is no default profile and no environment
+  variable for one; a lone profile is never picked. Without the flag such a
+  command exits 2 before the panel, the network or the keychain, listing the
+  profiles and how to pass one. Callers must now pass it to `auth` (`login`,
+  `status`, `logout`, `key`, `set-credential`), `publish`, `publish-design`,
+  `publish-queue run`, `unpublish`, `face`, `playlist`, `custom`, `avatar`,
+  `community`, `clock <id>` and `api --cloud`. Commands that only talk to
+  the panel on this network, render offline or run the local daemon need
+  none: `show`, `text`, `preview`, `check`, `export`, `video`, `tune`,
+  `scene`, `notify`, `overlay`, the panel settings and tools, `clock` with
+  no face, `api` without `--cloud`, `ambient`, `feed`, `music`, `daemon`,
+  `discover`, `status`, `observe`, `publish-queue list|retry|remove|prune`,
+  `config`, `profiles`, `mcp` (every MCP tool is device-only),
+  `self-update`, `completions` and `info`.
+- **Adopt the existing sign-in once after upgrading:** `pixoo profiles adopt
+  <NAME>`. It names the Divoom session kept before profiles (the keychain
+  item `divoom-session`) as that profile without moving it, so macOS asks
+  nothing new. Then pass `--profile <NAME>` everywhere the account is used.
+- `profiles list|add|rename|remove|adopt` (profile-list/v1,
+  profile-change/v1). A profile added since keeps its session in the vault
+  (`~/.config/pixoo/vault/`, entry `<profile>/session`, its key the keychain
+  item `vault-key`); `rename` moves it and `remove` deletes it, with the
+  profile's sign-in. Removing the adopted profile deletes `divoom-session`.
+- `auth status` and `auth login` report `profile`. `auth key` checks the
+  adopted profile's keychain item, or the vault's key for a profile signed
+  in since. The GIPHY key and the `mcp --http` token stay one keychain item
+  each for the machine; `auth set-credential` and `auth logout --forget`
+  still need `--profile`, like every `auth` command.
+- cli-common v0.49.0.
+
 ## 0.1.0 (unreleased)
 
 First release.

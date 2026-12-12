@@ -7,11 +7,14 @@ use std::time::Duration;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 use pk_cli_auth::{AuthStatus, LogoutArgs, SetCredentialArgs};
+use pk_cli_config::profile::command::ProfilesCommand;
+use pk_cli_config::profile::ProfileArg;
 use pk_cli_core::info::{AuthInfo, CliInfo};
 use pk_cli_core::{output, CliError, CommonArgs};
 use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
 use serde_json::{json, Value};
 
+use crate::account::Account;
 use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
 use crate::device::{self, discover, tools};
@@ -31,6 +34,9 @@ const REPO: &str = "piekstra/divoom-64-cli";
 pub struct Cli {
     #[command(flatten)]
     pub common: CommonArgs,
+
+    #[command(flatten)]
+    pub profile: ProfileArg,
 
     /// The panel's IP address or host name (default: config `device`, or $PIXOO_DEVICE).
     #[arg(long, global = true, value_name = "IP")]
@@ -237,9 +243,16 @@ pub enum Command {
     /// Non-secret settings.
     #[command(subcommand)]
     Config(ConfigCmd),
-    /// The optional GIPHY API key (for music GIFs).
+    /// A profile's Divoom sign-in (login, status, logout, key), and the
+    /// optional GIPHY API key (for music GIFs). Every `auth` command needs
+    /// --profile.
     #[command(subcommand)]
     Auth(AuthCmd),
+    /// The profiles (one Divoom account each) this CLI keeps: list, add,
+    /// rename, remove, or adopt the sign-in kept before profiles. Every
+    /// command that acts on a Divoom account needs `--profile <NAME>`.
+    #[command(subcommand)]
+    Profiles(ProfilesCommand),
     /// Serve this CLI's tools to Claude and other MCP clients over stdio.
     Mcp(pk_cli_mcp::McpArgs),
     /// Update to the latest release from GitHub.
@@ -2423,9 +2436,74 @@ fn print_show(v: &Value) {
     }
 }
 
+/// Whether `cmd` acts on a Divoom account, and so needs `--profile`.
+/// Commands that only talk to the panel on this network, render offline or
+/// run the local daemon touch no account. A command that may do both (a
+/// clock face, which goes through the cloud when the panel does not answer
+/// here) needs it. Spelled out per command, so a new one is decided here.
+pub fn acts_on_account(cmd: &Command) -> bool {
+    match cmd {
+        Command::Publish(_)
+        | Command::PublishDesign(_)
+        | Command::Unpublish { .. }
+        | Command::Face(_)
+        | Command::Playlist(_)
+        | Command::Custom(_)
+        | Command::Avatar(_)
+        | Command::Community(_)
+        | Command::Auth(_) => true,
+        // `run` posts as the account; the others read or change only the
+        // local queue file.
+        Command::PublishQueue(q) => matches!(q, PublishQueueCmd::Run { .. }),
+        Command::Clock { id, .. } => id.is_some(),
+        Command::Api { cloud, .. } => *cloud,
+        Command::Discover { .. }
+        | Command::Status
+        | Command::Observe(_)
+        | Command::Show(_)
+        | Command::Text(_)
+        | Command::Preview(_)
+        | Command::Check(_)
+        | Command::Export(_)
+        | Command::Video(_)
+        | Command::Tune(_)
+        | Command::Scene(_)
+        | Command::Notify(_)
+        | Command::Overlay(_)
+        | Command::Brightness { .. }
+        | Command::Screen { .. }
+        | Command::Channel { .. }
+        | Command::Visualizer { .. }
+        | Command::Timer { .. }
+        | Command::Stopwatch { .. }
+        | Command::Scoreboard { .. }
+        | Command::Noise { .. }
+        | Command::Rotate { .. }
+        | Command::Mirror { .. }
+        | Command::SyncTime
+        | Command::TimeFormat { .. }
+        | Command::Buzz { .. }
+        | Command::Reboot { .. }
+        | Command::Ambient(_)
+        | Command::Feed(_)
+        | Command::Music(_)
+        | Command::Daemon(_)
+        | Command::Config(_)
+        | Command::Profiles(_)
+        | Command::Mcp(_)
+        | Command::SelfUpdate(_)
+        | Command::Completions { .. }
+        | Command::Info => false,
+    }
+}
+
 pub fn run(cli: &Cli) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     QUIET.store(cli.common.quiet, std::sync::atomic::Ordering::Relaxed);
+    if acts_on_account(&cli.command) {
+        // First, before the panel, the network or the keychain.
+        account(cli)?;
+    }
     let load = || App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose);
     match &cli.command {
         Command::Discover { save } => {
@@ -2570,11 +2648,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "the gallery id is a positive number".into(),
                 ));
             }
-            let session = divoom_session()?.ok_or_else(|| {
-                CliError::Auth(
-                    "not signed in to Divoom; run `pixoo auth login --account <account>`".into(),
-                )
-            })?;
+            let session = need_session(cli)?;
             pk_cli_core::confirm::gate(
                 &cli.common,
                 *force,
@@ -2805,7 +2879,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             let app = load()?;
             let done = match id {
                 Some(face) => show_face(&app, *face, "clock", || {
-                    let session = need_session()?;
+                    let session = need_session(cli)?;
                     let device = face_device(cli, &app, &session, *device_id)?;
                     Ok((session, device))
                 })?,
@@ -3006,12 +3080,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                         ),
                     )?;
                 }
-                let session = divoom_session()?.ok_or_else(|| {
-                    CliError::Auth(
-                        "not signed in to Divoom; run `pixoo auth login --account <account>`"
-                            .into(),
-                    )
-                })?;
+                let session = need_session(cli)?;
                 if *dry_run {
                     output::json(&crate::gallery::masked_request(&session, command, &body)?);
                     return Ok(());
@@ -3031,6 +3100,20 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::Config(cmd) => config_cmd(cli, cmd),
         Command::Auth(cmd) => auth_cmd(cli, cmd),
+        Command::Profiles(cmd) => {
+            let store = crate::config::store(cli.config.as_ref());
+            let vault = crate::account::vault()?;
+            pk_cli_config::profile::command::run(
+                cmd,
+                &crate::account::Host {
+                    store: &store,
+                    keychain: std::sync::Arc::new(crate::secrets::store()),
+                    vault: &vault,
+                    quiet: cli.common.quiet,
+                },
+                &cli.common,
+            )
+        }
         Command::Mcp(args) => {
             let tools = crate::mcp::PixooTools::new(cli.config.clone(), cli.device.clone());
             pk_cli_mcp::run(args, tools)
@@ -3821,15 +3904,11 @@ fn shown_panel_text(
     Ok(Some(p.device_text).filter(|t| !t.is_empty()))
 }
 
-fn divoom_session() -> Result<Option<crate::gallery::Session>, CliError> {
-    let Some(raw) = crate::secrets::store().get(crate::gallery::SESSION_ACCOUNT)? else {
-        return Ok(None);
-    };
-    serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
-        CliError::Auth(
-            "the stored Divoom session cannot be read; run `pixoo auth login` again".into(),
-        )
-    })
+/// The profile `--profile` names, for a command that acts on a Divoom
+/// account. Reads the config only, so a missing flag stops the command
+/// (exit 2, listing the profiles) before any keychain or network work.
+fn account(cli: &Cli) -> Result<Account, CliError> {
+    Account::select(&cli.profile, &crate::config::store(cli.config.as_ref()))
 }
 
 /// The UTC offset in whole hours, as the Divoom app sends it ("+1", "-5").
@@ -3931,10 +4010,9 @@ fn prepare_upload_as(
     })
 }
 
-fn need_session() -> Result<crate::gallery::Session, CliError> {
-    divoom_session()?.ok_or_else(|| {
-        CliError::Auth("not signed in to Divoom; run `pixoo auth login --account <account>`".into())
-    })
+/// The Divoom session of the profile `--profile` names.
+fn need_session(cli: &Cli) -> Result<crate::gallery::Session, CliError> {
+    account(cli)?.need_session()
 }
 
 /// The face share `publish --share-face` asks for, checked before anything
@@ -4162,7 +4240,7 @@ fn publish(
         });
         return Ok(());
     }
-    let session = need_session()?;
+    let session = need_session(cli)?;
     // A refusal of this account still holding stops it here, before asking.
     if !a.wait {
         let pace = publishing::read(&app.state_dir()?)?
@@ -4455,7 +4533,7 @@ fn publish_design(
     let session = if a.dry_run {
         None
     } else {
-        Some(need_session()?)
+        Some(need_session(cli)?)
     };
     let rec = record::read(&dir)?;
     let (account, before) = match &session {
@@ -5119,7 +5197,7 @@ fn publish_queue_cmd(
                     )))
                 }
             }
-            let session = need_session()?;
+            let session = need_session(cli)?;
             pk_cli_core::confirm::gate(
                 &cli.common,
                 *force,
@@ -5259,7 +5337,7 @@ fn avatar_cmd(
     let json_mode = cli.common.json;
     match cmd {
         AvatarCmd::Show => {
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let v = json!({"schema": "pixoo-avatar/v1", "action": "show", "file_id": current_avatar(&session)?});
             emit(json_mode, &v, print_avatar);
         }
@@ -5289,7 +5367,7 @@ fn avatar_cmd(
                 *force,
                 &format!("Make {what} your Divoom profile picture?"),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let previous = current_avatar(&session)?;
             let file = match (file_id, gallery_id) {
                 (Some(f), _) => f.trim().to_string(),
@@ -5354,7 +5432,7 @@ fn avatar_cmd(
                     up.publication.title
                 ),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             // Read first, so the way back is known whatever fails later.
             let previous = current_avatar(&session)?;
             let request =
@@ -5552,7 +5630,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         _ => {}
     }
-    let session = need_session()?;
+    let session = need_session(cli)?;
     let me = session.user_id;
     let call = |command: &str, fields: Value| gallery::call(&session, command, &fields);
     let upload_pages =
@@ -6762,7 +6840,7 @@ fn face_cmd(
     }
     // A broken config stops here, before a write could go to another panel.
     let app = load()?;
-    let session = need_session()?;
+    let session = need_session(cli)?;
     let device = face_device(cli, &app, &session, device_id)?;
     let call = |command: &str, fields: Value| -> Result<Value, CliError> {
         let mut f = fields;
@@ -7165,7 +7243,7 @@ fn playlist_cmd(
     };
     match &a.cmd {
         PlaylistCmd::List => {
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, cut) = my_playlists(&session)?;
             emit(
                 json_mode,
@@ -7182,7 +7260,7 @@ fn playlist_cmd(
         }
         PlaylistCmd::Show { play_id } => {
             let id = pl::check_id(*play_id, "a playlist id")?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, cut) = playlist_items(&session, id)?;
@@ -7230,7 +7308,7 @@ fn playlist_cmd(
                 "which others see on your profile"
             };
             gate(write, format!("Make the playlist \"{name}\", {seen}?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let mut play_id = None;
             if !write.dry_run {
                 let id = pl::new_id(&gallery::call(
@@ -7288,7 +7366,7 @@ fn playlist_cmd(
                 write,
                 format!("Add {} post(s) to playlist {id}?", ids.len()),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, _) = playlist_items(&session, id)?;
@@ -7359,7 +7437,7 @@ fn playlist_cmd(
                 write,
                 format!("Take {} post(s) out of playlist {id}?", ids.len()),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, _) = playlist_items(&session, id)?;
@@ -7402,7 +7480,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let name = pl::check_name(name)?;
             gate(write, format!("Rename playlist {id} to \"{name}\"?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let before = pl::find(&lists, id)?.name.clone();
             if !write.dry_run {
@@ -7426,7 +7504,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let text = pl::check_description(text)?;
             gate(write, format!("Change playlist {id}'s description?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let before = pl::find(&lists, id)?.description.clone();
             if !write.dry_run {
@@ -7454,7 +7532,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let source = pl::parse_source(item)?;
             gate(write, format!("Change playlist {id}'s cover?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             pl::find(&lists, id)?;
             let pic = picture(&session, &source)?;
@@ -7487,7 +7565,7 @@ fn playlist_cmd(
                     format!("Show playlist {id} to others on your profile?")
                 },
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let changed = p.hidden != hide;
@@ -7519,7 +7597,7 @@ fn playlist_cmd(
                     "Delete playlist {id}? It cannot be undone; its posts stay in the gallery."
                 ),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             if !write.dry_run {
@@ -7559,7 +7637,7 @@ fn playlist_cmd(
                 ),
             )?;
             let app = load()?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let device = face_device(cli, &app, &session, a.device_id)?;
             let call = |command: &str, mut f: Value| {
                 f["DeviceId"] = json!(device);
@@ -7658,7 +7736,7 @@ fn playlist_cmd(
                 )?;
             }
             let app = load()?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let device = face_device(cli, &app, &session, a.device_id)?;
             let call = |command: &str, mut f: Value| {
                 f["DeviceId"] = json!(device);
@@ -7724,7 +7802,7 @@ fn playlist_cmd(
             let text = std::fs::read_to_string(file)
                 .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
             let spec = pl::parse_file(&text)?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let posts = if spec.playlists.iter().any(|p| pl::has_titles(&p.items)) {
                 my_posts(&session)?
             } else {
@@ -8145,7 +8223,7 @@ fn custom_cmd(
     // The account, its panel and, for a page, that page.
     let open = |page: Option<u32>| -> Result<(App, crate::gallery::Session, i64, Vec<custom::Page>), CliError> {
         let app = load()?;
-        let session = need_session()?;
+        let session = need_session(cli)?;
         let device = face_device(cli, &app, &session, a.device_id)?;
         let pages = custom_pages(&session, device, page)?;
         Ok((app, session, device, pages))
@@ -8650,15 +8728,22 @@ fn custom_cmd(
 }
 
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
+    // Every `auth` command names its profile, before the keychain is read.
+    let acct = account(cli)?;
     let store = crate::secrets::store();
     match cmd {
         AuthCmd::Key(args) => {
-            let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> = std::sync::Arc::new(store);
-            let code =
-                pk_cli_auth::key::check_item(&keys, crate::gallery::SESSION_ACCOUNT, args, |_| {
-                    Ok(())
-                })?
-                .emit(cli.common.json);
+            // The adopted session's own keychain item, or the vault's key
+            // for a profile signed in since.
+            let check = match acct.keychain_item() {
+                Some(item) => {
+                    let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> =
+                        std::sync::Arc::new(store);
+                    pk_cli_auth::key::check_item(&keys, item, args, |_| Ok(()))?
+                }
+                None => crate::account::vault()?.check_key(args)?,
+            };
+            let code = check.emit(cli.common.json);
             if code != 0 {
                 // The report is the one document; an error would be another.
                 std::process::exit(code);
@@ -8676,11 +8761,12 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             });
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
-            let (account, account_error) = match divoom_session() {
+            let (account, account_error) = match acct.session() {
                 Ok(s) => (s.map(|s| s.email), None),
                 Err(e) => (None, Some(e.message().to_string())),
             };
             let mut v = s.to_json();
+            v["profile"] = json!(acct.name.as_str());
             v["divoom_account"] = json!(account);
             if let Some(e) = account_error {
                 v["divoom_account_error"] = json!(e);
@@ -8693,7 +8779,8 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             emit(cli.common.json, &v, |v| {
                 println!("the panel needs no sign-in");
                 println!(
-                    "Divoom account (publish): {}",
+                    "Divoom account (profile {}): {}",
+                    v["profile"].as_str().unwrap_or(""),
                     v["divoom_account"].as_str().unwrap_or(
                         if v["divoom_account_error"].is_string() {
                             "unreadable"
@@ -8725,16 +8812,14 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                 return Err(CliError::Usage("the password is empty".into()));
             }
             let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
-            let raw = serde_json::to_string(&session).expect("session serializes");
-            store.set(
-                crate::gallery::SESSION_ACCOUNT,
-                &pk_cli_secrets::Secret::new(raw),
-            )?;
+            acct.save_session(&session)?;
             let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
+            v["profile"] = json!(acct.name.as_str());
             v["divoom_account"] = json!(session.email);
             emit(cli.common.json, &v, |v| {
                 eprintln!(
-                    "signed in to Divoom as {}",
+                    "profile {} signed in to Divoom as {}",
+                    v["profile"].as_str().unwrap_or(""),
                     v["divoom_account"].as_str().unwrap_or("")
                 )
             });
@@ -8760,7 +8845,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         }
         AuthCmd::Logout(a) => {
             // Every deletion runs; failures are reported after the rest.
-            let session = store.delete(crate::gallery::SESSION_ACCOUNT);
+            let session = acct.delete_session();
             let giphy = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {

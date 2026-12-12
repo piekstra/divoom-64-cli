@@ -1,0 +1,397 @@
+//! Profiles: one Divoom account each (cli-common DESIGN.md §2.5).
+//!
+//! Every command that acts on a Divoom account names it with the global
+//! `--profile <NAME>`; there is no default, and without it such a command
+//! exits 2 listing the profiles. Commands that only talk to the panel on
+//! this network, render offline or run the local daemon touch no account
+//! and need none.
+//!
+//! A profile's Divoom session is the vault entry `<profile>/session`, except
+//! for the profile that adopted the sign-in kept before profiles
+//! (`pixoo profiles adopt <NAME>`): that one keeps reading the keychain item
+//! `divoom-session` where it always was, so its Always Allow grant carries
+//! over. The GIPHY key and the `mcp --http` token are not an account's:
+//! they stay single keychain items for the machine.
+
+use std::sync::Arc;
+
+use pk_cli_auth::profile::Slot;
+use pk_cli_auth::vault::{KeyStore, ProfileMove, Vault};
+use pk_cli_config::profile::command::ProfileHost;
+use pk_cli_config::profile::{ProfileArg, ProfileName, Profiles};
+use pk_cli_config::ConfigStore;
+use pk_cli_core::CliError;
+use pk_cli_secrets::{QuietRead, Secret};
+
+use crate::config::{Config, BIN};
+use crate::gallery::{Session, SESSION_ACCOUNT};
+
+/// The vault entry, under `<profile>/`, a profile's Divoom session is kept in.
+pub const SESSION_ENTRY: &str = "session";
+
+/// The profile a command runs as, and where its Divoom session is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    pub name: ProfileName,
+    pub slot: Slot,
+}
+
+impl Account {
+    /// The profile `--profile` names, checked against the configured ones.
+    /// Reads the config only: no keychain, no network.
+    pub fn select(flag: &ProfileArg, store: &ConfigStore) -> Result<Self, CliError> {
+        let cfg: Config = store.load()?;
+        Ok(Self::of(flag.require(&cfg.profiles, BIN)?, &cfg.profiles))
+    }
+
+    pub fn of(name: ProfileName, profiles: &Profiles) -> Self {
+        let slot = Slot::of(profiles, &name, SESSION_ENTRY);
+        Self { name, slot }
+    }
+
+    /// The keychain account `auth key` checks: the adopted item, or the
+    /// vault's key.
+    pub fn keychain_item(&self) -> Option<&str> {
+        match &self.slot {
+            Slot::Keychain(account) => Some(account),
+            Slot::Vault(_) => None,
+        }
+    }
+
+    /// The profile's Divoom session, when it is signed in.
+    pub fn session(&self) -> Result<Option<Session>, CliError> {
+        let raw = match &self.slot {
+            Slot::Keychain(account) => crate::secrets::store().get(account)?,
+            Slot::Vault(entry) => vault()?.get(entry)?,
+        };
+        let Some(raw) = raw else {
+            return Ok(None);
+        };
+        serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
+            CliError::Auth(format!(
+                "the stored Divoom session of profile `{}` cannot be read; run `{BIN} auth login \
+                 --profile {}` again",
+                self.name, self.name
+            ))
+        })
+    }
+
+    /// The session, or the error that says how to sign in.
+    pub fn need_session(&self) -> Result<Session, CliError> {
+        self.session()?.ok_or_else(|| {
+            CliError::Auth(format!(
+                "profile `{}` is not signed in to Divoom; run `{BIN} auth login --profile {} \
+                 --account <account>`",
+                self.name, self.name
+            ))
+        })
+    }
+
+    pub fn save_session(&self, session: &Session) -> Result<(), CliError> {
+        let raw = Secret::new(serde_json::to_string(session).expect("session serializes"));
+        match &self.slot {
+            Slot::Keychain(account) => crate::secrets::store().set(account, &raw),
+            Slot::Vault(entry) => vault()?.put(entry, &raw),
+        }
+    }
+
+    /// Sign the profile out. `true` when it was signed in.
+    pub fn delete_session(&self) -> Result<bool, CliError> {
+        match &self.slot {
+            Slot::Keychain(account) => crate::secrets::store().delete(account),
+            Slot::Vault(entry) => vault()?.delete(entry),
+        }
+    }
+}
+
+/// The CLI's vault: its key in the keychain service `piekstra.pixoo` (or
+/// `PIXOO_KEYCHAIN_SERVICE`), its entries in `~/.config/pixoo/vault/`.
+pub fn vault() -> Result<Vault, CliError> {
+    Vault::for_binary(BIN)
+}
+
+/// The `profiles` command's view of pixoo: the profiles in its config, each
+/// profile's session in the vault, and the adopted one in its keychain item.
+pub struct Host<'a> {
+    pub store: &'a ConfigStore,
+    pub keychain: Arc<dyn KeyStore>,
+    pub vault: &'a Vault,
+    pub quiet: bool,
+}
+
+impl Host<'_> {
+    fn note(&self, done: &ProfileMove) {
+        if done.unreadable > 0 && !self.quiet {
+            eprintln!(
+                "note: {} file(s) in {} do not decrypt and were left as they are; they may \
+                 hold this profile's sign-in, which `{BIN} auth login --profile <NAME>` replaces",
+                done.unreadable,
+                self.vault.dir().display()
+            );
+        }
+    }
+}
+
+impl ProfileHost for Host<'_> {
+    fn bin(&self) -> &str {
+        BIN
+    }
+
+    fn load(&self) -> Result<Profiles, CliError> {
+        Ok(self.store.load::<Config>()?.profiles)
+    }
+
+    fn save(&self, profiles: &Profiles) -> Result<(), CliError> {
+        let mut cfg: Config = self.store.load()?;
+        cfg.profiles = profiles.clone();
+        self.store.save(&cfg)
+    }
+
+    fn rename_data(&self, from: &ProfileName, to: &ProfileName) -> Result<(), CliError> {
+        // An adopted session stays in its keychain item: the profile points
+        // at it, whatever the profile is called.
+        if self.load()?.legacy_credential(from).is_some() {
+            return Ok(());
+        }
+        let done = self.vault.rename_profile(from.as_str(), to.as_str())?;
+        self.note(&done);
+        Ok(())
+    }
+
+    fn remove_data(&self, name: &ProfileName, legacy: Option<&str>) -> Result<(), CliError> {
+        if let Some(account) = legacy {
+            self.keychain.delete(account)?;
+            return Ok(());
+        }
+        let done = self.vault.remove_profile(name.as_str())?;
+        self.note(&done);
+        Ok(())
+    }
+
+    fn legacy_credential(&self) -> Result<Option<String>, CliError> {
+        // Before profiles the one Divoom session was the keychain item
+        // `divoom-session`. Look without a dialog; only a build the item
+        // has not granted yet needs the person, and `adopt` is run at the
+        // keyboard, once.
+        let present = match self.keychain.get_quiet(SESSION_ACCOUNT)? {
+            QuietRead::Found(_) => true,
+            QuietRead::Absent | QuietRead::AbsentLocked => false,
+            // NeedsPerson, Unsupported, and anything a later cli-common adds.
+            _ => self.keychain.get(SESSION_ACCOUNT)?.is_some(),
+        };
+        Ok(present.then(|| SESSION_ACCOUNT.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pk_cli_auth::vault::MemoryKeys;
+    use pk_cli_config::profile::command::{run, ProfilesCommand};
+    use pk_cli_core::CommonArgs;
+
+    fn name(n: &str) -> ProfileName {
+        ProfileName::parse(n).unwrap()
+    }
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        store: ConfigStore,
+        keys: Arc<MemoryKeys>,
+        vault: Vault,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let store = ConfigStore::new(BIN).with_override(Some(dir.path().join("config.json")));
+            let vault_keys = MemoryKeys::new();
+            let vault = Vault::new(vault_keys, dir.path().join("vault"));
+            Self {
+                store,
+                keys: Arc::new(MemoryKeys::new()),
+                vault,
+                _dir: dir,
+            }
+        }
+
+        fn host(&self) -> Host<'_> {
+            Host {
+                store: &self.store,
+                keychain: self.keys.clone(),
+                vault: &self.vault,
+                quiet: true,
+            }
+        }
+
+        fn run(&self, cmd: ProfilesCommand) -> Result<(), CliError> {
+            let common = CommonArgs {
+                json: true,
+                quiet: true,
+                ..CommonArgs::default()
+            };
+            run(&cmd, &self.host(), &common)
+        }
+
+        fn profiles(&self) -> Profiles {
+            self.host().load().unwrap()
+        }
+    }
+
+    fn session(email: &str) -> Secret {
+        Secret::new(format!(
+            r#"{{"email":"{email}","user_id":900001,"token":1}}"#
+        ))
+    }
+
+    #[test]
+    fn adopt_names_the_earlier_session_in_place_without_moving_it() {
+        let f = Fixture::new();
+        // Nothing to adopt before a sign-in exists.
+        let e = f
+            .run(ProfilesCommand::Adopt {
+                name: "work".into(),
+            })
+            .unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        let profiles = f.profiles();
+        assert_eq!(
+            profiles.legacy_credential(&name("work")),
+            Some(SESSION_ACCOUNT)
+        );
+        assert_eq!(
+            Account::of(name("work"), &profiles).slot,
+            Slot::Keychain(SESSION_ACCOUNT.into())
+        );
+        // The item is where it was.
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+
+        // A profile added since keeps its session in the vault.
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            Account::of(name("home"), &f.profiles()).slot,
+            Slot::Vault("home/session".into())
+        );
+    }
+
+    #[test]
+    fn list_add_rename_remove_move_the_vault_entries() {
+        let f = Fixture::new();
+        f.run(ProfilesCommand::List).unwrap();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            f.run(ProfilesCommand::Add {
+                name: "home".into()
+            })
+            .unwrap_err()
+            .exit_code(),
+            2
+        );
+        f.vault
+            .put("home/session", &session("someone@example.com"))
+            .unwrap();
+
+        f.run(ProfilesCommand::Rename {
+            from: "home".into(),
+            to: "family".into(),
+        })
+        .unwrap();
+        let names: Vec<String> = f.profiles().names().map(|n| n.to_string()).collect();
+        assert_eq!(names, ["family"]);
+        assert!(f.vault.get("home/session").unwrap().is_none());
+        assert!(f.vault.get("family/session").unwrap().is_some());
+
+        f.run(ProfilesCommand::Remove {
+            name: "family".into(),
+            force: true,
+        })
+        .unwrap();
+        assert!(f.profiles().is_empty());
+        assert!(f.vault.names().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_adopted_profile_renames_in_place_and_its_removal_deletes_the_item() {
+        let f = Fixture::new();
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        f.run(ProfilesCommand::Rename {
+            from: "work".into(),
+            to: "studio".into(),
+        })
+        .unwrap();
+        let profiles = f.profiles();
+        assert_eq!(
+            profiles.legacy_credential(&name("studio")),
+            Some(SESSION_ACCOUNT)
+        );
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+
+        f.run(ProfilesCommand::Remove {
+            name: "studio".into(),
+            force: true,
+        })
+        .unwrap();
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_none());
+        assert!(f.profiles().is_empty());
+    }
+
+    #[test]
+    fn the_earlier_session_is_found_with_a_quiet_read() {
+        let f = Fixture::new();
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        let reads = f.keys.reads();
+        assert_eq!(
+            f.host().legacy_credential().unwrap().as_deref(),
+            Some(SESSION_ACCOUNT)
+        );
+        // MemoryKeys answers get_quiet itself or through one read; either
+        // way the lookup is a single read, never a retry.
+        assert!(f.keys.reads() - reads <= 1);
+    }
+
+    #[test]
+    fn select_needs_the_flag_and_a_configured_name() {
+        let f = Fixture::new();
+        let none = ProfileArg { profile: None };
+        assert_eq!(Account::select(&none, &f.store).unwrap_err().exit_code(), 2);
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        // A lone profile is never picked.
+        assert_eq!(Account::select(&none, &f.store).unwrap_err().exit_code(), 2);
+        let other = ProfileArg {
+            profile: Some("work".into()),
+        };
+        assert_eq!(
+            Account::select(&other, &f.store).unwrap_err().exit_code(),
+            2
+        );
+        let home = ProfileArg {
+            profile: Some("home".into()),
+        };
+        assert_eq!(Account::select(&home, &f.store).unwrap().name, name("home"));
+    }
+}

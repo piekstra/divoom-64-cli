@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use pk_cli_config::profile::Profiles;
 use pk_cli_config::ConfigStore;
 use pk_cli_core::CliError;
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,10 @@ pub struct Config {
     /// `pixoo observe`'s camera and crop.
     #[serde(default, skip_serializing_if = "ObserveConfig::is_empty")]
     pub observe: ObserveConfig,
+    /// The profiles, one Divoom account each; every account command names
+    /// one with `--profile`.
+    #[serde(default, skip_serializing_if = "Profiles::is_empty")]
+    pub profiles: Profiles,
 }
 
 /// `pixoo observe`'s settings: which camera, and where the panel is in its frame.

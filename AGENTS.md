@@ -11,7 +11,7 @@ sends them to the panel over its local HTTP API, and runs a daemon for
 ambient scenes, notifications, data feeds and music. A thin layer over the
 shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
 crates (output, errors, config, secrets, self-update, auth shapes, MCP),
-pinned to tag **v0.46.0**, conforming to its `piekstra-cli/1` spec.
+pinned to tag **v0.49.0**, conforming to its `piekstra-cli/1` spec.
 
 ## Build, test, lint
 
@@ -111,6 +111,15 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   only after checking it changes nothing.
 
 ## Conventions
+
+- Profiles (`src/account.rs`): every command that acts on a Divoom account
+  needs `--profile <NAME>`, with no default. `acts_on_account` in
+  `src/cli.rs` decides it per command, and `run` checks it first, before
+  the panel, the network or the keychain; add every new command there. A
+  command that only talks to the panel on this network, renders offline or
+  runs the local daemon needs none; one that may also reach the cloud (as
+  `clock <id>` does) needs it. Sessions are read only through
+  `Account` (`need_session(cli)`), never from the keychain directly.
 
 - `--json` on every command: one `schema`-tagged document on stdout.
   Exit codes 0 / 1 other, and `pixoo check` finding an error / 2 usage /
@@ -213,6 +222,6 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   Divoom shows as `***`.
 - `auth login` takes the owner's Divoom password. Never ask for it in a
   conversation or pass it on argv. The owner types it, or it is piped on
-  stdin straight from a password manager (`op read … | pixoo auth login
-  --account … --stdin`). `--account` takes what the app's account field
+  stdin straight from a password manager (`op read … | pixoo --profile <NAME>
+  auth login --account … --stdin`). `--account` takes what the app's account field
   does: an e-mail address, phone number or account name.

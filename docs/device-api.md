@@ -96,7 +96,7 @@ These answer code 0 with no fields beyond the envelope: `Channel/GetAllConf`,
 Divoom's cloud answers `Sys/GetConf`, `Channel/GetNightView`,
 `Channel/GetOnOff` and `Alarm/Get` with their fields, as the signed-in
 account with the panel's `DeviceId` (tried 2026-12-08):
-`pixoo api --cloud Sys/GetConf --data '{"DeviceId": …}'`.
+`pixoo --profile <NAME> api --cloud Sys/GetConf --data '{"DeviceId": …}'`.
 [divoom-app.md](divoom-app.md) has the settings the cloud keeps.
 
 ## Pictures and animations

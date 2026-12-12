@@ -185,12 +185,34 @@ plays.
 
 ## Sharing to the Divoom app
 
+**Profiles.** Each Divoom account is a named profile, and every command
+that acts on one needs `--profile <NAME>`: there is no default, and a
+command run without it stops (exit 2) and lists the profiles. That is
+`auth`, `publish`, `publish-design`, `publish-queue run`, `unpublish`,
+`face`, `playlist`, `custom`, `avatar`, `community`, `clock <id>` (which
+may go through the cloud) and `api --cloud`. Everything that only draws,
+renders or talks to the panel on this network (`show`, `preview`,
+`brightness`, `clock` with no face, `ambient`, `feed`, `daemon`, `api`
+without `--cloud`, `publish-queue list`, the MCP server's tools) needs none.
+
+```sh
+pixoo profiles add work                   # then: pixoo --profile work auth login --account …
+pixoo profiles list
+pixoo profiles rename work studio         # moves its sign-in too
+pixoo profiles remove studio              # and signs it out here; asks first
+pixoo profiles adopt work                 # names the sign-in kept before profiles, where it is
+```
+
+A profile's session is kept in the vault (`~/.config/pixoo/vault/`, its key
+in the keychain). The sign-in from before profiles stays in its keychain
+item, so `profiles adopt` asks the keychain for nothing new.
+
 **Publish to the gallery** the way the Divoom app does, as your account:
 
 ```sh
-pixoo auth login --account you@example.com        # what you sign in to the app with; asks for the password; keeps only the session
-pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday --dry-run
-pixoo publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday
+pixoo --profile work auth login --account you@example.com        # what you sign in to the app with; asks for the password; keeps only the session
+pixoo --profile work publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday --dry-run
+pixoo --profile work publish @fireplace --title Hearth --description "Cozy #christmas fire" --category holiday
 ```
 
 `publish` renders the source like `show`, encodes it in the app's own
@@ -210,12 +232,12 @@ what has been seen). After a refusal `publish` holds further posts for
 again. For many posts, queue them and let the queue pace them:
 
 ```sh
-pixoo publish lake.json --title "Alpine Lake" --queue --force
-pixoo publish lake-face.json --title "Alpine Lake Clock Face" --private --queue --force \
+pixoo --profile work publish lake.json --title "Alpine Lake" --queue --force
+pixoo --profile work publish lake-face.json --title "Alpine Lake Clock Face" --private --queue --force \
   --share-face 284 --share-name "Alpine Lake Clock" --share-description "A lake" \
   --share-set 'ClockImg={file_id}' --share-set HourColor=#ffe9c4
 pixoo publish-queue list
-pixoo publish-queue run --gap 5m --force   # one at a time, waiting out each refusal
+pixoo --profile work publish-queue run --gap 5m --force   # one at a time, waiting out each refusal
 ```
 
 **A built-in design** goes up as the library's designs do with one command,
@@ -226,9 +248,9 @@ and shared on DIY Digital Clock (284) with the design's clock and date
 colours, as the app's face editor does it:
 
 ```sh
-pixoo publish-design rice-terraces --dry-run        # renders, checks and encodes both; no sign-in
-pixoo publish-design rice-terraces                  # asks first; --force does not
-pixoo publish-design rice-terraces --part face      # the face alone, after an art post whose face failed
+pixoo --profile work publish-design rice-terraces --dry-run        # renders, checks and encodes both; no sign-in
+pixoo --profile work publish-design rice-terraces                  # asks first; --force does not
+pixoo --profile work publish-design rice-terraces --part face      # the face alone, after an art post whose face failed
 ```
 
 Both are checked before either is sent: the art as the gallery gets it, the
@@ -267,15 +289,15 @@ with no computer running. `pixoo face` works with the faces on your
 account, as the Divoom app's face screens do:
 
 ```sh
-pixoo face categories                     # the face store's categories
-pixoo face list <id>                      # the faces in one
-pixoo face mine                           # My Faces
-pixoo face settings 284                   # a face's settings on your panel, item by item
-pixoo face set 284 ClockImg=<FileId> HourColor=#ffe9c4 HourYpos=6
-pixoo face add 284                        # into My Faces, so the app can switch to it
-pixoo face share 284 --name "Holiday Hearth Clock" --description "A cozy fireplace with the time and date"
-pixoo face share 284 --name "Lakeside Clock" --description "A calm lake at dusk with the time and date" ClockImg=<FileId> HourColor=#e8f2ff
-pixoo clock 284                           # show it
+pixoo --profile work face categories                     # the face store's categories
+pixoo --profile work face list <id>                      # the faces in one
+pixoo --profile work face mine                           # My Faces
+pixoo --profile work face settings 284                   # a face's settings on your panel, item by item
+pixoo --profile work face set 284 ClockImg=<FileId> HourColor=#ffe9c4 HourYpos=6
+pixoo --profile work face add 284                        # into My Faces, so the app can switch to it
+pixoo --profile work face share 284 --name "Holiday Hearth Clock" --description "A cozy fireplace with the time and date"
+pixoo --profile work face share 284 --name "Lakeside Clock" --description "A calm lake at dusk with the time and date" ClockImg=<FileId> HourColor=#e8f2ff
+pixoo --profile work clock 284                           # show it
 ```
 
 DIY Digital Clock (284) takes a background picture (`ClockImg`, a gallery
@@ -306,15 +328,15 @@ as the Divoom app does, and say which way it went (`route` in `--json`:
 account, and plays one on the panel:
 
 ```sh
-pixoo playlist list                       # id, count, hidden or shown, name
-pixoo playlist show <play-id>             # its posts, by gallery id
-pixoo playlist create "Winter Nights" --hidden --description "Snow and firelight"
-pixoo playlist add <play-id> <gallery-id>...    # yours or anyone's, in the order given
-pixoo playlist remove|cover|rename|describe|hide|unhide|delete <play-id> ...
-pixoo playlist play <play-id>             # shuffled, 30 s each; --seconds N or --once
-pixoo playlist time                       # the panel's time per item; --seconds N or --once sets it
-pixoo playlist sync plan.json             # the plan to make your playlists match the file
-pixoo playlist sync plan.json --force     # make it so; --prune also deletes the ones it does not name
+pixoo --profile work playlist list                       # id, count, hidden or shown, name
+pixoo --profile work playlist show <play-id>             # its posts, by gallery id
+pixoo --profile work playlist create "Winter Nights" --hidden --description "Snow and firelight"
+pixoo --profile work playlist add <play-id> <gallery-id>...    # yours or anyone's, in the order given
+pixoo --profile work playlist remove|cover|rename|describe|hide|unhide|delete <play-id> ...
+pixoo --profile work playlist play <play-id>             # shuffled, 30 s each; --seconds N or --once
+pixoo --profile work playlist time                       # the panel's time per item; --seconds N or --once sets it
+pixoo --profile work playlist sync plan.json             # the plan to make your playlists match the file
+pixoo --profile work playlist sync plan.json --force     # make it so; --prune also deletes the ones it does not name
 ```
 
 The panel plays a playlist shuffled, and keeps playing until a face or
@@ -328,14 +350,14 @@ order. `pixoo custom` counts pages from 1, as the app names them (Custom 1
 is page 1):
 
 ```sh
-pixoo custom pages                        # page, face id, name
-pixoo custom show 1                       # its posts in play order, and its time per post
-pixoo custom set 1 <gallery-id>...        # empty it, then fill it in this order
-pixoo custom set 1 <gallery-id>... --pingpong   # forward then back: a b c d c b
-pixoo custom add|clear 1 ...
-pixoo custom time 1 --seconds 30 --sound off    # or --once
-pixoo custom play 1                       # show it on the panel
-pixoo custom sync plan.json [--force]     # the file's "custom_pages"
+pixoo --profile work custom pages                        # page, face id, name
+pixoo --profile work custom show 1                       # its posts in play order, and its time per post
+pixoo --profile work custom set 1 <gallery-id>...        # empty it, then fill it in this order
+pixoo --profile work custom set 1 <gallery-id>... --pingpong   # forward then back: a b c d c b
+pixoo --profile work custom add|clear 1 ...
+pixoo --profile work custom time 1 --seconds 30 --sound off    # or --once
+pixoo --profile work custom play 1                       # show it on the panel
+pixoo --profile work custom sync plan.json [--force]     # the file's "custom_pages"
 ```
 
 Changing a page through Divoom's cloud makes the panel show that page;
@@ -377,22 +399,22 @@ stopped after posting. `pixoo avatar show` prints the current one.
 answers them:
 
 ```sh
-pixoo community posts                     # your posts' likes, comments and views; your followers; totals
-pixoo community posts --sort views --public   # most viewed first, private posts left out
-pixoo community inbox                     # lately: comments, likes, new followers, and unread counts
-pixoo community followers                 # who follows you
-pixoo community following                 # who you follow, and whether each follows you back
-pixoo community follow <user-id>          # follow someone; --undo unfollows
-pixoo community messages                  # direct-message threads, newest first
-pixoo community bio                       # your profile's bio
-pixoo community bio set "Pixel art clocks with tunes"
-pixoo community rewards                   # your level, points, experience to the next level, today's missions
-pixoo community rewards --shop            # and the points shop, cheapest first
-pixoo community contest                   # the running contest's key, entries so far, Divoom's announcements
-pixoo community comments <gallery-id>     # a post's comments and the replies under each
-pixoo community unanswered                # comments by others with no reply of yours after them
-pixoo community reply <gallery-id> <comment-id> "Thanks!" --like
-pixoo community like <gallery-id> <comment-id>   # like a comment without replying; --undo takes it back
+pixoo --profile work community posts                     # your posts' likes, comments and views; your followers; totals
+pixoo --profile work community posts --sort views --public   # most viewed first, private posts left out
+pixoo --profile work community inbox                     # lately: comments, likes, new followers, and unread counts
+pixoo --profile work community followers                 # who follows you
+pixoo --profile work community following                 # who you follow, and whether each follows you back
+pixoo --profile work community follow <user-id>          # follow someone; --undo unfollows
+pixoo --profile work community messages                  # direct-message threads, newest first
+pixoo --profile work community bio                       # your profile's bio
+pixoo --profile work community bio set "Pixel art clocks with tunes"
+pixoo --profile work community rewards                   # your level, points, experience to the next level, today's missions
+pixoo --profile work community rewards --shop            # and the points shop, cheapest first
+pixoo --profile work community contest                   # the running contest's key, entries so far, Divoom's announcements
+pixoo --profile work community comments <gallery-id>     # a post's comments and the replies under each
+pixoo --profile work community unanswered                # comments by others with no reply of yours after them
+pixoo --profile work community reply <gallery-id> <comment-id> "Thanks!" --like
+pixoo --profile work community like <gallery-id> <comment-id>   # like a comment without replying; --undo takes it back
 ```
 
 `posts` lists every post newest first; `--sort views|likes|comments`
@@ -448,12 +470,12 @@ The same reads and replies also come in the family's `social/v1` shapes
 TikTok and YouTube CLIs emit, so one reader takes every platform:
 
 ```sh
-pixoo community accounts list             # account-list/v1: you, with followers, following and posts
-pixoo community posts list --limit 20     # post-list/v1, newest first; --since/--until by day
-pixoo community posts get <gallery-id>    # post/v1
-pixoo community comments list <gallery-id>   # comment-list/v1: each comment says whether you answered it
-pixoo community comments unanswered       # comment-unanswered/v1
-pixoo community comments reply <gallery-id> <comment-id> "Thanks!" --like   # comment-reply/v1
+pixoo --profile work community accounts list             # account-list/v1: you, with followers, following and posts
+pixoo --profile work community posts list --limit 20     # post-list/v1, newest first; --since/--until by day
+pixoo --profile work community posts get <gallery-id>    # post/v1
+pixoo --profile work community comments list <gallery-id>   # comment-list/v1: each comment says whether you answered it
+pixoo --profile work community comments unanswered       # comment-unanswered/v1
+pixoo --profile work community comments reply <gallery-id> <comment-id> "Thanks!" --like   # comment-reply/v1
 ```
 
 Ids are strings there, and a count Divoom does not send is `null` (`-` in
@@ -706,6 +728,11 @@ its `tool` argument: `timer 5m`, `scoreboard 3-2`, `visualizer 4`) and
 guide is sent as server instructions, so the model designs with the same
 rules as `pixoo scene guide`.
 
+Every tool works the panel on this network or renders offline; none acts
+on a Divoom account, so `pixoo mcp` and `pixoo mcp --http` need no
+`--profile`. A tool that acts on an account would take its profile from
+`pixoo --profile <NAME> mcp`, and refuse without it.
+
 Claude Code:
 
 ```sh
@@ -786,8 +813,9 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
-| `auth login\|status\|logout\|set-credential` | The Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community`, and the GIPHY key |
-| `auth key [--no-dialog]` | Read the stored Divoom session from the keychain and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
+| `auth login\|status\|logout\|set-credential --profile NAME` | A profile's Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community`, and the GIPHY key (one for the machine) |
+| `auth key [--no-dialog] --profile NAME` | Read the profile's stored Divoom session (the adopted keychain item, or the vault's key) and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
+| `profiles list\|add\|rename\|remove\|adopt` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1) |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on

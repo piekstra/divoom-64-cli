@@ -3,13 +3,18 @@
 ## What pixoo holds
 
 - **An optional GIPHY API key**, only in the OS keychain under
-  `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
+  `piekstra.pixoo` (`pixoo --profile <NAME> auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
-  song playing. `pixoo auth logout --forget` removes it.
-- **A Divoom session**, after `pixoo auth login`: the account you sign in with, the
-  account's user id and its session token, in the keychain item
+  song playing. It is one for the machine, not a profile's.
+  `pixoo --profile <NAME> auth logout --forget` removes it.
+- **A Divoom session per profile**, after `pixoo --profile <NAME> auth login`: the
+  account you sign in with, the account's user id and its session token, in
+  the vault (`~/.config/pixoo/vault/`, entry `<profile>/session`, sealed with
+  a key kept in the keychain item `vault-key`), or, for the profile that
+  adopted the sign-in kept before profiles, in the keychain item
   `divoom-session`. The password is never stored; it is read without echo
-  and only its hash is sent. `pixoo auth logout` removes the session here.
+  and only its hash is sent. `pixoo --profile <NAME> auth logout` removes the
+  session here, and `pixoo profiles remove <NAME>` removes it with the profile.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:

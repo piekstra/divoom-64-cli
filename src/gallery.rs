@@ -584,7 +584,7 @@ fn upload_local_to(upload: &str, session: &Session, file: Vec<u8>) -> Result<Str
 }
 
 const EXPIRED: &str =
-    "the Divoom session has expired; sign in again with `pixoo auth login --account <account>`";
+    "the Divoom session has expired; sign in again with `pixoo --profile <NAME> auth login --account <account>`";
 
 /// The commands that sign in or register: `pixoo auth login` signs in, and
 /// these must not carry the stored session.
@@ -617,7 +617,7 @@ pub fn check_command(command: &str) -> Result<(), CliError> {
     }
     if SIGN_IN.contains(&command) {
         return Err(CliError::Usage(format!(
-            "{command} signs in or registers; sign in with `pixoo auth login --account <account>`"
+            "{command} signs in or registers; sign in with `pixoo --profile <NAME> auth login --account <account>`"
         )));
     }
     Ok(())

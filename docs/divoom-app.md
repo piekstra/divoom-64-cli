@@ -8,8 +8,9 @@ the app knows with its fields. [divoom-cloud.md](divoom-cloud.md) covers
 sign-in and publishing, and [device-api.md](device-api.md) covers the
 panel's own LAN API, which is what the CLI mostly uses.
 
-`pixoo api --cloud <Command> --data '<json>'` sends any of these commands
-as the signed-in account (`pixoo auth login` first). `pixoo face`,
+`pixoo --profile <NAME> api --cloud <Command> --data '<json>'` sends any of
+these commands as that profile's account (`pixoo --profile <NAME> auth login`
+first). `pixoo face`,
 `pixoo avatar` and `pixoo community` wrap the clock-face, profile and
 community commands below. A command that
 [divoom-app-commands.md](divoom-app-commands.md) does not mark as a read,
