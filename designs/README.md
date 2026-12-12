@@ -1,6 +1,6 @@
 # Designs
 
-240 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+247 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -48,6 +48,7 @@ draws them and says how to change one or make your own.
 - [Summer Postcards](#summer-postcards)
 - [Games III: Summer Games](#games-summer)
 - [Summer Begins](#summer-begins)
+- [Alaska](#alaska)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -411,7 +412,18 @@ The first week of summer, one small happy moment in each picture.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/midsummer.gif" width="120" alt="Midsummer, clock face"> <img src="gallery/midsummer-art.gif" width="120" alt="Midsummer, art version"><br><b>Midsummer</b><br><code>@midsummer</code><br><code>@midsummer-art</code></td><td align="center" valign="top"><img src="gallery/ice-cream-truck.gif" width="120" alt="Ice Cream Truck, clock face"> <img src="gallery/ice-cream-truck-art.gif" width="120" alt="Ice Cream Truck, art version"><br><b>Ice Cream Truck</b><br><code>@ice-cream-truck</code><br><code>@ice-cream-truck-art</code></td><td align="center" valign="top"><img src="gallery/lemonade-stand.gif" width="120" alt="Lemonade Stand, clock face"> <img src="gallery/lemonade-stand-art.gif" width="120" alt="Lemonade Stand, art version"><br><b>Lemonade Stand</b><br><code>@lemonade-stand</code><br><code>@lemonade-stand-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/campfire-night.gif" width="120" alt="Campfire Night, clock face"> <img src="gallery/campfire-night-art.gif" width="120" alt="Campfire Night, art version"><br><b>Campfire Night</b><br><code>@campfire-night</code><br><code>@campfire-night-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/campfire-night.gif" width="120" alt="Campfire Night, clock face"> <img src="gallery/campfire-night-art.gif" width="120" alt="Campfire Night, art version"><br><b>Campfire Night</b><br><code>@campfire-night</code><br><code>@campfire-night-art</code></td><td align="center" valign="top"><img src="gallery/pool-day.gif" width="120" alt="Pool Day, clock face"> <img src="gallery/pool-day-art.gif" width="120" alt="Pool Day, art version"><br><b>Pool Day</b><br><code>@pool-day</code><br><code>@pool-day-art</code></td></tr>
+</table>
+
+<a id="alaska"></a>
+
+## Alaska
+
+Alaska in midsummer: water, mountains, forest and wildlife in long, low light.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/salmon-falls.gif" width="120" alt="Salmon Run, clock face"> <img src="gallery/salmon-falls-art.gif" width="120" alt="Salmon Run, art version"><br><b>Salmon Run</b><br><code>@salmon-falls</code><br><code>@salmon-falls-art</code></td><td align="center" valign="top"><img src="gallery/floatplane.gif" width="120" alt="Floatplane, clock face"> <img src="gallery/floatplane-art.gif" width="120" alt="Floatplane, art version"><br><b>Floatplane</b><br><code>@floatplane</code><br><code>@floatplane-art</code></td><td align="center" valign="top"><img src="gallery/moose-fireweed.gif" width="120" alt="Moose in the Fireweed, clock face"> <img src="gallery/moose-fireweed-art.gif" width="120" alt="Moose in the Fireweed, art version"><br><b>Moose in the Fireweed</b><br><code>@moose-fireweed</code><br><code>@moose-fireweed-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/bald-eagle.gif" width="120" alt="Bald Eagle, clock face"> <img src="gallery/bald-eagle-art.gif" width="120" alt="Bald Eagle, art version"><br><b>Bald Eagle</b><br><code>@bald-eagle</code><br><code>@bald-eagle-art</code></td><td align="center" valign="top"><img src="gallery/puffins.gif" width="120" alt="Puffins, clock face"> <img src="gallery/puffins-art.gif" width="120" alt="Puffins, art version"><br><b>Puffins</b><br><code>@puffins</code><br><code>@puffins-art</code></td><td align="center" valign="top"><img src="gallery/humpback-breach.gif" width="120" alt="Humpback Breach, clock face"> <img src="gallery/humpback-breach-art.gif" width="120" alt="Humpback Breach, art version"><br><b>Humpback Breach</b><br><code>@humpback-breach</code><br><code>@humpback-breach-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>
