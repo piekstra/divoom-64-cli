@@ -65,7 +65,7 @@ faces, settings, playlists and how it reaches the panel.
 
 The answer's `ReturnCode` 0 means signed in. `Token` and `UserId` (both
 integers) then go in every request's JSON. `pixoo --profile <NAME> auth login` keeps those
-two and the account in the profile's vault entry (`<profile>/session`), or in
+two and the account in the profile's vault entry (`<storage name>/session`), or in
 the keychain item `divoom-session` (`piekstra.pixoo`) for the profile that
 adopted the sign-in kept before profiles, never the password. The app defines a `UserLogout`
 command but never calls it, so `pixoo --profile <NAME> auth logout` only forgets the

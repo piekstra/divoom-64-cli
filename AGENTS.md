@@ -11,7 +11,7 @@ sends them to the panel over its local HTTP API, and runs a daemon for
 ambient scenes, notifications, data feeds and music. A thin layer over the
 shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
 crates (output, errors, config, secrets, self-update, auth shapes, MCP),
-pinned to tag **v0.51.0**, conforming to its `piekstra-cli/1` spec.
+pinned to tag **v0.55.0**, conforming to its `piekstra-cli/1` spec.
 
 ## Build, test, lint
 
@@ -122,16 +122,19 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `Account` (`need_session(cli)`), never from the keychain directly.
 - A message that names an account command writes `pixoo {PF} …`
   (`account::PF`): the profile in use, or `<NAME>` when there is none.
-- A queued post carries its profile (`Job::profile`); `Account::owns_job`
+- Key nothing by a profile's name: what is kept for one goes under its
+  storage name (`Account::stored`), which a rename never changes. Show a
+  stored one by the name the profile has now (`account::shown`).
+- A queued post carries its profile's storage name (`Job::profile`); `Account::owns_job`
   says whose it is. One with none is from before profiles and belongs to the
   profile that adopted the earlier sign-in; with no such profile, a run
   refuses (`refuse_ownerless_jobs`) rather than skip it.
 - `run` holds the profile of every account command (`Account::hold`, a
-  shared lock on `state/profiles-in-use/<NAME>.lock`) to the command's end,
-  and `profiles rename|remove` take the same lock alone and refuse while it
-  is held. So a record a post leaves never lands under a name that moved.
+  shared lock on `state/profiles-in-use/<storage name>.lock`) to the
+  command's end, and `profiles remove` takes the same lock alone and refuses
+  while it is held. So a record a post leaves always has its profile.
   What is kept by Divoom user id (`published-designs.json`, the publish
-  pace in `Queue::paces`) does not follow profile names at all.
+  pace in `Queue::paces`) does not follow profiles at all.
 - The account behind a profile can change, so a queued post also carries the
   Divoom user id (`Job::user_id`), bound as soon as it is known
   (`publishing::bind`): a run refuses one for another account, and
@@ -141,9 +144,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   any new record of what an account did by its user id.
 - The publish queue file is layout 2, which 0.1.x refuses. Raise
   `FILE_VERSION` again for any field that an older build must not drop.
-- A profile's sign-in is kept once per user, whatever `--config` says.
-  Under another config, `profiles rename`, `profiles remove` and `auth
-  logout` refuse to touch one that is kept (`refuse_shared_sign_in`).
+- The vault is one per user, whatever `--config` says. Under another config,
+  `profiles remove` and `auth logout` refuse to delete a kept sign-in that a
+  profile of the default config uses too (`refuse_shared_sign_in`).
 - Change the config only through `App::update` (or `ConfigStore::update`),
   which applies the change to the file as it is now, under its lock. Do
   panel, network and keychain work before it, never inside it.

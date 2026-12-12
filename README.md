@@ -200,7 +200,7 @@ and nor does `auth set-credential`: the GIPHY key is one for the machine.
 ```sh
 pixoo profiles add work                   # then: pixoo --profile work auth login --account …
 pixoo profiles list
-pixoo profiles rename work studio         # moves its sign-in too
+pixoo profiles rename work studio         # keeps its sign-in and its queued posts
 pixoo profiles remove studio              # and signs it out here; asks first
 pixoo profiles adopt work                 # names the sign-in kept before profiles, where it is
 ```
@@ -218,19 +218,32 @@ A queued post is also for the Divoom account its profile was signed in to.
 wait, and a run signed in to another account refuses them: give each account
 its own profile.
 
-`profiles rename` and `profiles remove` refuse (exit 2) while a command is
-running as that profile, such as a `publish-queue run`.
+`profiles remove` refuses (exit 2) while a command is running as that
+profile, such as a `publish-queue run`. `profiles rename` moves nothing and
+can run at any time.
 
 A profile's session is kept in the vault (`~/.config/pixoo/vault/`, its key
 in the keychain). The sign-in from before profiles stays in its keychain
 item, so `profiles adopt` asks the keychain for nothing new.
 
-A profile's sign-in is shared by every config on the computer: with
-`--config other.json`, `--profile work` uses the same sign-in as `work` in
-the default config. So with `--config` naming another config, `profiles
-rename`, `profiles remove` and `auth logout` refuse (exit 2) to move or
-remove a sign-in that is kept, and `auth login` refuses to replace it with
-another account's. Run them without `--config`, or use other profile names.
+A profile's sign-in and queued posts are kept under its storage name, which
+it gets when it is added and keeps through renames. A profile removed and
+added again under the same name is a new one: it has no sign-in, and posts
+nothing queued by the earlier one. A profile made before storage names is
+kept under the name it had then, and goes on working as it is.
+
+`pixoo profiles leftovers` lists what is kept under a storage name no profile
+has, and `--remove <STORAGE_NAME>` removes it: the sign-in, and posts still
+waiting in the queue. Profiles of another `--config` are listed too, so look
+before removing one.
+
+The vault is one for every config on the computer. A profile in another
+config (`--config other.json`) has the same sign-in as one in the default
+config when both have the same storage name, as in a copy of the config, or
+when both adopted the sign-in from before profiles. Then, with `--config`
+naming that other config, `profiles remove` and `auth logout` refuse (exit 2)
+to remove the sign-in, and `auth login` refuses to replace it with another
+account's. Run them without `--config`.
 
 **Publish to the gallery** the way the Divoom app does, as your account:
 
@@ -846,7 +859,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `auth login\|status\|logout --profile NAME` | A profile's Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community` |
 | `auth set-credential` | The GIPHY key (one for the machine; no `--profile`) |
 | `auth key [--no-dialog] --profile NAME` | Read the profile's stored Divoom session (the adopted keychain item, or the vault's key) and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
-| `profiles list\|add\|rename\|remove\|adopt` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1) |
+| `profiles list\|add\|rename\|remove\|adopt\|leftovers` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1), and what is kept for none of them (profile-leftovers/v1, profile-leftover-removed/v1) |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |
 
 Every command takes `--json` (one document on stdout) and exits 0 on

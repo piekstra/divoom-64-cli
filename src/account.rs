@@ -6,7 +6,9 @@
 //! this network, render offline or run the local daemon touch no account
 //! and need none.
 //!
-//! A profile's Divoom session is the vault entry `<profile>/session`, except
+//! What is kept for a profile is keyed by its storage name, which a rename
+//! never changes (cli-common's `Profiles::stored`), and never by its name.
+//! Its Divoom session is the vault entry `<storage name>/session`, except
 //! for the profile that adopted the sign-in kept before profiles
 //! (`pixoo profiles adopt <NAME>`): that one keeps reading the keychain item
 //! `divoom-session` where it always was, so its Always Allow grant carries
@@ -19,10 +21,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use pk_cli_auth::profile::Slot;
-use pk_cli_auth::vault::{KeyStore, ProfileMove, QuietLoad, Vault};
-use pk_cli_config::profile::command::{update_in, Change, ProfileHost};
-use pk_cli_config::profile::{ProfileArg, ProfileName, Profiles};
+use pk_cli_auth::profile::{remove_vault_leftover, store_signin, vault_leftovers, Slot};
+use pk_cli_auth::refresh_lock::RefreshLock;
+use pk_cli_auth::vault::{KeyStore, ProfileRemoval, QuietLoad, Vault};
+use pk_cli_config::profile::command::{update_in, Change, DropEntry, ProfileHost};
+use pk_cli_config::profile::leftovers::{Leftover, Leftovers, LeftoversArgs};
+use pk_cli_config::profile::{
+    DefaultHelp, ProfileArg, ProfileName, Profiles, StorageName, StoredProfile,
+};
 use pk_cli_config::ConfigStore;
 use pk_cli_core::CliError;
 use pk_cli_secrets::{QuietRead, Secret};
@@ -30,13 +36,15 @@ use pk_cli_secrets::{QuietRead, Secret};
 use crate::config::{Config, BIN};
 use crate::gallery::{Session, SESSION_ACCOUNT};
 
-/// The vault entry, under `<profile>/`, a profile's Divoom session is kept in.
+/// The vault entry, under `<storage name>/`, a profile's Divoom session is kept in.
 pub const SESSION_ENTRY: &str = "session";
 
 /// Where sign-ins are kept: the keychain, for the adopted one, and the vault.
 pub struct Stores {
     pub keychain: Arc<dyn KeyStore>,
     pub vault: Vault,
+    /// Held while a sign-in is stored or a profile removed.
+    pub lock: RefreshLock,
 }
 
 impl Stores {
@@ -45,6 +53,7 @@ impl Stores {
         Ok(Self {
             keychain: Arc::new(crate::secrets::store()),
             vault: vault()?,
+            lock: RefreshLock::for_binary(BIN)?,
         })
     }
 }
@@ -53,6 +62,8 @@ impl Stores {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     pub name: ProfileName,
+    /// What its records are keyed by, as the config had it.
+    pub stored: StoredProfile,
     pub slot: Slot,
 }
 
@@ -61,28 +72,38 @@ impl Account {
     /// Reads the config only: no keychain, no network.
     pub fn select(flag: &ProfileArg, store: &ConfigStore) -> Result<Self, CliError> {
         let cfg: Config = store.load()?;
-        Ok(Self::of(flag.require(&cfg.profiles, BIN)?, &cfg.profiles))
+        Self::of(flag.require(&cfg.profiles, BIN)?, &cfg.profiles)
     }
 
     /// [`select`](Self::select), with the profile held as it is for as long
-    /// as the returned file is open: `profiles rename` and `remove` refuse
-    /// it meanwhile, so a post, its queue entry or a sign-in never lands
-    /// under a name that moved, went, or became another account's partway.
+    /// as the returned file is open: `profiles remove` refuses it meanwhile,
+    /// so a post, its queue entry or a sign-in is never left with no profile.
+    /// A rename may land: it moves nothing that is kept.
     pub fn hold(flag: &ProfileArg, store: &ConfigStore) -> Result<(Self, File), CliError> {
-        let name = Self::select(flag, store)?.name;
-        let path = in_use_path(&crate::config::state_dir(store)?, &name);
+        let first = Self::select(flag, store)?;
+        let name = &first.name;
+        let path = in_use_path(&crate::config::state_dir(store)?, first.stored.storage());
         let file = open_lock(&path)?;
         let end = Instant::now() + HOLD_WAIT;
         loop {
             match file.try_lock_shared() {
                 // Read again: a rename or remove may have ended just before.
-                Ok(()) => return Ok((Self::select(flag, store)?, file)),
+                Ok(()) => {
+                    let now = Self::select(flag, store)?;
+                    if now.stored.storage() != first.stored.storage() {
+                        return Err(CliError::Other(format!(
+                            "`{name}` is another profile now: another `{BIN}` removed or renamed the \
+                             one this started as; nothing was done"
+                        )));
+                    }
+                    return Ok((now, file));
+                }
                 Err(TryLockError::WouldBlock) if Instant::now() < end => {
                     std::thread::sleep(Duration::from_millis(50));
                 }
                 Err(TryLockError::WouldBlock) => {
                     return Err(CliError::Upstream(format!(
-                        "profile `{name}` is being renamed or removed by another `{BIN} profiles`"
+                        "profile `{name}` is being removed by another `{BIN} profiles`"
                     )))
                 }
                 Err(TryLockError::Error(e)) => return Err(lock_error("locking", &path, e)),
@@ -90,9 +111,13 @@ impl Account {
         }
     }
 
-    pub fn of(name: ProfileName, profiles: &Profiles) -> Self {
-        let slot = Slot::of(profiles, &name, SESSION_ENTRY);
-        Self { name, slot }
+    pub fn of(name: ProfileName, profiles: &Profiles) -> Result<Self, CliError> {
+        let stored = profiles.stored(&name)?;
+        Ok(Self {
+            slot: Slot::for_profile(&stored, SESSION_ENTRY),
+            name,
+            stored,
+        })
     }
 
     /// The keychain account `auth key` checks: the adopted item, or the
@@ -114,7 +139,7 @@ impl Account {
     /// profiles.
     pub fn owns_job(&self, job: &crate::publishing::Job) -> bool {
         match &job.profile {
-            Some(p) => p == self.name.as_str(),
+            Some(p) => p == self.stored.storage().as_str(),
             None => self.adopted(),
         }
     }
@@ -127,7 +152,7 @@ impl Account {
     fn session_in(&self, stores: &Stores) -> Result<Option<Session>, CliError> {
         let raw = match &self.slot {
             Slot::Keychain(account) => stores.keychain.get(account)?,
-            Slot::Vault(entry) => stores.vault.get(entry)?,
+            Slot::Vault(entry) => stores.vault.get(entry.own()?)?,
         };
         match raw {
             Some(raw) => self.parse(&raw),
@@ -150,6 +175,7 @@ impl Account {
             },
             Slot::Vault(entry) => {
                 let vault = &stores.vault;
+                let entry = entry.own().ok()?;
                 if !vault.contains(entry).ok()? {
                     return None;
                 }
@@ -187,29 +213,32 @@ impl Account {
         let raw = Secret::new(serde_json::to_string(session).expect("session serializes"));
         match &self.slot {
             Slot::Keychain(account) => stores.keychain.set(account, &raw),
-            Slot::Vault(entry) => stores.vault.put(entry, &raw),
+            Slot::Vault(entry) => stores.vault.put(entry.own()?, &raw),
         }
     }
 
     /// Keeps `session`, which Divoom just gave, as this profile's sign-in,
     /// unless that would hand another account what is the earlier one's: the
-    /// profile's waiting posts in `state_dir`, or, under another config
-    /// (`other`), the sign-in every config shares. Refused, it leaves the
-    /// stored sign-in as it was. Answers how many waiting posts named no
-    /// account and are now this one's.
+    /// profile's waiting posts in the queue beside `config`, or, under another
+    /// config than the default one (`default`, [`other_config`]), the sign-in
+    /// the default one uses too. Refused, or with the profile removed
+    /// meanwhile, it leaves the stored sign-in as it was. Answers how many
+    /// waiting posts named no account and are now this one's.
     pub fn sign_in(
         &self,
         stores: &Stores,
-        state_dir: &Path,
-        other: bool,
+        config: &ConfigStore,
+        default: Option<&ConfigStore>,
         session: &Session,
     ) -> Result<usize, CliError> {
         use crate::publishing;
+        let state_dir = &crate::config::state_dir(config)?;
+        let shared = self.shared_with(default)?;
         let mine = |j: &publishing::Job| self.owns_job(j);
         // Which account the profile was signed in to is read only when
         // something depends on it.
         let unnamed = |j: &publishing::Job| j.waits() && j.user_id.is_none() && mine(j);
-        let before = if other {
+        let before = if shared.is_some() {
             // Not known to be replaceable without it.
             self.session_in(stores)?
         } else if publishing::read(state_dir)?.jobs.iter().any(unnamed) {
@@ -219,9 +248,14 @@ impl Account {
             None
         }
         .map(|s| s.user_id);
-        refuse_replacing_shared(other, self, before, session.user_id)?;
+        refuse_replacing_shared(shared.is_some(), self, before, session.user_id)?;
         publishing::allow_sign_in(state_dir, before, session.user_id, mine)?;
-        self.save_session(stores, session)?;
+        store_signin(
+            &stores.lock,
+            || Ok(config.load::<Config>()?.profiles),
+            &self.stored,
+            |_| self.save_session(stores, session),
+        )?;
         publishing::bind(state_dir, session.user_id, mine)
     }
 
@@ -235,7 +269,7 @@ impl Account {
         now: &str,
     ) -> Result<u32, CliError> {
         let owner = crate::publishing::Owner {
-            profile: self.name.to_string(),
+            profile: self.stored.storage().to_string(),
             user_id: self.session_quiet_in(stores).map(|s| s.user_id),
         };
         crate::publishing::add(state_dir, owner, new, now)
@@ -243,23 +277,47 @@ impl Account {
 
     /// Sign the profile out. `true` when it was signed in.
     pub fn delete_session(&self) -> Result<bool, CliError> {
-        match &self.slot {
+        RefreshLock::forget_for_binary(BIN, || match &self.slot {
             Slot::Keychain(account) => crate::secrets::store().delete(account),
+            // Another profile's adopted sign-in is not this one's to delete.
+            Slot::Vault(entry) if entry.spared() => Ok(false),
             Slot::Vault(entry) => vault()?.delete(entry),
+        })
+    }
+
+    /// Who else uses this profile's sign-in: the default config's profile,
+    /// when this command runs under another config (`default` is then the
+    /// default one, [`other_config`]) and both keep the sign-in under one
+    /// storage name, as a profile from before storage names or a copied
+    /// config does. The sign-in from before profiles is one item for the
+    /// computer, so the adopted profile's always is shared.
+    fn shared_with(&self, default: Option<&ConfigStore>) -> Result<Option<Shared>, CliError> {
+        let Some(default) = default else {
+            return Ok(None);
+        };
+        let profiles = default.load::<Config>()?.profiles;
+        if self.adopted() {
+            return Ok(Some(Shared(profiles.legacy_owner().cloned())));
         }
+        let holder = profiles.holder(&self.stored).ok();
+        Ok(holder.map(|name| Shared(Some(name))))
     }
 }
 
-/// How long an account command waits for a `profiles rename` or `remove` of
-/// its profile to finish.
+/// [`Account::shared_with`]: the profile the default config has for it, if
+/// one names it there.
+struct Shared(Option<ProfileName>);
+
+/// How long an account command waits for a `profiles remove` of its profile
+/// to finish.
 const HOLD_WAIT: Duration = Duration::from_secs(10);
 
-/// The file commands running as `name` hold locked (shared), and `profiles
-/// rename` and `remove` of it lock alone.
-fn in_use_path(state_dir: &Path, name: &ProfileName) -> PathBuf {
+/// The file commands running as the profile stored as `storage` hold locked
+/// (shared), and `profiles remove` of it locks alone.
+fn in_use_path(state_dir: &Path, storage: &StorageName) -> PathBuf {
     state_dir
         .join("profiles-in-use")
-        .join(format!("{name}.lock"))
+        .join(format!("{storage}.lock"))
 }
 
 fn lock_error(doing: &str, path: &Path, e: std::io::Error) -> CliError {
@@ -297,11 +355,11 @@ pub fn refuse_ownerless_jobs(unowned: usize, profiles: &Profiles) -> Result<(), 
     )))
 }
 
-/// Whether `--config` names a config other than the one used without it
-/// (naming that one is not another).
-pub fn other_config(flag: Option<&PathBuf>) -> Result<bool, CliError> {
+/// The config used without `--config`, when that flag names another one
+/// (naming the same one is not another).
+pub fn other_config(flag: Option<&PathBuf>) -> Result<Option<ConfigStore>, CliError> {
     let Some(given) = flag else {
-        return Ok(false);
+        return Ok(None);
     };
     let full = |p: &Path| {
         // The file may not exist yet; its directory settles where it is.
@@ -314,28 +372,30 @@ pub fn other_config(flag: Option<&PathBuf>) -> Result<bool, CliError> {
             })
             .unwrap_or_else(|| p.to_path_buf())
     };
-    Ok(full(given) != full(&crate::config::store(None).path()?))
+    let default = crate::config::store(None);
+    Ok((full(given) != full(&default.path()?)).then_some(default))
 }
 
-/// Refuses to move or remove a sign-in under another config (`other`):
-/// sign-ins are kept once per user, by profile name, so the default config's
-/// profile of that name uses the same one. With none kept there is nothing
+/// Refuses to remove a sign-in under another config when the default one
+/// (`default`, [`other_config`]) uses it too. With none kept there is nothing
 /// to lose. Asks the keychain without a dialog.
 pub fn refuse_shared_sign_in(
-    other: bool,
+    default: Option<&ConfigStore>,
     doing: &str,
     acct: &Account,
     keychain: &dyn KeyStore,
     vault: &Vault,
 ) -> Result<(), CliError> {
-    let kept = other
-        && match &acct.slot {
-            Slot::Vault(entry) => vault.contains(entry)?,
-            Slot::Keychain(item) => !matches!(
-                keychain.get_quiet(item)?,
-                QuietRead::Absent | QuietRead::AbsentLocked
-            ),
-        };
+    let Some(Shared(with)) = acct.shared_with(default)? else {
+        return Ok(());
+    };
+    let kept = match &acct.slot {
+        Slot::Vault(entry) => vault.contains(entry)?,
+        Slot::Keychain(item) => !matches!(
+            keychain.get_quiet(item)?,
+            QuietRead::Absent | QuietRead::AbsentLocked
+        ),
+    };
     if !kept {
         return Ok(());
     }
@@ -344,23 +404,24 @@ pub fn refuse_shared_sign_in(
         "`{doing}` is refused with `--config`: the sign-in of profile `{name}` is kept once for \
          every config on this computer, and the default config may use it; nothing was changed"
     ))
-    .with_remedy(format!(
-        "run it without `--config` (a profile that config does not have is first added with \
-         `{BIN} profiles add {name}`, or `{BIN} profiles adopt {name}` for the sign-in from \
-         before profiles)"
-    )))
+    .with_remedy(match with {
+        Some(there) => format!("run it without `--config`, where it is profile `{there}`"),
+        None => format!(
+            "run it without `--config`, after `{BIN} profiles adopt <NAME>` there, which names \
+             the sign-in from before profiles"
+        ),
+    }))
 }
 
-/// Refuses a sign-in under another config (`other`) that would replace the
-/// one kept for `acct` with a different account, which the default config's
-/// profile of that name would then act as.
-pub fn refuse_replacing_shared(
-    other: bool,
+/// Refuses a sign-in that would replace one the default config uses too
+/// (`shared`) with a different account, which its profile would then act as.
+fn refuse_replacing_shared(
+    shared: bool,
     acct: &Account,
     before: Option<i64>,
     account: i64,
 ) -> Result<(), CliError> {
-    if !other || before.is_none_or(|b| b == account) {
+    if !shared || before.is_none_or(|b| b == account) {
         return Ok(());
     }
     Err(CliError::Usage(format!(
@@ -369,7 +430,7 @@ pub fn refuse_replacing_shared(
         acct.name
     ))
     .with_remedy(
-        "use another profile name for this account, or sign in without `--config` to change it \
+        "add another profile for this account, or sign in without `--config` to change it \
          everywhere",
     ))
 }
@@ -443,6 +504,22 @@ impl std::fmt::Display for ProfileFlag {
     }
 }
 
+/// What to call the profile a queued post names by its storage name: the name
+/// it has now. One no profile of this config is stored as keeps the storage
+/// name, marked when another profile is called that.
+pub fn shown(profiles: &Profiles, storage: &str) -> String {
+    let stored_as = |n: &&ProfileName| {
+        profiles
+            .stored(n)
+            .is_ok_and(|s| s.storage().as_str() == storage)
+    };
+    match profiles.names().find(stored_as) {
+        Some(name) => name.to_string(),
+        None if profiles.names().any(|n| n.as_str() == storage) => format!("{storage} (removed)"),
+        None => storage.to_string(),
+    }
+}
+
 /// Whether this computer posted to Divoom before a profile was made, by the
 /// records posting leaves. Looks at files only, never the keychain.
 pub fn used_before_profiles(state_dir: &Path) -> bool {
@@ -459,19 +536,21 @@ pub struct Host<'a> {
     pub vault: &'a Vault,
     /// Where the publish queue is: its jobs name their profile.
     pub state_dir: PathBuf,
+    pub lock: RefreshLock,
     pub quiet: bool,
-    /// `--config` names a config other than the default ([`other_config`]).
-    pub other_config: bool,
-    /// The profile being renamed or removed, locked until this is dropped,
-    /// which is after the change is in the config.
+    /// The default config, when `--config` names another ([`other_config`]).
+    pub default_config: Option<ConfigStore>,
+    /// The profile being removed, locked until this is dropped, which is
+    /// after the change is in the config.
     pub held: RefCell<Option<File>>,
 }
 
 impl Host<'_> {
-    /// Keep every account command off `name` until this is dropped; refused,
-    /// with nothing changed, while one is running as it.
-    fn hold_alone(&self, name: &ProfileName) -> Result<(), CliError> {
-        let path = in_use_path(&self.state_dir, name);
+    /// Keep every account command off the profile stored as `storage` until
+    /// this is dropped; refused, with nothing changed, while one is running
+    /// as it. `name`: what to call it.
+    fn hold_alone(&self, storage: &StorageName, name: &str) -> Result<(), CliError> {
+        let path = in_use_path(&self.state_dir, storage);
         let file = open_lock(&path)?;
         match file.try_lock() {
             Ok(()) => {
@@ -487,22 +566,21 @@ impl Host<'_> {
         }
     }
 
-    /// `now`: the name to sign in under again, when the profile is kept.
-    fn note(&self, done: &ProfileMove, now: Option<&ProfileName>) {
+    fn note(&self, done: &ProfileRemoval) {
         if done.unreadable > 0 && !self.quiet {
             eprintln!(
                 "note: {} file(s) in {} do not decrypt and were left as they are; they may \
-                 hold this profile's sign-in{}",
+                 hold this profile's sign-in",
                 done.unreadable,
-                self.vault.dir().display(),
-                now.map(|n| format!(", which `{BIN} --profile {n} auth login` replaces"))
-                    .unwrap_or_default()
+                self.vault.dir().display()
             );
         }
     }
 }
 
 impl ProfileHost for Host<'_> {
+    type Help = DefaultHelp;
+
     fn bin(&self) -> &str {
         BIN
     }
@@ -522,32 +600,18 @@ impl ProfileHost for Host<'_> {
         update_in(self.store, |cfg: &mut Config| &mut cfg.profiles, change)
     }
 
-    fn rename_data(&self, from: &ProfileName, to: &ProfileName) -> Result<(), CliError> {
-        self.hold_alone(from)?;
-        // An adopted session stays in its keychain item: the profile points
-        // at it, whatever the profile is called.
-        let profiles = self.load()?;
-        if profiles.legacy_credential(from).is_none() {
-            refuse_shared_sign_in(
-                self.other_config,
-                "profiles rename",
-                &Account::of(from.clone(), &profiles),
-                &*self.keychain,
-                self.vault,
-            )?;
-            let done = self.vault.rename_profile(from.as_str(), to.as_str())?;
-            self.note(&done, Some(to));
-        }
-        crate::publishing::rename_profile(&self.state_dir, from.as_str(), to.as_str())
-    }
-
-    fn remove_data(&self, name: &ProfileName, legacy: Option<&str>) -> Result<(), CliError> {
-        self.hold_alone(name)?;
-        // Before anything goes: a post left in the queue would go up
-        // as whichever account is given this name next.
-        let acct = Account::of(name.clone(), &self.load()?);
+    fn remove_data(&self, gone: &StoredProfile, drop_entry: DropEntry<'_>) -> Result<(), CliError> {
+        let name = gone.name();
+        self.hold_alone(gone.storage(), name.as_str())?;
+        // Before anything goes: a post left in the queue would have no
+        // profile to go up as.
+        let acct = Account {
+            name: name.clone(),
+            slot: Slot::for_profile(gone, SESSION_ENTRY),
+            stored: gone.clone(),
+        };
         refuse_shared_sign_in(
-            self.other_config,
+            self.default_config.as_ref(),
             "profiles remove",
             &acct,
             &*self.keychain,
@@ -562,12 +626,66 @@ impl ProfileHost for Host<'_> {
             ))
             .with_remedy(waiting_remedy(&jobs, name)));
         }
-        if let Some(account) = legacy {
-            self.keychain.delete(account)?;
-            return Ok(());
+        let delete = || {
+            if let Some(account) = gone.legacy_credential() {
+                self.keychain.delete(account)?;
+            }
+            // By name first: that needs no vault key, and takes a session
+            // that does not decrypt, which cannot be told apart below.
+            self.vault
+                .remove_entries(gone.storage(), &[SESSION_ENTRY])?;
+            self.vault.remove_owned(gone)
+        };
+        self.note(&self.lock.forget_then(delete, drop_entry)?);
+        Ok(())
+    }
+
+    /// The sign-ins in the vault, and the posts still waiting in the queue
+    /// beside this config, one `file` each.
+    fn leftovers(&self, args: &LeftoversArgs, found: &mut Leftovers) -> Result<(), CliError> {
+        for job in crate::publishing::read(&self.state_dir)?.jobs {
+            if let Some(Ok(storage)) = job
+                .profile
+                .as_deref()
+                .filter(|_| job.waits())
+                .map(StorageName::parse)
+            {
+                found.file(storage);
+            }
         }
-        let done = self.vault.remove_profile(name.as_str())?;
-        self.note(&done, None);
+        vault_leftovers(self.vault, args, &[], found)
+    }
+
+    fn remove_leftover(&self, left: &Leftover) -> Result<(), CliError> {
+        let storage = &left.storage_name;
+        self.hold_alone(storage, storage.as_str())?;
+        if let Some(default) = &self.default_config {
+            let profiles = default.load::<Config>()?.profiles;
+            for name in profiles.names() {
+                if profiles.stored(name)?.storage() == storage {
+                    return Err(CliError::Usage(format!(
+                        "`{storage}` is where profile `{name}` of the default config is stored, \
+                         not a leftover; nothing was removed"
+                    ))
+                    .with_remedy(format!(
+                        "`{BIN} profiles remove {name}` without `--config` removes that profile"
+                    )));
+                }
+            }
+        }
+        // Read first: a queue this version refuses leaves all as it was.
+        let queue = crate::publishing::read(&self.state_dir)?;
+        self.note(
+            &self
+                .lock
+                .forget(|| remove_vault_leftover(self.vault, left))?,
+        );
+        let theirs = |j: &crate::publishing::Job| {
+            j.waits() && j.profile.as_deref() == Some(storage.as_str())
+        };
+        for job in queue.jobs.iter().filter(|j| theirs(j)) {
+            crate::publishing::remove(&self.state_dir, job.id)?;
+        }
         Ok(())
     }
 
@@ -643,6 +761,7 @@ mod tests {
         _dir: tempfile::TempDir,
         store: ConfigStore,
         keys: Arc<MemoryKeys>,
+        vault_keys: Arc<MemoryKeys>,
         vault: Vault,
     }
 
@@ -650,25 +769,79 @@ mod tests {
         fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             let store = crate::config::store(Some(&dir.path().join("config.json")));
-            let vault_keys = MemoryKeys::new();
-            let vault = Vault::new(vault_keys, dir.path().join("vault"));
+            let vault_keys = Arc::new(MemoryKeys::new());
+            let vault = Vault::new(vault_keys.clone(), dir.path().join("vault"));
             Self {
                 store,
                 keys: Arc::new(MemoryKeys::new()),
+                vault_keys,
                 vault,
                 _dir: dir,
             }
+        }
+
+        /// One whose config has `profiles`, written as `json`.
+        fn with(json: &str) -> Self {
+            let f = Self::new();
+            std::fs::write(f.store.path().unwrap(), json).unwrap();
+            f
+        }
+
+        fn lock(&self) -> RefreshLock {
+            RefreshLock::at(self._dir.path().join("refresh.lock"))
+        }
+
+        fn add(&self, name: &str) {
+            self.run(ProfilesCommand::Add { name: name.into() })
+                .unwrap();
+        }
+
+        fn rename(&self, from: &str, to: &str) -> Result<(), CliError> {
+            self.run(ProfilesCommand::Rename {
+                from: from.into(),
+                to: to.into(),
+            })
+        }
+
+        fn remove(&self, name: &str) -> Result<(), CliError> {
+            self.run(ProfilesCommand::Remove {
+                name: name.into(),
+                force: true,
+            })
+        }
+
+        fn stores(&self) -> Stores {
+            Stores {
+                keychain: self.keys.clone(),
+                vault: Vault::new(self.vault_keys.clone(), self.vault.dir()),
+                lock: self.lock(),
+            }
+        }
+
+        fn account(&self, profile: &str) -> Account {
+            Account::of(name(profile), &self.profiles()).unwrap()
+        }
+
+        fn storage(&self, profile: &str) -> String {
+            self.account(profile).stored.storage().to_string()
+        }
+
+        /// The vault entry of the profile's session.
+        fn entry(&self, profile: &str) -> String {
+            format!("{}/session", self.storage(profile))
         }
 
         fn state_dir(&self) -> PathBuf {
             self._dir.path().join("state")
         }
 
+        /// Queued under the profile, by storage name; `None` as one from
+        /// before profiles.
         fn queue(&self, profile: Option<&str>) -> u32 {
             use crate::publishing::{add, update, Owner};
             std::fs::create_dir_all(self.state_dir()).unwrap();
             let owner = Owner {
-                profile: profile.unwrap_or_default().into(),
+                profile: profile.map(|p| self.storage(p)).unwrap_or_default(),
                 user_id: None,
             };
             let id = add(&self.state_dir(), owner, new_job(), "2026-12-01T00:00:00Z").unwrap();
@@ -683,7 +856,7 @@ mod tests {
         }
 
         fn owned(&self, profile: &str) -> Vec<u32> {
-            let acct = Account::of(name(profile), &self.profiles());
+            let acct = self.account(profile);
             crate::publishing::read(&self.state_dir())
                 .unwrap()
                 .jobs
@@ -699,8 +872,9 @@ mod tests {
                 keychain: self.keys.clone(),
                 vault: &self.vault,
                 state_dir: self.state_dir(),
+                lock: self.lock(),
                 quiet: true,
-                other_config: false,
+                default_config: None,
                 held: RefCell::new(None),
             }
         }
@@ -749,7 +923,7 @@ mod tests {
             Some(SESSION_ACCOUNT)
         );
         assert_eq!(
-            Account::of(name("work"), &profiles).slot,
+            f.account("work").slot,
             Slot::Keychain(SESSION_ACCOUNT.into())
         );
         // The item is where it was.
@@ -760,49 +934,37 @@ mod tests {
             name: "home".into(),
         })
         .unwrap();
-        assert_eq!(
-            Account::of(name("home"), &f.profiles()).slot,
-            Slot::Vault("home/session".into())
-        );
+        assert_eq!(f.account("home").slot, Slot::Vault(f.entry("home").into()));
     }
 
     #[test]
-    fn list_add_rename_remove_move_the_vault_entries() {
+    fn a_rename_moves_nothing_and_a_removal_deletes_the_entries() {
         let f = Fixture::new();
         f.run(ProfilesCommand::List).unwrap();
-        f.run(ProfilesCommand::Add {
+        f.add("home");
+        let again = f.run(ProfilesCommand::Add {
             name: "home".into(),
-        })
-        .unwrap();
-        assert_eq!(
-            f.run(ProfilesCommand::Add {
-                name: "home".into()
-            })
-            .unwrap_err()
-            .exit_code(),
-            2
-        );
+        });
+        assert_eq!(again.unwrap_err().exit_code(), 2);
+        let entry = f.entry("home");
         f.vault
-            .put("home/session", &session("someone@example.com"))
+            .put(&entry, &session("someone@example.com"))
             .unwrap();
 
-        f.run(ProfilesCommand::Rename {
-            from: "home".into(),
-            to: "family".into(),
-        })
-        .unwrap();
+        f.rename("home", "family").unwrap();
         let names: Vec<String> = f.profiles().names().map(|n| n.to_string()).collect();
         assert_eq!(names, ["family"]);
-        assert!(f.vault.get("home/session").unwrap().is_none());
-        assert!(f.vault.get("family/session").unwrap().is_some());
+        assert_eq!(f.entry("family"), entry);
+        assert_eq!(f.vault.names().unwrap(), std::slice::from_ref(&entry));
 
-        f.run(ProfilesCommand::Remove {
-            name: "family".into(),
-            force: true,
-        })
-        .unwrap();
-        assert!(f.profiles().is_empty());
+        // A new profile of the earlier name has nothing of the renamed one's.
+        f.add("home");
+        assert_ne!(f.entry("home"), entry);
+
+        f.remove("family").unwrap();
         assert!(f.vault.names().unwrap().is_empty());
+        f.remove("home").unwrap();
+        assert!(f.profiles().is_empty());
     }
 
     #[test]
@@ -865,25 +1027,27 @@ mod tests {
         }
     }
 
-    /// Under another config, a sign-in the default config may use is not
-    /// moved, removed or replaced; a profile with none kept can change.
+    /// Under another config, a sign-in the default config uses too is not
+    /// removed or replaced; one it does not use can go.
     #[test]
     fn another_config_does_not_touch_a_shared_sign_in() {
-        let f = Fixture::new();
+        // As a copy of the default config is, or a profile of the same name
+        // in both from before storage names.
+        let both = r#"{"profiles": {
+            "work": {"legacy_credential": "divoom-session"}, "home": {}, "spare": {}}}"#;
+        let f = Fixture::with(both);
         let sealed = session("someone@example.com");
         f.keys.set(SESSION_ACCOUNT, &sealed).unwrap();
-        f.run(ProfilesCommand::Adopt {
-            name: "work".into(),
-        })
-        .unwrap();
-        for n in ["home", "spare"] {
-            f.run(ProfilesCommand::Add { name: n.into() }).unwrap();
-        }
+        f.add("own");
         f.vault.put("home/session", &sealed).unwrap();
-        let before = f.profiles();
+        f.vault.put(&f.entry("own"), &sealed).unwrap();
+        let path = f._dir.path().join("default/config.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, both.replace("home", "there")).unwrap();
+        let default = || crate::config::store(Some(&path));
         let run = |cmd: ProfilesCommand| {
             let host = Host {
-                other_config: true,
+                default_config: Some(default()),
                 ..f.host()
             };
             let common = CommonArgs {
@@ -893,45 +1057,55 @@ mod tests {
             };
             run(&cmd, &host, &common)
         };
-        let rename = |from: &str, to: &str| {
-            run(ProfilesCommand::Rename {
-                from: from.into(),
-                to: to.into(),
-            })
-        };
         let remove = |n: &str| {
             run(ProfilesCommand::Remove {
                 name: n.into(),
                 force: true,
             })
         };
-        for e in [rename("home", "family"), remove("home"), remove("work")] {
-            let e = e.unwrap_err();
+        let leftover = |n: &str| {
+            run(ProfilesCommand::Leftovers(LeftoversArgs {
+                remove: Some(n.into()),
+                force: true,
+                ..LeftoversArgs::default()
+            }))
+        };
+        // The default config's `there` is stored as `there`, so `home` is
+        // this config's alone until that one has it under any name.
+        let config = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(
+            &path,
+            config.replace(r#""there": {}"#, r#""there": {"storage_name": "home"}"#),
+        )
+        .unwrap();
+        let before = f.profiles();
+        for (n, there) in [("home", "`there`"), ("work", "`work`")] {
+            let e = remove(n).unwrap_err();
             assert_eq!(e.exit_code(), 2);
             assert!(e.message().contains("every config"), "{e:?}");
+            assert!(e.remedy().unwrap().contains(there), "{e:?}");
         }
         assert_eq!(f.profiles(), before);
         assert!(f.vault.get("home/session").unwrap().is_some());
         assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
 
-        let home = Account::of(name("home"), &before);
+        let home = f.account("home");
         assert!(refuse_replacing_shared(true, &home, Some(1), 2).is_err());
         refuse_replacing_shared(true, &home, Some(1), 1).unwrap();
         refuse_replacing_shared(true, &home, None, 2).unwrap();
         refuse_replacing_shared(false, &home, Some(1), 2).unwrap();
 
-        rename("spare", "other").unwrap();
-        remove("other").unwrap();
-        // Renaming the adopted one moves no sign-in.
-        rename("work", "studio").unwrap();
-        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
-        // And the default config changes its own.
-        f.run(ProfilesCommand::Remove {
-            name: "home".into(),
-            force: true,
-        })
-        .unwrap();
-        assert!(f.vault.get("home/session").unwrap().is_none());
+        // With none kept, or one the default config does not use, it goes.
+        remove("spare").unwrap();
+        remove("own").unwrap();
+        assert_eq!(f.vault.names().unwrap(), ["home/session"]);
+
+        // Out of this config, it is still not a leftover to remove from here.
+        std::fs::write(f.store.path().unwrap(), "{}").unwrap();
+        let e = leftover("home").unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+        assert!(e.message().contains("`there`"), "{e:?}");
+        assert!(f.vault.get("home/session").unwrap().is_some());
     }
 
     /// Signing in as another account is refused, with the stored sign-in as
@@ -941,28 +1115,24 @@ mod tests {
     #[test]
     fn a_sign_in_is_kept_only_when_it_takes_nothing_from_another_account() {
         for adopted in [false, true] {
-            let f = Fixture::new();
-            let stores = Stores {
-                keychain: f.keys.clone(),
-                vault: Vault::new(MemoryKeys::new(), f._dir.path().join("sign-ins")),
-            };
-            let slot = if adopted {
-                Slot::Keychain(SESSION_ACCOUNT.into())
-            } else {
-                Slot::Vault("home/session".into())
-            };
-            let home = Account {
-                name: name("home"),
-                slot,
-            };
+            let f = Fixture::with(match adopted {
+                true => r#"{"profiles": {"home": {"legacy_credential": "divoom-session"}}}"#,
+                false => r#"{"profiles": {"home": {}}}"#,
+            });
+            let stores = f.stores();
+            let home = f.account("home");
+            // A copy of this config, so it has the same profile.
+            let default = f._dir.path().join("default.json");
+            std::fs::copy(f.store.path().unwrap(), &default).unwrap();
+            let default = crate::config::store(Some(&default));
             let of = |user_id: i64| Session {
                 email: format!("{user_id}@example.com"),
                 user_id,
                 token: user_id,
             };
             let stored = || home.session_in(&stores).unwrap().map(|s| s.user_id);
-            let sign_in = |id: i64| home.sign_in(&stores, &f.state_dir(), false, &of(id));
-            let elsewhere = |id: i64| home.sign_in(&stores, &f.state_dir(), true, &of(id));
+            let sign_in = |id: i64| home.sign_in(&stores, &f.store, None, &of(id));
+            let elsewhere = |id: i64| home.sign_in(&stores, &f.store, Some(&default), &of(id));
             let queue = || home.queue(&stores, &f.state_dir(), new_job(), "t").unwrap();
             let account_of = |id: u32| {
                 let q = crate::publishing::read(&f.state_dir()).unwrap();
@@ -1009,10 +1179,12 @@ mod tests {
     #[test]
     fn naming_the_default_config_is_not_another_one() {
         let path = crate::config::store(None).path().unwrap();
-        assert!(!other_config(None).unwrap());
-        assert!(!other_config(Some(&path)).unwrap());
+        assert!(other_config(None).unwrap().is_none());
+        assert!(other_config(Some(&path)).unwrap().is_none());
         let dir = tempfile::tempdir().unwrap();
-        assert!(other_config(Some(&dir.path().join("config.json"))).unwrap());
+        assert!(other_config(Some(&dir.path().join("config.json")))
+            .unwrap()
+            .is_some());
     }
 
     /// Each job that blocks a removal gets a way out that works for it.
@@ -1053,38 +1225,23 @@ mod tests {
         assert!(unknown.contains("retry <id> --gallery-id"), "{unknown}");
     }
 
-    /// A rename cut off after the vault entries moved (before the config
-    /// was written) completes when run again; so does a remove cut off
-    /// after the sign-in was deleted.
+    /// A remove cut off after the sign-in was deleted completes when run
+    /// again.
     #[test]
-    fn rename_and_remove_cut_off_partway_complete_when_run_again() {
+    fn a_remove_cut_off_partway_completes_when_run_again() {
         let f = Fixture::new();
-        f.run(ProfilesCommand::Add {
-            name: "home".into(),
-        })
-        .unwrap();
+        f.add("home");
         f.vault
-            .put("home/session", &session("someone@example.com"))
+            .put(&f.entry("home"), &session("someone@example.com"))
             .unwrap();
-        f.host()
-            .rename_data(&name("home"), &name("family"))
-            .unwrap();
+        let gone = f.account("home").stored;
+        let cut = f.host().remove_data(&gone, &|| {
+            Err(CliError::Other("the config was not written".into()))
+        });
+        assert!(cut.is_err());
+        assert!(f.vault.names().unwrap().is_empty());
         assert!(f.profiles().contains(&name("home")));
-        f.run(ProfilesCommand::Rename {
-            from: "home".into(),
-            to: "family".into(),
-        })
-        .unwrap();
-        assert!(f.profiles().contains(&name("family")));
-        assert!(f.vault.get("family/session").unwrap().is_some());
-        assert!(f.vault.get("home/session").unwrap().is_none());
-
-        f.host().remove_data(&name("family"), None).unwrap();
-        f.run(ProfilesCommand::Remove {
-            name: "family".into(),
-            force: true,
-        })
-        .unwrap();
+        f.remove("home").unwrap();
         assert!(f.profiles().is_empty());
 
         // The adopted item already gone: the remove still completes.
@@ -1102,34 +1259,6 @@ mod tests {
         })
         .unwrap();
         assert!(f.profiles().is_empty());
-    }
-
-    /// A rename onto a name whose entries are still in the vault (another
-    /// sign-in) moves nothing and leaves the config as it was.
-    #[test]
-    fn a_rename_onto_entries_already_there_moves_nothing() {
-        let f = Fixture::new();
-        f.run(ProfilesCommand::Add {
-            name: "home".into(),
-        })
-        .unwrap();
-        f.vault
-            .put("home/session", &session("someone@example.com"))
-            .unwrap();
-        f.vault
-            .put("family/session", &session("other@example.com"))
-            .unwrap();
-        assert!(f
-            .run(ProfilesCommand::Rename {
-                from: "home".into(),
-                to: "family".into(),
-            })
-            .is_err());
-        assert!(f.profiles().contains(&name("home")));
-        assert_eq!(
-            f.vault.get("home/session").unwrap().unwrap().expose(),
-            session("someone@example.com").expose()
-        );
     }
 
     /// A queued post belongs to the profile it was queued under, through a
@@ -1179,10 +1308,20 @@ mod tests {
         remove().unwrap();
         assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_none());
         assert_eq!(f.owned("family"), [home]);
+
+        // A new profile of a name a post was queued under does not post it,
+        // and the post is shown by the name its profile has now.
+        f.add("home");
+        assert!(f.owned("home").is_empty());
+        let profiles = f.profiles();
+        let storage = f.storage("family");
+        assert_eq!(shown(&profiles, &storage), "family");
+        assert_eq!(shown(&profiles, "elsewhere"), "elsewhere");
+        assert_eq!(shown(&profiles, "home"), "home (removed)");
     }
 
     /// Signing out with `--forget` keeps the vault's key while an entry no
-    /// configured profile names is left (a rename cut off before its commit),
+    /// configured profile names is left (`profiles leftovers` lists those),
     /// and deletes it with the last one.
     #[test]
     fn the_vaults_key_goes_with_its_last_entry_whoever_it_is() {
@@ -1192,9 +1331,9 @@ mod tests {
         })
         .unwrap();
         let sealed = session("someone@example.com");
-        f.vault.put("home/session", &sealed).unwrap();
+        f.vault.put(&f.entry("home"), &sealed).unwrap();
         f.vault.put("stranded/session", &sealed).unwrap();
-        let Slot::Vault(entry) = Account::of(name("home"), &f.profiles()).slot else {
+        let Slot::Vault(entry) = f.account("home").slot else {
             panic!("home is in the vault");
         };
         assert!(f.vault.delete(&entry).unwrap());
@@ -1206,16 +1345,14 @@ mod tests {
     }
 
     fn flag(name: &str) -> ProfileArg {
-        ProfileArg {
-            profile: Some(name.into()),
-        }
+        ProfileArg::new(Some(name.into()))
     }
 
     /// A command running as a profile (a post in progress) keeps it from
-    /// being renamed or removed, adopted or not, with nothing changed;
-    /// another profile is free to change.
+    /// being removed, adopted or not, with nothing changed. A rename goes
+    /// through, and leaves the command its sign-in and its posts.
     #[test]
-    fn a_profile_in_use_is_not_renamed_or_removed() {
+    fn a_profile_in_use_is_not_removed() {
         let f = Fixture::new();
         f.keys
             .set(SESSION_ACCOUNT, &session("someone@example.com"))
@@ -1224,78 +1361,195 @@ mod tests {
             name: "work".into(),
         })
         .unwrap();
-        for n in ["home", "spare"] {
-            f.run(ProfilesCommand::Add { name: n.into() }).unwrap();
-        }
+        f.add("home");
+        f.add("spare");
+        let entry = f.entry("home");
         f.vault
-            .put("home/session", &session("someone@example.com"))
+            .put(&entry, &session("someone@example.com"))
             .unwrap();
         let jobs = [f.queue(Some("work")), f.queue(Some("home"))];
-        let rename = |from: &str, to: &str| {
-            f.run(ProfilesCommand::Rename {
-                from: from.into(),
-                to: to.into(),
-            })
-        };
-        let remove = |n: &str| {
-            f.run(ProfilesCommand::Remove {
-                name: n.into(),
-                force: true,
-            })
-        };
         for (n, job) in ["work", "home"].into_iter().zip(jobs) {
             let (acct, post) = Account::hold(&flag(n), &f.store).unwrap();
             assert_eq!(acct.name, name(n));
             // Two commands may run as one profile.
             let second = Account::hold(&flag(n), &f.store).unwrap();
-            for e in [rename(n, "studio"), remove(n)] {
-                let e = e.unwrap_err();
-                assert_eq!(e.exit_code(), 2);
-                assert!(e.message().contains("is running as profile"), "{e:?}");
-            }
-            assert!(f.profiles().contains(&name(n)));
-            assert_eq!(f.owned(n), [job]);
-            assert!(acct.slot == Account::of(name(n), &f.profiles()).slot);
-            rename("spare", "other").unwrap();
-            rename("other", "spare").unwrap();
+            f.rename(n, "studio").unwrap();
+            let now = f.account("studio");
+            assert!(acct.slot == now.slot);
+            assert_eq!(f.owned("studio"), [job]);
+            let e = f.remove("studio").unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            assert!(e.message().contains("is running as profile"), "{e:?}");
+            assert!(f.profiles().contains(&name("studio")));
             drop((post, second));
+            f.rename("studio", n).unwrap();
         }
         assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
-        assert!(f.vault.get("home/session").unwrap().is_some());
-        // Once they end, the change goes through and the post moves along.
-        rename("home", "studio").unwrap();
-        assert_eq!(f.owned("studio"), [jobs[1]]);
+        assert!(f.vault.get(&entry).unwrap().is_some());
+        f.remove("spare").unwrap();
     }
 
-    /// A command that starts during a rename waits for it, then finds the
-    /// profile gone: nothing is sent or queued under the old name.
+    /// A command that starts during a removal waits for it, then finds the
+    /// profile gone, also when one of that name was added since: nothing is
+    /// sent or queued as it.
     #[test]
-    fn a_command_that_starts_during_a_rename_stops_after_it() {
-        let f = Fixture::new();
-        f.run(ProfilesCommand::Add {
-            name: "home".into(),
+    fn a_command_that_starts_during_a_removal_stops_after_it() {
+        for added in [false, true] {
+            let f = Fixture::new();
+            f.add("home");
+            let host = f.host();
+            let path = f.store.path().unwrap();
+            host.hold_alone(f.account("home").stored.storage(), "home")
+                .unwrap();
+            std::thread::scope(|s| {
+                let post = s.spawn(move || {
+                    Account::hold(&flag("home"), &crate::config::store(Some(&path))).map(|_| ())
+                });
+                std::thread::sleep(Duration::from_millis(200));
+                assert!(!post.is_finished(), "it did not wait for the removal");
+                host.update(&mut |p| {
+                    *p = Profiles::new();
+                    if added {
+                        p.add(name("home"));
+                    }
+                    Ok(())
+                })
+                .unwrap();
+                drop(host);
+                let e = post.join().unwrap().unwrap_err();
+                assert_eq!(e.exit_code(), if added { 1 } else { 2 });
+                assert!(e.message().contains("home"), "{e:?}");
+            });
+        }
+    }
+
+    /// A sign-in whose profile is removed before it is stored stores nothing,
+    /// also when one of that name was added since; after a rename it lands.
+    #[test]
+    fn a_sign_in_is_stored_only_while_its_profile_is_there() {
+        let me = Session {
+            email: "someone@example.com".into(),
+            user_id: 1,
+            token: 1,
+        };
+        for added in [false, true] {
+            let f = Fixture::new();
+            let stores = f.stores();
+            f.add("home");
+            let home = f.account("home");
+            f.rename("home", "family").unwrap();
+            assert_eq!(home.sign_in(&stores, &f.store, None, &me).unwrap(), 0);
+            assert_eq!(
+                f.account("family")
+                    .session_in(&stores)
+                    .unwrap()
+                    .map(|s| s.user_id),
+                Some(1)
+            );
+            f.remove("family").unwrap();
+            if added {
+                f.add("home");
+            }
+            for entry in stores.vault.names().unwrap() {
+                stores.vault.delete(&entry).unwrap();
+            }
+            assert!(home.sign_in(&stores, &f.store, None, &me).is_err());
+            assert!(stores.vault.names().unwrap().is_empty());
+        }
+    }
+
+    /// What earlier versions wrote goes on working with nothing moved: 0.1.x's
+    /// queue with its keychain item, and the config, vault and queue from
+    /// before storage names, adopted and not, also after a rename.
+    #[test]
+    fn what_earlier_versions_wrote_keeps_working() {
+        let sealed = session("someone@example.com");
+
+        // 0.1.x: no profiles, the sign-in in its keychain item.
+        let f = Fixture::with(include_str!("../tests/fixtures/upgrade/config-0.1.json"));
+        std::fs::create_dir_all(f.state_dir()).unwrap();
+        let queue = f.state_dir().join("publish-queue.json");
+        std::fs::write(
+            &queue,
+            include_str!("../tests/fixtures/upgrade/publish-queue-0.1.json"),
+        )
+        .unwrap();
+        f.keys.set(SESSION_ACCOUNT, &sealed).unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
         })
         .unwrap();
-        let host = f.host();
-        host.rename_data(&name("home"), &name("family")).unwrap();
-        let path = f.store.path().unwrap();
-        std::thread::scope(|s| {
-            let post = s.spawn(move || {
-                Account::hold(&flag("home"), &crate::config::store(Some(&path))).map(|_| ())
-            });
-            std::thread::sleep(Duration::from_millis(200));
-            assert!(!post.is_finished(), "it did not wait for the rename");
-            host.update(&mut |p| {
-                *p = Profiles::new();
-                p.add(name("family"));
-                Ok(())
-            })
+        f.rename("work", "studio").unwrap();
+        let stores = f.stores();
+        let signed_in = |f: &Fixture, stores: &Stores, n: &str| {
+            f.account(n).session_in(stores).unwrap().unwrap().email
+        };
+        assert_eq!(signed_in(&f, &stores, "studio"), "someone@example.com");
+        assert_eq!(f.owned("studio"), [1]);
+
+        // Profiles from before storage names.
+        let f = Fixture::with(include_str!(
+            "../tests/fixtures/upgrade/config-profiles.json"
+        ));
+        std::fs::create_dir_all(f.state_dir()).unwrap();
+        let queue = f.state_dir().join("publish-queue.json");
+        let written = include_str!("../tests/fixtures/upgrade/publish-queue-profiles.json");
+        std::fs::write(&queue, written).unwrap();
+        f.keys.set(SESSION_ACCOUNT, &sealed).unwrap();
+        f.vault
+            .put("home/session", &session("home@example.com"))
             .unwrap();
-            drop(host);
-            let e = post.join().unwrap().unwrap_err();
-            assert_eq!(e.exit_code(), 2);
-            assert!(e.message().contains("home"), "{e:?}");
-        });
+        let stores = f.stores();
+        let check = |work: &str, home: &str| {
+            assert_eq!(signed_in(&f, &stores, work), "someone@example.com");
+            assert_eq!(signed_in(&f, &stores, home), "home@example.com");
+            assert_eq!(f.owned(work), [1, 2]);
+            assert_eq!(f.owned(home), [3]);
+        };
+        check("work", "home");
+        f.rename("work", "studio").unwrap();
+        f.rename("home", "family").unwrap();
+        check("studio", "family");
+        assert_eq!(std::fs::read_to_string(&queue).unwrap(), written);
+        assert_eq!(f.vault.names().unwrap(), ["home/session"]);
+        // A profile that takes the freed name gets neither.
+        f.add("home");
+        assert!(f.account("home").session_in(&stores).unwrap().is_none());
+        assert!(f.owned("home").is_empty());
+    }
+
+    /// What is kept under a storage name no profile has is listed, posts that
+    /// still wait included, and removed by that name; a profile's is not.
+    #[test]
+    fn leftovers_are_listed_and_removed_by_storage_name() {
+        let f = Fixture::with(r#"{"profiles": {"home": {}, "old": {}}}"#);
+        let sealed = session("someone@example.com");
+        for entry in ["home/session", "old/session"] {
+            f.vault.put(entry, &sealed).unwrap();
+        }
+        let kept = f.queue(Some("home"));
+        f.queue(Some("old"));
+        std::fs::write(f.store.path().unwrap(), r#"{"profiles": {"home": {}}}"#).unwrap();
+        let found = || {
+            let mut found = Leftovers::new(BIN, &f.profiles()).unwrap();
+            f.host()
+                .leftovers(&LeftoversArgs::default(), &mut found)
+                .unwrap();
+            found.list().leftovers
+        };
+        let list = found();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].storage_name.as_str(), "old");
+        assert_eq!((list[0].entries, list[0].files), (1, 1));
+        f.run(ProfilesCommand::Leftovers(LeftoversArgs {
+            remove: Some("old".into()),
+            force: true,
+            ..LeftoversArgs::default()
+        }))
+        .unwrap();
+        assert!(found().is_empty());
+        assert_eq!(f.vault.names().unwrap(), ["home/session"]);
+        assert_eq!(f.owned("home"), [kept]);
     }
 
     /// A panel setting saved later keeps the profiles on disk.
@@ -1373,7 +1627,7 @@ mod tests {
     #[test]
     fn select_needs_the_flag_and_a_configured_name() {
         let f = Fixture::new();
-        let none = ProfileArg { profile: None };
+        let none = ProfileArg::new(None);
         assert_eq!(Account::select(&none, &f.store).unwrap_err().exit_code(), 2);
         f.run(ProfilesCommand::Add {
             name: "home".into(),
@@ -1381,16 +1635,12 @@ mod tests {
         .unwrap();
         // A lone profile is never picked.
         assert_eq!(Account::select(&none, &f.store).unwrap_err().exit_code(), 2);
-        let other = ProfileArg {
-            profile: Some("work".into()),
-        };
+        let other = flag("work");
         assert_eq!(
             Account::select(&other, &f.store).unwrap_err().exit_code(),
             2
         );
-        let home = ProfileArg {
-            profile: Some("home".into()),
-        };
+        let home = flag("home");
         assert_eq!(Account::select(&home, &f.store).unwrap().name, name("home"));
     }
 }

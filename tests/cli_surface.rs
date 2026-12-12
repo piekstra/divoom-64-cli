@@ -2936,10 +2936,10 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
     assert_eq!(queue(), before);
 }
 
-/// While a command runs as a profile, that profile is not renamed or
-/// removed under it.
+/// While a command runs as a profile, that profile is not removed under it.
+/// It can be renamed, which moves nothing the command uses.
 #[test]
-fn a_profile_is_not_renamed_under_a_running_command() {
+fn a_profile_is_not_removed_under_a_running_command() {
     use std::io::{BufRead, Write};
     let dir = config_dir();
     // Waits for its password on stdin, then finds it empty and stops, so
@@ -2963,16 +2963,23 @@ fn a_profile_is_not_renamed_under_a_running_command() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(held(), "the command never held its profile");
-    for args in [
-        &["profiles", "rename", PROFILE, "studio"][..],
-        &["profiles", "remove", PROFILE, "--force"],
-    ] {
-        pixoo_in(&dir)
-            .args(args)
-            .assert()
-            .code(2)
-            .stderr(predicate::str::contains("running as profile `work`"));
-    }
+    let remove = |name: &str| {
+        let mut c = pixoo_in(&dir);
+        c.args(["profiles", "remove", name, "--force"]);
+        c
+    };
+    remove(PROFILE)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("running as profile `work`"));
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "studio"])
+        .assert()
+        .success();
+    remove("studio")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("running as profile `studio`"));
     running.stdin.take().unwrap().write_all(b"\n").unwrap();
     assert_eq!(running.wait().unwrap().code(), Some(2));
     let mut line = String::new();
@@ -2980,10 +2987,6 @@ fn a_profile_is_not_renamed_under_a_running_command() {
         .read_line(&mut line)
         .unwrap();
     assert!(line.contains("password"), "{line}");
-    pixoo_in(&dir)
-        .args(["profiles", "rename", PROFILE, "studio"])
-        .assert()
-        .success();
 }
 
 /// A run cut off mid-upload leaves its post for a person to look up, also
@@ -3016,10 +3019,10 @@ fn a_run_with_nothing_to_post_still_marks_one_cut_off() {
 }
 
 /// Sign-ins are kept once per user, so a command under another `--config`
-/// does not move or remove one; without `--config`, or naming the default,
+/// does not remove one the default config's profile uses; without `--config`, or naming the default,
 /// nothing is refused for that.
 #[test]
-fn another_config_does_not_move_or_remove_a_sign_in() {
+fn another_config_does_not_remove_a_shared_sign_in() {
     use pk_cli_auth::vault::{MemoryKeys, Vault};
     let dir = config_dir();
     // The vault file of work's sign-in, sealed with a key only this test has.
@@ -3043,8 +3046,7 @@ fn another_config_does_not_move_or_remove_a_sign_in() {
     let config = r#"{"profiles": {"work": {}}}"#;
     std::fs::write(&other, config).unwrap();
     for args in [
-        &["profiles", "rename", "work", "studio"][..],
-        &["profiles", "remove", "work", "--force"],
+        &["profiles", "remove", "work", "--force"][..],
         &["--profile", "work", "auth", "logout"],
         &["--profile", "work", "auth", "logout", "--forget"],
     ] {

@@ -52,3 +52,5 @@ Scrubbing policy, enforced by `fixtures_carry_only_dummy_identities` in
   descriptions are invented, FileIds are `group1/M00/00/00/dummy-…`, gallery
   ids are `9000NN`, dates are one fixed day.
 - Every other value (codes, flags, settings) is a plausible dummy.
+| `upgrade/config-0.1.json`, `upgrade/publish-queue-0.1.json` | Not captures: a config and a publish queue (layout 1) as 0.1.x writes them |
+| `upgrade/config-profiles.json`, `upgrade/publish-queue-profiles.json` | Not captures: the same (layout 2) as written by the first builds with profiles, before storage names: `work` adopted the earlier sign-in, `home` signed in itself |

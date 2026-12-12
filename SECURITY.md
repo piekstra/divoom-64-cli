@@ -9,17 +9,18 @@
   `pixoo --profile <NAME> auth logout --forget` removes it.
 - **A Divoom session per profile**, after `pixoo --profile <NAME> auth login`: the
   account you sign in with, the account's user id and its session token, in
-  the vault (`~/.config/pixoo/vault/`, entry `<profile>/session`, sealed with
+  the vault (`~/.config/pixoo/vault/`, entry `<storage name>/session`, sealed with
   a key kept in the keychain item `vault-key`), or, for the profile that
   adopted the sign-in kept before profiles, in the keychain item
   `divoom-session`. The password is never stored; it is read without echo
   and only its hash is sent. `pixoo --profile <NAME> auth logout` removes the
   session here, and `pixoo profiles remove <NAME>` removes it with the profile.
   `pixoo --profile <NAME> auth logout --forget` also deletes `vault-key` once
-  nothing is left in the vault. A sign-in is shared by every config on the
-  computer: a profile of the same name under `--config <PATH>` (or another
-  `XDG_CONFIG_HOME`) uses the same one. Under `--config`, the commands that
-  would move or remove a kept sign-in refuse.
+  nothing is left in the vault. The vault is shared by every config on
+  the computer: a profile under `--config <PATH>` (or another
+  `XDG_CONFIG_HOME`) with the same storage name uses the same sign-in. Under
+  `--config`, the commands that would remove one the default config uses
+  refuse.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
 - **Which accounts posted**, in plain files beside the config:

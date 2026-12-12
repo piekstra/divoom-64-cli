@@ -178,9 +178,11 @@ impl Share {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Job {
     pub id: u32,
-    /// The profile it was queued under, which alone may post it. `None` for
-    /// one queued before profiles: the profile that adopted the sign-in of
-    /// then posts it.
+    /// The profile it was queued under, which alone may post it, by its
+    /// storage name: a rename leaves it, and no later profile has it. For a
+    /// profile from before storage names that is the name it had then. `None`
+    /// for one queued before profiles: the profile that adopted the sign-in of
+    /// then posts it. `account::shown` gives the name to show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     /// The Divoom account (user id) it is for: the one the profile was
@@ -251,6 +253,7 @@ pub struct NewJob {
 
 /// Whose a new post is. `Account::queue` fills it in.
 pub struct Owner {
+    /// The profile's storage name.
     pub profile: String,
     /// The account the profile is signed in to, when that is known.
     pub user_id: Option<i64>,
@@ -310,7 +313,7 @@ impl Queue {
     }
 
     /// How many posts wait for each profile other than the one `mine`
-    /// picks. Posts queued before profiles are `adopter`'s.
+    /// picks, by storage name. Posts queued before profiles are `adopter`'s.
     pub fn left_for_others(
         &self,
         mine: impl Fn(&Job) -> bool,
@@ -560,21 +563,6 @@ pub fn mark_cut_off(dir: &Path) -> Result<(), CliError> {
             j.state = JobState::Unknown;
             j.error =
                 Some("a run stopped while this was being sent, so it may already be posted".into());
-        }
-        Ok(())
-    })
-}
-
-/// Hands the jobs queued under profile `from` to its new name. Run again,
-/// it finds none left and changes nothing.
-pub fn rename_profile(dir: &Path, from: &str, to: &str) -> Result<(), CliError> {
-    let of = |j: &Job| j.profile.as_deref() == Some(from);
-    if !read(dir)?.jobs.iter().any(of) {
-        return Ok(());
-    }
-    update(dir, |q| {
-        for j in q.jobs.iter_mut().filter(|j| of(j)) {
-            j.profile = Some(to.to_string());
         }
         Ok(())
     })
