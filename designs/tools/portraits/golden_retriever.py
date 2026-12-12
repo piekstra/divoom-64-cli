@@ -305,10 +305,11 @@ def ball(cv, cx, cy, r):
 # every other breath in its chest rises a pixel (twice a loop, so the coat
 # heaves calmly rather than jiggling). Its eyes flick down to the
 # ball (frames 2-5) and back, its near ear lifts (6-9: the hem swings out a
-# pixel, then two, then settles), and it blinks (12-14).
+# pixel, then two, then settles), and it blinks once: the lids half down at
+# 11, shut for 12-13, open at 14, so no pixel flickers on, off and on again.
 GAZE = {0: 0, 2: 1, 6: 0}
 EAR = {0: 0, 6: 1, 7: 2, 9: 1, 10: 0}
-BLINK = {0: 1.0, 12: 0.45, 13: 0.0, 14: 0.5, 15: 1.0}
+BLINK = {0: 1.0, 11: 0.45, 12: 0.0, 14: 1.0}
 BREATH = {0: 0, 2: 1, 4: 0, 10: 1, 12: 0}  # pixels the chest is lifted
 
 
