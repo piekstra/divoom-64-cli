@@ -430,7 +430,7 @@ def still_and_moving(frames):
     return still, moving
 
 
-def press(v, frames, name='scene', role='anim'):
+def press(v, frames, name='motion', role='anim'):
     """Pixels the same in every frame go into the still scene as fixed colours, the ones that
     change into one layer `name`. On the face nothing is printed in the clock's space, and a
     changing pixel beside it (paint_kit.near_calm) is refused."""

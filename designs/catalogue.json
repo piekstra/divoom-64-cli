@@ -112,6 +112,11 @@
    "about": "The world's most striking natural places, drawn from their shapes and light."
   },
   {
+   "id": "spring-arrives",
+   "title": "Spring Arrives",
+   "about": "March in fresh spring light, from the last snow to the first green."
+  },
+  {
    "id": "games-quests",
    "title": "Games II: Quests",
    "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."
@@ -3079,6 +3084,98 @@
    }
   },
   {
+   "template": "night-market",
+   "title": "Night Market",
+   "description": "A cook lifts the lid of a clay pot at a food stall in a Marrakech square, and the steam climbs past the brass lanterns.",
+   "tags": [
+    "marrakech",
+    "nightmarket",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/night-market.gif",
+   "frames": 44,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "night-market-art",
+    "title": "Night Market",
+    "description": "A cook lifts the lid of a clay pot at a food stall in a Marrakech square, and the steam climbs past the brass lanterns.",
+    "gif": "gallery/night-market-art.gif"
+   }
+  },
+  {
+   "template": "havana-seawall",
+   "title": "Havana Seawall",
+   "description": "A wave bursts over the seawall at dusk beside a turquoise 1950s car, with Havana's pastel fronts curving away along the bay.",
+   "tags": [
+    "havana",
+    "nightcity",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/havana-seawall.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "havana-seawall-art",
+    "title": "Havana Seawall",
+    "description": "A wave bursts over the seawall at dusk beside a turquoise 1950s car, with Havana's pastel fronts curving away along the bay.",
+    "gif": "gallery/havana-seawall-art.gif"
+   }
+  },
+  {
+   "template": "bosphorus-ferry",
+   "title": "Bosphorus Ferry",
+   "description": "A ferry crosses the Bosphorus at dusk past domes and minarets, and a gull comes up to the rail for a piece of bread.",
+   "tags": [
+    "istanbul",
+    "ferry",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/bosphorus-ferry.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "bosphorus-ferry-art",
+    "title": "Bosphorus Ferry",
+    "description": "A ferry crosses the Bosphorus at dusk past domes and minarets, and a gull comes up to the rail for a piece of bread.",
+    "gif": "gallery/bosphorus-ferry-art.gif"
+   }
+  },
+  {
+   "template": "bay-cable-car",
+   "title": "Cable Car to the Rock",
+   "description": "A cable car glides up to Sugarloaf above the bay at sunset as the lights come on along the beach.",
+   "tags": [
+    "riodejaneiro",
+    "cablecar",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/bay-cable-car.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "bay-cable-car-art",
+    "title": "Cable Car to the Rock",
+    "description": "A cable car glides up to Sugarloaf above the bay at sunset as the lights come on along the beach.",
+    "gif": "gallery/bay-cable-car-art.gif"
+   }
+  },
+  {
    "template": "synthwave-drive",
    "title": "Synthwave Drive",
    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
@@ -3720,6 +3817,75 @@
     "title": "Floating Pillars",
     "description": "Sheer sandstone pillars crowned with pines rise in layers out of drifting morning mist.",
     "gif": "gallery/floating-pillars-art.gif"
+   }
+  },
+  {
+   "template": "superbloom",
+   "title": "Superbloom",
+   "description": "Orange poppies and purple lupines carpet the desert after rain, as the light crosses the hills and a butterfly visits.",
+   "tags": [
+    "desert",
+    "flowers",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/superbloom.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#0E1A3C",
+   "date": "#3E1634",
+   "art": {
+    "template": "superbloom-art",
+    "title": "Superbloom",
+    "description": "Orange poppies and purple lupines carpet the desert after rain, as the light crosses the hills and a butterfly visits.",
+    "gif": "gallery/superbloom-art.gif"
+   }
+  },
+  {
+   "template": "slot-canyon",
+   "title": "Slot Canyon",
+   "description": "A shaft of golden light falls through a red sandstone slot canyon onto rippled sand, dust drifting in it.",
+   "tags": [
+    "canyon",
+    "desert",
+    "pixelart"
+   ],
+   "collection": "wild-places",
+   "category": "nature",
+   "face_gif": "gallery/slot-canyon.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#FFEBCB",
+   "date": "#F7B27A",
+   "art": {
+    "template": "slot-canyon-art",
+    "title": "Slot Canyon",
+    "description": "A shaft of golden light falls through a red sandstone slot canyon onto rippled sand, dust drifting in it.",
+    "gif": "gallery/slot-canyon-art.gif"
+   }
+  },
+  {
+   "template": "sugar-shack",
+   "title": "Sugar Shack",
+   "description": "Steam rolls from a small timber sugar house as the last snow melts, and a drop of sap falls into the bucket on an old maple.",
+   "tags": [
+    "spring",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "spring-arrives",
+   "category": "nature",
+   "face_gif": "gallery/sugar-shack.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#16234A",
+   "date": "#6A1A44",
+   "art": {
+    "template": "sugar-shack-art",
+    "title": "Sugar Shack",
+    "description": "Steam rolls from a small timber sugar house as the last snow melts, and a drop of sap falls into the bucket on an old maple.",
+    "gif": "gallery/sugar-shack-art.gif"
    }
   },
   {

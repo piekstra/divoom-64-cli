@@ -1,4 +1,4 @@
-"""Wild Places: what the series' designs share, so six natural wonders read as one set.
+"""Wild Places: what the series' designs share, so its natural wonders read as one set.
 
 A Sunday series from 2027-04-04: granite towers lit red at sunrise over a glacial lake
 (Patagonia), sandstone pillars rising through mist, limestone islands in a bay, dead trees
@@ -16,21 +16,23 @@ series' materials (the wp_ ramps) and lights them its own way. A design may also
 materials with paint_kit (M, C, Plane, glow) where that suits it.
 
 Layout every face keeps (the panel draws the time and date): the clock at y 6 and the date
-at y 18, centred, so x 12-52, y 4-24 holds only the sky, running off the panel's edges with
-no box. Shapes stay below row 26 or in the side columns (x 0-10, 54-63), and nothing moves
+at y 18, centred, so x 12-52, y 4-24 holds only the sky (or one even, dark part of the
+place, as Slot Canyon's shaded wall), running off the panel's edges with no box. Shapes stay below row 26 or in the side columns (x 0-10, 54-63), and nothing moves
 within a pixel of the clock's space (paint_kit.near_calm: x 10-54, rows 0-27): press()
 refuses it. Where a place's shape rises high (towers, pillars, falls), the face scales or
 places it so it stays clear of the clock and still reads as itself. The art version paints
 the whole panel and should feel complete.
 
 Every design in the series:
-- clock in deep ink blue and date in deep aubergine (TEXT), the same on every design. The
-  series' skies are light behind the text, so the text is dark: text_contrast() checks it
-  on all three skies (SKY_SUNRISE, SKY_DAY, SKY_DUSK) and build() refuses a pair under
-  MIN_TEXT_CONTRAST (4.5:1) on any of them. A design that wants a darker sky keeps the
-  dark part below row 26;
-- its sky from those three, or stops of its own that stay as light behind the text;
-- 16 to 40 frames at 120-250 ms, every loop seamless;
+- clock in deep ink blue and date in deep aubergine (TEXT) on the light skies:
+  text_contrast() checks the pair on all three (SKY_SUNRISE, SKY_DAY, SKY_DUSK) and build()
+  refuses one under MIN_TEXT_CONTRAST (4.5:1) on any of them. A design whose sky has stops
+  of its own passes them as skies= to build(), which checks those instead; one whose clock
+  sits on its own dark background passes that background the same way, with its own pale
+  pair as text=. Any other dark part of the sky stays below row 26;
+- its sky from those three, or stops of its own;
+- 16 to 48 frames at 120-250 ms, every loop seamless (a 48-frame loop takes about a minute
+  to upload to a panel);
 - the comfort rule: nothing blinks or changes brightness faster than twice a second at any
   pixel (MAX_HZ), no full-panel flash (FLASH_SHARE), and no pixel goes on, off and on again
   (each change at least 12 in luma) in under 0.5 s. build() measures all three on the
@@ -774,7 +776,7 @@ def over(*layers):
     return out
 
 
-def press(v, frames, name='scene', role='anim', plane=None):
+def press(v, frames, name='motion', role='anim', plane=None):
     """Print a composed picture into a version: frames, n of {(x, y): '#rrggbb'} in painter's
     order already flattened. Pixels the same in every frame go into the still scene as fixed
     colours; the ones that change go into one layer `name`. On the face nothing is printed in
@@ -911,17 +913,21 @@ def flicker_report(scene, frames=None, delta=FLICKER_DELTA, seconds=FLICKER_SECO
     return out
 
 
-def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, keep=()):
+def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, keep=(),
+          skies=None):
     """Paint the face and the art version with paint(version), write and check both (verify,
     pixoo check, the night checks), then the series' own: the text's contrast on every series
-    sky and on the panel as drawn, how fast each pixel blinks and the biggest one-step change (blink_report), the flash
-    share, and the single-flicker rule (flicker_report). Returns (path, problems, code);
+    sky (or on skies, when given) and on the panel as drawn, how fast each pixel blinks and
+    the biggest one-step change (blink_report), the flash share, and the single-flicker rule
+    (flicker_report). Returns (path, problems, code);
     problems lists every finding. background: under everything (default: the sunrise sky's
-    top). keep: colours to keep exact in the 240-colour fit."""
+    top). keep: colours to keep exact in the 240-colour fit.
+    skies: {name: stops}, checked for text contrast instead of the series skies. A design
+    with its own sky, or whose clock sits on another background, passes those stops."""
     bg = background or {"gradient": [SKY_SUNRISE[0][1], SKY_SUNRISE[2][1]]}
     path, problems, code = paint_kit.build(slug, paint, meta, text, bg, n=n, speed_ms=speed_ms, keep=keep)
     found = []
-    for name, (cl, dt) in text_contrast(text=text).items():
+    for name, (cl, dt) in text_contrast(skies, text=text).items():
         if min(cl, dt) < MIN_TEXT_CONTRAST:
             found.append(f'text on {name}: {min(cl, dt):.1f}:1, under {MIN_TEXT_CONTRAST:g}:1')
     for name, rel in (('face', 'scene.json'), ('art', os.path.join('art', 'scene.json'))):

@@ -1,6 +1,6 @@
 # Designs
 
-161 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+168 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -40,6 +40,7 @@ draws them and says how to change one or make your own.
 - [Days to Mark](#days-to-mark)
 - [Film II: Frontier and Adventure](#film-frontier)
 - [Wild Places](#wild-places)
+- [Spring Arrives](#spring-arrives)
 - [Games II: Quests](#games-quests)
 - [Playlists](#playlists)
 
@@ -245,6 +246,8 @@ Cities at dusk and night, lit by windows, street lamps and shop signs.
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td><td align="center" valign="top"><img src="gallery/harbour-lights.gif" width="120" alt="Harbour Lights, clock face"> <img src="gallery/harbour-lights-art.gif" width="120" alt="Harbour Lights, art version"><br><b>Harbour Lights</b><br><code>@harbour-lights</code><br><code>@harbour-lights-art</code></td><td align="center" valign="top"><img src="gallery/water-towers.gif" width="120" alt="Water Towers, clock face"> <img src="gallery/water-towers-art.gif" width="120" alt="Water Towers, art version"><br><b>Water Towers</b><br><code>@water-towers</code><br><code>@water-towers-art</code></td></tr>
 <tr><td align="center" valign="top"><img src="gallery/canal-houses.gif" width="120" alt="Canal Houses, clock face"> <img src="gallery/canal-houses-art.gif" width="120" alt="Canal Houses, art version"><br><b>Canal Houses</b><br><code>@canal-houses</code><br><code>@canal-houses-art</code></td><td align="center" valign="top"><img src="gallery/lisbon-tram.gif" width="120" alt="Lisbon Tram, clock face"> <img src="gallery/lisbon-tram-art.gif" width="120" alt="Lisbon Tram, art version"><br><b>Lisbon Tram</b><br><code>@lisbon-tram</code><br><code>@lisbon-tram-art</code></td><td align="center" valign="top"><img src="gallery/lantern-river.gif" width="120" alt="Lantern River, clock face"> <img src="gallery/lantern-river-art.gif" width="120" alt="Lantern River, art version"><br><b>Lantern River</b><br><code>@lantern-river</code><br><code>@lantern-river-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/night-market.gif" width="120" alt="Night Market, clock face"> <img src="gallery/night-market-art.gif" width="120" alt="Night Market, art version"><br><b>Night Market</b><br><code>@night-market</code><br><code>@night-market-art</code></td><td align="center" valign="top"><img src="gallery/havana-seawall.gif" width="120" alt="Havana Seawall, clock face"> <img src="gallery/havana-seawall-art.gif" width="120" alt="Havana Seawall, art version"><br><b>Havana Seawall</b><br><code>@havana-seawall</code><br><code>@havana-seawall-art</code></td><td align="center" valign="top"><img src="gallery/bosphorus-ferry.gif" width="120" alt="Bosphorus Ferry, clock face"> <img src="gallery/bosphorus-ferry-art.gif" width="120" alt="Bosphorus Ferry, art version"><br><b>Bosphorus Ferry</b><br><code>@bosphorus-ferry</code><br><code>@bosphorus-ferry-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/bay-cable-car.gif" width="120" alt="Cable Car to the Rock, clock face"> <img src="gallery/bay-cable-car-art.gif" width="120" alt="Cable Car to the Rock, art version"><br><b>Cable Car to the Rock</b><br><code>@bay-cable-car</code><br><code>@bay-cable-car-art</code></td></tr>
 </table>
 
 <a id="music-late-night-radio"></a>
@@ -300,7 +303,18 @@ Adventure film genres, each a scene of our own: the western, the cattle drive, t
 The world's most striking natural places, drawn from their shapes and light.
 
 <table>
-<tr><td align="center" valign="top"><img src="gallery/patagonia-towers.gif" width="120" alt="Patagonia, clock face"> <img src="gallery/patagonia-towers-art.gif" width="120" alt="Patagonia, art version"><br><b>Patagonia</b><br><code>@patagonia-towers</code><br><code>@patagonia-towers-art</code></td><td align="center" valign="top"><img src="gallery/floating-pillars.gif" width="120" alt="Floating Pillars, clock face"> <img src="gallery/floating-pillars-art.gif" width="120" alt="Floating Pillars, art version"><br><b>Floating Pillars</b><br><code>@floating-pillars</code><br><code>@floating-pillars-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/patagonia-towers.gif" width="120" alt="Patagonia, clock face"> <img src="gallery/patagonia-towers-art.gif" width="120" alt="Patagonia, art version"><br><b>Patagonia</b><br><code>@patagonia-towers</code><br><code>@patagonia-towers-art</code></td><td align="center" valign="top"><img src="gallery/floating-pillars.gif" width="120" alt="Floating Pillars, clock face"> <img src="gallery/floating-pillars-art.gif" width="120" alt="Floating Pillars, art version"><br><b>Floating Pillars</b><br><code>@floating-pillars</code><br><code>@floating-pillars-art</code></td><td align="center" valign="top"><img src="gallery/superbloom.gif" width="120" alt="Superbloom, clock face"> <img src="gallery/superbloom-art.gif" width="120" alt="Superbloom, art version"><br><b>Superbloom</b><br><code>@superbloom</code><br><code>@superbloom-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/slot-canyon.gif" width="120" alt="Slot Canyon, clock face"> <img src="gallery/slot-canyon-art.gif" width="120" alt="Slot Canyon, art version"><br><b>Slot Canyon</b><br><code>@slot-canyon</code><br><code>@slot-canyon-art</code></td></tr>
+</table>
+
+<a id="spring-arrives"></a>
+
+## Spring Arrives
+
+March in fresh spring light, from the last snow to the first green.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/sugar-shack.gif" width="120" alt="Sugar Shack, clock face"> <img src="gallery/sugar-shack-art.gif" width="120" alt="Sugar Shack, art version"><br><b>Sugar Shack</b><br><code>@sugar-shack</code><br><code>@sugar-shack-art</code></td></tr>
 </table>
 
 <a id="games-quests"></a>
