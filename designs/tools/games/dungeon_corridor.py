@@ -1,20 +1,21 @@
 """dungeon-corridor: Dungeon Corridor, an old dungeon seen in first person. A stone passage
-runs away from us a square at a time, its walls stepping back at each pier to a crossing
-at the far end. Two torches on iron brackets light the near walls, the damp streaks down
-them, the moss at their feet and the flagstones; their light falls off into the dark
-overhead. A third, out of sight round the corner, warms the crossing's back wall, and in
-front of it stands a closed chest. Once a loop a hooded figure glides through the
-crossing behind the chest, its shadow trailing on the wall; when it has gone, the
-chest's gold band glints.
+runs away from us a square at a time, its walls stepping back at each pier to a crossing at
+the far end. Two torches on iron brackets light the near walls, the damp streaks down them,
+the moss at their feet and the flagstones; their light falls off into the dark overhead. A
+third, out of sight round the corner, warms the crossing's back wall, and in front of it
+stands a closed chest. For four seconds nothing stirs but the flames. Then a hooded figure
+glides through the crossing behind the chest, its shadow trailing on the wall; when it has
+gone, the chest's gold band glints, and the passage is quiet again.
 
-The passage is worked out in three dimensions: each pixel's ray meets a wall, the floor
-or the ceiling, which gives the stone it lands on and how far it is from each torch. Our own
+The passage is worked out in three dimensions: each pixel's ray meets a wall, the floor or
+the ceiling, which gives the stone it lands on and how far it is from each torch. Our own
 stones, chest and figure. On the face the ceiling fades to black behind the clock; the art
 version shows it, its stone ribs, and a small compass reading N.
 
-Kept slow: the flames hold each of five poses for four frames (0.8 s), and their light on the
-walls swells and sinks once a loop (4 s). The figure is darker than everything behind it, so a
-pixel it crosses dims once and comes back once."""
+Kept slow: the flames hold each of five poses for four frames (0.8 s), in an order that does
+not repeat within the loop (9.6 s), and their light on the walls swells and sinks over
+several seconds. The figure is darker than everything behind it, so a pixel it crosses dims
+once and comes back once."""
 import math
 import os
 import sys
@@ -24,7 +25,7 @@ import games_kit as gk  # noqa: E402
 from games_kit import C, N, mix, noise, sprite, at  # noqa: E402
 
 SLUG = 'dungeon-corridor'
-FRAMES = 20
+FRAMES = 48
 SPEED = 200
 META = {"title": "Dungeon Corridor", "category": "creative",
         "description": "A torchlit dungeon corridor in first person: a treasure chest waits at the far end, and a "
@@ -42,15 +43,16 @@ TORCH_Z, TORCH_Y = 1.3, 0.22
 TORCHES = ((-0.86, TORCH_Y, TORCH_Z), (0.86, TORCH_Y, TORCH_Z))
 HIDDEN = (1.7, 0.3, 3.75)           # the torch round the corner, to the right
 
-# The flames hold each of five poses for HOLD frames; their light swells and sinks once a loop,
-# the right torch a third of a loop after the left.
-POSES = 5
-HOLD = FRAMES // POSES
+# The flames hold a pose for HOLD frames: each torch's order of the five poses over the loop, the
+# right one changing two frames after the left.
+HOLD = 4
+ORDER = ((0, 1, 3, 2, 4, 1, 0, 3, 4, 2, 1, 4), (2, 4, 0, 1, 2, 3, 0, 4, 3, 1, 0, 3))
 
 
 def swell(k, side):
-    return 0.93 + 0.07 * math.cos(2 * math.pi * (k / FRAMES - side / 3))
-
+    """A torch's strength: a slow breath over the loop with a smaller one, 4.8 s long, in it."""
+    u = k / FRAMES - side * 0.37
+    return 0.93 + 0.045 * math.cos(2 * math.pi * u) + 0.025 * math.cos(4 * math.pi * u + 1.1)
 
 # ---- the stone's colours, darkness to full torchlight: cold when dim, warm when lit
 
@@ -223,7 +225,7 @@ FLAMES = [sprite(r, FLAME) for r in (
 
 
 def pose(k, side):
-    return (k + 2 * side) % FRAMES // HOLD
+    return ORDER[side][(k + 2 * side) % FRAMES // HOLD]
 
 
 def torch(k, side):
@@ -265,9 +267,9 @@ FIGURE = sprite(['...dd....',
                  'dkdddkdfe',
                  'dkdddkdfe',
                  'dkdddkdfe'], {'d': HOOD, 'k': CLOAK, 'f': FOLD, 'e': EDGE})
-FIG_Y, STEP, ENTER = 28, 2, 1         # its top row, its stride a frame, the frame it sets off
-GLINT_AT, GLINT_START = (34, 41), 14
-GLINT = (0.35, 0.7, 1.0, 1.0, 0.65, 0.3)
+FIG_Y, STEP, ENTER = 28, 2, 20        # its top row, its stride a frame, the frame it sets off
+GLINT_AT, GLINT_START = (34, 41), 34
+GLINT = (0.25, 0.5, 0.8, 1.0, 1.0, 0.75, 0.5, 0.25)
 
 
 def figure(k):
