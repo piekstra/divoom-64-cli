@@ -259,15 +259,14 @@ def motes(v, L, beam, seed, count):
                               (ix, iy + 1, (1 - fx) * fy), (ix + 1, iy + 1, fx * fy)):
                 if w * env > 0.12 and beam.get((qx, qy), 0) > 0.3:
                     mine[(start + i) % n][(qx, qy)] = w * env
-        if not any(mine):
-            continue
+        if not any(mine) or any(k in lit.get(q, {}) for k, f in enumerate(mine) for q in f):
+            continue   # nothing to see, or it would cross another mote
         trial = {q: dict(f) for q, f in lit.items()}
         for k, f in enumerate(mine):
             for q, a in f.items():
-                trial.setdefault(q, {})[k] = a if k not in trial.get(q, {}) else 9.0 - a
+                trial.setdefault(q, {})[k] = a
         touched = {q for f in mine for q in f}
-        if any(k in lit.get(q, {}) for k, f in enumerate(mine) for q in f) or \
-                wk.spacing_problems({q: trial[q] for q in touched}, n, gap=6):
+        if wk.spacing_problems({q: trial[q] for q in touched}, n, gap=6):
             continue
         lit = trial
         for k, f in enumerate(mine):
