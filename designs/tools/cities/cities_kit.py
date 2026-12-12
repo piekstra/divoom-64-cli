@@ -84,7 +84,7 @@ from night_kit import NightBuilder, color_sprite, fit_palette, rgb, hexc, mix, c
 from landkit import noise, DESIGNS  # noqa: E402,F401
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced, register_ramps)
+                       finish, in_calm, near_calm, emit, spaced, register_ramps)
 
 # Nothing in the series swings, hums or changes brightness faster than this.
 MAX_HZ = 2.0

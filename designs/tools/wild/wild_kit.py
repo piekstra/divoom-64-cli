@@ -102,7 +102,7 @@ from landkit import noise, smooth, DESIGNS  # noqa: E402,F401
 from lib import render_frames  # noqa: E402
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced, register_ramps)
+                       finish, in_calm, near_calm, emit, spaced, register_ramps)
 
 # The comfort rule: no pixel brightens and dims faster than this.
 MAX_HZ = 2.0
@@ -956,14 +956,6 @@ def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, kee
             print(f'{name} flicker: none')
     print('wild checks:', found or 'clean')
     return path, problems + found, code
-
-
-def finish(problems, code):
-    """End a generator: exit 1 when build() found a problem or `pixoo check` failed, so
-    regenerate.py reports the design as failed instead of finishing it."""
-    if problems or code:
-        print('PROBLEMS:', problems, 'check exit', code)
-        sys.exit(1)
 
 
 # ---- review: what the panel shows, larger and at its own size

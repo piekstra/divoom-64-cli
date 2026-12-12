@@ -458,4 +458,5 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    gk.finish(problems, code)

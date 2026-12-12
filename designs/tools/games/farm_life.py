@@ -715,6 +715,7 @@ def light_steps(art):
 
 
 if __name__ == '__main__':
-    gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     for art in (False, True):
         print('light steps (luma 0-255), worst pixel and worst mean:', 'art' if art else 'face', *light_steps(art))
+    gk.finish(problems, code)

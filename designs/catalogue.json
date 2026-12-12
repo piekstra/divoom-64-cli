@@ -110,6 +110,11 @@
    "id": "wild-places",
    "title": "Wild Places",
    "about": "The world's most striking natural places, drawn from their shapes and light."
+  },
+  {
+   "id": "games-quests",
+   "title": "Games II: Quests",
+   "about": "Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm."
   }
  ],
  "designs": [
@@ -3028,6 +3033,52 @@
    }
   },
   {
+   "template": "lisbon-tram",
+   "title": "Lisbon Tram",
+   "description": "A little yellow tram with lit windows climbs a steep cobbled street in old Lisbon at dusk, between tiled houses, balconies and washing lines, with the river behind it.",
+   "tags": [
+    "lisbon",
+    "tram",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/lisbon-tram.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "lisbon-tram-art",
+    "title": "Lisbon Tram",
+    "description": "A little yellow tram with lit windows climbs a steep cobbled street in old Lisbon at dusk, between tiled houses, balconies and washing lines, with the river behind it.",
+    "gif": "gallery/lisbon-tram-art.gif"
+   }
+  },
+  {
+   "template": "lantern-river",
+   "title": "Lantern River",
+   "description": "Silk lanterns hang over the river in Hoi An's old town as a paper boat carries its candle away between the yellow houses.",
+   "tags": [
+    "hoian",
+    "lanterns",
+    "pixelart"
+   ],
+   "collection": "cities-after-dark",
+   "category": "nature",
+   "face_gif": "gallery/lantern-river.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F0FFF8",
+   "date": "#7EF2C4",
+   "art": {
+    "template": "lantern-river-art",
+    "title": "Lantern River",
+    "description": "Silk lanterns hang over the river in Hoi An's old town as a paper boat carries its candle away between the yellow houses.",
+    "gif": "gallery/lantern-river-art.gif"
+   }
+  },
+  {
    "template": "synthwave-drive",
    "title": "Synthwave Drive",
    "description": "A convertible drives a neon grid highway toward a striped sunset sun, between palms and wireframe mountains on the horizon.",
@@ -3669,6 +3720,98 @@
     "title": "Floating Pillars",
     "description": "Sheer sandstone pillars crowned with pines rise in layers out of drifting morning mist.",
     "gif": "gallery/floating-pillars-art.gif"
+   }
+  },
+  {
+   "template": "starting-village",
+   "title": "Starting Village",
+   "description": "A traveller with a red scarf steps out of the inn into a sunny village with a well, a market stall and a pond.",
+   "tags": [
+    "rpg",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/starting-village.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "starting-village-art",
+    "title": "Starting Village",
+    "description": "A traveller with a red scarf steps out of the inn into a sunny village with a well, a market stall and a pond.",
+    "gif": "gallery/starting-village-art.gif"
+   }
+  },
+  {
+   "template": "dungeon-corridor",
+   "title": "Dungeon Corridor",
+   "description": "A torchlit dungeon corridor in first person: a treasure chest waits at the far end, and a hooded shadow glides past behind it.",
+   "tags": [
+    "dungeon",
+    "retrogaming",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/dungeon-corridor.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "dungeon-corridor-art",
+    "title": "Dungeon Corridor",
+    "description": "A torchlit dungeon corridor in first person: a treasure chest waits at the far end, and a hooded shadow glides past behind it.",
+    "gif": "gallery/dungeon-corridor-art.gif"
+   }
+  },
+  {
+   "template": "boss-battle",
+   "title": "Boss Battle",
+   "description": "A knight, a mage and an archer face a great teal dragon in its glowing cavern, and the mage casts her spell.",
+   "tags": [
+    "dragon",
+    "retrogaming",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/boss-battle.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "boss-battle-art",
+    "title": "Boss Battle",
+    "description": "A knight, a mage and an archer face a great teal dragon in its glowing cavern, and the mage casts her spell.",
+    "gif": "gallery/boss-battle-art.gif"
+   }
+  },
+  {
+   "template": "farm-life",
+   "title": "Farm Life",
+   "description": "Evening comes to a little farm: the lantern warms, a white hen walks up the ramp to bed and a scarecrow minds the pumpkins.",
+   "tags": [
+    "farm",
+    "cozy",
+    "pixelart"
+   ],
+   "collection": "games-quests",
+   "category": "creative",
+   "face_gif": "gallery/farm-life.gif",
+   "frames": 48,
+   "speed_ms": 200,
+   "clock": "#F6F8FF",
+   "date": "#38E4FF",
+   "art": {
+    "template": "farm-life-art",
+    "title": "Farm Life",
+    "description": "Evening comes to a little farm: the lantern warms, a white hen walks up the ramp to bed and a scarecrow minds the pumpkins.",
+    "gif": "gallery/farm-life-art.gif"
    }
   }
  ]

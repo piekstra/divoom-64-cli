@@ -401,4 +401,5 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    ck.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = ck.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    ck.finish(problems, code)

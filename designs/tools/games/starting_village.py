@@ -652,8 +652,9 @@ def flash_share(art):
 
 
 if __name__ == '__main__':
-    gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
-             keep={*HERO.values(), *WOMAN.values(), *KEEPER.values(), INK, *gk.TEXT})
+    _, problems, code = gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED,
+                                 keep={*HERO.values(), *WOMAN.values(), *KEEPER.values(), INK, *gk.TEXT})
     print('least contrast in the clock\'s space (clock, date):', text_contrast())
     print(f'largest jump in one step: face {flash_share(False):.1%}, art {flash_share(True):.1%} of the panel')
     print('kinds of small thing that move in one step, at most: face', most_at_once(False), 'art', most_at_once(True))
+    gk.finish(problems, code)

@@ -1,6 +1,6 @@
 # Designs
 
-155 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
+161 animated designs for the Pixoo 64, built into `pixoo`. Each is a clock
 face, where the panel draws the time and date. All but the Holiday Hearth also
 come as an art version, with no clock and that space filled in. They are also
 on the
@@ -40,6 +40,7 @@ draws them and says how to change one or make your own.
 - [Days to Mark](#days-to-mark)
 - [Film II: Frontier and Adventure](#film-frontier)
 - [Wild Places](#wild-places)
+- [Games II: Quests](#games-quests)
 - [Playlists](#playlists)
 
 <a id="hearth"></a>
@@ -243,7 +244,7 @@ Cities at dusk and night, lit by windows, street lamps and shop signs.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/tokyo-side-street.gif" width="120" alt="Tokyo Side Street, clock face"> <img src="gallery/tokyo-side-street-art.gif" width="120" alt="Tokyo Side Street, art version"><br><b>Tokyo Side Street</b><br><code>@tokyo-side-street</code><br><code>@tokyo-side-street-art</code></td><td align="center" valign="top"><img src="gallery/harbour-lights.gif" width="120" alt="Harbour Lights, clock face"> <img src="gallery/harbour-lights-art.gif" width="120" alt="Harbour Lights, art version"><br><b>Harbour Lights</b><br><code>@harbour-lights</code><br><code>@harbour-lights-art</code></td><td align="center" valign="top"><img src="gallery/water-towers.gif" width="120" alt="Water Towers, clock face"> <img src="gallery/water-towers-art.gif" width="120" alt="Water Towers, art version"><br><b>Water Towers</b><br><code>@water-towers</code><br><code>@water-towers-art</code></td></tr>
-<tr><td align="center" valign="top"><img src="gallery/canal-houses.gif" width="120" alt="Canal Houses, clock face"> <img src="gallery/canal-houses-art.gif" width="120" alt="Canal Houses, art version"><br><b>Canal Houses</b><br><code>@canal-houses</code><br><code>@canal-houses-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/canal-houses.gif" width="120" alt="Canal Houses, clock face"> <img src="gallery/canal-houses-art.gif" width="120" alt="Canal Houses, art version"><br><b>Canal Houses</b><br><code>@canal-houses</code><br><code>@canal-houses-art</code></td><td align="center" valign="top"><img src="gallery/lisbon-tram.gif" width="120" alt="Lisbon Tram, clock face"> <img src="gallery/lisbon-tram-art.gif" width="120" alt="Lisbon Tram, art version"><br><b>Lisbon Tram</b><br><code>@lisbon-tram</code><br><code>@lisbon-tram-art</code></td><td align="center" valign="top"><img src="gallery/lantern-river.gif" width="120" alt="Lantern River, clock face"> <img src="gallery/lantern-river-art.gif" width="120" alt="Lantern River, art version"><br><b>Lantern River</b><br><code>@lantern-river</code><br><code>@lantern-river-art</code></td></tr>
 </table>
 
 <a id="music-late-night-radio"></a>
@@ -300,6 +301,17 @@ The world's most striking natural places, drawn from their shapes and light.
 
 <table>
 <tr><td align="center" valign="top"><img src="gallery/patagonia-towers.gif" width="120" alt="Patagonia, clock face"> <img src="gallery/patagonia-towers-art.gif" width="120" alt="Patagonia, art version"><br><b>Patagonia</b><br><code>@patagonia-towers</code><br><code>@patagonia-towers-art</code></td><td align="center" valign="top"><img src="gallery/floating-pillars.gif" width="120" alt="Floating Pillars, clock face"> <img src="gallery/floating-pillars-art.gif" width="120" alt="Floating Pillars, art version"><br><b>Floating Pillars</b><br><code>@floating-pillars</code><br><code>@floating-pillars-art</code></td></tr>
+</table>
+
+<a id="games-quests"></a>
+
+## Games II: Quests
+
+Games of quests and quiet work, each a game of our own: the starting village, the dungeon, the boss battle and the farm.
+
+<table>
+<tr><td align="center" valign="top"><img src="gallery/starting-village.gif" width="120" alt="Starting Village, clock face"> <img src="gallery/starting-village-art.gif" width="120" alt="Starting Village, art version"><br><b>Starting Village</b><br><code>@starting-village</code><br><code>@starting-village-art</code></td><td align="center" valign="top"><img src="gallery/dungeon-corridor.gif" width="120" alt="Dungeon Corridor, clock face"> <img src="gallery/dungeon-corridor-art.gif" width="120" alt="Dungeon Corridor, art version"><br><b>Dungeon Corridor</b><br><code>@dungeon-corridor</code><br><code>@dungeon-corridor-art</code></td><td align="center" valign="top"><img src="gallery/boss-battle.gif" width="120" alt="Boss Battle, clock face"> <img src="gallery/boss-battle-art.gif" width="120" alt="Boss Battle, art version"><br><b>Boss Battle</b><br><code>@boss-battle</code><br><code>@boss-battle-art</code></td></tr>
+<tr><td align="center" valign="top"><img src="gallery/farm-life.gif" width="120" alt="Farm Life, clock face"> <img src="gallery/farm-life-art.gif" width="120" alt="Farm Life, art version"><br><b>Farm Life</b><br><code>@farm-life</code><br><code>@farm-life-art</code></td></tr>
 </table>
 
 <a id="playlists"></a>
