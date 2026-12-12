@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import games_kit as gk  # noqa: E402
-from games_kit import C, N, mix, rgb, sprite, at, noise, near_calm, stops_colour, text  # noqa: E402
+from games_kit import C, N, mix, rgb, hexc, sprite, at, noise, near_calm, stops_colour, text  # noqa: E402
 
 SLUG = 'kart-race'
 FRAMES = 48
@@ -29,7 +29,9 @@ META = {"title": "Kart Race", "category": "creative",
                        "and a striped blimp floats over the beach. #gokart #racing #pixelart"}
 
 INK = '#20203C'
-SKY = [(0, '#0E50A4'), (23, '#1054A8'), (26, '#2E86CC'), (32, '#ACE4F0')]
+TEXT = ('#0A1840', '#5C0A38')                     # the series' daytime pair: the clock navy, the date plum
+SKY = [(0, '#70BCE4'), (32, '#BCECF0')]           # the face: the lower, paler half of the art version's sky, in one even slope
+SKY_TONES = 11
 SKY_ART = [(0, '#1C70C4'), (12, '#3C9CDC'), (25, '#BCECF0')]
 SEA = [(0, '#1C7CB0'), (3, '#2494BC'), (9, '#3CB8C4'), (16, '#6CD4CC')]
 SAND = ['#E8C888', '#F0D498', '#F6DFAA']
@@ -275,18 +277,28 @@ def cloud(cx, foot, blobs):
             for (x, y), c in d.items()}
 
 
+def face_sky(y):
+    """The face's sky at row y: a colour of PALETTE where one is all but the same, so that both versions
+    together stay within the 240 colours the kit keeps exact."""
+    tone = rgb(stops_colour(SKY, round(y * SKY_TONES / 32) * 32 / SKY_TONES))
+    near = min(PALETTE, key=lambda c: max(abs(a - b) for a, b in zip(rgb('#' + c), tone)))
+    return '#' + near if max(abs(a - b) for a, b in zip(rgb('#' + near), tone)) <= 2 else hexc(tone)
+
+
 def scenery(v, k):
     """Sky, clouds, hills, sea, road and everything beside it."""
     d = {}
     for y in range(N):
         for x in range(N):
-            d[(x, y)] = stops_colour(SKY_ART if v.art else SKY, y) if y < v.horizon else ground(v, k, x, y)
+            d[(x, y)] = ground(v, k, x, y) if y >= v.horizon else stops_colour(SKY_ART, y) if v.art else face_sky(y)
     h = v.horizon
     over = []
     if v.art:
         over.append(cloud(27, 22, [(-5, 1, 2), (0, 2, 3), (5, 1, 2)]))
         over.append(cloud(52, 14, [(-5, 1, 2), (-1, 3, 3), (4, 2, 3), (8, 0, 2)]))
         over.append(cloud(3, 19, [(-3, 1, 2), (1, 2, 2), (4, 0, 1)]))
+    else:
+        over.append({p: c for p, c in cloud(60, 15, [(-3, 0, 1), (0, 2, 2), (4, 1, 3)]).items() if p[0] > 54})
     hills = {}
     for x in range(36, N):                        # a green headland behind the bend
         top = h - (1.5 + 4.2 * math.sin((x - 36) / 27 * 1.9) + 0.7 * math.sin(x * 0.9))
@@ -601,6 +613,7 @@ def paint(v):
     view = View(v.art)
     frames = [compose(view, k) for k in range(FRAMES)]
     print('art' if v.art else 'face', 'pixels held back:', calm(frames))
+    printed(frames, {c.upper() for c in KEEP} | (set() if v.art else {face_sky(y).upper() for y in range(view.horizon)}))
     moving = [dict() for _ in frames]
     for p in frames[0]:
         cs = [f[p] for f in frames]
@@ -614,6 +627,39 @@ def paint(v):
 
 KEEP = {INK, '#FFFFFF', *KERB, *WALL, *ROAD} | {c for t in TEAMS.values() for c in t.values() if isinstance(c, str)}
 
+# the colours the picture is printed in, besides KEEP and the face's sky: a fixed list, so that a change
+# to one version never moves a colour of the other
+PALETTE = '''
+D5BC8E C8D0E0 C29899 DFD1C9 987F6A 72A95E 58A850 96D4EA D4EAF4 52C4C8 B6D7D8 C4A57C B6A181 34ACC1 505478 E38077
+E76876 FFC060 5AAEE1 9CA4C0 C89058 30A6C0 94735C 48384C 3896D9 3CB8C4 289ABD 98B093 3D9CC7 7AC873 A37189 F7E9C6
+D0AC74 90D3DD D9E0DA 8E7E72 949CA9 8DAA6C E88C30 85CB8C F0D498 7E839D 47A2C9 68B858 6AB296 1F84B4 F09038 F9F2E0
+A47656 C59E70 43BCC5 3491D6 1C7CB0 928782 C4DAD7 A26B47 B57489 52A86C 71728C 82C6E5 5DAD79 3C9C54 75A7B6 383A58
+5B9785 585A7C 4AC0C6 69A05A 519ABF 38B2C3 FFC848 73C668 8C5C40 A83C50 54A9C4 60A287 3C9CDC 6AB38B F07058 E85850
+6DBBE4 D49B93 A69995 82B297 39855D 858F9F C9B799 2C86D0 6D6E88 218CB8 CE6074 D03C48 836A5E 686C90 458D69 E7988C
+4191BA DC5652 A4D2D6 AAA6A2 7A9964 D89838 2CA0BF 74C9D5 66B1CE 4A4C68 46A2DE 648476 2C6B55 529676 A8AA7A FFF8EC
+F3F0E8 1E6048 FFE45C 9EDAEB 7FC0A7 73B999 50A8DF 1C70C4 AFC4C8 488170 7AC093 D4B47C 444961 FF7050 C44C5C 7D5C4F
+938791 CFC4B1 247BCA B84858 3A7663 2C7C50 E4ECF4 704030 EFDCC7 4089B5 4C4E70 88C8B4 A68164 2CA49C 8CF0B8 2076C7
+A06038 F4705C D0546A 90684E 81CA7F 91D0D2 318DD4 C0AA89 BAB9BC 6CC45C B2E6EE C79764 65AA90 80B6C4 1C3C7C 6CE0C8
+47A260 8BCDE8 2881CD 44507C ACAD8D E4F8F0 A5A8B2 2F8AD2 2C2C48 74789C 6CB49C FFC850 2494BC 764E3F 2CB480 63B5E2
+E8C888 D8C8C8 85BFD8 884456 A8E0ED 8AC0CD FFF4DD F0F4FF F6DFAA 77C1E5 EBC2B0 F2E4D4 8D926F DFC595 EC5C6C 4D8FB5
+9C8A78
+'''.split()
+
+
+def printed(frames, exact):
+    """The frames with every colour but those in `exact` taken to the nearest one in PALETTE."""
+    to = {**{c: c for c in exact}, '#4995BB': '#4D8FB5'}     # a far parasol's blue, all but midway between two
+
+    def far(a, b):
+        return sum((i - j) ** 2 for i, j in zip(rgb(a), rgb(b)))
+    for f in frames:
+        for p, c in f.items():
+            c = c.upper()
+            if c not in to:                          # two as near as each other: the lower in number
+                to[c] = min(('#' + q for q in PALETTE), key=lambda q: (far(q, c), int(q[1:], 16)))
+            f[p] = to[c]
+
+
 if __name__ == '__main__':
-    _, problems, code = gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, keep=KEEP)
+    _, problems, code = gk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, text=TEXT, keep=KEEP)
     gk.finish(problems, code)
