@@ -556,6 +556,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['poses']:
             for q, c in list((q, mix('#8CCFF0', '#FFFFFF', .5 * a)) for q, a in disc.items()) + list(fig.items()):
                 if 0 <= q[0] + ox < page.width and 0 <= q[1] + oy < page.height:
                     page.putpixel((q[0] + ox, q[1] + oy), rgb(c))
+    os.makedirs(os.path.join(DESIGNS, 'biplane-loop'), exist_ok=True)
     page.resize((page.width * 7, page.height * 7), Image.NEAREST).save(os.path.join(DESIGNS, 'biplane-loop', 'poses.png'))
 elif __name__ == '__main__':
     FITTED = all_frames()

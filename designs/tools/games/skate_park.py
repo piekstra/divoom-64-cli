@@ -570,6 +570,8 @@ def calm(frames, worth, step=11.9):
                                  + 250 * left), a, c
                         if left < len(now) and (best is None or score < best):
                             best = score
+            if best is None:
+                break
             frames[best[1]][p] = best[2]
             held += 1
     return held

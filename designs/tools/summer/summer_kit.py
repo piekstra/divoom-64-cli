@@ -1,4 +1,4 @@
-"""Summer Begins: what the series' five designs share.
+"""Summer Begins: what the series' designs share.
 
 A weekday series from 2027-06-21, the first week of summer: one small happy moment in each
 picture, bright, warm and playful, with big rounded shapes and few things. Each differs from its

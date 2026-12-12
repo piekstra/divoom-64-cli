@@ -1,6 +1,7 @@
 """ice-cream-truck: Ice Cream Truck, the second of Summer Begins. Noon in a street of pastel houses and round trees.
 A round-cornered old truck in cream and mint with a pink stripe stands at the kerb, a giant pink swirl cone on its
-roof, a striped awning over the open window and a cheerful seller inside. Its side shows pictures of lollies, no words.
+roof, a striped awning over the open window and a cheerful seller inside. In the art version its side shows
+pictures of lollies. There are no words.
 
 The story, once a loop: a child runs up with a coin held out, the seller leans out with a cone, and the child turns
 away with it, pleased. The scoop slides off and lands by the kerb. The child's face falls and the friends gasp; the
@@ -232,8 +233,6 @@ def truck(plan):
         out.update(lolly('bar', 45, 30, '#FF6C5C', '#FFC0A8'))
         out.update(lolly('round', 27, 42, '#FFDC50', '#FFFBD0'))
         out.update(lolly('round', 33, 42, '#B48CE8', '#E8D8FC'))
-    else:
-        out.update(lolly('bar', 47, 43, '#FF6C5C', '#FFC0A8') if c < 45 else {})
     for wx in plan.wheels:
         wy = y1 + (1 if art else 0)
         arch = {q: sk.INK for q in sk.disc(wx, wy, plan.wheel + 2) if q[1] <= y1}
