@@ -23,7 +23,7 @@ nothing moves within a pixel of it.
 The loop is 20 frames of 200 ms, 4 s, two lyric lines, half a loop each:
   frame 0     the line waits in white just under the horizon;
   frames 1-5  it fills with cyan from left to right, a squiggle or so a frame, while the next
-              line fades in under it (frames 1-2) and waits;
+              line fades in under it (frames 2-3) and waits;
   frame 6     the whole line sung, held;
   frames 7-8  it rises a pixel and fades away;
   frames 9-10 the next line rises into its place: frames 10-19 sing it the same way, and
@@ -193,7 +193,8 @@ def lyric_frames(v):
     """The lyric lines over the video, each frame: {(x, y): (colour, alpha)}. Half a loop a
     line: it waits (t 0), fills with colour left to right (t 1-5), holds (t 6), rises a pixel
     a frame and fades away (t 7-8), and the next line, waiting under it, rises into its place
-    (t 9) while the line after that fades in below (t 1-2)."""
+    (t 9) while the line after that fades in below (t 2-3), a frame after the rise lands
+    so no pixel goes on, off and on again in under half a second."""
     x0, y0, x1, y1, hy = screen_geom(v)
     cx = (x0 + x1) / 2
     slot0, slot1 = y1 - 6, y1 - 2
@@ -221,9 +222,9 @@ def lyric_frames(v):
             draw(cur, slot0, 1.0, min(1.0, t / 5.0))
         elif t == 7:
             draw(cur, slot0 - 1, 0.45, 1.0)
-        if t == 1:
+        if t == 2:
             draw(nxt, slot1, 0.5, 0.0)
-        elif 2 <= t <= 8:
+        elif 3 <= t <= 8:
             draw(nxt, slot1, 1.0, 0.0)
         elif t == 9:
             draw(nxt, slot1 - 2, 1.0, 0.0)
