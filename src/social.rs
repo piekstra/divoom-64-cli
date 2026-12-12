@@ -137,8 +137,9 @@ fn comment(c: &Value, me: i64, post_id: &str) -> Result<Comment, CliError> {
     out.created_at = cm::date(&c["Date"]);
     out.likes = count(&c["LikeCnt"]);
     out.yours = user_id == me;
-    // The post is the account's, so its author liking a comment is us.
-    out.we_liked = num(&c["AuthorLike"]).map(|l| l == 1);
+    // `IsLike` is the account's own like, on anyone's post; `AuthorLike` is
+    // the post's author's.
+    out.we_liked = num(&c["IsLike"]).map(|l| l == 1);
     if let Some(to) = some_text(&c["AckUserNickName"]) {
         out.extra.insert("to".into(), json!(to));
     }
@@ -273,6 +274,26 @@ mod tests {
     fn fixture(name: &str) -> Value {
         let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn we_liked_is_our_like_and_not_the_post_authors() {
+        for ours in [0, 1] {
+            let mut v = fixture("community-comments.json");
+            for c in v["CommentList"].as_array_mut().unwrap() {
+                c["IsLike"] = json!(ours);
+                c["AuthorLike"] = json!(1 - ours);
+                for r in c["CommentChildList"].as_array_mut().unwrap() {
+                    r["IsLike"] = json!(ours);
+                    r["AuthorLike"] = json!(1 - ours);
+                }
+            }
+            let t = thread(&v, OWNER, 900001).unwrap();
+            assert!(t.iter().any(|c| !c.replies.is_empty()));
+            for c in t.iter().flat_map(|c| std::iter::once(c).chain(&c.replies)) {
+                assert_eq!(c.we_liked, Some(ours == 1), "{}", c.text);
+            }
+        }
     }
 
     #[test]
