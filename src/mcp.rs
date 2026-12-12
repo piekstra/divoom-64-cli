@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::account::PF;
 use crate::app::{App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer};
 use crate::live::{daemon, feeds, notify::Notification, service};
@@ -378,7 +379,10 @@ fn info(p: &crate::app::Prepared) -> RenderInfo {
 
 impl Toolset for PixooTools {
     fn server(&self) -> Server {
-        Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo").instructions(format!(
+        Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo")
+            // A Divoom sign-in belongs to a profile; there is no default one.
+            .sign_in_command(format!("pixoo {PF} auth login --account <account>"))
+            .instructions(format!(
             "These tools drive the user's Divoom Pixoo 64 LED panel on their home network. Design with pixoo_preview \
              (offline, returns an image path you can open) before pixoo_show. Paths are on the user's computer.\n\n{}\n\
              Built-in designs, each a `template` (and `<name>-art`, the same picture with no clock): {}.",
@@ -747,9 +751,10 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
             };
             let feed = Feed { name: name.clone(), source, interval: a.interval, template: None, scene: None, enabled: true };
             feeds::validate_feed(&feed)?;
-            app.cfg.feeds.retain(|f| f.name != name);
-            app.cfg.feeds.push(feed);
-            app.save()?;
+            app.update(|cfg| {
+                cfg.put_feed(feed);
+                Ok(())
+            })?;
             let next = if running {
                 Some("restart the daemon to load it: call pixoo_automate with action start_daemon".to_string())
             } else {
@@ -766,12 +771,7 @@ fn automate(app: &mut App, a: AutomateArgs) -> Result<ToolOutput, CliError> {
         }
         "remove_feed" => {
             let name = a.name.clone().ok_or_else(|| CliError::Usage("remove_feed needs name".into()))?;
-            let before = app.cfg.feeds.len();
-            app.cfg.feeds.retain(|f| f.name != name);
-            if before == app.cfg.feeds.len() {
-                return Err(CliError::NotFound(format!("no feed named {name}")));
-            }
-            app.save()?;
+            app.update(|cfg| cfg.remove_feed(&name))?;
             AutomateOut { action: a.action, done: format!("feed {name} removed"), daemon_running: running, next_step: running.then(|| "restart the daemon to apply: action start_daemon".to_string()) }
         }
         "start_daemon" => {
@@ -804,6 +804,20 @@ mod tests {
     #[test]
     fn the_tools_conform_to_the_mcp_profile() {
         assert_conforms(&tools());
+    }
+
+    /// The model asks for a sign-in that names a profile: pixoo has no
+    /// default one.
+    #[test]
+    fn the_instructions_name_the_profile_in_the_sign_in() {
+        let says = pk_cli_mcp::instructions(&tools());
+        assert!(
+            says.contains("`pixoo --profile <NAME> auth login"),
+            "{says}"
+        );
+        assert!(!says.contains(concat!("`pixoo ", "auth login")), "{says}");
+        let err = pk_cli_mcp::ToolError::auth("expired").render(&tools().server());
+        assert!(err.contains("pixoo --profile <NAME> auth login"), "{err}");
     }
 
     #[test]

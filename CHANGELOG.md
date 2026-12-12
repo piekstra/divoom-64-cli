@@ -1,5 +1,181 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- **Profiles, and `--profile <NAME>` is required on every command that acts
+  on a Divoom account.** There is no default profile and no environment
+  variable for one; a lone profile is never picked. Without the flag such a
+  command exits 2 before the panel, the network or the keychain, listing the
+  profiles and how to pass one. Callers must now pass it to `auth login`,
+  `auth status`, `auth logout` and `auth key`, `publish`, `publish-design`,
+  `publish-queue run`, `unpublish`, `face`, `playlist`, `custom`, `avatar`,
+  `community`, `clock <id>` and `api --cloud`. Commands that only talk to
+  the panel on this network, render offline or run the local daemon need
+  none: `show`, `text`, `preview`, `check`, `export`, `video`, `tune`,
+  `scene`, `notify`, `overlay`, the panel settings and tools, `clock` with
+  no face, `api` without `--cloud`, `ambient`, `feed`, `music`, `daemon`,
+  `discover`, `status`, `observe`, `publish-queue list|retry|remove|prune`,
+  `auth set-credential` (the machine's GIPHY key), `config`, `profiles`,
+  `mcp` (every MCP tool is device-only),
+  `self-update`, `completions` and `info`.
+- **Adopt the existing sign-in once after upgrading:** `pixoo profiles adopt
+  <NAME>`. It names the Divoom session kept before profiles (the keychain
+  item `divoom-session`) as that profile without moving it, so macOS asks
+  nothing new. Then pass `--profile <NAME>` everywhere the account is used.
+- `profiles list|add|rename|remove|adopt` (profile-list/v1,
+  profile-change/v1). A profile added since keeps its session in the vault
+  (`~/.config/pixoo/vault/`, entry `<profile>/session`, its key the keychain
+  item `vault-key`); `rename` moves it and `remove` deletes it, with the
+  profile's sign-in. Removing the adopted profile deletes `divoom-session`.
+- `auth status` and `auth login` report `profile`. `auth key` checks the
+  adopted profile's keychain item, or the vault's key for a profile signed
+  in since. The GIPHY key and the `mcp --http` token stay one keychain item
+  each for the machine. `auth logout --forget` signs out only the profile
+  named, and deletes those two as before; it never touches another
+  profile's sign-in. The sign-in kept before profiles is removed only when
+  the profile named is the one that adopted it. It deletes the vault's key
+  too once nothing is left in the vault (`vault_empty` in `--json`).
+- The MCP server's instructions and auth errors ask for `pixoo --profile
+  <NAME> auth login --account <account>`, and every help text, error and
+  remedy that names an account command includes `--profile <NAME>`.
+- Every config write (`config set|unset`, `discover --save`, `feed
+  add|remove`, the MCP server's feed actions, `profiles`) changes the file
+  as it is now, under a lock (`~/.config/pixoo/config.json.lock`), so two
+  commands at once both keep their change. A command that waits 10 s for
+  the lock fails with exit 5 and writes nothing. 0.1.x takes no lock:
+  restart a running `pixoo mcp` server after upgrading.
+- A post added with `publish --queue` belongs to the profile it was queued
+  under, and only that profile's `publish-queue run` posts it. One queued
+  by 0.1.x goes up as the profile that adopts the earlier sign-in; while
+  such posts wait and no profile has adopted it, `publish-queue run` exits 2
+  and posts nothing, with any flags.
+  `publish-queue list` shows the profile, `profiles rename` keeps the posts
+  with it, and `profiles remove` refuses (exit 2) while any wait, saying
+  what to do about each by its state.
+- `publish-queue run`'s `queued` and `needs_a_look` now count only the posts
+  of the profile it runs as. What it leaves is in the new
+  `waiting_other_profiles` (a count per profile) and in its result line. That
+  counts every post that is not done, so unlike `queued` it includes ones
+  that failed or may already be posted and need a look. A note on stderr says
+  which command posts those that can go, and to use `publish-queue list` and
+  `retry <id>` for the others. Its exit code stays 0.
+- A queued post also keeps the Divoom account its profile is signed in to
+  (`user_id` in `publish-queue list --json`), read without a keychain dialog
+  when it is queued, or filled in once that account is known. `publish-queue
+  run` refuses (exit 2) before posting when one is for another account, and
+  `auth login` refuses (exit 2, the sign-in unchanged) to change the account
+  of a profile with posts waiting. When nothing says which account waiting
+  posts are for, `auth login` warns that they go up as the one signed in
+  (`queued_posts_claimed` in `--json`).
+- The time of the last post and the gallery's last refusal are kept per
+  Divoom account, so posting as one no longer clears another's. `publish-queue
+  list` reports each hold in `holds`; its `last_post` is the latest of all
+  accounts, `refused_at` and `held_until` are those of the longest hold, and
+  `next_post` is when the first queued post can go.
+- `state/publish-queue.json` is layout 2. Layout 1 loads and is rewritten at
+  the first change; 0.1.x refuses layout 2 without posting, a run of it still
+  going included.
+- A profile's sign-in is one for every config on the computer. With
+  `--config` naming a config other than the default, `profiles rename`,
+  `profiles remove` and `auth logout` refuse (exit 2, nothing changed) to
+  move or remove one that is kept, and `auth login` refuses to replace it
+  with another account's.
+- `publish-design --dry-run` reports what went out as the profile's own
+  account, not whichever account this computer last posted as. When it cannot
+  tell which account that is, it says the record was not checked
+  (`record_checked` false in `--json`).
+- `profiles add` says so when this computer posted to Divoom before its
+  first profile, since the new profile does not have that sign-in.
+- `profiles rename` and `profiles remove` refuse (exit 2, nothing changed)
+  while a command is running as that profile, a post or a queue run
+  included, and a command that starts during one waits up to 10 s for it.
+- Commands printed in hints and errors name the profile in use.
+- cli-common v0.51.0.
+
+### Rolling back to 0.1.x
+
+0.1.x reads the same config, but the next time it saves one (`config set`,
+`config unset`, `discover --save`, `feed add`, `feed remove`, or the MCP
+server's feed actions) it drops the `profiles` section. It refuses the publish
+queue once 0.2.0 has written it ("written by a newer pixoo"), an empty one
+included, and then neither posts, queues nor lists anything. That is
+deliberate: it would post every profile's jobs as the one sign-in it reads.
+
+1. Post what is queued with `pixoo --profile <NAME> publish-queue run` for
+   each profile, or leave it for when 0.2.0 is back. Then stop any
+   `publish-queue run`, `pixoo mcp` and daemon. Start the services again only
+   after step 3, here and going forward:
+
+   - The daemon of `pixoo daemon install` on macOS:
+     - stop: `launchctl bootout gui/$(id -u)/io.github.piekstra.pixoo`
+     - start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.piekstra.pixoo.plist`
+   - The same daemon on Linux:
+     - stop: `systemctl --user stop pixoo.service`
+     - start: `systemctl --user start pixoo.service`
+   - The connector's `pixoo mcp --http` agent on macOS:
+     - stop: `launchctl bootout gui/$(id -u)/com.piekstra.pixoo-mcp-http`
+     - start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.piekstra.pixoo-mcp-http.plist`
+
+   None of them passes `--profile`, so they need no edit. A job of your own
+   that does (a scheduled `publish-queue run`, say) has to drop it, since
+   0.1.x refuses the flag, and take it up again with 0.2.0.
+2. Before installing 0.1.x, set 0.2.0's config and queue aside. The queue's
+   drawings go with it, since 0.1.x numbers its jobs from 1 again and would
+   write over them. Run again, this stops at `mkdir` and changes nothing:
+
+   ```sh
+   (cd ~/.config/pixoo && mkdir saved-0.2.0 && cp -p config.json saved-0.2.0/ &&
+     for f in publish-queue.json publish-queue; do
+       if [ -e "state/$f" ]; then mv "state/$f" saved-0.2.0/ || exit 1; fi
+     done)
+   ```
+
+3. With 0.1.x installed, run `pixoo auth status` first, before anything
+   posts. 0.1.x has one sign-in, the adopted profile's, and that may have been
+   changed to another Divoom account since the upgrade. If it is not the
+   account you mean to post as, run `pixoo auth login --account <account>`.
+   A profile signed in since the upgrade is not seen. The publish pace was set
+   aside too, so wait two hours before posting if the gallery refused a post
+   recently.
+
+Going forward to 0.2.0 again:
+
+1. Post or remove what 0.1.x has queued, and stop what is running, as above.
+2. With 0.2.0 installed, before any other command, put its files back. 0.1.x's
+   own are kept in `saved-0.1`; a setting changed under 0.1.x has to be made
+   again. A config that still has its `profiles` was never saved by 0.1.x and
+   stays as it is. Run again, this changes nothing either:
+
+   ```sh
+   (cd ~/.config/pixoo && test -e saved-0.2.0/config.json && mkdir saved-0.1 &&
+     for f in publish-queue.json publish-queue; do
+       if [ -e "state/$f" ]; then mv "state/$f" saved-0.1/ || exit 1; fi
+       if [ -e "saved-0.2.0/$f" ]; then mv "saved-0.2.0/$f" state/ || exit 1; fi
+     done &&
+     if grep -q '"profiles": {' config.json; then rm saved-0.2.0/config.json
+     else mv config.json saved-0.1/ && mv saved-0.2.0/config.json config.json; fi &&
+     rmdir saved-0.2.0)
+   ```
+
+3. Run `pixoo --profile <NAME> auth status` for the adopted profile first,
+   before anything posts. An `auth login` under 0.1.x changed that profile's
+   sign-in, perhaps to another account. If it did, sign in again. Posts queued
+   under 0.2.0 name their account, so a run as another one refuses them (exit
+   2); a post queued by 0.1.x names none and goes up as the account signed in.
+4. Delete `saved-0.1` once nothing in it is needed. While it is there, step 2
+   refuses to run.
+
+To leave 0.2.0 for good, post or remove every queued post first, then, still
+under 0.2.0, sign out each profile added since the upgrade with `pixoo
+profiles remove <NAME>`. Keep the adopted one: removing it deletes the sign-in
+0.1.x uses. Then follow steps 2 and 3, and delete `saved-0.2.0` (and
+`saved-0.1`, if there is one) once 0.1.x works.
+
+Without the saved files, run `pixoo profiles adopt <NAME>` and `pixoo profiles
+add <NAME>` again, with the same names: the sign-ins in the vault are kept
+under them. With `XDG_CONFIG_HOME` set, the directory is
+`$XDG_CONFIG_HOME/pixoo`.
+
 ## 0.1.0 (unreleased)
 
 First release.

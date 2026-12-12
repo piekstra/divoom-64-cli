@@ -7,11 +7,15 @@
 //! the last post went up, when the gallery last refused one and how long to
 //! stay off after it, and the posts waiting their turn. `publish` and
 //! `publish-queue run` both keep it, so neither posts into a refusal the
-//! other has just met. The record names the account it was measured for:
-//! the limit is the gallery's per account, so another account starts clean.
-//! The queued posts name no account; they go up as the one signed in when
-//! `publish-queue run` reaches them, which its confirmation names.
+//! other has just met. The limit is the gallery's per account, so the
+//! record is kept per Divoom user id.
+//! Each queued post names the profile it was queued under, and only a
+//! `publish-queue run` of that profile posts it. It also names the Divoom
+//! account, as soon as that is known, since a profile can be signed in
+//! again as another one.
 
+use crate::account::PF;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pk_cli_core::CliError;
@@ -23,8 +27,10 @@ pub const SCHEMA: &str = "pixoo-publish-queue/v1";
 
 /// The layout of `publish-queue.json` this build writes. A file from a
 /// newer build is refused rather than misread or rewritten without what
-/// this build does not know.
-const FILE_VERSION: u32 = 1;
+/// this build does not know. Layout 2 added each job's profile and account
+/// and a pace per account. A build that knows only layout 1 would post every
+/// job as its one sign-in, so it must refuse the file.
+const FILE_VERSION: u32 = 2;
 
 /// The longest `--gap` or `--linger`.
 pub const MAX_DURATION_S: u64 = 7 * 24 * 60 * 60;
@@ -40,12 +46,9 @@ pub const MAX_BACKOFF_S: u64 = 2 * 60 * 60;
 const NOT_SENT_RETRIES: u32 = 3;
 const NOT_SENT_WAIT_S: u64 = 60;
 
-/// When the account last posted, and the gallery's last refusal.
+/// When one account last posted, and the gallery's last refusal.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Pace {
-    /// The Divoom user id this record is for.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account: Option<i64>,
     /// Unix seconds of the last post the gallery took.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_post: Option<i64>,
@@ -59,18 +62,12 @@ pub struct Pace {
 }
 
 impl Pace {
-    /// The record as it applies to `account`: empty when it was kept for
-    /// another one.
-    pub fn of(&self, account: i64) -> Pace {
-        match self.account {
-            Some(a) if a != account => Pace::default(),
-            _ => self.clone(),
-        }
+    fn is_empty(&self) -> bool {
+        *self == Pace::default()
     }
 
-    pub fn posted(&mut self, account: i64, now: i64) {
+    pub fn posted(&mut self, now: i64) {
         *self = Pace {
-            account: Some(account),
             last_post: Some(now),
             refused_at: None,
             backoff_s: None,
@@ -80,32 +77,24 @@ impl Pace {
     /// A post found in the gallery, made at `at`, rather than one just
     /// sent: it is the last post only when it is later than the one on
     /// record, and lifts a refusal only when it was made after it.
-    pub fn found(&mut self, account: i64, at: i64) {
-        let mut p = self.of(account);
-        p.account = Some(account);
-        p.last_post = Some(p.last_post.map_or(at, |l| l.max(at)));
-        if p.refused_at.is_some_and(|r| r <= at) {
-            p.refused_at = None;
-            p.backoff_s = None;
+    pub fn found(&mut self, at: i64) {
+        self.last_post = Some(self.last_post.map_or(at, |l| l.max(at)));
+        if self.refused_at.is_some_and(|r| r <= at) {
+            self.refused_at = None;
+            self.backoff_s = None;
         }
-        *self = p;
     }
 
     /// The gallery refused a post as too frequent: stay off for twice as
     /// long as after the refusal before (the first time, 20 minutes).
     /// Returns the wait.
-    pub fn refused(&mut self, account: i64, now: i64) -> u64 {
-        let mine = self.of(account);
-        let wait = match (mine.refused_at, mine.backoff_s) {
+    pub fn refused(&mut self, now: i64) -> u64 {
+        let wait = match (self.refused_at, self.backoff_s) {
             (Some(_), Some(b)) => b.saturating_mul(2).clamp(FIRST_BACKOFF_S, MAX_BACKOFF_S),
             _ => FIRST_BACKOFF_S,
         };
-        *self = Pace {
-            account: Some(account),
-            last_post: mine.last_post,
-            refused_at: Some(now),
-            backoff_s: Some(wait),
-        };
+        self.refused_at = Some(now);
+        self.backoff_s = Some(wait);
         wait
     }
 
@@ -189,6 +178,16 @@ impl Share {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Job {
     pub id: u32,
+    /// The profile it was queued under, which alone may post it. `None` for
+    /// one queued before profiles: the profile that adopted the sign-in of
+    /// then posts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// The Divoom account (user id) it is for: the one the profile was
+    /// signed in to when it was queued, or, when that was not known then,
+    /// the first one seen since. A run signed in to another refuses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<i64>,
     pub added_at: String,
     /// What it was made from, as given.
     pub source: String,
@@ -219,6 +218,16 @@ pub struct Job {
 }
 
 impl Job {
+    /// Whether anything is left to do for it, a look by a person included.
+    pub fn waits(&self) -> bool {
+        self.state != JobState::Done
+    }
+
+    /// Whether a run would send something for it.
+    fn goes(&self) -> bool {
+        matches!(self.state, JobState::Queued | JobState::Posted)
+    }
+
     pub fn publication(&self) -> Publication {
         Publication {
             title: self.title.clone(),
@@ -240,6 +249,28 @@ pub struct NewJob {
     pub share: Option<Share>,
 }
 
+/// Whose a new post is. `Account::queue` fills it in.
+pub struct Owner {
+    pub profile: String,
+    /// The account the profile is signed in to, when that is known.
+    pub user_id: Option<i64>,
+}
+
+/// What a run leaves waiting for another profile.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Left {
+    /// Jobs a run of that profile would work on.
+    pub goes: usize,
+    /// Jobs a person has to look at first: failed, or maybe posted.
+    pub look: usize,
+}
+
+impl Left {
+    pub fn total(self) -> usize {
+        self.goes + self.look
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Queue {
     /// [`FILE_VERSION`] when written.
@@ -247,28 +278,86 @@ pub struct Queue {
     pub version: u32,
     #[serde(default)]
     pub next_id: u32,
-    #[serde(default)]
-    pub pace: Pace,
+    /// Each account's pace, by Divoom user id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub paces: BTreeMap<i64, Pace>,
+    /// A pace from layout 1 that names no account: it counts for any
+    /// account with none of its own.
+    #[serde(default, rename = "pace", skip_serializing_if = "Pace::is_empty")]
+    pub unnamed_pace: Pace,
     #[serde(default)]
     pub jobs: Vec<Job>,
 }
 
 impl Queue {
+    pub fn pace_of(&self, account: i64) -> &Pace {
+        self.paces.get(&account).unwrap_or(&self.unnamed_pace)
+    }
+
+    pub fn pace_mut(&mut self, account: i64) -> &mut Pace {
+        let start = &self.unnamed_pace;
+        self.paces.entry(account).or_insert_with(|| start.clone())
+    }
+
+    /// The pace a job waits on. One that names no account yet goes by the
+    /// only account on record, when there is only one.
+    pub fn pace_of_job(&self, job: &Job) -> &Pace {
+        match (job.user_id, self.paces.len()) {
+            (Some(id), _) => self.pace_of(id),
+            (None, 1) => self.paces.values().next().expect("one pace"),
+            (None, _) => &self.unnamed_pace,
+        }
+    }
+
+    /// How many posts wait for each profile other than the one `mine`
+    /// picks. Posts queued before profiles are `adopter`'s.
+    pub fn left_for_others(
+        &self,
+        mine: impl Fn(&Job) -> bool,
+        adopter: Option<&str>,
+    ) -> BTreeMap<String, Left> {
+        let mut left: BTreeMap<String, Left> = BTreeMap::new();
+        for j in self.jobs.iter().filter(|j| j.waits() && !mine(j)) {
+            if let Some(p) = j.profile.as_deref().or(adopter) {
+                let of = left.entry(p.to_string()).or_default();
+                if j.goes() {
+                    of.goes += 1;
+                } else {
+                    of.look += 1;
+                }
+            }
+        }
+        left
+    }
+
+    /// The jobs `pick` takes, as `1, 4`; `None` when it takes none.
+    pub fn ids(&self, pick: impl Fn(&Job) -> bool) -> Option<String> {
+        let ids: Vec<String> = self
+            .jobs
+            .iter()
+            .filter(|j| pick(j))
+            .map(|j| j.id.to_string())
+            .collect();
+        (!ids.is_empty()).then(|| ids.join(", "))
+    }
+
     /// The job to work on next: the oldest one posted but not yet shared,
     /// else the oldest queued one. Failed and unknown ones wait for `retry`.
-    pub fn next_job(&self) -> Option<&Job> {
-        self.jobs
-            .iter()
-            .find(|j| j.state == JobState::Posted)
-            .or_else(|| self.jobs.iter().find(|j| j.state == JobState::Queued))
+    /// Only jobs `mine` picks are looked at.
+    pub fn next_job(&self, mine: impl Fn(&Job) -> bool) -> Option<&Job> {
+        let first = |state| self.jobs.iter().find(|j| j.state == state && mine(j));
+        first(JobState::Posted).or_else(|| first(JobState::Queued))
     }
 
     pub fn job_mut(&mut self, id: u32) -> Option<&mut Job> {
         self.jobs.iter_mut().find(|j| j.id == id)
     }
 
-    pub fn count(&self, state: JobState) -> usize {
-        self.jobs.iter().filter(|j| j.state == state).count()
+    pub fn count(&self, state: JobState, mine: impl Fn(&Job) -> bool) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.state == state && mine(j))
+            .count()
     }
 }
 
@@ -310,7 +399,14 @@ pub fn read(dir: &Path) -> Result<Queue, CliError> {
             p.display()
         )));
     }
-    serde_json::from_value(v).map_err(|e| unreadable(e.to_string()))
+    let account = v["pace"]["account"].as_i64();
+    let mut q: Queue = serde_json::from_value(v).map_err(|e| unreadable(e.to_string()))?;
+    // Layout 1 kept one pace, naming its account.
+    if let (true, Some(account)) = (version < 2, account) {
+        let pace = std::mem::take(&mut q.unnamed_pace);
+        q.paces.insert(account, pace);
+    }
+    Ok(q)
 }
 
 /// Read, change and write the queue as one step, under a lock: `publish`,
@@ -348,7 +444,7 @@ pub fn update<R>(
 }
 
 /// Adds a post to the end of the queue; returns its id.
-pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
+pub fn add(dir: &Path, owner: Owner, new: NewJob, now: &str) -> Result<u32, CliError> {
     update(dir, |q| {
         let id = q
             .next_id
@@ -363,6 +459,8 @@ pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
         q.next_id = id;
         q.jobs.push(Job {
             id,
+            profile: Some(owner.profile),
+            user_id: owner.user_id,
             added_at: now.to_string(),
             source: new.source,
             title: new.publication.title,
@@ -382,6 +480,103 @@ pub fn add(dir: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
             done_at: None,
         });
         Ok(id)
+    })
+}
+
+/// Names `account` on the waiting jobs `mine` picks that name none yet: the
+/// profile they were queued under is signed in to it. How many there were.
+pub fn bind(dir: &Path, account: i64, mine: impl Fn(&Job) -> bool) -> Result<usize, CliError> {
+    let unbound = |j: &Job| j.waits() && j.user_id.is_none() && mine(j);
+    if !read(dir)?.jobs.iter().any(unbound) {
+        return Ok(0);
+    }
+    update(dir, |q| {
+        let mut bound = 0;
+        for j in q.jobs.iter_mut().filter(|j| unbound(j)) {
+            j.user_id = Some(account);
+            bound += 1;
+        }
+        Ok(bound)
+    })
+}
+
+/// Before a profile is signed in to `account`: its waiting jobs (`mine`)
+/// must not be for another one, or the next run would have posted them as
+/// this one. `before` is the account it is signed in to until now, when
+/// that can be read, and names the jobs that name none.
+pub fn allow_sign_in(
+    dir: &Path,
+    before: Option<i64>,
+    account: i64,
+    mine: impl Fn(&Job) -> bool,
+) -> Result<(), CliError> {
+    if let Some(before) = before {
+        bind(dir, before, &mine)?;
+    }
+    let other = |j: &Job| j.waits() && mine(j) && j.user_id.is_some_and(|u| u != account);
+    match read(dir)?.ids(other) {
+        None => Ok(()),
+        Some(ids) => Err(CliError::Usage(format!(
+            "this profile has posts in the publish queue for the Divoom account it was signed in \
+             to before (job {ids}), and this is another account; the sign-in was not changed"
+        ))
+        .with_remedy(
+            "give this account a profile of its own (`pixoo profiles add <NAME>`), or first post \
+             those or drop each with `pixoo publish-queue remove <id>`",
+        )),
+    }
+}
+
+/// Refuses to post when a job `mine` picks is for an account other than
+/// `account`.
+pub fn refuse_other_accounts(
+    q: &Queue,
+    account: i64,
+    mine: impl Fn(&Job) -> bool,
+) -> Result<(), CliError> {
+    let other = |j: &Job| j.goes() && mine(j) && j.user_id.is_some_and(|u| u != account);
+    match q.ids(other) {
+        None => Ok(()),
+        Some(ids) => Err(CliError::Usage(format!(
+            "job {ids} in the publish queue was queued for another Divoom account than the one \
+             this profile is signed in to now, so it was not posted"
+        ))
+        .with_remedy(format!(
+            "sign in as that account again (`pixoo {PF} auth login --account <account>`), or drop \
+             each with `pixoo publish-queue remove <id>` and queue it again"
+        ))),
+    }
+}
+
+/// Marks every job found mid-upload unknown: the run that was sending it
+/// was cut off. Only while holding the run lock, so no run is sending.
+pub fn mark_cut_off(dir: &Path) -> Result<(), CliError> {
+    let sending = |j: &Job| j.state == JobState::Sending;
+    if !read(dir)?.jobs.iter().any(sending) {
+        return Ok(());
+    }
+    update(dir, |q| {
+        for j in q.jobs.iter_mut().filter(|j| sending(j)) {
+            j.state = JobState::Unknown;
+            j.error =
+                Some("a run stopped while this was being sent, so it may already be posted".into());
+        }
+        Ok(())
+    })
+}
+
+/// Hands the jobs queued under profile `from` to its new name. Run again,
+/// it finds none left and changes nothing.
+pub fn rename_profile(dir: &Path, from: &str, to: &str) -> Result<(), CliError> {
+    let of = |j: &Job| j.profile.as_deref() == Some(from);
+    if !read(dir)?.jobs.iter().any(of) {
+        return Ok(());
+    }
+    update(dir, |q| {
+        for j in q.jobs.iter_mut().filter(|j| of(j)) {
+            j.profile = Some(to.to_string());
+        }
+        Ok(())
     })
 }
 
@@ -554,6 +749,8 @@ pub struct Summary {
 /// How a running queue reaches the gallery and the clock, so the loop
 /// itself can be tested offline.
 pub trait Effects {
+    /// Whether the profile this run posts as may post `job`.
+    fn owns(&self, job: &Job) -> bool;
     fn now(&self) -> i64;
     fn sleep(&mut self, secs: u64);
     /// Upload a job's encoded drawing.
@@ -690,9 +887,9 @@ fn record_post(
     let shares = job.share.is_some();
     update(dir, |q| {
         if found {
-            q.pace.found(account, at);
+            q.pace_mut(account).found(at);
         } else {
-            q.pace.posted(account, at);
+            q.pace_mut(account).posted(at);
         }
         if let Some(j) = q.job_mut(job.id) {
             j.tries += 1;
@@ -720,7 +917,8 @@ fn record_post(
 /// other reason, after recording why. With nothing left it waits `linger`
 /// seconds for more before returning. Only one run may work on a queue at a
 /// time (the CLI holds a lock for it): a job found mid-upload at the start
-/// was cut off, and is marked unknown.
+/// was cut off, and is marked unknown. A job for another account than
+/// `account` stops it before anything more is sent.
 pub fn run(
     dir: &Path,
     account: i64,
@@ -728,14 +926,7 @@ pub fn run(
     linger: u64,
     fx: &mut dyn Effects,
 ) -> Result<Summary, CliError> {
-    update(dir, |q| {
-        for j in q.jobs.iter_mut().filter(|j| j.state == JobState::Sending) {
-            j.state = JobState::Unknown;
-            j.error =
-                Some("a run stopped while this was being sent, so it may already be posted".into());
-        }
-        Ok(())
-    })?;
+    mark_cut_off(dir)?;
     let mut summary = Summary::default();
     let mut not_sent = 0u32;
     // Jobs whose upload answer was lost and that were not found, this run.
@@ -743,8 +934,11 @@ pub fn run(
     let mut idle_since: Option<i64> = None;
     let mut told_waiting: Option<i64> = None;
     loop {
+        // Each time round: one may have been queued since.
+        bind(dir, account, |j| fx.owns(j))?;
         let q = read(dir)?;
-        let Some(job) = q.next_job().cloned() else {
+        refuse_other_accounts(&q, account, |j| fx.owns(j))?;
+        let Some(job) = q.next_job(|j| fx.owns(j)).cloned() else {
             let now = fx.now();
             let since = *idle_since.get_or_insert(now);
             let left = (since + linger as i64) - now;
@@ -758,7 +952,7 @@ pub fn run(
         idle_since = None;
         if job.state == JobState::Queued {
             let now = fx.now();
-            let pace = q.pace.of(account);
+            let pace = q.pace_of(account);
             let at = pace.next_post(gap);
             if at > now {
                 if told_waiting != Some(at) {
@@ -803,7 +997,7 @@ pub fn run(
                             j.tries += 1;
                             j.state = JobState::Queued;
                         }
-                        Ok(q.pace.refused(account, now))
+                        Ok(q.pace_mut(account).refused(now))
                     })?;
                     summary.rate_limited += 1;
                     fx.event(Event::RateLimited { id: job.id, secs });
@@ -982,8 +1176,9 @@ pub fn run(
         }
     }
     let q = read(dir)?;
-    summary.queued = q.count(JobState::Queued) + q.count(JobState::Posted);
-    summary.needs_a_look = q.count(JobState::Failed) + q.count(JobState::Unknown);
+    let mine = |j: &Job| fx.owns(j);
+    summary.queued = q.count(JobState::Queued, mine) + q.count(JobState::Posted, mine);
+    summary.needs_a_look = q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine);
     Ok(summary)
 }
 
@@ -1007,7 +1202,7 @@ fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
     });
     let next = if state == JobState::Unknown {
         format!(
-            "look in your gallery (`pixoo community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
+            "look in your gallery (`pixoo {PF} community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
         )
     } else {
         format!("fix the cause, then `pixoo publish-queue retry {id}`")
@@ -1116,6 +1311,25 @@ mod tests {
         }
     }
 
+    fn add_for(
+        d: &Path,
+        profile: &str,
+        user_id: Option<i64>,
+        new: NewJob,
+    ) -> Result<u32, CliError> {
+        let profile = profile.into();
+        super::add(d, Owner { profile, user_id }, new, "t")
+    }
+
+    /// [`super::add`], as the profile these tests run as.
+    fn add(d: &Path, new: NewJob, now: &str) -> Result<u32, CliError> {
+        let owner = Owner {
+            profile: "work".into(),
+            user_id: None,
+        };
+        super::add(d, owner, new, now)
+    }
+
     /// A gallery and a clock: `answers` are what successive posts get.
     struct Fake {
         now: i64,
@@ -1166,6 +1380,9 @@ mod tests {
     }
 
     impl Effects for Fake {
+        fn owns(&self, job: &Job) -> bool {
+            job.profile.as_deref() == Some("work")
+        }
         fn now(&self) -> i64 {
             self.now
         }
@@ -1212,16 +1429,16 @@ mod tests {
     #[test]
     fn refusals_double_the_wait_up_to_two_hours_and_a_post_starts_it_over() {
         let mut p = Pace::default();
-        assert_eq!(p.refused(ME, 0), 20 * 60);
-        assert_eq!(p.refused(ME, 1), 40 * 60);
-        assert_eq!(p.refused(ME, 2), 80 * 60);
-        assert_eq!(p.refused(ME, 3), 120 * 60);
-        assert_eq!(p.refused(ME, 4), 120 * 60);
+        assert_eq!(p.refused(0), 20 * 60);
+        assert_eq!(p.refused(1), 40 * 60);
+        assert_eq!(p.refused(2), 80 * 60);
+        assert_eq!(p.refused(3), 120 * 60);
+        assert_eq!(p.refused(4), 120 * 60);
         assert_eq!(p.held_until(), Some(4 + 7200));
-        p.posted(ME, 10);
+        p.posted(10);
         assert_eq!(p.held_until(), None);
         assert_eq!(p.next_post(300), 310);
-        assert_eq!(p.refused(ME, 20), 20 * 60);
+        assert_eq!(p.refused(20), 20 * 60);
         assert_eq!(p.next_post(300), 20 + 1200);
     }
 
@@ -1244,7 +1461,7 @@ mod tests {
         let q = read(&d).unwrap();
         assert!(q.jobs.iter().all(|j| j.state == JobState::Done));
         assert_eq!(q.jobs[1].file_id.as_deref(), Some("group1/M00/8"));
-        assert_eq!(q.pace.last_post, Some(1_000_300));
+        assert_eq!(q.pace_of(ME).last_post, Some(1_000_300));
         assert!(!file_path(&d, 1).exists(), "a posted job's file is let go");
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -1275,7 +1492,8 @@ mod tests {
         let q = read(&d).unwrap();
         assert_eq!(q.jobs[1].tries, 3);
         assert_eq!(
-            q.pace.refused_at, None,
+            q.pace_of(ME).refused_at,
+            None,
             "the post that went up starts the wait over"
         );
         std::fs::remove_dir_all(d).unwrap();
@@ -1286,7 +1504,7 @@ mod tests {
         let d = dir();
         add(&d, new_job("A", None), "t").unwrap();
         update(&d, |q| {
-            q.pace.refused(ME, 1_000_000 - 600);
+            q.pace_mut(ME).refused(1_000_000 - 600);
             Ok(())
         })
         .unwrap();
@@ -1348,7 +1566,7 @@ mod tests {
         let q = read(&d).unwrap();
         assert_eq!(q.jobs[0].gallery_id, Some(7));
         assert_eq!(
-            q.pace.last_post,
+            q.pace_of(ME).last_post,
             Some(1_000_040),
             "paced from when it went up"
         );
@@ -1470,29 +1688,27 @@ mod tests {
     #[test]
     fn a_found_post_older_than_the_record_keeps_the_last_post_and_the_refusal() {
         let mut p = Pace {
-            account: Some(ME),
             last_post: Some(1_000),
             refused_at: Some(900),
             backoff_s: Some(2400),
         };
         let kept = p.clone();
-        p.found(ME, 500);
+        p.found(500);
         assert_eq!(p, kept, "older than both: nothing changes");
-        p.found(ME, 950);
+        p.found(950);
         assert_eq!(
             (p.last_post, p.refused_at),
             (Some(1_000), None),
             "made after the refusal"
         );
-        p.found(ME, 2_000);
+        p.found(2_000);
         assert_eq!(p.last_post, Some(2_000));
 
         // In a run: a 16 finds a post from long before.
         let d = dir();
         add(&d, new_job("A", None), &stamp(990_000)).unwrap();
         update(&d, |q| {
-            q.pace = Pace {
-                account: Some(ME),
+            *q.pace_mut(ME) = Pace {
                 last_post: Some(999_990),
                 refused_at: Some(999_000),
                 backoff_s: Some(600),
@@ -1508,7 +1724,11 @@ mod tests {
         let q = read(&d).unwrap();
         assert_eq!(q.jobs[0].gallery_id, Some(8));
         assert_eq!(
-            (q.pace.last_post, q.pace.refused_at, q.pace.backoff_s),
+            (
+                q.pace_of(ME).last_post,
+                q.pace_of(ME).refused_at,
+                q.pace_of(ME).backoff_s
+            ),
             (Some(999_990), Some(999_000), Some(600))
         );
         std::fs::remove_dir_all(d).unwrap();
@@ -1832,18 +2052,166 @@ mod tests {
         let d = dir();
         add(&d, new_job("A", None), "t").unwrap();
         update(&d, |q| {
-            q.pace.refused(ME + 1, 1_000_000);
+            q.pace_mut(ME + 1).refused(1_000_000);
             Ok(())
         })
         .unwrap();
         let mut fx = Fake::new(vec![ok(1)]);
         run(&d, ME, 300, 0, &mut fx).unwrap();
         assert_eq!(fx.posts, vec![(1, 1_000_000)]);
-        assert_eq!(read(&d).unwrap().pace.account, Some(ME));
-        let mut p = Pace::default();
-        p.refused(ME, 0);
-        assert_eq!(p.of(ME + 1), Pace::default());
-        assert_eq!(p.of(ME), p);
+        // Both are kept: posting as one does not let the other post into
+        // its refusal, or start its wait over.
+        let q = read(&d).unwrap();
+        assert_eq!(q.pace_of(ME).last_post, Some(1_000_000));
+        assert_eq!(q.pace_of(ME + 1).refused_at, Some(1_000_000));
+        update(&d, |q| {
+            assert_eq!(q.pace_mut(ME + 1).refused(1_000_001), 40 * 60);
+            Ok(())
+        })
+        .unwrap();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Only the run's own jobs go up, however many of another profile's are
+    /// ahead of them, and only they are counted.
+    #[test]
+    fn a_run_leaves_another_profiles_jobs_alone() {
+        let d = dir();
+        let share = Share {
+            face: 284,
+            name: "Lake Clock".into(),
+            description: "A lake".into(),
+            changes: vec![],
+        };
+        for state in [JobState::Queued, JobState::Posted, JobState::Failed] {
+            let new = new_job("Theirs", Some(share.clone()));
+            let id = add_for(&d, "home", None, new).unwrap();
+            set_state(&d, id, state).unwrap();
+        }
+        let mine = add(&d, new_job("Mine", None), "t").unwrap();
+        let theirs = || -> Vec<serde_json::Value> {
+            read(&d).unwrap().jobs[..3]
+                .iter()
+                .map(|j| serde_json::to_value(j).unwrap())
+                .collect()
+        };
+        let before = theirs();
+        let mut fx = Fake::new(vec![ok(1)]);
+        let s = run(&d, ME, 300, 0, &mut fx).unwrap();
+        assert_eq!(fx.posts, vec![(mine, 1_000_000)]);
+        assert!(fx.shares.is_empty() && fx.lookups.is_empty());
+        assert_eq!((s.posted, s.shared, s.queued, s.needs_a_look), (1, 0, 0, 0));
+        assert_eq!(theirs(), before);
+        let q = read(&d).unwrap();
+        let left = q.left_for_others(|j| fx.owns(j), Some("studio"));
+        let home = Left { goes: 2, look: 1 };
+        assert_eq!(left, BTreeMap::from([("home".to_string(), home)]));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// A job is for the account its profile was signed in to, so the same
+    /// profile signed in as another one does not post it.
+    #[test]
+    fn a_job_for_another_account_stops_the_run_before_it_is_sent() {
+        let d = dir();
+        let bound = |id: Option<i64>| add_for(&d, "work", id, new_job("A", None)).unwrap();
+        let first = bound(Some(ME));
+        bound(Some(ME + 1));
+        // The one that is the account's own does not go either.
+        let mut fx = Fake::new(vec![]);
+        let e = run(&d, ME, 0, 0, &mut fx).unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+        assert!(e.message().contains("job 2 "), "{}", e.message());
+        assert!(fx.posts.is_empty());
+        assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Queued);
+
+        // One that names no account becomes the account's on its first run,
+        // and stays that when the run does not get it posted.
+        remove(&d, 2).unwrap();
+        let unnamed = bound(None);
+        let mut fx = Fake::new(vec![ok(1), Err(CliError::Upstream("refused".into()))]);
+        run(&d, ME, 0, 0, &mut fx).unwrap_err();
+        assert_eq!(fx.posts.len(), 2);
+        assert_eq!((fx.posts[0].0, fx.posts[1].0), (first, unnamed));
+        retry(&d, unnamed, None).unwrap();
+        let mut fx = Fake::new(vec![]);
+        assert!(run(&d, ME + 1, 0, 0, &mut fx).is_err());
+        assert!(fx.posts.is_empty());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_profile_with_waiting_jobs_is_not_signed_in_to_another_account() {
+        let d = dir();
+        let mine = |j: &Job| j.profile.as_deref() == Some("work");
+        // Nothing queued: any account.
+        allow_sign_in(&d, Some(ME), ME + 1, mine).unwrap();
+        let id = add(&d, new_job("A", None), "t").unwrap();
+        // Queued before any sign-in: whichever account comes first.
+        allow_sign_in(&d, None, ME, mine).unwrap();
+        assert_eq!(read(&d).unwrap().jobs[0].user_id, None);
+        // The sign-in being replaced says whose it is.
+        let e = allow_sign_in(&d, Some(ME), ME + 1, mine).unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+        assert_eq!(read(&d).unwrap().jobs[0].user_id, Some(ME));
+        // So after signing out, the job still does.
+        assert!(allow_sign_in(&d, None, ME + 1, mine).is_err());
+        allow_sign_in(&d, None, ME, mine).unwrap();
+        // Another profile's jobs do not count, nor do ones that are done.
+        allow_sign_in(&d, None, ME + 1, |_| false).unwrap();
+        set_state(&d, id, JobState::Done).unwrap();
+        allow_sign_in(&d, None, ME + 1, mine).unwrap();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// A 0.1.x file loads, and the first write moves it to a layout 0.1.x
+    /// refuses (it reads up to 1), with its one pace kept for its account.
+    #[test]
+    fn a_layout_1_file_loads_and_is_written_as_layout_2() {
+        let d = dir();
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("publish-queue.json");
+        let pace = serde_json::json!({"last_post": 5, "refused_at": 1_000_000, "backoff_s": 2400});
+        let job = serde_json::json!({
+            "id": 4, "added_at": "t", "source": "a.json", "title": "A", "description": "",
+            "category": 0, "private": false, "locked": false, "frames": 1, "md5": "00",
+            "state": "queued"
+        });
+        let write = |account: Option<i64>| {
+            let mut pace = pace.clone();
+            if let Some(a) = account {
+                pace["account"] = a.into();
+            }
+            let v = serde_json::json!({"version": 1, "next_id": 4, "pace": pace, "jobs": [job]});
+            std::fs::write(&file, v.to_string()).unwrap();
+        };
+        let on_disk = || -> serde_json::Value {
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap()
+        };
+
+        write(Some(ME));
+        for _ in 0..2 {
+            let q = read(&d).unwrap();
+            assert_eq!((q.jobs[0].id, &q.jobs[0].profile), (4, &None));
+            assert_eq!(q.pace_of(ME).backoff_s, Some(2400));
+            assert_eq!(*q.pace_of(ME + 1), Pace::default());
+            assert_eq!(q.pace_of_job(&q.jobs[0]).backoff_s, Some(2400));
+            // Read again as layout 2.
+            update(&d, |_| Ok(())).unwrap();
+            assert_eq!(on_disk()["version"], 2);
+        }
+        assert_eq!(on_disk()["pace"], serde_json::Value::Null);
+
+        // One that names no account holds every account back.
+        write(None);
+        update(&d, |q| {
+            assert_eq!(q.pace_mut(ME).refused(1_000_001), 4800);
+            Ok(())
+        })
+        .unwrap();
+        let q = read(&d).unwrap();
+        assert_eq!(q.pace_of(ME).backoff_s, Some(4800));
+        assert_eq!(q.pace_of(ME + 1).backoff_s, Some(2400));
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -1871,7 +2239,7 @@ mod tests {
     fn a_queue_file_from_a_newer_build_is_refused_and_kept() {
         let d = dir();
         std::fs::create_dir_all(&d).unwrap();
-        let newer = r#"{"version": 2, "jobs": [{"id": 1, "state": "paused"}]}"#;
+        let newer = r#"{"version": 3, "jobs": [{"id": 1, "state": "paused"}]}"#;
         std::fs::write(d.join("publish-queue.json"), newer).unwrap();
         let e = read(&d).unwrap_err();
         assert!(e.message().contains("newer pixoo"), "{}", e.message());
@@ -1887,7 +2255,6 @@ mod tests {
     #[test]
     fn wild_values_saturate_instead_of_wrapping() {
         let p = Pace {
-            account: None,
             last_post: Some(i64::MAX - 5),
             refused_at: Some(i64::MAX - 5),
             backoff_s: Some(u64::MAX),
@@ -1899,7 +2266,7 @@ mod tests {
             refused_at: Some(0),
             ..Pace::default()
         };
-        assert_eq!(q.refused(ME, 1), MAX_BACKOFF_S);
+        assert_eq!(q.refused(1), MAX_BACKOFF_S);
         assert!(parse_duration("8d").is_err());
         assert!(parse_duration("200h").is_err());
         assert!(parse_duration("99999999999999999999h").is_err());
@@ -1914,6 +2281,9 @@ mod tests {
             added: bool,
         }
         impl Effects for Late<'_> {
+            fn owns(&self, job: &Job) -> bool {
+                self.fake.owns(job)
+            }
             fn now(&self) -> i64 {
                 self.fake.now
             }

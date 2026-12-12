@@ -5,16 +5,34 @@
 - **An optional GIPHY API key**, only in the OS keychain under
   `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
-  song playing. `pixoo auth logout --forget` removes it.
-- **A Divoom session**, after `pixoo auth login`: the account you sign in with, the
-  account's user id and its session token, in the keychain item
+  song playing. It is one for the machine, not a profile's.
+  `pixoo --profile <NAME> auth logout --forget` removes it.
+- **A Divoom session per profile**, after `pixoo --profile <NAME> auth login`: the
+  account you sign in with, the account's user id and its session token, in
+  the vault (`~/.config/pixoo/vault/`, entry `<profile>/session`, sealed with
+  a key kept in the keychain item `vault-key`), or, for the profile that
+  adopted the sign-in kept before profiles, in the keychain item
   `divoom-session`. The password is never stored; it is read without echo
-  and only its hash is sent. `pixoo auth logout` removes the session here.
+  and only its hash is sent. `pixoo --profile <NAME> auth logout` removes the
+  session here, and `pixoo profiles remove <NAME>` removes it with the profile.
+  `pixoo --profile <NAME> auth logout --forget` also deletes `vault-key` once
+  nothing is left in the vault. A sign-in is shared by every config on the
+  computer: a profile of the same name under `--config <PATH>` (or another
+  `XDG_CONFIG_HOME`) uses the same one. Under `--config`, the commands that
+  would move or remove a kept sign-in refuse.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
+- **Which accounts posted**, in plain files beside the config:
+  `state/published-designs.json` holds the account you signed in with and
+  its user id for each account that ran `publish-design`, and
+  `state/publish-queue.json` the user ids of the accounts that posted or have
+  posts queued, with each post's profile, title and description. Signing out
+  leaves both. The rollback steps in the CHANGELOG move the queue to
+  `saved-0.2.0` and `saved-0.1`, with a copy of the config. The config itself
+  holds the profiles' names and no account.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:
   in the keychain item `mcp-http-token`, or in `PIXOO_MCP_TOKEN`, with a copy
-  in your connector Worker. `pixoo auth logout --forget` deletes the item.
+  in your connector Worker. `pixoo --profile <NAME> auth logout --forget` deletes the item.
 - **Camera frames**, from `pixoo observe`: pictures of the room the
   camera looks at, with the strip, pictures and `observe.json` made from
   them, in `~/.cache/pixoo/observe/<time>/` (or the folder given with
@@ -33,16 +51,16 @@
 - `pixoo discover` asks `app.divoom-gz.com` which panels share your public
   IP address (Divoom's own lookup).
 - GIPHY searches (artist and title), only with a key configured.
-- `pixoo auth login` sends the account you sign in with and the MD5 of the password to
+- `pixoo --profile <NAME> auth login` sends the account you sign in with and the MD5 of the password to
   `appin.divoom-gz.com` over HTTPS. That hash is what Divoom checks, so
   whoever holds it can sign in as you: it is never written down here.
-- `pixoo publish` and `pixoo publish-design` send the drawing, its title,
+- `pixoo --profile <NAME> publish` and `pixoo --profile <NAME> publish-design` send the drawing, its title,
   description and tags, and the session token to `appusa.divoom-gz.com`; a
   public drawing is then visible to every Divoom user. `publish-design`
   also stores the clock face's picture there (`Cloud/UploadLocal`: no
   gallery post, but its file is served to anyone with its address, as a
   private post's is) and shares the face to Divoom's face store with its
-  name, description and colours. `pixoo unpublish` sends the drawing's id.
+  name, description and colours. `pixoo --profile <NAME> unpublish` sends the drawing's id.
   Only these commands post anything; no MCP tool publishes.
 - URLs you pass to `show`, and feed URLs, are fetched as given. A feed with
   `--header-env` sends that variable's value as an `Authorization` header,
@@ -92,7 +110,7 @@ To revoke access:
   (`launchctl bootout gui/$(id -u)/com.piekstra.pixoo-mcp-http`, and the
   same for the tunnel's agent).
 
-`pixoo auth logout --forget` deletes the stored token but does neither: a
+`pixoo --profile <NAME> auth logout --forget` deletes the stored token but does neither: a
 running server keeps the token it started with.
 
 ## Reporting

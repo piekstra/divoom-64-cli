@@ -150,8 +150,20 @@ impl App {
         })
     }
 
-    pub fn save(&self) -> Result<(), CliError> {
-        self.store.save(&self.cfg)
+    /// Change the config: `change` runs on the file as it is now, under the
+    /// config's lock, so a setting or profile another command wrote since
+    /// this one loaded its copy is kept. Panel, network and keychain work
+    /// comes before this, never inside it.
+    pub fn update<R>(
+        &mut self,
+        change: impl FnOnce(&mut Config) -> Result<R, CliError>,
+    ) -> Result<R, CliError> {
+        let (cfg, out) = self.store.update(|cfg: &mut Config| {
+            let out = change(cfg)?;
+            Ok((cfg.clone(), out))
+        })?;
+        self.cfg = cfg;
+        Ok(out)
     }
 
     pub fn host(&self) -> Result<String, CliError> {

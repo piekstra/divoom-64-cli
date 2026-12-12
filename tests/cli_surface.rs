@@ -28,7 +28,7 @@ fn config_dir() -> PathBuf {
         .port();
     std::fs::write(
         dir.join("pixoo/config.json"),
-        format!("{{\"webhook_port\": {port}}}"),
+        format!("{{\"webhook_port\": {port}, \"profiles\": {{\"{PROFILE}\": {{}}}}}}"),
     )
     .unwrap();
     dir
@@ -37,6 +37,8 @@ fn config_dir() -> PathBuf {
 fn pixoo_in(dir: &PathBuf) -> Command {
     let mut c = Command::cargo_bin("pixoo").unwrap();
     c.env("XDG_CONFIG_HOME", dir)
+        // The vault lives under $HOME (~/.config/pixoo/vault): keep it in the test's directory.
+        .env("HOME", dir)
         .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
         .env_remove("PIXOO_DEVICE")
         .env_remove("PIXOO_TRANSPORT")
@@ -48,6 +50,20 @@ fn pixoo_in(dir: &PathBuf) -> Command {
 
 fn pixoo() -> Command {
     pixoo_in(&config_dir())
+}
+
+/// The profile every test config has (signed in to nothing).
+const PROFILE: &str = "work";
+
+/// `pixoo --profile work`, for a command that acts on a Divoom account.
+fn pixoo_as(dir: &PathBuf) -> Command {
+    let mut c = pixoo_in(dir);
+    c.args(["--profile", PROFILE]);
+    c
+}
+
+fn pixoo_account() -> Command {
+    pixoo_as(&config_dir())
 }
 
 fn json_of(out: &assert_cmd::assert::Assert) -> Value {
@@ -122,7 +138,7 @@ fn top_level_help_lists_the_standard_surface() {
     ] {
         assert!(subcommands(&help).iter().any(|c| c == cmd), "missing {cmd}");
     }
-    for flag in ["--json", "--quiet", "--no-color", "--device"] {
+    for flag in ["--json", "--quiet", "--no-color", "--device", "--profile"] {
         assert!(help.contains(flag), "missing {flag}");
     }
 }
@@ -142,6 +158,7 @@ fn info_lists_every_command_that_does_something() {
     let standard = [
         "config",
         "auth",
+        "profiles",
         "self-update",
         "completions",
         "info",
@@ -208,7 +225,7 @@ fn a_command_needing_the_panel_says_how_to_configure_one() {
         // does not go through the cloud.
         vec!["clock", "61"],
     ] {
-        let out = pixoo().args(&args).arg("--json").assert().code(2);
+        let out = pixoo_account().args(&args).arg("--json").assert().code(2);
         let v = json_of(&out);
         assert_eq!(v["error"]["code"], "usage", "{args:?}");
         assert!(
@@ -223,7 +240,7 @@ fn a_command_needing_the_panel_says_how_to_configure_one() {
 
 #[test]
 fn clock_checks_its_device_id_first() {
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["clock", "61", "--device-id", "0", "--json"])
         .assert()
         .code(2);
@@ -232,7 +249,7 @@ fn clock_checks_its_device_id_first() {
         .unwrap()
         .contains("--device-id"));
     // It is for a face's cloud route, so it needs a face.
-    pixoo()
+    pixoo_account()
         .args(["clock", "--device-id", "100000001"])
         .assert()
         .code(2);
@@ -248,17 +265,17 @@ fn a_cloud_command_is_checked_then_needs_a_divoom_sign_in() {
         vec!["api", "--cloud", "Sys/GetConf", "--data", "[1]"],
         vec!["api", "--cloud", "Sys/GetConf", "--data", "{nope"],
     ] {
-        let out = pixoo().args(&args).arg("--json").assert().code(2);
+        let out = pixoo_account().args(&args).arg("--json").assert().code(2);
         assert_eq!(json_of(&out)["error"]["code"], "usage", "{args:?}");
     }
     // --force and --dry-run belong to --cloud (clap's error, not JSON).
-    pixoo()
+    pixoo_account()
         .args(["api", "--force", "Channel/GetIndex"])
         .assert()
         .code(2);
     // A write asks first, before any keychain read: refused without a terminal.
     for cmd in ["Channel/SetClockConfig", "SetUserInfo", "Draw/SetInfo"] {
-        let out = pixoo()
+        let out = pixoo_account()
             .args(["api", "--cloud", cmd, "--json"])
             .assert()
             .code(6);
@@ -270,7 +287,7 @@ fn a_cloud_command_is_checked_then_needs_a_divoom_sign_in() {
     }
     // A read, signed out: 3. Linux CI has no keychain service, where the
     // read fails outright (1).
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["api", "--cloud", "Sys/GetConf", "--json"])
         .assert()
         .failure();
@@ -396,7 +413,7 @@ fn config_round_trips_and_validates() {
 #[test]
 fn auth_status_needs_no_credential() {
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args(["auth", "status", "--json"])
             .assert()
             .success(),
@@ -413,14 +430,14 @@ fn auth_status_needs_no_credential() {
 #[test]
 fn auth_status_and_logout_report_no_divoom_account() {
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args(["auth", "status", "--json"])
             .assert()
             .success(),
     );
     assert!(v["divoom_account"].is_null(), "{v}");
     // Linux CI has no keychain service, where deleting fails outright.
-    let out = pixoo().args(["auth", "logout", "--json"]).assert();
+    let out = pixoo_account().args(["auth", "logout", "--json"]).assert();
     if out.get_output().status.success() {
         let v = json_of(&out);
         assert_eq!(v["signed_out"], false);
@@ -429,12 +446,13 @@ fn auth_status_and_logout_report_no_divoom_account() {
     }
     // --forget also tries the web server's token, and says what a server
     // still running on $PIXOO_MCP_TOKEN would keep accepting.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["auth", "logout", "--forget", "--json"])
         .assert();
     if out.get_output().status.success() {
         let v = json_of(&out);
         assert_eq!(v["mcp_token_removed"], false, "{v}");
+        assert_eq!(v["vault_empty"], true, "{v}");
         let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
         assert!(err.contains("PIXOO_MCP_TOKEN"), "{err}");
     } else {
@@ -450,7 +468,21 @@ fn auth_status_and_logout_report_no_divoom_account() {
             "{text}"
         );
     }
-    let quiet = pixoo()
+    // A sign-in no configured profile names still keeps the vault's key.
+    let dir = config_dir();
+    let vault = dir.join(".config/pixoo/vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    let stray = vault.join(format!("{}.pkv", "a".repeat(64)));
+    std::fs::write(&stray, b"sealed").unwrap();
+    let out = pixoo_as(&dir)
+        .args(["auth", "logout", "--forget", "--json"])
+        .assert();
+    if out.get_output().status.success() {
+        assert_eq!(json_of(&out)["vault_empty"], false);
+    }
+    // Whether or not the keychain answered.
+    assert!(stray.exists());
+    let quiet = pixoo_account()
         .args(["auth", "logout", "--forget", "--quiet"])
         .assert();
     if quiet.get_output().status.success() {
@@ -475,7 +507,7 @@ fn auth_login_checks_its_input_before_the_network() {
 #[test]
 fn publish_dry_run_encodes_without_signing_in() {
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args([
                 "publish",
                 "@snowfall",
@@ -503,17 +535,17 @@ fn publish_dry_run_encodes_without_signing_in() {
 
 #[test]
 fn publish_refuses_bad_input_and_a_missing_sign_in() {
-    pixoo()
+    pixoo_account()
         .args(["publish", "@snowfall", "--title", "  ", "--dry-run"])
         .assert()
         .code(2);
-    pixoo()
+    pixoo_account()
         .args(["publish", "@snowfall", "--title", "x", "--category", "nope"])
         .assert()
         .code(2);
     // No session in the test keychain: refused before anything is sent.
     // Linux CI has no keychain service, which is exit 1.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["publish", "@snowfall", "--title", "x", "--force", "--json"])
         .assert()
         .failure();
@@ -524,7 +556,7 @@ fn publish_refuses_bad_input_and_a_missing_sign_in() {
 #[test]
 fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in() {
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args([
                 "publish-design",
                 "@rice-terraces-art",
@@ -586,7 +618,7 @@ fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in
     );
     // One part at a time.
     let art_only = json_of(
-        &pixoo()
+        &pixoo_account()
             .args([
                 "publish-design",
                 "rice-terraces",
@@ -603,7 +635,7 @@ fn publish_design_dry_run_takes_everything_from_the_catalogue_without_signing_in
         "{art_only}"
     );
     let face_only = json_of(
-        &pixoo()
+        &pixoo_account()
             .args([
                 "publish-design",
                 "rice-terraces",
@@ -645,12 +677,12 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
     let dry = |extra: &[&str]| {
         let mut args = vec!["publish-design", "rice-terraces", "--dry-run", "--json"];
         args.extend_from_slice(extra);
-        json_of(&pixoo_in(&dir).args(&args).assert().success())
+        json_of(&pixoo_as(&dir).args(&args).assert().success())
     };
     let dry_text = |extra: &[&str]| {
         let mut args = vec!["publish-design", "rice-terraces", "--dry-run"];
         args.extend_from_slice(extra);
-        let out = pixoo_in(&dir).args(&args).assert().success();
+        let out = pixoo_as(&dir).args(&args).assert().success();
         String::from_utf8(out.get_output().stdout.clone()).unwrap()
     };
 
@@ -664,7 +696,10 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
     assert_eq!(v["face"]["share"]["shared"], true);
     assert_eq!(v["face"]["share"]["changes"][0], "ClockImg=group9/M09/y");
     assert_eq!(v["record"]["art"]["state"], "posted");
-    assert!(dry_text(&[]).contains("nothing to send"));
+    assert_eq!(v["record_checked"], true);
+    let text = dry_text(&[]);
+    assert!(text.contains("nothing to send"), "{text}");
+    assert!(!text.contains("was not checked"), "{text}");
     // --again sends it all again.
     assert_eq!(dry(&["--again"])["art"]["already"], false);
     assert!(dry_text(&["--again"]).contains("would publish"));
@@ -688,10 +723,32 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
     let v = dry(&[]);
     assert!(v["account"].is_null(), "{v}");
     assert_eq!(v["art"]["already"], false);
+    assert_eq!(v["record_checked"], false);
+
+    // Nor does it borrow the record's only account when there are two
+    // profiles, either of which may be it; it says it did not look.
+    record(art_posted, face_shared);
+    pixoo_in(&dir)
+        .args(["profiles", "add", "home"])
+        .assert()
+        .success();
+    let v = dry(&[]);
+    assert!(v["account"].is_null(), "{v}");
+    assert_eq!(v["art"]["already"], false);
+    assert_eq!(v["record_checked"], false);
+    let text = dry_text(&[]);
+    assert!(
+        text.contains("record of what was sent was not checked"),
+        "{text}"
+    );
+    assert!(text.contains("would publish"), "{text}");
+    // With nothing on record there was nothing to miss.
+    write("");
+    assert_eq!(dry(&[])["record_checked"], true);
 
     // A record this build cannot read is not overwritten.
     std::fs::write(dir.join("pixoo/state/published-designs.json"), "{not json").unwrap();
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["publish-design", "rice-terraces", "--dry-run"])
         .assert()
         .failure()
@@ -700,7 +757,7 @@ fn publish_design_finishes_only_what_its_record_says_is_left() {
 
 #[test]
 fn publish_design_refuses_what_the_catalogue_cannot_post() {
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["publish-design", "no-such-design", "--dry-run", "--json"])
         .assert()
         .code(4);
@@ -713,23 +770,23 @@ fn publish_design_refuses_what_the_catalogue_cannot_post() {
         "{e}"
     );
     // The Holiday Hearth has no art version, and no colours for a share.
-    pixoo()
+    pixoo_account()
         .args(["publish-design", "fireplace", "--dry-run"])
         .assert()
         .code(2)
         .stderr(predicate::str::contains("no art version"));
-    pixoo()
+    pixoo_account()
         .args(["publish-design", "fireplace", "--part", "face", "--dry-run"])
         .assert()
         .code(2)
         .stderr(predicate::str::contains("clock and date colours"));
-    pixoo()
+    pixoo_account()
         .args(["publish-design", "hearth", "--part", "nope", "--dry-run"])
         .assert()
         .code(2);
     // No session in the test keychain: refused before anything is sent.
     // Linux CI has no keychain service, which is exit 1.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["publish-design", "hearth", "--force", "--json"])
         .assert()
         .failure();
@@ -739,9 +796,12 @@ fn publish_design_refuses_what_the_catalogue_cannot_post() {
 
 #[test]
 fn unpublish_needs_an_id_and_a_sign_in() {
-    pixoo().args(["unpublish", "0", "--force"]).assert().code(2);
-    pixoo().args(["unpublish", "abc"]).assert().code(2);
-    let out = pixoo()
+    pixoo_account()
+        .args(["unpublish", "0", "--force"])
+        .assert()
+        .code(2);
+    pixoo_account().args(["unpublish", "abc"]).assert().code(2);
+    let out = pixoo_account()
         .args(["unpublish", "7", "--force", "--json"])
         .assert()
         .failure();
@@ -791,7 +851,7 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
         &["face", "--device-id", "0", "mine"],
         &["face", "mine", "--device-id", "-4"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // A write asks first; with no terminal to answer, that is exit 6.
     for args in [
@@ -810,14 +870,14 @@ fn face_commands_check_their_arguments_and_ask_before_signing_in() {
             "ClockImg=group1/x",
         ],
     ] {
-        pixoo().args(args).assert().code(6);
+        pixoo_account().args(args).assert().code(6);
     }
     // No session in the test keychain (Linux CI has no keychain: exit 1).
     for args in [
         &["face", "mine", "--json"][..],
         &["face", "add", "284", "--force"],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -856,7 +916,7 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["custom", "clear", "0", "--force"],
         &["custom", "sync", not_a_plan],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // A write asks first; with no terminal to answer, that is exit 6.
     for args in [
@@ -879,7 +939,7 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["custom", "time", "3", "--seconds", "10"],
         &["custom", "play", "3"],
     ] {
-        pixoo().args(args).assert().code(6);
+        pixoo_account().args(args).assert().code(6);
     }
     // No session in the test keychain (Linux CI has no keychain: exit 1).
     for args in [
@@ -890,7 +950,7 @@ fn playlist_and_custom_check_their_arguments_and_ask_before_signing_in() {
         &["custom", "sync", sync],
         &["custom", "sync", sync, "--dry-run"],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -911,20 +971,20 @@ fn community_checks_its_arguments_and_asks_before_replying() {
         &["community", "like", "7", "-1", "--force"],
         &["community", "like", "7"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // A reply asks first; with no terminal to answer, that is exit 6.
-    pixoo()
+    pixoo_account()
         .args(["community", "reply", "7", "5", "Thanks!"])
         .assert()
         .code(6);
-    pixoo()
+    pixoo_account()
         .args(["community", "reply", "7", "5", "Thanks!", "--like"])
         .assert()
         .code(6);
     // So does a like on its own, and taking it back.
     for args in [&["7", "5"][..], &["7", "5", "--undo"]] {
-        pixoo()
+        pixoo_account()
             .args(["community", "like"])
             .args(args)
             .assert()
@@ -945,7 +1005,7 @@ fn community_checks_its_arguments_and_asks_before_replying() {
             "--json",
         ],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -964,10 +1024,10 @@ fn follow_bio_and_messages_check_their_arguments_and_ask_before_signing_in() {
         &["community", "messages", "--limit", "0"],
         &["community", "posts", "--sort", "shares"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // Digits are refused with the reason and what to do instead.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["community", "bio", "set", "Pixoo 64", "--json"])
         .assert()
         .code(2);
@@ -987,7 +1047,7 @@ fn follow_bio_and_messages_check_their_arguments_and_ask_before_signing_in() {
         &["community", "bio", "set", ""],
         &["community", "bio", "set", "Pixoo 64", "--allow-digits"],
     ] {
-        let out = pixoo().args(args).arg("--json").assert().code(6);
+        let out = pixoo_account().args(args).arg("--json").assert().code(6);
         assert_eq!(
             json_of(&out)["error"]["code"],
             "confirmation_required",
@@ -1018,7 +1078,7 @@ fn follow_bio_and_messages_check_their_arguments_and_ask_before_signing_in() {
             "--json",
         ],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -1085,7 +1145,7 @@ fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
         ],
         &["community", "comments"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // A reply asks first, in either form; with no terminal to answer, exit 6.
     for args in [
@@ -1101,7 +1161,7 @@ fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
             "--like",
         ],
     ] {
-        pixoo().args(args).assert().code(6);
+        pixoo_account().args(args).assert().code(6);
     }
     // No session in the test keychain (Linux CI has no keychain: exit 1).
     for args in [
@@ -1121,7 +1181,7 @@ fn the_social_profile_commands_check_their_arguments_and_ask_before_replying() {
             "--json",
         ],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -1133,7 +1193,7 @@ fn rewards_and_contest_check_their_arguments_and_need_a_sign_in() {
         &["community", "rewards", "--shop", "x"][..],
         &["community", "contest", "--shop"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     // No session in the test keychain (Linux CI has no keychain: exit 1).
     for args in [
@@ -1141,7 +1201,7 @@ fn rewards_and_contest_check_their_arguments_and_need_a_sign_in() {
         &["community", "rewards", "--shop"],
         &["community", "contest", "--json"],
     ] {
-        let out = pixoo().args(args).assert().failure();
+        let out = pixoo_account().args(args).assert().failure();
         let code = out.get_output().status.code();
         assert!(code == Some(3) || code == Some(1), "{args:?}: {code:?}");
     }
@@ -1163,7 +1223,7 @@ fn info_declares_the_social_profile() {
 #[test]
 fn avatar_checks_its_arguments_and_asks_before_signing_in() {
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args(["avatar", "set", "@snowfall", "--dry-run", "--json"])
             .assert()
             .success(),
@@ -1180,16 +1240,16 @@ fn avatar_checks_its_arguments_and_asks_before_signing_in() {
         &["avatar", "use", "--gallery-id", "0", "--force"],
         &["avatar", "use", "two words", "--force"],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
     for args in [
         &["avatar", "set", "@snowfall"][..],
         &["avatar", "use", "group1/x"],
         &["avatar", "use", "--gallery-id", "3"],
     ] {
-        pixoo().args(args).assert().code(6);
+        pixoo_account().args(args).assert().code(6);
     }
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["avatar", "show", "--json"])
         .assert()
         .failure();
@@ -1992,7 +2052,7 @@ fn check_reports_what_a_viewer_would_see() {
 #[test]
 fn a_scene_that_fails_the_check_is_not_sent_unless_overridden() {
     // Refused as a send that needs the owner's word: exit 6, reason check_failed.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["show", FLOATING, "--dry-run", "--json"])
         .assert()
         .code(6);
@@ -2005,19 +2065,19 @@ fn a_scene_that_fails_the_check_is_not_sent_unless_overridden() {
         "{text}"
     );
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args(["show", FLOATING, "--dry-run", "--override-check", "--json"])
             .assert()
             .success(),
     );
     assert_eq!(v["check"]["passed"], false, "{v}");
 
-    pixoo()
+    pixoo_account()
         .args(["publish", FLOATING, "--title", "x", "--dry-run"])
         .assert()
         .code(6);
     let v = json_of(
-        &pixoo()
+        &pixoo_account()
             .args([
                 "publish",
                 FLOATING,
@@ -2035,19 +2095,19 @@ fn a_scene_that_fails_the_check_is_not_sent_unless_overridden() {
     // The ambient scene is refused, or saved with the override (no daemon
     // listens on this test's port, so nothing reaches a panel).
     let dir = config_dir();
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["ambient", "set", FLOATING])
         .assert()
         .code(6);
     let v = json_of(
-        &pixoo_in(&dir)
+        &pixoo_as(&dir)
             .args(["ambient", "set", FLOATING, "--override-check", "--json"])
             .assert()
             .success(),
     );
     assert_eq!(v["via"], "saved", "{v}");
     // A word too wide for the panel at scale 4: refused before any device is looked for.
-    let out = pixoo()
+    let out = pixoo_account()
         .args(["text", "Supercalifragilistic", "--scale", "4"])
         .assert()
         .code(6);
@@ -2076,7 +2136,7 @@ fn preview_as_published_leaves_the_panel_text_out_and_says_so() {
 fn publish_queue_adds_lists_and_removes_without_signing_in() {
     let dir = config_dir();
     let v = json_of(
-        &pixoo_in(&dir)
+        &pixoo_as(&dir)
             .args([
                 "publish",
                 "@snowfall",
@@ -2102,7 +2162,7 @@ fn publish_queue_adds_lists_and_removes_without_signing_in() {
         (Some(1), Some("queued")),
         "{v}"
     );
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args([
             "publish",
             "@fireplace",
@@ -2116,7 +2176,7 @@ fn publish_queue_adds_lists_and_removes_without_signing_in() {
         .success()
         .stdout(predicate::str::contains("queued as job 2"));
     let l = json_of(
-        &pixoo_in(&dir)
+        &pixoo_as(&dir)
             .args(["publish-queue", "list", "--json"])
             .assert()
             .success(),
@@ -2130,27 +2190,27 @@ fn publish_queue_adds_lists_and_removes_without_signing_in() {
     assert_eq!(jobs[1]["visibility"], "private");
     // Posting needs a sign-in; the jobs stay in line. Linux CI has no
     // keychain service, which is exit 1.
-    let out = pixoo_in(&dir)
+    let out = pixoo_as(&dir)
         .args(["publish-queue", "run", "--force", "--gap", "0"])
         .assert()
         .failure();
     let code = out.get_output().status.code();
     assert!(code == Some(3) || code == Some(1), "{code:?}");
     // Only a failed or unknown job is retried.
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["publish-queue", "retry", "1"])
         .assert()
         .code(2);
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["publish-queue", "remove", "2"])
         .assert()
         .success();
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["publish-queue", "remove", "2"])
         .assert()
         .code(4);
     let l = json_of(
-        &pixoo_in(&dir)
+        &pixoo_as(&dir)
             .args(["publish-queue", "list", "--json"])
             .assert()
             .success(),
@@ -2172,7 +2232,7 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
             .to_string(),
     )
     .unwrap();
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args([
             "publish",
             "@snowfall",
@@ -2184,12 +2244,13 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
         .assert()
         .success();
     let l = json_of(
-        &pixoo_in(&dir)
+        &pixoo_as(&dir)
             .args(["publish-queue", "list", "--json"])
             .assert()
             .success(),
     );
     assert!(l["held_until"].is_string(), "{l}");
+    assert_eq!(l["holds"][0]["profiles"], json!([PROFILE]), "{l}");
     assert_eq!(l["jobs"][0]["state"], "queued");
     // A file from a newer build is left alone.
     std::fs::write(
@@ -2197,7 +2258,7 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
         json!({"version": 99}).to_string(),
     )
     .unwrap();
-    pixoo_in(&dir)
+    pixoo_as(&dir)
         .args(["publish-queue", "list"])
         .assert()
         .code(1)
@@ -2245,9 +2306,9 @@ fn publish_queue_and_share_flags_are_checked_before_anything_else() {
         &["publish-queue", "run", "--gap", "soon"][..],
         &["publish-queue", "run", "--linger", "5x"][..],
     ] {
-        pixoo().args(args).assert().code(2);
+        pixoo_account().args(args).assert().code(2);
     }
-    pixoo()
+    pixoo_account()
         .args(["publish-queue", "run", "--force"])
         .assert()
         .success()
@@ -2555,4 +2616,646 @@ fn config_keeps_the_camera_and_crop_for_observe() {
         .args(["config", "unset", "observe.crop"])
         .assert()
         .success();
+}
+
+/// Every command that acts on a Divoom account, run without `--profile`,
+/// stops with exit 2 before the panel, the network or the keychain, and
+/// names the profiles there are. No default: the test config's lone
+/// profile is never picked.
+#[test]
+fn an_account_command_without_a_profile_exits_2_listing_the_profiles() {
+    let account_commands: &[&[&str]] = &[
+        &["auth", "status"],
+        &["auth", "login", "--account", "someone"],
+        &["auth", "logout"],
+        &["auth", "key", "--no-dialog"],
+        &["publish", "@fireplace", "--title", "t", "--dry-run"],
+        &["publish-design", "fireplace", "--dry-run"],
+        &["publish-queue", "run", "--force"],
+        &["unpublish", "1", "--force"],
+        &["face", "mine"],
+        &["playlist", "list"],
+        &["playlist", "sync", "playlists.json"],
+        &["custom", "pages"],
+        &["avatar", "show"],
+        &["community", "followers"],
+        &["community", "following"],
+        &["community", "follow", "1", "--force"],
+        &["community", "like", "1", "2", "--force"],
+        &["community", "like", "1", "2", "--undo", "--dry-run"],
+        &["community", "unanswered"],
+        &["community", "messages"],
+        &["community", "posts"],
+        &["community", "comments", "1"],
+        &["clock", "1"],
+        &["api", "Channel/GetIndex", "--cloud", "--dry-run"],
+    ];
+    for args in account_commands {
+        let out = pixoo().args(*args).arg("--json").assert().code(2);
+        let message = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(message.contains("--profile"), "{args:?}: {message}");
+        assert!(
+            message.contains("no default profile"),
+            "{args:?}: {message}"
+        );
+        assert!(
+            message.contains(PROFILE),
+            "{args:?} does not name the profiles: {message}"
+        );
+    }
+    // An unknown name is refused the same way.
+    pixoo()
+        .args(["--profile", "other", "auth", "status"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains(PROFILE));
+}
+
+/// Commands that touch no account run without `--profile`: they get past
+/// the check (here to "no panel configured", or to their own result).
+#[test]
+fn device_and_offline_commands_need_no_profile() {
+    for args in [
+        &["info"][..],
+        &["profiles", "list"],
+        &["scene", "templates"],
+        &["publish-queue", "list"],
+        &["mcp", "--list-tools"],
+        &["daemon", "status"],
+        &["config", "show"],
+        &["completions", "zsh"],
+    ] {
+        pixoo().args(args).arg("--json").assert().success();
+    }
+    // The GIPHY key is the machine's: `set-credential` gets past the
+    // profile check to its own (an empty key on stdin).
+    let out = pixoo()
+        .args(["auth", "set-credential", "--stdin"])
+        .write_stdin("")
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(
+        !stderr.contains("--profile"),
+        "set-credential asked for a profile: {stderr}"
+    );
+    // Device commands reach the panel lookup, not the profile check.
+    for args in [
+        &["status"][..],
+        &["brightness"],
+        &["clock"],
+        &["api", "Channel/GetIndex"],
+    ] {
+        let out = pixoo().args(args).arg("--json").assert().failure();
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(
+            !stderr.contains("--profile"),
+            "{args:?} asked for a profile: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn profiles_list_add_rename_remove_and_adopt() {
+    let dir = config_dir();
+    let list = |dir: &PathBuf| -> Vec<String> {
+        let v = json_of(
+            &pixoo_in(dir)
+                .args(["profiles", "list", "--json"])
+                .assert()
+                .success(),
+        );
+        assert_eq!(v["schema"], "profile-list/v1");
+        v["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(list(&dir), [PROFILE]);
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["profiles", "add", "home", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["action"], "added");
+    pixoo_in(&dir)
+        .args(["profiles", "add", "home"])
+        .assert()
+        .code(2);
+    pixoo_in(&dir)
+        .args(["profiles", "add", "Bad Name"])
+        .assert()
+        .code(2);
+    assert_eq!(list(&dir), ["home", PROFILE]);
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["profiles", "rename", "home", "family", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["action"], "renamed");
+    assert_eq!(v["from"], "home");
+    assert_eq!(list(&dir), ["family", PROFILE]);
+    // Removing asks; without a terminal it needs --force.
+    pixoo_in(&dir)
+        .args(["profiles", "remove", "family", "--json"])
+        .assert()
+        .code(6);
+    pixoo_in(&dir)
+        .args(["profiles", "remove", "family", "--force", "--json"])
+        .assert()
+        .success();
+    assert_eq!(list(&dir), [PROFILE]);
+    // `profiles adopt` reads the keychain, which a test's own HOME puts out
+    // of reach; src/account.rs tests it over an in-memory keychain.
+    // A profile signed in to nothing says so, by name.
+    let v = json_of(
+        &pixoo_as(&dir)
+            .args(["auth", "status", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["profile"], PROFILE);
+    assert_eq!(v["divoom_account"], Value::Null);
+}
+
+/// A post queued under one profile is not another's to post, whatever is
+/// signed in, and a printed command names the profile in use.
+#[test]
+fn a_queued_post_goes_up_only_as_its_own_profile() {
+    let dir = config_dir();
+    pixoo_in(&dir)
+        .args(["profiles", "add", "home"])
+        .assert()
+        .success();
+    pixoo_as(&dir)
+        .args(["publish", "@fireplace", "--title", "Hearth"])
+        .args(["--queue", "--force"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "`pixoo --profile work publish-queue run` posts it",
+        ));
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["publish-queue", "list", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["jobs"][0]["profile"], PROFILE);
+    // Nothing of home's is waiting, so it stops before its sign-in is read.
+    let v = json_of(
+        &pixoo_in(&dir)
+            .args(["--profile", "home", "publish-queue", "run"])
+            .args(["--force", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!(v["posted"], 0);
+    assert_eq!(v["waiting_other_profiles"], json!({PROFILE: 1}));
+    // Work's own run goes on to its sign-in, and has none.
+    pixoo_as(&dir)
+        .args(["publish-queue", "run", "--force"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("nothing to post").not());
+    pixoo_in(&dir)
+        .args(["profiles", "remove", PROFILE, "--force"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("publish queue"));
+}
+
+/// A post queued before profiles is never skipped quietly: with the
+/// earlier sign-in adopted by no profile, a run refuses before anything
+/// else, whatever flags it has; with it adopted by another profile, the run
+/// goes on and says whose those are.
+#[test]
+fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
+    let dir = config_dir();
+    for title in ["Earlier", "Later"] {
+        pixoo_as(&dir)
+            .args(["publish", "@fireplace", "--title", title])
+            .args(["--queue", "--force"])
+            .assert()
+            .success();
+    }
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let queue = || -> Value { serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap() };
+    // As 0.1.x wrote it.
+    let mut q = queue();
+    q["jobs"][0].as_object_mut().unwrap().remove("profile");
+    std::fs::write(&path, q.to_string()).unwrap();
+    let before = queue();
+
+    for extra in [&[][..], &["--quiet"], &["--json"], &["--linger", "1m"]] {
+        let out = pixoo_as(&dir)
+            .args(["publish-queue", "run", "--force"])
+            .args(extra)
+            .assert()
+            .code(2);
+        let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        for want in [
+            "1 job(s)",
+            "pixoo profiles adopt <NAME>",
+            "publish-queue remove <id>",
+        ] {
+            assert!(err.contains(want), "{extra:?}: {err}");
+        }
+        assert_eq!(queue(), before, "{extra:?}");
+    }
+
+    // The list shows it, as having no profile, with and without the flag.
+    for mut c in [pixoo_in(&dir), pixoo_as(&dir)] {
+        let v = json_of(
+            &c.args(["publish-queue", "list", "--json"])
+                .assert()
+                .success(),
+        );
+        assert_eq!(v["jobs"].as_array().unwrap().len(), 2);
+        assert_eq!(v["jobs"][0]["profile"], Value::Null);
+        assert_eq!(v["jobs"][1]["profile"], PROFILE);
+    }
+    pixoo_as(&dir)
+        .args(["publish-queue", "list"])
+        .assert()
+        .success()
+        .stdout(
+            predicate::str::contains("(none)")
+                .and(predicate::str::contains("1 with no profile"))
+                .and(predicate::str::contains("Earlier")),
+        );
+
+    // Adopted by another profile: home has nothing to post and runs to its
+    // end; the note goes with --quiet.
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    cfg["profiles"]["studio"] = json!({"legacy_credential": "divoom-session"});
+    cfg["profiles"]["home"] = json!({});
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let run = |profile: &str| {
+        let mut c = pixoo_in(&dir);
+        c.args(["--profile", profile, "publish-queue", "run", "--force"]);
+        c
+    };
+    let out = run("home").arg("--json").assert().success();
+    assert_eq!(json_of(&out)["posted"], 0);
+    assert_eq!(
+        json_of(&out)["waiting_other_profiles"],
+        json!({"studio": 1, PROFILE: 1})
+    );
+    out.stderr(
+        predicate::str::contains(
+            "note: 1 job(s) wait for profile `studio` (1 queued before profiles)",
+        )
+        .and(predicate::str::contains(
+            "`pixoo --profile work publish-queue run` posts 1",
+        )),
+    );
+    run("home")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "nothing to post; waiting for other profiles: studio 1, work 1",
+        ));
+    // --quiet drops the notes; the document still says what is left.
+    let out = run("home").args(["--quiet", "--json"]).assert().success();
+    assert_eq!(
+        json_of(&out)["waiting_other_profiles"],
+        json!({"studio": 1, PROFILE: 1})
+    );
+    out.stderr(predicate::str::is_empty());
+    // Work goes on to its own post (and has no sign-in here).
+    run(PROFILE)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("queued under; nothing").not());
+    assert_eq!(queue(), before);
+}
+
+/// While a command runs as a profile, that profile is not renamed or
+/// removed under it.
+#[test]
+fn a_profile_is_not_renamed_under_a_running_command() {
+    use std::io::{BufRead, Write};
+    let dir = config_dir();
+    // Waits for its password on stdin, then finds it empty and stops, so
+    // nothing is sent. Its lock file says it has started.
+    let mut running = std::process::Command::new(assert_cmd::cargo::cargo_bin("pixoo"))
+        .env("XDG_CONFIG_HOME", &dir)
+        .env("HOME", &dir)
+        .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
+        .args(["--profile", PROFILE, "auth", "login"])
+        .args(["--account", "someone", "--stdin"])
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lock = dir.join("pixoo/state/profiles-in-use/work.lock");
+    let held = || std::fs::File::open(&lock).is_ok_and(|f| f.try_lock().is_err());
+    for _ in 0..200 {
+        if held() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(held(), "the command never held its profile");
+    for args in [
+        &["profiles", "rename", PROFILE, "studio"][..],
+        &["profiles", "remove", PROFILE, "--force"],
+    ] {
+        pixoo_in(&dir)
+            .args(args)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("running as profile `work`"));
+    }
+    running.stdin.take().unwrap().write_all(b"\n").unwrap();
+    assert_eq!(running.wait().unwrap().code(), Some(2));
+    let mut line = String::new();
+    std::io::BufReader::new(running.stderr.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert!(line.contains("password"), "{line}");
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "studio"])
+        .assert()
+        .success();
+}
+
+/// A run cut off mid-upload leaves its post for a person to look up, also
+/// when nothing else of the profile's waits.
+#[test]
+fn a_run_with_nothing_to_post_still_marks_one_cut_off() {
+    let dir = config_dir();
+    pixoo_as(&dir)
+        .args(["publish", "@fireplace", "--title", "Hearth"])
+        .args(["--queue", "--force"])
+        .assert()
+        .success();
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let mut q: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(q["version"], 2);
+    q["jobs"][0]["state"] = json!("sending");
+    std::fs::write(&path, q.to_string()).unwrap();
+    let v = json_of(
+        &pixoo_as(&dir)
+            .args(["publish-queue", "run", "--force", "--json"])
+            .assert()
+            .success(),
+    );
+    assert_eq!((&v["posted"], &v["needs_a_look"]), (&json!(0), &json!(1)));
+    // So it can now be put back in line.
+    pixoo_in(&dir)
+        .args(["publish-queue", "retry", "1"])
+        .assert()
+        .success();
+}
+
+/// Sign-ins are kept once per user, so a command under another `--config`
+/// does not move or remove one; without `--config`, or naming the default,
+/// nothing is refused for that.
+#[test]
+fn another_config_does_not_move_or_remove_a_sign_in() {
+    use pk_cli_auth::vault::{MemoryKeys, Vault};
+    let dir = config_dir();
+    // The vault file of work's sign-in, sealed with a key only this test has.
+    let vault_dir = dir.join(".config/pixoo/vault");
+    Vault::new(MemoryKeys::new(), &vault_dir)
+        .put("work/session", &pk_cli_secrets::Secret::new("{}"))
+        .unwrap();
+    let files = || -> Vec<_> {
+        let mut names: Vec<_> = std::fs::read_dir(&vault_dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name())
+            .filter(|n| n.to_string_lossy().ends_with(".pkv"))
+            .collect();
+        names.sort();
+        names
+    };
+    let kept = files();
+    assert_eq!(kept.len(), 1);
+    let other = dir.join("other/config.json");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    let config = r#"{"profiles": {"work": {}}}"#;
+    std::fs::write(&other, config).unwrap();
+    for args in [
+        &["profiles", "rename", "work", "studio"][..],
+        &["profiles", "remove", "work", "--force"],
+        &["--profile", "work", "auth", "logout"],
+        &["--profile", "work", "auth", "logout", "--forget"],
+    ] {
+        pixoo_in(&dir)
+            .arg("--config")
+            .arg(&other)
+            .args(args)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("every config on this computer"));
+    }
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), config);
+    assert_eq!(files(), kept);
+    // The default config, also by name, is not stopped by this.
+    for named in [false, true] {
+        let mut c = pixoo_as(&dir);
+        if named {
+            c.arg("--config").arg(dir.join("pixoo/config.json"));
+        }
+        let out = c.args(["auth", "logout"]).assert();
+        let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+        assert!(!err.contains("every config"), "{err}");
+    }
+}
+
+/// Right after an upgrade there is no profile: the error names both ways to
+/// a first one.
+#[test]
+fn with_no_profile_the_error_names_add_and_adopt() {
+    let dir = config_dir();
+    std::fs::write(dir.join("pixoo/config.json"), "{}").unwrap();
+    pixoo_in(&dir)
+        .args(["community", "like", "1", "2"])
+        .assert()
+        .code(2)
+        .stderr(
+            predicate::str::contains("pixoo profiles add <NAME>")
+                .and(predicate::str::contains("pixoo profiles adopt <NAME>")),
+        );
+}
+
+/// `profiles add` says when this computer posted before profiles, since the
+/// new profile does not have that sign-in; only for the first one, and from
+/// files alone.
+#[test]
+fn the_first_profile_added_after_earlier_posts_names_adopt() {
+    let dir = config_dir();
+    std::fs::write(dir.join("pixoo/config.json"), "{}").unwrap();
+    std::fs::create_dir_all(dir.join("pixoo/state")).unwrap();
+    std::fs::write(dir.join("pixoo/state/publish-queue.json"), "{}").unwrap();
+    let add = |name: &str| {
+        pixoo_in(&dir)
+            .args(["profiles", "add", name])
+            .assert()
+            .success()
+    };
+    add("home").stderr(predicate::str::contains("profiles adopt"));
+    add("work").stderr(predicate::str::contains("profiles adopt").not());
+    let kept: Vec<_> = std::fs::read_dir(dir.join("pixoo"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains("pre-profiles"))
+        .collect();
+    assert!(kept.is_empty(), "{kept:?}");
+}
+
+/// The shell blocks of the CHANGELOG's rollback steps, in order: setting
+/// 0.2.0's files aside, and putting them back.
+fn rollback_blocks() -> Vec<String> {
+    let text = include_str!("../CHANGELOG.md");
+    let start = text.find("### Rolling back to 0.1.x").unwrap();
+    let end = start + text[start..].find("\n## ").unwrap();
+    let blocks: Vec<String> = text[start..end]
+        .split("```sh\n")
+        .skip(1)
+        .map(|b| b.split("```").next().unwrap().to_string())
+        .collect();
+    assert_eq!(blocks.len(), 2);
+    blocks
+}
+
+/// Every file under `dir` with its contents, and every directory.
+fn tree(dir: &std::path::Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    let mut all = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            all.push((p.clone(), None));
+            all.extend(tree(&p));
+        } else {
+            let data = std::fs::read(&p).unwrap();
+            all.push((p, Some(data)));
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The documented rollback and way back, each run twice, give back 0.2.0's
+/// profiles, queued posts and their drawings, whether or not 0.1.x saved a
+/// config, queued posts of its own, or there was a queue at all.
+#[cfg(unix)]
+#[test]
+fn the_documented_rollback_and_way_back_are_safe_to_run_twice() {
+    let [aside, back] = &rollback_blocks()[..] else {
+        unreachable!()
+    };
+    for (queued, old_saves, old_queues) in [
+        (true, true, true),
+        (true, false, false),
+        (false, true, true),
+        (false, false, false),
+    ] {
+        let case = format!("queued {queued}, old saves {old_saves}, old queues {old_queues}");
+        let home = config_dir();
+        let dir = home.join(".config/pixoo");
+        std::fs::create_dir_all(dir.join("state")).unwrap();
+        // Nothing of this process's environment, so no block can reach an
+        // installed pixoo or the real config.
+        let sh = |block: &str| {
+            let out = std::process::Command::new("/bin/sh")
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &home)
+                .args(["-c", block])
+                .output()
+                .unwrap();
+            let err = String::from_utf8_lossy(&out.stderr).to_string();
+            (out.status.success(), err)
+        };
+        let new = |args: &[&str]| {
+            Command::cargo_bin("pixoo")
+                .unwrap()
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &home)
+                .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
+                .args(args)
+                .assert()
+                .success()
+        };
+        let twice = |block: &str| {
+            let (ok, err) = sh(block);
+            assert!(ok, "{case}: {err}");
+            let after = tree(&dir);
+            let (ok, err) = sh(block);
+            assert!(!ok, "{case}: the second run did not stop");
+            assert_eq!(tree(&dir), after, "{case}: {err}");
+        };
+
+        for name in ["work", "home"] {
+            new(&["profiles", "add", name]);
+        }
+        new(&["config", "set", "device", "192.0.2.10"]);
+        if queued {
+            new(&[
+                "--profile",
+                "home",
+                "publish",
+                "@fireplace",
+                "--title",
+                "Hearth",
+                "--queue",
+                "--force",
+            ]);
+        }
+        let drawing = dir.join("state/publish-queue/1.bin");
+        let config = std::fs::read(dir.join("config.json")).unwrap();
+        let queue = std::fs::read(dir.join("state/publish-queue.json")).ok();
+        let first = std::fs::read(&drawing).ok();
+        assert_eq!(first.is_some(), queued);
+
+        twice(aside);
+        assert!(!dir.join("state/publish-queue.json").exists(), "{case}");
+        // As 0.1.x leaves them: no profiles, and a job 1 of its own.
+        let old_config = r#"{"device": "192.0.2.11"}"#;
+        if old_saves {
+            std::fs::write(dir.join("config.json"), old_config).unwrap();
+        }
+        if old_queues {
+            std::fs::create_dir_all(drawing.parent().unwrap()).unwrap();
+            std::fs::write(&drawing, b"another drawing").unwrap();
+            std::fs::write(
+                dir.join("state/publish-queue.json"),
+                r#"{"version": 1, "next_id": 1, "pace": {}, "jobs": []}"#,
+            )
+            .unwrap();
+        }
+        twice(back);
+
+        assert_eq!(std::fs::read(dir.join("config.json")).unwrap(), config);
+        assert_eq!(
+            std::fs::read(dir.join("state/publish-queue.json")).ok(),
+            queue,
+            "{case}"
+        );
+        assert_eq!(std::fs::read(&drawing).ok(), first, "{case}");
+        // 0.1.x's own files are kept, and only those.
+        assert_eq!(
+            std::fs::read_to_string(dir.join("saved-0.1/config.json")).ok(),
+            old_saves.then(|| old_config.to_string()),
+            "{case}"
+        );
+        assert_eq!(
+            dir.join("saved-0.1/publish-queue/1.bin").exists(),
+            old_queues,
+            "{case}"
+        );
+        let v = json_of(&new(&["profiles", "list", "--json"]));
+        assert_eq!(v["profiles"].as_array().unwrap().len(), 2, "{case}");
+        let v = json_of(&new(&["publish-queue", "list", "--json"]));
+        assert_eq!(v["jobs"].as_array().unwrap().len(), usize::from(queued));
+    }
 }

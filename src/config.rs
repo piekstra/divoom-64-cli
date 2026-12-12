@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use pk_cli_config::profile::Profiles;
 use pk_cli_config::ConfigStore;
 use pk_cli_core::CliError;
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,10 @@ pub struct Config {
     /// `pixoo observe`'s camera and crop.
     #[serde(default, skip_serializing_if = "ObserveConfig::is_empty")]
     pub observe: ObserveConfig,
+    /// The profiles, one Divoom account each; every account command names
+    /// one with `--profile`.
+    #[serde(default, skip_serializing_if = "Profiles::is_empty")]
+    pub profiles: Profiles,
 }
 
 /// `pixoo observe`'s settings: which camera, and where the panel is in its frame.
@@ -71,6 +76,21 @@ pub const CONFIG_KEYS: &[&str] = &[
 impl Config {
     pub fn webhook_port(&self) -> u16 {
         self.webhook_port.unwrap_or(DEFAULT_WEBHOOK_PORT)
+    }
+
+    /// Add `feed`, replacing one of the same name.
+    pub fn put_feed(&mut self, feed: Feed) {
+        self.feeds.retain(|f| f.name != feed.name);
+        self.feeds.push(feed);
+    }
+
+    pub fn remove_feed(&mut self, name: &str) -> Result<(), CliError> {
+        let before = self.feeds.len();
+        self.feeds.retain(|f| f.name != name);
+        if self.feeds.len() == before {
+            return Err(CliError::NotFound(format!("no feed named `{name}`")));
+        }
+        Ok(())
     }
 
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), CliError> {
@@ -276,7 +296,15 @@ pub fn now_rfc3339() -> String {
 }
 
 pub fn store(path: Option<&PathBuf>) -> ConfigStore {
-    ConfigStore::new(BIN).with_override(path.cloned())
+    let store = ConfigStore::new(BIN).with_override(path.cloned());
+    // The config lock is in ~/.config/pixoo whatever the config's path: a
+    // unit test's goes beside its own file, never in the real directory.
+    #[cfg(test)]
+    let store = match path.and_then(|p| p.parent()) {
+        Some(dir) => store.with_lock_dir(dir),
+        None => store,
+    };
+    store
 }
 
 /// The directory beside config.json that holds run state.

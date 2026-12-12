@@ -1,5 +1,6 @@
 //! `pixoo` — an unofficial CLI and MCP server for the Divoom Pixoo 64.
 
+mod account;
 mod app;
 mod cli;
 mod community;

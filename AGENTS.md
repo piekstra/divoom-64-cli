@@ -11,7 +11,7 @@ sends them to the panel over its local HTTP API, and runs a daemon for
 ambient scenes, notifications, data feeds and music. A thin layer over the
 shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
 crates (output, errors, config, secrets, self-update, auth shapes, MCP),
-pinned to tag **v0.46.0**, conforming to its `piekstra-cli/1` spec.
+pinned to tag **v0.51.0**, conforming to its `piekstra-cli/1` spec.
 
 ## Build, test, lint
 
@@ -79,22 +79,22 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   shared by `scene guide` and the MCP server instructions.
 - `docs/device-api.md`: the panel's API and every trap found so far.
 - `src/gallery.rs`: Divoom's cloud sign-in, gallery upload and any cloud
-  command (`pixoo api --cloud`), and the app's 64×64 animation format;
+  command (`pixoo --profile <NAME> api --cloud`), and the app's 64×64 animation format;
   `docs/divoom-cloud.md` records sign-in and publishing.
 - `src/community.rs`: the community reads, replies, follows and the bio
-  (`pixoo community`);
+  (`pixoo --profile <NAME> community`);
   `src/social.rs`: the same as cli-common's `social/v1` profile documents
   (`community accounts`, `posts list|get`, `comments list|unanswered|reply`).
 - `src/rewards.rs`: the account's level, points and day's missions, and the
   running contest with Divoom's announcements (`community rewards`,
   `community contest`); `docs/divoom-app.md`, "Rewards and contests", has
   the commands.
-- `src/faces.rs`: clock faces on the account (`pixoo face`): the panel's
+- `src/faces.rs`: clock faces on the account (`pixoo --profile <NAME> face`): the panel's
   `DeviceId`, editing a face's settings form, and the bodies the app sends
   to set and share one.
-- `src/playlists.rs`: playlists on the account (`pixoo playlist`) and the
+- `src/playlists.rs`: playlists on the account (`pixoo --profile <NAME> playlist`) and the
   `pixoo-playlists/v1` sync file both `sync` commands read;
-  `src/custom.rs`: custom pages (`pixoo custom`). The handlers are in
+  `src/custom.rs`: custom pages (`pixoo --profile <NAME> custom`). The handlers are in
   `src/cli.rs`.
 - `designs/`: the design library. `catalogue.json` and `gallery/` are
   written by `designs/tools/export.py`; `playlists.json` is kept by hand:
@@ -112,9 +112,45 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 
 ## Conventions
 
+- Profiles (`src/account.rs`): every command that acts on a Divoom account
+  needs `--profile <NAME>`, with no default. `acts_on_account` in
+  `src/cli.rs` decides it per command, and `run` checks it first, before
+  the panel, the network or the keychain; add every new command there. A
+  command that only talks to the panel on this network, renders offline or
+  runs the local daemon needs none; one that may also reach the cloud (as
+  `clock <id>` does) needs it. Sessions are read only through
+  `Account` (`need_session(cli)`), never from the keychain directly.
+- A message that names an account command writes `pixoo {PF} …`
+  (`account::PF`): the profile in use, or `<NAME>` when there is none.
+- A queued post carries its profile (`Job::profile`); `Account::owns_job`
+  says whose it is. One with none is from before profiles and belongs to the
+  profile that adopted the earlier sign-in; with no such profile, a run
+  refuses (`refuse_ownerless_jobs`) rather than skip it.
+- `run` holds the profile of every account command (`Account::hold`, a
+  shared lock on `state/profiles-in-use/<NAME>.lock`) to the command's end,
+  and `profiles rename|remove` take the same lock alone and refuse while it
+  is held. So a record a post leaves never lands under a name that moved.
+  What is kept by Divoom user id (`published-designs.json`, the publish
+  pace in `Queue::paces`) does not follow profile names at all.
+- The account behind a profile can change, so a queued post also carries the
+  Divoom user id (`Job::user_id`), bound as soon as it is known
+  (`publishing::bind`): a run refuses one for another account, and
+  `Account::sign_in`, the part of `auth login` after Divoom's answer, refuses
+  to change the account while the profile's posts wait. Posts are queued
+  through `Account::queue`, which records both. Key
+  any new record of what an account did by its user id.
+- The publish queue file is layout 2, which 0.1.x refuses. Raise
+  `FILE_VERSION` again for any field that an older build must not drop.
+- A profile's sign-in is kept once per user, whatever `--config` says.
+  Under another config, `profiles rename`, `profiles remove` and `auth
+  logout` refuse to touch one that is kept (`refuse_shared_sign_in`).
+- Change the config only through `App::update` (or `ConfigStore::update`),
+  which applies the change to the file as it is now, under its lock. Do
+  panel, network and keychain work before it, never inside it.
+
 - `--json` on every command: one `schema`-tagged document on stdout.
   Exit codes 0 / 1 other, and `pixoo check` finding an error / 2 usage /
-  3 auth / 4 not found / 5 upstream / 6 confirmation (a send the check
+  3 auth / 4 not found / 5 upstream, or the config lock held for 10 s / 6 confirmation (a send the check
   refused is 6, reason `check_failed`).
 - Validate arguments before contacting the panel, the network or the keychain.
 - A frame costs ~1.4 s to upload at 64 px. Keep templates at 8 to 20 frames,
@@ -178,8 +214,12 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   needs no sign-in. `avatar set` posts the picture to the gallery privately
   first. `publish --share-face` and `publish-queue run` (for a queued post
   that asks for one) also submit a face to the store; `publish-queue run
-  --force` posts every queued post and its share without asking, so pass
-  it only when the owner asked for that queue to go up.
+  --force` posts every post queued under that profile (and, for the profile
+  that adopted the earlier sign-in, those queued before profiles), with its
+  share, without asking, so pass it only when the owner asked for that
+  profile's queue to go up. Its `queued` and `needs_a_look` count that
+  profile's posts; `waiting_other_profiles` says what it left, and a run
+  that posted nothing has not drained the queue while that is not empty.
 - Every `playlist` and `custom` write changes the owner's account, and
   some change their panel: `playlist play` and `custom play` put a
   playlist or page on it, `playlist play` and `playlist time` change the
@@ -213,6 +253,6 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   Divoom shows as `***`.
 - `auth login` takes the owner's Divoom password. Never ask for it in a
   conversation or pass it on argv. The owner types it, or it is piped on
-  stdin straight from a password manager (`op read … | pixoo auth login
-  --account … --stdin`). `--account` takes what the app's account field
+  stdin straight from a password manager (`op read … | pixoo --profile <NAME>
+  auth login --account … --stdin`). `--account` takes what the app's account field
   does: an e-mail address, phone number or account name.

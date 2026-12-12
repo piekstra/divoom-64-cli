@@ -7,11 +7,14 @@ use std::time::Duration;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
 use pk_cli_auth::{AuthStatus, LogoutArgs, SetCredentialArgs};
+use pk_cli_config::profile::command::ProfilesCommand;
+use pk_cli_config::profile::ProfileArg;
 use pk_cli_core::info::{AuthInfo, CliInfo};
 use pk_cli_core::{output, CliError, CommonArgs};
 use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
 use serde_json::{json, Value};
 
+use crate::account::{Account, Stores, PF};
 use crate::app::{self, App, What};
 use crate::config::{Feed, FeedSource, MusicMode, MusicPlayer, BIN, CONFIG_KEYS};
 use crate::device::{self, discover, tools};
@@ -31,6 +34,9 @@ const REPO: &str = "piekstra/divoom-64-cli";
 pub struct Cli {
     #[command(flatten)]
     pub common: CommonArgs,
+
+    #[command(flatten)]
+    pub profile: ProfileArg,
 
     /// The panel's IP address or host name (default: config `device`, or $PIXOO_DEVICE).
     #[arg(long, global = true, value_name = "IP")]
@@ -81,7 +87,7 @@ pub enum Command {
     /// The design library's 8-bit tunes and its playlists' soundtracks: list them, render one to a WAV file as the site plays it, or arrange the soundtracks.
     #[command(subcommand)]
     Tune(TuneCmd),
-    /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
+    /// Publish to the Divoom app's gallery as your account (`--profile <NAME>`, signed in with `auth login`). Asks first unless --force. --queue adds it to the publish queue instead.
     Publish(PublishArgs),
     /// Post a built-in design to the gallery as the library's designs go up, everything from the catalogue: its art version publicly under its title, description, tags and category, then its clock face stored (no gallery post) and shared on DIY Digital Clock 284 with its clock and date colours. Checks both first. Asks first unless --force.
     #[command(name = "publish-design")]
@@ -96,16 +102,16 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`auth login` first). `pixoo clock <id>` shows one.
+    /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`--profile <NAME>`, signed in with `auth login`). `pixoo --profile <NAME> clock <id>` shows one.
     Face(FaceArgs),
-    /// Playlists on your Divoom account: list and show them, make and change them, play one on the panel, or make them match a file (`auth login` first). The panel plays a playlist shuffled, each item once through.
+    /// Playlists on your Divoom account: list and show them, make and change them, play one on the panel, or make them match a file (`--profile <NAME>`, signed in with `auth login`). The panel plays a playlist shuffled, each item once through.
     Playlist(PlaylistArgs),
-    /// Custom pages: picture lists the panel plays in order, kept on your Divoom account (`auth login` first). PAGE is counted from 1: Custom 1 is page 1.
+    /// Custom pages: picture lists the panel plays in order, kept on your Divoom account (`--profile <NAME>`, signed in with `auth login`). PAGE is counted from 1: Custom 1 is page 1.
     Custom(CustomArgs),
-    /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`auth login` first).
+    /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`--profile <NAME>`, signed in with `auth login`).
     #[command(subcommand)]
     Avatar(AvatarCmd),
-    /// The people around your gallery posts: counts, comments and replies, likes, followers and following, messages, your bio (`auth login` first).
+    /// The people around your gallery posts: counts, comments and replies, likes, followers and following, messages, your bio (`--profile <NAME>`, signed in with `auth login`).
     #[command(subcommand)]
     Community(CommunityCmd),
     /// Design scenes: templates, validation, schema, the cheat sheet.
@@ -219,7 +225,7 @@ pub enum Command {
         /// Extra JSON fields for the command.
         #[arg(long)]
         data: Option<String>,
-        /// Send it to Divoom's cloud with the session from `auth login`, as
+        /// Send it to Divoom's cloud with the session of --profile <NAME> (`auth login`), as
         /// the app does: it acts on the account and its panels.
         /// docs/divoom-app.md and docs/divoom-app-commands.md list the
         /// commands. One that docs/divoom-app-commands.md does not mark as
@@ -237,9 +243,16 @@ pub enum Command {
     /// Non-secret settings.
     #[command(subcommand)]
     Config(ConfigCmd),
-    /// The optional GIPHY API key (for music GIFs).
+    /// A profile's Divoom sign-in (login, status, logout, key), and the
+    /// optional GIPHY API key (for music GIFs). Every `auth` command needs
+    /// --profile.
     #[command(subcommand)]
     Auth(AuthCmd),
+    /// The profiles (one Divoom account each) this CLI keeps: list, add,
+    /// rename, remove, or adopt the sign-in kept before profiles. Every
+    /// command that acts on a Divoom account needs `--profile <NAME>`.
+    #[command(subcommand)]
+    Profiles(ProfilesCommand),
     /// Serve this CLI's tools to Claude and other MCP clients over stdio.
     Mcp(pk_cli_mcp::McpArgs),
     /// Update to the latest release from GitHub.
@@ -570,7 +583,7 @@ pub struct PublishArgs {
     /// When the gallery says this account posts too often, wait and try again: 20 minutes, doubling up to 2 hours each time it says so again. It can take hours and stops only when the post goes up (or on Ctrl-C); for several posts use --queue.
     #[arg(long, conflicts_with_all = ["queue", "dry_run"])]
     pub wait: bool,
-    /// Add it to the publish queue instead of posting now; `pixoo publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
+    /// Add it to the publish queue instead of posting now; `pixoo --profile <NAME> publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
     #[arg(long, conflicts_with = "dry_run")]
     pub queue: bool,
     /// Then share this face with Divoom's face store, as `face share` does: for a clock face whose picture is this drawing.
@@ -621,7 +634,7 @@ pub enum PublishQueueCmd {
         #[arg(long)]
         all: bool,
     },
-    /// Post the queue one at a time as the signed-in account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces queued posts ask for. Stops at a post that fails for another reason. Asks first unless --force.
+    /// Post the jobs queued under --profile <NAME>, one at a time, as that account, --gap apart, waiting out the gallery's refusals (this can take hours), and share the faces they ask for. Other profiles' jobs are left and counted. Stops at a post that fails for another reason. Refuses while jobs queued before profiles wait and no profile has adopted the earlier sign-in, and when a job was queued for another Divoom account than the profile is signed in to. Asks first unless --force.
     Run {
         /// Time between posts: 90s, 5m, 1h30m (a bare number is seconds); at most a week.
         #[arg(long, default_value = "5m")]
@@ -933,7 +946,7 @@ pub enum CustomCmd {
         #[command(flatten)]
         write: WriteArgs,
     },
-    /// Show a page on the panel: selects its face, as `pixoo clock <face id>` does, through Divoom's cloud when the panel does not answer on this network (`route`, `clock_id` and `channel` as `clock` reports them). --dry-run asks the panel for its channel and gives the route the send would take, or null when it cannot tell. Asks first unless --force.
+    /// Show a page on the panel: selects its face, as `pixoo --profile <NAME> clock <face id>` does, through Divoom's cloud when the panel does not answer on this network (`route`, `clock_id` and `channel` as `clock` reports them). --dry-run asks the panel for its channel and gives the route the send would take, or null when it cannot tell. Asks first unless --force.
     Play {
         page: u32,
         #[command(flatten)]
@@ -1565,17 +1578,19 @@ pub enum AuthCmd {
     /// keychain could not be read (no keychain service, access denied); then
     /// `giphy_key_error` says why. Nothing needs the key, so that is not a failure.
     Status,
-    /// Sign in to your Divoom account for `publish`; the session goes in the keychain.
+    /// Sign in to your Divoom account, as --profile <NAME>; its session is kept in the vault (the vault's key in the keychain), or, for the profile that adopted the sign-in from before profiles, in that keychain item. Refuses to change to another account while posts queued under the profile wait.
     Login(LoginArgs),
     /// Store the GIPHY API key in the keychain (from --stdin or --from-env).
     SetCredential(SetCredentialArgs),
     /// Sign out of Divoom (forgets the session here; Divoom has no sign-out
     /// call, so the token lapses on its own schedule); with --forget, also
-    /// delete the stored GIPHY key and the bearer token of `pixoo mcp --http`.
+    /// delete the stored GIPHY key, the bearer token of `pixoo mcp --http`, and
+    /// the vault's key once no profile's sign-in is left in it.
     /// A server already running keeps the token it started with.
     Logout(LogoutArgs),
-    /// Read the stored Divoom session from the keychain past every cache and
-    /// say whether macOS had to ask (auth-key/v1). The first command to run
+    /// Read the profile's keychain item (the vault's key, or the session of
+    /// the profile that adopted the earlier sign-in) past every cache and say
+    /// whether macOS had to ask (auth-key/v1). The first command to run
     /// after an install; `--no-dialog` says whether a scheduled job could
     /// read it without anyone at the screen.
     Key(pk_cli_auth::key::KeyArgs),
@@ -2423,9 +2438,86 @@ fn print_show(v: &Value) {
     }
 }
 
+/// Whether `cmd` acts on a Divoom account, and so needs `--profile`.
+/// Commands that only talk to the panel on this network, render offline or
+/// run the local daemon touch no account. A command that may do both (a
+/// clock face, which goes through the cloud when the panel does not answer
+/// here) needs it. Spelled out per command, so a new one is decided here.
+pub fn acts_on_account(cmd: &Command) -> bool {
+    match cmd {
+        Command::Publish(_)
+        | Command::PublishDesign(_)
+        | Command::Unpublish { .. }
+        | Command::Face(_)
+        | Command::Playlist(_)
+        | Command::Custom(_)
+        | Command::Avatar(_)
+        | Command::Community(_) => true,
+        // The GIPHY key is one for the machine, whatever the profile; every
+        // other `auth` command reads or changes a profile's sign-in.
+        Command::Auth(a) => !matches!(a, AuthCmd::SetCredential(_)),
+        // `run` posts as the account; the others read or change only the
+        // local queue file.
+        Command::PublishQueue(q) => matches!(q, PublishQueueCmd::Run { .. }),
+        Command::Clock { id, .. } => id.is_some(),
+        Command::Api { cloud, .. } => *cloud,
+        Command::Discover { .. }
+        | Command::Status
+        | Command::Observe(_)
+        | Command::Show(_)
+        | Command::Text(_)
+        | Command::Preview(_)
+        | Command::Check(_)
+        | Command::Export(_)
+        | Command::Video(_)
+        | Command::Tune(_)
+        | Command::Scene(_)
+        | Command::Notify(_)
+        | Command::Overlay(_)
+        | Command::Brightness { .. }
+        | Command::Screen { .. }
+        | Command::Channel { .. }
+        | Command::Visualizer { .. }
+        | Command::Timer { .. }
+        | Command::Stopwatch { .. }
+        | Command::Scoreboard { .. }
+        | Command::Noise { .. }
+        | Command::Rotate { .. }
+        | Command::Mirror { .. }
+        | Command::SyncTime
+        | Command::TimeFormat { .. }
+        | Command::Buzz { .. }
+        | Command::Reboot { .. }
+        | Command::Ambient(_)
+        | Command::Feed(_)
+        | Command::Music(_)
+        | Command::Daemon(_)
+        | Command::Config(_)
+        | Command::Profiles(_)
+        | Command::Mcp(_)
+        | Command::SelfUpdate(_)
+        | Command::Completions { .. }
+        | Command::Info => false,
+    }
+}
+
 pub fn run(cli: &Cli) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     QUIET.store(cli.common.quiet, std::sync::atomic::Ordering::Relaxed);
+    // Held to the end of the command, so its profile is neither renamed nor
+    // removed under a post in progress.
+    let mut _in_use = None;
+    if acts_on_account(&cli.command) {
+        // First, before the panel, the network or the keychain.
+        let (acct, held) = Account::hold(&cli.profile, &crate::config::store(cli.config.as_ref()))?;
+        crate::account::set_active(&acct.name);
+        _in_use = Some(held);
+    } else if cli.profile.profile.is_some() {
+        // Not needed here, but a hint this command prints can name it.
+        if let Ok(a) = account(cli) {
+            crate::account::set_active(&a.name);
+        }
+    }
     let load = || App::load(cli.config.as_ref(), cli.device.clone(), cli.common.verbose);
     match &cli.command {
         Command::Discover { save } => {
@@ -2435,8 +2527,10 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     CliError::NotFound("no Pixoo reported in from this network".into())
                 })?;
                 let mut app = load()?;
-                app.cfg.device = Some(first.ip.clone());
-                app.save()?;
+                app.update(|cfg| {
+                    cfg.device = Some(first.ip.clone());
+                    Ok(())
+                })?;
             }
             let v = json!({"schema": "pixoo-discover/v1", "items": found, "saved": save});
             emit(json_mode, &v, |v| {
@@ -2570,11 +2664,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     "the gallery id is a positive number".into(),
                 ));
             }
-            let session = divoom_session()?.ok_or_else(|| {
-                CliError::Auth(
-                    "not signed in to Divoom; run `pixoo auth login --account <account>`".into(),
-                )
-            })?;
+            let session = need_session(cli)?;
             pk_cli_core::confirm::gate(
                 &cli.common,
                 *force,
@@ -2805,7 +2895,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
             let app = load()?;
             let done = match id {
                 Some(face) => show_face(&app, *face, "clock", || {
-                    let session = need_session()?;
+                    let session = need_session(cli)?;
                     let device = face_device(cli, &app, &session, *device_id)?;
                     Ok((session, device))
                 })?,
@@ -3006,12 +3096,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                         ),
                     )?;
                 }
-                let session = divoom_session()?.ok_or_else(|| {
-                    CliError::Auth(
-                        "not signed in to Divoom; run `pixoo auth login --account <account>`"
-                            .into(),
-                    )
-                })?;
+                let session = need_session(cli)?;
                 if *dry_run {
                     output::json(&crate::gallery::masked_request(&session, command, &body)?);
                     return Ok(());
@@ -3031,6 +3116,37 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
         }
         Command::Config(cmd) => config_cmd(cli, cmd),
         Command::Auth(cmd) => auth_cmd(cli, cmd),
+        Command::Profiles(cmd) => {
+            let store = crate::config::store(cli.config.as_ref());
+            let vault = crate::account::vault()?;
+            let state_dir = crate::config::state_dir(&store)?;
+            // Before the change: only the first profile added can be taken
+            // for the sign-in kept before profiles.
+            let overlooked = matches!(cmd, ProfilesCommand::Add { .. })
+                && store.load::<crate::config::Config>()?.profiles.is_empty()
+                && crate::account::used_before_profiles(&state_dir);
+            pk_cli_config::profile::command::run(
+                cmd,
+                &crate::account::Host {
+                    store: &store,
+                    keychain: std::sync::Arc::new(crate::secrets::store()),
+                    vault: &vault,
+                    state_dir,
+                    quiet: cli.common.quiet,
+                    other_config: crate::account::other_config(cli.config.as_ref())?,
+                    held: Default::default(),
+                },
+                &cli.common,
+            )?;
+            if overlooked && !cli.common.quiet {
+                eprintln!(
+                    "note: this computer posted to Divoom before pixoo had profiles; the new \
+                     profile does not have that sign-in. `pixoo profiles adopt <NAME>`, under \
+                     another name, keeps it"
+                );
+            }
+            Ok(())
+        }
         Command::Mcp(args) => {
             let tools = crate::mcp::PixooTools::new(cli.config.clone(), cli.device.clone());
             pk_cli_mcp::run(args, tools)
@@ -3545,9 +3661,10 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
                 enabled: true,
             };
             feeds::validate_feed(&feed)?;
-            app.cfg.feeds.retain(|f| f.name != feed.name);
-            app.cfg.feeds.push(feed.clone());
-            app.save()?;
+            app.update(|cfg| {
+                cfg.put_feed(feed.clone());
+                Ok(())
+            })?;
             let running = daemon::status(&app).is_some();
             let mut v =
                 json!({"schema": "pixoo-feed/v1", "added": feed.name, "daemon_running": running});
@@ -3569,12 +3686,7 @@ fn feed_cmd(cli: &Cli, cmd: &FeedCmd) -> Result<(), CliError> {
             Ok(())
         }
         FeedCmd::Remove { name } => {
-            let before = app.cfg.feeds.len();
-            app.cfg.feeds.retain(|f| &f.name != name);
-            if app.cfg.feeds.len() == before {
-                return Err(CliError::NotFound(format!("no feed named `{name}`")));
-            }
-            app.save()?;
+            app.update(|cfg| cfg.remove_feed(name))?;
             emit(
                 json_mode,
                 &json!({"schema": "pixoo-feed/v1", "removed": name}),
@@ -3760,8 +3872,7 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
             Ok(())
         }
         ConfigCmd::Set { key, value } => {
-            app.cfg.set(key, value)?;
-            app.save()?;
+            app.update(|cfg| cfg.set(key, value))?;
             emit(
                 cli.common.json,
                 &json!({"schema": "pixoo-config/v1", "set": key, "value": value}),
@@ -3776,8 +3887,7 @@ fn config_cmd(cli: &Cli, cmd: &ConfigCmd) -> Result<(), CliError> {
                     CONFIG_KEYS.join(", ")
                 )));
             }
-            app.cfg.unset(key)?;
-            app.save()?;
+            app.update(|cfg| cfg.unset(key))?;
             emit(
                 cli.common.json,
                 &json!({"schema": "pixoo-config/v1", "unset": key}),
@@ -3821,15 +3931,11 @@ fn shown_panel_text(
     Ok(Some(p.device_text).filter(|t| !t.is_empty()))
 }
 
-fn divoom_session() -> Result<Option<crate::gallery::Session>, CliError> {
-    let Some(raw) = crate::secrets::store().get(crate::gallery::SESSION_ACCOUNT)? else {
-        return Ok(None);
-    };
-    serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
-        CliError::Auth(
-            "the stored Divoom session cannot be read; run `pixoo auth login` again".into(),
-        )
-    })
+/// The profile `--profile` names, for a command that acts on a Divoom
+/// account. Reads the config only, so a missing flag stops the command
+/// (exit 2, listing the profiles) before any keychain or network work.
+fn account(cli: &Cli) -> Result<Account, CliError> {
+    Account::select(&cli.profile, &crate::config::store(cli.config.as_ref()))
 }
 
 /// The UTC offset in whole hours, as the Divoom app sends it ("+1", "-5").
@@ -3931,10 +4037,23 @@ fn prepare_upload_as(
     })
 }
 
-fn need_session() -> Result<crate::gallery::Session, CliError> {
-    divoom_session()?.ok_or_else(|| {
-        CliError::Auth("not signed in to Divoom; run `pixoo auth login --account <account>`".into())
-    })
+/// The Divoom session of the profile `--profile` names.
+fn need_session(cli: &Cli) -> Result<crate::gallery::Session, CliError> {
+    let acct = account(cli)?;
+    let session = acct.need_session()?;
+    // Now that the account is known, the profile's queued posts that name
+    // none are its. `publish-queue run` does this itself, and fails if it
+    // cannot; it is no reason to stop another command.
+    let store = crate::config::store(cli.config.as_ref());
+    if let Ok(dir) = crate::config::state_dir(&store) {
+        let _ = crate::publishing::bind(&dir, session.user_id, |j| acct.owns_job(j));
+    }
+    Ok(session)
+}
+
+/// The session a dry run goes by: read only when that raises no dialog.
+fn account_of_dry_run(cli: &Cli) -> Result<Option<crate::gallery::Session>, CliError> {
+    Ok(account(cli)?.session_quiet())
 }
 
 /// The face share `publish --share-face` asks for, checked before anything
@@ -3990,10 +4109,10 @@ fn held_error(pace: &crate::publishing::Pace, until: i64) -> CliError {
         clock(until)
     ))
     .because(crate::gallery::RATE_LIMITED)
-    .with_remedy(
-        "try again after then; `pixoo publish --wait` waits it out, and `pixoo publish --queue` \
-         adds the post to the queue `pixoo publish-queue run` posts",
-    )
+    .with_remedy(format!(
+        "try again after then; `pixoo {PF} publish --wait` waits it out, and `pixoo {PF} publish --queue` \
+         adds the post to the queue `pixoo {PF} publish-queue run` posts"
+    ))
 }
 
 /// Uploads one post as `account` and keeps the publishing record
@@ -4021,7 +4140,7 @@ fn upload_paced(
     // written down is still waited out.
     let mut own = publishing::Pace::default();
     loop {
-        let on_disk = publishing::read(&dir)?.pace.of(account);
+        let on_disk = publishing::read(&dir)?.pace_of(account).clone();
         let pace = if own.held_until() > on_disk.held_until() {
             own.clone()
         } else {
@@ -4046,7 +4165,7 @@ fn upload_paced(
                 let t = now_s();
                 // The post is up whatever happens to the record.
                 if let Err(e) = publishing::update(&dir, |q| {
-                    q.pace.posted(account, t);
+                    q.pace_mut(account).posted(t);
                     Ok(())
                 }) {
                     note(format!(
@@ -4059,9 +4178,9 @@ fn upload_paced(
             Err(e) if e.reason() == Some(gallery::RATE_LIMITED) => {
                 let t = now_s();
                 own = pace;
-                let secs = own.refused(account, t);
+                let secs = own.refused(t);
                 if let Err(w) = publishing::update(&dir, |q| {
-                    q.pace.refused(account, t);
+                    q.pace_mut(account).refused(t);
                     Ok(())
                 }) {
                     note(format!(
@@ -4136,11 +4255,13 @@ fn publish(
             a.force,
             &format!(
                 "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
-                 Divoom gallery{and_share} when `pixoo publish-queue run` reaches it?",
+                 Divoom gallery{and_share} when `pixoo {PF} publish-queue run` reaches it?",
                 publication.title
             ),
         )?;
-        let id = publishing::add(
+        let acct = account(cli)?;
+        let id = acct.queue(
+            &Stores::real()?,
             &app.state_dir()?,
             publishing::NewJob {
                 source: source_label(&a.source.src),
@@ -4156,18 +4277,18 @@ fn publish(
         v["state"] = json!("queued");
         emit(cli.common.json, &v, |v| {
             println!(
-                "queued as job {}; `pixoo publish-queue run` posts it",
+                "queued as job {}; `pixoo {PF} publish-queue run` posts it",
                 v["job"]
             );
         });
         return Ok(());
     }
-    let session = need_session()?;
+    let session = need_session(cli)?;
     // A refusal of this account still holding stops it here, before asking.
     if !a.wait {
         let pace = publishing::read(&app.state_dir()?)?
-            .pace
-            .of(session.user_id);
+            .pace_of(session.user_id)
+            .clone();
         if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
             return Err(held_error(&pace, until));
         }
@@ -4203,7 +4324,7 @@ fn publish(
             (None, true) => {
                 return Err(CliError::Upstream(format!(
                     "{posted}, but its FileId could not be read{}; read it later with \
-                     `pixoo api --cloud Cloud/GalleryInfo` and share face {} with `pixoo face share`",
+                     `pixoo {PF} api --cloud Cloud/GalleryInfo` and share face {} with `pixoo {PF} face share`",
                     file_id_error.map(|e| format!(" ({e})")).unwrap_or_default(),
                     s.face
                 )))
@@ -4227,7 +4348,7 @@ fn publish(
         });
         if let Err(e) = shared {
             return Err(CliError::Upstream(format!(
-                "{posted}, but sharing face {} failed: {}. Share it with `pixoo face share {} \
+                "{posted}, but sharing face {} failed: {}. Share it with `pixoo {PF} face share {} \
                  --name … --description …`{}",
                 s.face,
                 e.message(),
@@ -4382,7 +4503,7 @@ fn publish_design(
         (None, None) if art || face => {
             return Err(CliError::Usage(format!(
                 "{t} has no art version and no clock and date colours in the catalogue, so \
-                 publish-design cannot post it; `pixoo publish @{t}` posts the design itself"
+                 publish-design cannot post it; `pixoo {PF} publish @{t}` posts the design itself"
             )))
         }
         (None, Some(_)) if art => {
@@ -4450,20 +4571,32 @@ fn publish_design(
         None
     };
     // What went out before, by the account it went out as: the signed-in
-    // one for a run, and for a dry run, which reads no sign-in, the
+    // one for a run. A dry run needs no sign-in, so it goes by the one that
+    // can be read without a dialog, or, with a single profile, by the
     // record's only account.
     let session = if a.dry_run {
         None
     } else {
-        Some(need_session()?)
+        Some(need_session(cli)?)
     };
     let rec = record::read(&dir)?;
-    let (account, before) = match &session {
-        Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t)),
-        None => match rec.only_account() {
-            Some((id, acc)) => (Some(acc.account.clone()), rec.design(id, &t)),
-            None => (None, record::DesignRecord::default()),
-        },
+    // Whether it was looked up in the record, or there was none to look in.
+    let (account, before, checked) = match &session {
+        Some(s) => (Some(s.email.clone()), rec.design(s.user_id, &t), true),
+        None => {
+            let only = app.cfg.profiles.names().count() == 1;
+            match (account_of_dry_run(cli)?, rec.only_account()) {
+                (Some(s), _) => (Some(s.email), rec.design(s.user_id, &t), true),
+                (None, Some((id, acc))) if only => {
+                    (Some(acc.account.clone()), rec.design(id, &t), true)
+                }
+                _ => (
+                    None,
+                    record::DesignRecord::default(),
+                    rec.accounts.is_empty(),
+                ),
+            }
+        }
     };
     let art_next = record::art_next(before.art.as_ref(), a.again);
     let face_next = record::face_next(before.face.as_ref(), a.again);
@@ -4495,6 +4628,7 @@ fn publish_design(
         "art": art_up.as_ref().map(|u| { let mut r = u.v.clone(); r["already"] = json!(false); r }),
         "face": face_up.as_ref().map(face_record),
         "record": serde_json::to_value(&before).unwrap_or(Value::Null),
+        "record_checked": checked,
     });
     // What the record says went out already is reported as it was sent.
     if art_up.is_some() && art_next == ArtNext::Done {
@@ -4568,6 +4702,13 @@ fn publish_design(
         }
         let lost = face_next == FaceNext::Unknown && face_up.is_some();
         emit(cli.common.json, &v, |v| {
+            if !checked {
+                println!(
+                    "this machine's record of what was sent was not checked: which account this \
+                     profile is signed in to could not be read without asking, so {t} may \
+                     already be out"
+                );
+            }
             if lost {
                 println!(
                     "would send nothing for the face: the last share's answer was lost, so Divoom may have it \
@@ -4590,7 +4731,7 @@ fn publish_design(
         ))
         .because(gallery::OUTCOME_UNKNOWN)
         .with_remedy(format!(
-            "look for Divoom's notification about \"{share_name}\" in the app; `pixoo publish-design {t} --part face --again` shares it again"
+            "look for Divoom's notification about \"{share_name}\" in the app; `pixoo {PF} publish-design {t} --part face --again` shares it again"
         )));
     }
     if what.is_empty() {
@@ -4599,7 +4740,7 @@ fn publish_design(
     }
     // A refusal of this account still holding stops it here, before asking;
     // the face's file goes to the same upload host.
-    let pace = publishing::read(&dir)?.pace.of(session.user_id);
+    let pace = publishing::read(&dir)?.pace_of(session.user_id).clone();
     if let Some(until) = pace.held_until().filter(|u| *u > now_s()) {
         return Err(held_error(&pace, until));
     }
@@ -4652,7 +4793,8 @@ fn publish_design(
                     })
                 })?;
                 let _ = publishing::update(&dir, |q| {
-                    q.pace.found(session.user_id, p.posted.unwrap_or(sent_at));
+                    q.pace_mut(session.user_id)
+                        .found(p.posted.unwrap_or(sent_at));
                     Ok(())
                 });
                 v["art"]["state"] = json!("published");
@@ -4724,7 +4866,7 @@ fn publish_design(
                     });
                     return Err(if maybe {
                         e.with_remedy(format!(
-                            "run `pixoo publish-design {t}` again: it looks among the account's uploads before sending the art again"
+                            "run `pixoo {PF} publish-design {t}` again: it looks among the account's uploads before sending the art again"
                         ))
                     } else {
                         e
@@ -4757,12 +4899,12 @@ fn publish_design(
                 Err(e) => {
                     if e.reason() == Some(gallery::RATE_LIMITED) {
                         let _ = publishing::update(&dir, |q| {
-                            q.pace.refused(session.user_id, now_s());
+                            q.pace_mut(session.user_id).refused(now_s());
                             Ok(())
                         });
                     }
                     return Err(e.with_remedy(format!(
-                        "{art_note}`pixoo publish-design {t}` again stores and shares the face"
+                        "{art_note}`pixoo {PF} publish-design {t}` again stores and shares the face"
                     )));
                 }
             },
@@ -4809,10 +4951,12 @@ fn publish_design(
                 });
                 let next = if lost {
                     format!(
-                        "look for Divoom's notification about \"{share_name}\" in the app; `pixoo publish-design {t} --part face --again` shares it again"
+                        "look for Divoom's notification about \"{share_name}\" in the app; `pixoo {PF} publish-design {t} --part face --again` shares it again"
                     )
                 } else {
-                    format!("`pixoo publish-design {t}` again shares it from the stored picture")
+                    format!(
+                        "`pixoo {PF} publish-design {t}` again shares it from the stored picture"
+                    )
                 };
                 return Err(e.with_remedy(format!(
                     "{art_note}the face's picture is stored (FileId {file_id}); {next}"
@@ -4840,11 +4984,15 @@ fn capitalized(s: &str) -> String {
 struct LiveQueue<'a> {
     cli: &'a Cli,
     app: &'a App,
+    acct: Account,
     session: crate::gallery::Session,
     device: Option<i64>,
 }
 
 impl crate::publishing::Effects for LiveQueue<'_> {
+    fn owns(&self, job: &crate::publishing::Job) -> bool {
+        self.acct.owns_job(job)
+    }
     fn now(&self) -> i64 {
         now_s()
     }
@@ -4996,6 +5144,55 @@ impl crate::publishing::Effects for LiveQueue<'_> {
     }
 }
 
+/// What a run leaves for other profiles, as the end of its result line.
+fn left_text(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let each: Vec<String> = left
+        .iter()
+        .map(|(p, n)| format!("{p} {}", n.total()))
+        .collect();
+    format!("; waiting for other profiles: {}", each.join(", "))
+}
+
+/// `waiting_other_profiles`: how many posts wait for each.
+fn left_json(left: &std::collections::BTreeMap<String, crate::publishing::Left>) -> Value {
+    json!(left
+        .iter()
+        .map(|(p, n)| (p, n.total()))
+        .collect::<std::collections::BTreeMap<_, _>>())
+}
+
+/// What to do about the posts a run leaves for profile `other`. `old`: how
+/// many of them are from before profiles. `known`: this config has it.
+fn left_note(other: &str, left: crate::publishing::Left, old: usize, known: bool) -> String {
+    let mut note = format!("note: {} job(s) wait for profile `{other}`", left.total());
+    if old > 0 {
+        note.push_str(&format!(" ({old} queued before profiles)"));
+    }
+    note.push_str(" and are not part of this run");
+    if !known {
+        note.push_str(&format!(
+            "; this config has no profile of that name (`pixoo profiles add {other}`)"
+        ));
+    }
+    if left.goes > 0 {
+        note.push_str(&format!(
+            "; `pixoo --profile {other} publish-queue run` posts {}",
+            left.goes
+        ));
+    }
+    if left.look > 0 {
+        note.push_str(&format!(
+            "; {} failed or may already be posted: `pixoo publish-queue list` says which, and \
+             after a look `pixoo publish-queue retry <id>` puts one back in line",
+            left.look
+        ));
+    }
+    note
+}
+
 fn publish_queue_cmd(
     cli: &Cli,
     cmd: &PublishQueueCmd,
@@ -5006,6 +5203,8 @@ fn publish_queue_cmd(
     let job_json = |j: &publishing::Job| {
         json!({
             "id": j.id,
+            "profile": j.profile,
+            "user_id": j.user_id,
             "state": j.state.as_str(),
             "title": j.title,
             "visibility": if j.private { "private" } else { "public" },
@@ -5026,11 +5225,36 @@ fn publish_queue_cmd(
             let app = load()?;
             let q = publishing::read(&app.state_dir()?)?;
             let now = now_s();
-            let held = q.pace.held_until().filter(|u| *u > now);
+            // Each account has its own pace. The single fields give the
+            // latest post and the longest hold, and when the first of the
+            // queued posts can go.
+            let paces = || q.paces.values().chain([&q.unnamed_pace]);
+            let refused = paces()
+                .filter(|p| p.refused_at.is_some())
+                .max_by_key(|p| p.held_until());
+            let holds = |p: &publishing::Pace| p.held_until().filter(|u| *u > now);
+            let held = refused.and_then(holds);
             let next = q
-                .next_job()
+                .jobs
+                .iter()
                 .filter(|j| j.state == JobState::Queued)
-                .map(|_| q.pace.next_post(publishing::GAP_S).max(now));
+                .map(|j| q.pace_of_job(j).next_post(publishing::GAP_S).max(now))
+                .min();
+            // A hold by the profiles whose posts wait on it.
+            let held_by: Vec<(String, i64, i64)> = paces()
+                .filter_map(|p| {
+                    let until = holds(p)?;
+                    let mut names: Vec<&str> = q
+                        .jobs
+                        .iter()
+                        .filter(|j| j.waits() && std::ptr::eq(q.pace_of_job(j), p))
+                        .filter_map(|j| j.profile.as_deref())
+                        .collect();
+                    names.sort_unstable();
+                    names.dedup();
+                    Some((names.join(", "), p.refused_at?, until))
+                })
+                .collect();
             let jobs: Vec<Value> = q
                 .jobs
                 .iter()
@@ -5040,11 +5264,16 @@ fn publish_queue_cmd(
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "jobs": jobs,
-                "last_post": q.pace.last_post.map(publishing::stamp),
-                "refused_at": q.pace.refused_at.map(publishing::stamp),
+                "last_post": paces().filter_map(|p| p.last_post).max().map(publishing::stamp),
+                "refused_at": refused.and_then(|p| p.refused_at).map(publishing::stamp),
                 "held_until": held.map(publishing::stamp),
+                "holds": held_by.iter().map(|(profiles, at, until)| json!({
+                    "profiles": profiles.split(", ").filter(|p| !p.is_empty()).collect::<Vec<_>>(),
+                    "refused_at": publishing::stamp(*at),
+                    "held_until": publishing::stamp(*until),
+                })).collect::<Vec<_>>(),
                 "next_post": next.map(publishing::stamp),
-                "done": q.count(JobState::Done),
+                "done": q.count(JobState::Done, |_| true),
             });
             emit(json_mode, &v, |v| {
                 let rows: Vec<Value> = v["jobs"]
@@ -5061,7 +5290,7 @@ fn publish_queue_cmd(
                             (Some(g), None) => format!("gallery id {g}"),
                             _ => String::new(),
                         };
-                        json!({"id": j["id"], "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
+                        json!({"id": j["id"], "profile": j["profile"].as_str().unwrap_or("(none)"), "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
                     })
                     .collect();
                 if rows.is_empty() {
@@ -5069,14 +5298,31 @@ fn publish_queue_cmd(
                 } else {
                     pk_cli_core::output::table(&rows);
                 }
-                if let Some(h) = held {
+                for (profiles, at, until) in &held_by {
+                    let whose = if profiles.is_empty() {
+                        "that account's posts".to_string()
+                    } else {
+                        format!("the posts of {profiles}")
+                    };
                     println!(
-                        "the gallery refused a post at {}; the queue holds posts until {}",
-                        q.pace.refused_at.map(publishing::clock).unwrap_or_default(),
-                        publishing::clock(h)
+                        "the gallery refused a post at {}; the queue holds {whose} until {}",
+                        publishing::clock(*at),
+                        publishing::clock(*until)
                     );
-                } else if let Some(n) = next.filter(|n| *n > now) {
+                }
+                if let Some(n) = next.filter(|n| *n > now) {
                     println!("next post at {}", publishing::clock(n));
+                }
+                let unowned = q
+                    .jobs
+                    .iter()
+                    .filter(|j| j.profile.is_none() && j.waits())
+                    .count();
+                if unowned > 0 {
+                    println!(
+                        "{unowned} with no profile, queued before profiles: they post as the \
+                         profile that adopts the earlier sign-in (`pixoo profiles adopt <NAME>`)"
+                    );
                 }
                 let done = v["done"].as_u64().unwrap_or(0);
                 if done > 0 && !*all {
@@ -5090,11 +5336,25 @@ fn publish_queue_cmd(
             let app = load()?;
             let dir = app.state_dir()?;
             let q = publishing::read(&dir)?;
-            let waiting = q.count(JobState::Queued) + q.count(JobState::Posted);
-            if waiting == 0 && linger == 0 {
-                let v = json!({"schema": publishing::SCHEMA, "posted": 0, "shared": 0, "rate_limited": 0, "queued": 0, "needs_a_look": q.count(JobState::Failed) + q.count(JobState::Unknown)});
-                emit(json_mode, &v, |_| println!("nothing to post"));
-                return Ok(());
+            let acct = account(cli)?;
+            let mine = |j: &publishing::Job| acct.owns_job(j);
+            let waiting = q.count(JobState::Queued, mine) + q.count(JobState::Posted, mine);
+            let unowned = q
+                .jobs
+                .iter()
+                .filter(|j| j.profile.is_none() && j.waits())
+                .count();
+            // Not behind --quiet or --force: no run would ever post them.
+            let cfg: crate::config::Config = crate::config::store(cli.config.as_ref()).load()?;
+            crate::account::refuse_ownerless_jobs(unowned, &cfg.profiles)?;
+            let adopter = cfg.profiles.legacy_owner().map(|n| n.as_str());
+            let left = q.left_for_others(mine, adopter);
+            if !cli.common.quiet {
+                for (other, n) in &left {
+                    let old = if adopter == Some(other) { unowned } else { 0 };
+                    let known = cfg.profiles.names().any(|p| p.as_str() == other);
+                    eprintln!("{}", left_note(other, *n, old, known));
+                }
             }
             // One run at a time: two would each pace themselves and post
             // twice as often between them.
@@ -5105,11 +5365,33 @@ fn publish_queue_cmd(
                 .write(true)
                 .open(&lock_path)
                 .map_err(|e| CliError::Other(format!("opening {}: {e}", lock_path.display())))?;
-            match run_lock.try_lock() {
+            let locked = run_lock.try_lock();
+            if locked.is_ok() {
+                // A post a run was cut off in is a person's to look up, also
+                // when nothing else is left to post.
+                publishing::mark_cut_off(&dir)?;
+            }
+            if waiting == 0 && linger == 0 {
+                let q = publishing::read(&dir)?;
+                let v = json!({
+                    "schema": publishing::SCHEMA,
+                    "posted": 0,
+                    "shared": 0,
+                    "rate_limited": 0,
+                    "queued": 0,
+                    "needs_a_look": q.count(JobState::Failed, mine) + q.count(JobState::Unknown, mine),
+                    "waiting_other_profiles": left_json(&left),
+                });
+                emit(json_mode, &v, |_| {
+                    println!("nothing to post{}", left_text(&left))
+                });
+                return Ok(());
+            }
+            match locked {
                 Ok(()) => {}
                 Err(std::fs::TryLockError::WouldBlock) => {
                     return Err(CliError::Usage(
-                        "another `pixoo publish-queue run` is posting this queue".into(),
+                        "another `publish-queue run` is posting this queue".into(),
                     ))
                 }
                 Err(std::fs::TryLockError::Error(e)) => {
@@ -5119,7 +5401,9 @@ fn publish_queue_cmd(
                     )))
                 }
             }
-            let session = need_session()?;
+            let session = need_session(cli)?;
+            publishing::bind(&dir, session.user_id, mine)?;
+            publishing::refuse_other_accounts(&publishing::read(&dir)?, session.user_id, mine)?;
             pk_cli_core::confirm::gate(
                 &cli.common,
                 *force,
@@ -5137,10 +5421,12 @@ fn publish_queue_cmd(
             let mut fx = LiveQueue {
                 cli,
                 app: &app,
+                acct: acct.clone(),
                 session,
                 device: None,
             };
             let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
+            let left = publishing::read(&dir)?.left_for_others(mine, adopter);
             let v = json!({
                 "schema": publishing::SCHEMA,
                 "posted": s.posted,
@@ -5148,11 +5434,16 @@ fn publish_queue_cmd(
                 "rate_limited": s.rate_limited,
                 "queued": s.queued,
                 "needs_a_look": s.needs_a_look,
+                "waiting_other_profiles": left_json(&left),
             });
             emit(json_mode, &v, |v| {
                 println!(
-                    "posted {}, shared {}; {} still queued, {} need a look",
-                    v["posted"], v["shared"], v["queued"], v["needs_a_look"]
+                    "posted {}, shared {}; {} still queued, {} need a look{}",
+                    v["posted"],
+                    v["shared"],
+                    v["queued"],
+                    v["needs_a_look"],
+                    left_text(&left)
                 );
             });
         }
@@ -5242,7 +5533,7 @@ fn print_avatar(v: &Value) {
                 None => println!("profile picture set"),
             }
             if let Some(prev) = v["previous_file_id"].as_str() {
-                println!("to put the old one back: pixoo avatar use {prev}");
+                println!("to put the old one back: pixoo {PF} avatar use {prev}");
             }
         }
     }
@@ -5259,7 +5550,7 @@ fn avatar_cmd(
     let json_mode = cli.common.json;
     match cmd {
         AvatarCmd::Show => {
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let v = json!({"schema": "pixoo-avatar/v1", "action": "show", "file_id": current_avatar(&session)?});
             emit(json_mode, &v, print_avatar);
         }
@@ -5289,7 +5580,7 @@ fn avatar_cmd(
                 *force,
                 &format!("Make {what} your Divoom profile picture?"),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let previous = current_avatar(&session)?;
             let file = match (file_id, gallery_id) {
                 (Some(f), _) => f.trim().to_string(),
@@ -5354,7 +5645,7 @@ fn avatar_cmd(
                     up.publication.title
                 ),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             // Read first, so the way back is known whatever fails later.
             let previous = current_avatar(&session)?;
             let request =
@@ -5362,12 +5653,12 @@ fn avatar_cmd(
             let out = upload_paced(cli, &app, session.user_id, up.file, &request, false)?;
             let gallery_id = out.gallery_id.ok_or_else(|| {
                 CliError::Upstream("the gallery answered no id for the upload".into())
-                    .with_remedy("look for the post in your gallery in the app, then `pixoo avatar use --gallery-id <id>`")
+                    .with_remedy(format!("look for the post in your gallery in the app, then `pixoo {PF} avatar use --gallery-id <id>`"))
             })?;
             // The gallery refuses the same pixels twice, so a failure from
             // here on is finished with the post, not by posting again.
             let finish = format!(
-                "the drawing is posted privately as gallery post {gallery_id}; finish with `pixoo avatar use --gallery-id {gallery_id}`"
+                "the drawing is posted privately as gallery post {gallery_id}; finish with `pixoo {PF} avatar use --gallery-id {gallery_id}`"
             );
             let file = gallery_file_id(&session, gallery_id)
                 .and_then(|file| {
@@ -5552,7 +5843,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
         }
         _ => {}
     }
-    let session = need_session()?;
+    let session = need_session(cli)?;
     let me = session.user_id;
     let call = |command: &str, fields: Value| gallery::call(&session, command, &fields);
     let upload_pages =
@@ -5690,7 +5981,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 CliError::NotFound(format!(
                     "post {gallery_id} is not one of your gallery posts"
                 ))
-                .with_remedy("`pixoo community posts list` lists them".to_string())
+                .with_remedy(format!("`pixoo {PF} community posts list` lists them"))
             };
             // One read of the post. Divoom answers "Failed" for a post it
             // does not have, and for one made seconds before, so a failed
@@ -5854,7 +6145,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 reply,
                 a.like,
                 a.dry_run,
-                &format!("Look with `pixoo community comments list {gallery_id}`"),
+                &format!("Look with `pixoo {PF} community comments list {gallery_id}`"),
             )?;
             let mut doc = pk_cli_social::CommentReply::new(
                 crate::social::PLATFORM,
@@ -6441,7 +6732,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 reply,
                 *like,
                 *dry_run,
-                &format!("Look with `pixoo community comments {gallery_id}`"),
+                &format!("Look with `pixoo {PF} community comments {gallery_id}`"),
             )?;
             let v = json!({
                 "schema": "pixoo-community-reply/v1",
@@ -6762,7 +7053,7 @@ fn face_cmd(
     }
     // A broken config stops here, before a write could go to another panel.
     let app = load()?;
-    let session = need_session()?;
+    let session = need_session(cli)?;
     let device = face_device(cli, &app, &session, device_id)?;
     let call = |command: &str, fields: Value| -> Result<Value, CliError> {
         let mut f = fields;
@@ -7165,7 +7456,7 @@ fn playlist_cmd(
     };
     match &a.cmd {
         PlaylistCmd::List => {
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, cut) = my_playlists(&session)?;
             emit(
                 json_mode,
@@ -7182,7 +7473,7 @@ fn playlist_cmd(
         }
         PlaylistCmd::Show { play_id } => {
             let id = pl::check_id(*play_id, "a playlist id")?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, cut) = playlist_items(&session, id)?;
@@ -7230,7 +7521,7 @@ fn playlist_cmd(
                 "which others see on your profile"
             };
             gate(write, format!("Make the playlist \"{name}\", {seen}?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let mut play_id = None;
             if !write.dry_run {
                 let id = pl::new_id(&gallery::call(
@@ -7253,7 +7544,7 @@ fn playlist_cmd(
                     Ok(())
                 };
                 rest().inspect_err(|_| {
-                    eprintln!("note: playlist {id} was made; `pixoo playlist hide` and `describe` finish it")
+                    eprintln!("note: playlist {id} was made; `pixoo {PF} playlist hide` and `describe` finish it")
                 })?;
             }
             let mut v = change("create", json!(play_id), write);
@@ -7288,7 +7579,7 @@ fn playlist_cmd(
                 write,
                 format!("Add {} post(s) to playlist {id}?", ids.len()),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, _) = playlist_items(&session, id)?;
@@ -7359,7 +7650,7 @@ fn playlist_cmd(
                 write,
                 format!("Take {} post(s) out of playlist {id}?", ids.len()),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let (items, _) = playlist_items(&session, id)?;
@@ -7402,7 +7693,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let name = pl::check_name(name)?;
             gate(write, format!("Rename playlist {id} to \"{name}\"?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let before = pl::find(&lists, id)?.name.clone();
             if !write.dry_run {
@@ -7426,7 +7717,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let text = pl::check_description(text)?;
             gate(write, format!("Change playlist {id}'s description?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let before = pl::find(&lists, id)?.description.clone();
             if !write.dry_run {
@@ -7454,7 +7745,7 @@ fn playlist_cmd(
             let id = pl::check_id(*play_id, "a playlist id")?;
             let source = pl::parse_source(item)?;
             gate(write, format!("Change playlist {id}'s cover?"))?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             pl::find(&lists, id)?;
             let pic = picture(&session, &source)?;
@@ -7487,7 +7778,7 @@ fn playlist_cmd(
                     format!("Show playlist {id} to others on your profile?")
                 },
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             let changed = p.hidden != hide;
@@ -7519,7 +7810,7 @@ fn playlist_cmd(
                     "Delete playlist {id}? It cannot be undone; its posts stay in the gallery."
                 ),
             )?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let (lists, _) = my_playlists(&session)?;
             let p = pl::find(&lists, id)?.clone();
             if !write.dry_run {
@@ -7559,7 +7850,7 @@ fn playlist_cmd(
                 ),
             )?;
             let app = load()?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let device = face_device(cli, &app, &session, a.device_id)?;
             let call = |command: &str, mut f: Value| {
                 f["DeviceId"] = json!(device);
@@ -7635,7 +7926,7 @@ fn playlist_cmd(
                 );
                 if timing != before {
                     println!(
-                        "{} the panel's time per item from {} to {} s; it stays so (`pixoo playlist time`)",
+                        "{} the panel's time per item from {} to {} s; it stays so (`pixoo {PF} playlist time`)",
                         would(write, "changed", "change"),
                         before.seconds,
                         timing.seconds
@@ -7658,7 +7949,7 @@ fn playlist_cmd(
                 )?;
             }
             let app = load()?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let device = face_device(cli, &app, &session, a.device_id)?;
             let call = |command: &str, mut f: Value| {
                 f["DeviceId"] = json!(device);
@@ -7724,7 +8015,7 @@ fn playlist_cmd(
             let text = std::fs::read_to_string(file)
                 .map_err(|e| CliError::Usage(format!("cannot read {}: {e}", file.display())))?;
             let spec = pl::parse_file(&text)?;
-            let session = need_session()?;
+            let session = need_session(cli)?;
             let posts = if spec.playlists.iter().any(|p| pl::has_titles(&p.items)) {
                 my_posts(&session)?
             } else {
@@ -8145,7 +8436,7 @@ fn custom_cmd(
     // The account, its panel and, for a page, that page.
     let open = |page: Option<u32>| -> Result<(App, crate::gallery::Session, i64, Vec<custom::Page>), CliError> {
         let app = load()?;
-        let session = need_session()?;
+        let session = need_session(cli)?;
         let device = face_device(cli, &app, &session, a.device_id)?;
         let pages = custom_pages(&session, device, page)?;
         Ok((app, session, device, pages))
@@ -8487,7 +8778,7 @@ fn custom_cmd(
                     v["lan_error"] = json!(e.message());
                 }
             } else {
-                // As `pixoo clock <face id>` does, which showed a page on
+                // As `pixoo --profile <NAME> clock <face id>` does, which showed a page on
                 // 2026-12-10.
                 show_face(&app, face, "custom", || Ok((session, device)))?
                     .report(&mut v, Some(face));
@@ -8651,14 +8942,23 @@ fn custom_cmd(
 
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
     let store = crate::secrets::store();
+    // Every `auth` command but `set-credential` (the machine's GIPHY key)
+    // names its profile, before the keychain is read.
+    let acct = || account(cli);
     match cmd {
         AuthCmd::Key(args) => {
-            let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> = std::sync::Arc::new(store);
-            let code =
-                pk_cli_auth::key::check_item(&keys, crate::gallery::SESSION_ACCOUNT, args, |_| {
-                    Ok(())
-                })?
-                .emit(cli.common.json);
+            // The adopted session's own keychain item, or the vault's key
+            // for a profile signed in since.
+            let acct = acct()?;
+            let check = match acct.keychain_item() {
+                Some(item) => {
+                    let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> =
+                        std::sync::Arc::new(store);
+                    pk_cli_auth::key::check_item(&keys, item, args, |_| Ok(()))?
+                }
+                None => crate::account::vault()?.check_key(args)?,
+            };
+            let code = check.emit(cli.common.json);
             if code != 0 {
                 // The report is the one document; an error would be another.
                 std::process::exit(code);
@@ -8676,11 +8976,13 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             });
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
-            let (account, account_error) = match divoom_session() {
+            let acct = acct()?;
+            let (account, account_error) = match acct.session() {
                 Ok(s) => (s.map(|s| s.email), None),
                 Err(e) => (None, Some(e.message().to_string())),
             };
             let mut v = s.to_json();
+            v["profile"] = json!(acct.name.as_str());
             v["divoom_account"] = json!(account);
             if let Some(e) = account_error {
                 v["divoom_account_error"] = json!(e);
@@ -8693,7 +8995,8 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             emit(cli.common.json, &v, |v| {
                 println!("the panel needs no sign-in");
                 println!(
-                    "Divoom account (publish): {}",
+                    "Divoom account (profile {}): {}",
+                    v["profile"].as_str().unwrap_or(""),
                     v["divoom_account"].as_str().unwrap_or(
                         if v["divoom_account_error"].is_string() {
                             "unreadable"
@@ -8725,16 +9028,30 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                 return Err(CliError::Usage("the password is empty".into()));
             }
             let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
-            let raw = serde_json::to_string(&session).expect("session serializes");
-            store.set(
-                crate::gallery::SESSION_ACCOUNT,
-                &pk_cli_secrets::Secret::new(raw),
-            )?;
+            let acct = acct()?;
+            let config = crate::config::store(cli.config.as_ref());
+            let dir = crate::config::state_dir(&config)?;
+            let other = crate::account::other_config(cli.config.as_ref())?;
+            let claimed = acct.sign_in(&Stores::real()?, &dir, other, &session)?;
+            // Not behind --quiet: posts may now go up as another account than
+            // the one they were queued for, and nothing else says so there.
+            if claimed > 0 {
+                eprintln!(
+                    "warning: {claimed} post(s) queued under profile {} did not say which Divoom \
+                     account they are for; they now go up as the one just signed in \
+                     (`pixoo publish-queue list` shows them, `pixoo publish-queue remove <id>` \
+                     drops one)",
+                    acct.name
+                );
+            }
             let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
+            v["queued_posts_claimed"] = json!(claimed);
+            v["profile"] = json!(acct.name.as_str());
             v["divoom_account"] = json!(session.email);
             emit(cli.common.json, &v, |v| {
                 eprintln!(
-                    "signed in to Divoom as {}",
+                    "profile {} signed in to Divoom as {}",
+                    v["profile"].as_str().unwrap_or(""),
                     v["divoom_account"].as_str().unwrap_or("")
                 )
             });
@@ -8760,7 +9077,29 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         }
         AuthCmd::Logout(a) => {
             // Every deletion runs; failures are reported after the rest.
-            let session = store.delete(crate::gallery::SESSION_ACCOUNT);
+            let acct = acct()?;
+            crate::account::refuse_shared_sign_in(
+                crate::account::other_config(cli.config.as_ref())?,
+                "auth logout",
+                &acct,
+                &store,
+                &crate::account::vault()?,
+            )?;
+            // The profile's queued posts stay this account's, whoever signs
+            // in next.
+            let dir = crate::config::state_dir(&crate::config::store(cli.config.as_ref()))?;
+            let mine = |j: &crate::publishing::Job| acct.owns_job(j);
+            if let Some(s) = acct.session_quiet() {
+                let bound = crate::publishing::bind(&dir, s.user_id, mine);
+                // A queue that cannot be read keeps nobody signed in. The
+                // next sign-in says which posts it claims.
+                if let Err(e) = bound.map_err(|e| e.message().to_string()) {
+                    if !cli.common.quiet {
+                        eprintln!("warning: the publish queue was not updated: {e}");
+                    }
+                }
+            }
+            let session = acct.delete_session();
             let giphy = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {
@@ -8770,7 +9109,13 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let token = a
                 .forget
                 .then(|| store.delete(pk_cli_mcp::HTTP_TOKEN_ACCOUNT));
-            let (failure, token_answer) = logout_outcome(&session, &giphy, token.as_ref());
+            // The vault's key goes only with its last entry, whoever's that
+            // is: one no profile names still needs the key.
+            let vault = a
+                .forget
+                .then(|| crate::account::vault().and_then(|v| Ok((v.clear_if_empty()?, v))));
+            let (failure, token_answer) =
+                logout_outcome(&session, &giphy, token.as_ref(), vault.as_ref());
             let note = || {
                 if let Some(removed) = token_answer.filter(|_| !cli.common.quiet) {
                     eprintln!("{}", pk_cli_mcp::forget_note(BIN, removed));
@@ -8782,6 +9127,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             }
             let (signed_out, removed) = (session?, giphy?);
             let token_removed = token.map(|t| t.unwrap_or(false));
+            let vault = vault.and_then(Result::ok);
             emit(
                 cli.common.json,
                 &json!({
@@ -8789,6 +9135,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                     "signed_out": signed_out,
                     "credential_removed": removed,
                     "mcp_token_removed": token_removed,
+                    "vault_empty": vault.as_ref().map(|(empty, _)| empty),
                 }),
                 |_| {
                     eprintln!(
@@ -8804,10 +9151,16 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                             "GIPHY key {}",
                             if removed { "deleted" } else { "was not stored" }
                         );
+                        if let Some((false, v)) = &vault {
+                            eprintln!(
+                                "the vault's key stays: sign-ins are still stored in {}",
+                                v.dir().display()
+                            );
+                        }
                     } else {
                         eprintln!(
-                            "`--forget` also deletes the stored GIPHY key and the token of \
-                             `pixoo mcp --http`"
+                            "`--forget` also deletes the stored GIPHY key, the token of \
+                             `pixoo mcp --http`, and the vault's key once no sign-in is left in it"
                         );
                     }
                 },
@@ -8827,6 +9180,7 @@ fn logout_outcome(
     session: &Result<bool, CliError>,
     giphy: &Result<bool, CliError>,
     token: Option<&Result<bool, CliError>>,
+    vault: Option<&Result<(bool, pk_cli_auth::vault::Vault), CliError>>,
 ) -> (Option<String>, Option<bool>) {
     let failed: Vec<String> = [
         ("the Divoom session", session.as_ref().err()),
@@ -8835,6 +9189,7 @@ fn logout_outcome(
             "the connector token of `pixoo mcp --http`",
             token.and_then(|t| t.as_ref().err()),
         ),
+        ("the vault's key", vault.and_then(|v| v.as_ref().err())),
     ]
     .into_iter()
     .filter_map(|(what, e)| e.map(|e| format!("{what} ({})", e.message())))
@@ -8852,7 +9207,7 @@ fn logout_outcome(
 mod tests {
     use super::*;
 
-    /// What `pixoo community ARGS…` parses to.
+    /// What `pixoo --profile <NAME> community ARGS…` parses to.
     fn community(args: &[&str]) -> Result<CommunityCmd, clap::Error> {
         let cli = Cli::try_parse_from(["pixoo", "community"].iter().chain(args))?;
         match cli.command {
@@ -9083,19 +9438,41 @@ mod tests {
         }
     }
 
+    /// The run is named only for the posts it would take.
+    #[test]
+    fn the_note_on_another_profiles_posts_goes_by_their_state() {
+        use crate::publishing::Left;
+        let run = "`pixoo --profile home publish-queue run` posts 2";
+        let retry = "publish-queue retry <id>";
+        let n = left_note("home", Left { goes: 2, look: 0 }, 0, true);
+        assert!(n.contains("note: 2 job(s)") && n.contains(run), "{n}");
+        assert!(!n.contains(retry) && !n.contains("before profiles"), "{n}");
+        let n = left_note("home", Left { goes: 0, look: 3 }, 1, true);
+        assert!(n.contains("3 failed or may") && n.contains(retry), "{n}");
+        assert!(n.contains("publish-queue list"), "{n}");
+        assert!(n.contains("(1 queued before profiles)"), "{n}");
+        assert!(!n.contains("publish-queue run"), "{n}");
+        let n = left_note("home", Left { goes: 2, look: 1 }, 0, false);
+        assert!(n.contains("note: 3 job(s)") && n.contains(run), "{n}");
+        assert!(n.contains(retry) && n.contains("profiles add home"), "{n}");
+    }
+
     #[test]
     fn logout_reports_every_failure_and_owes_the_note_when_the_token_answered() {
         let ok = |b: bool| -> Result<bool, CliError> { Ok(b) };
         let bad = || -> Result<bool, CliError> { Err(CliError::Keychain("denied".into())) };
         // Without --forget nothing is owed.
-        assert_eq!(logout_outcome(&ok(true), &ok(false), None), (None, None));
+        assert_eq!(
+            logout_outcome(&ok(true), &ok(false), None, None),
+            (None, None)
+        );
         // --forget, all answered.
         assert_eq!(
-            logout_outcome(&ok(false), &ok(true), Some(&ok(true))),
+            logout_outcome(&ok(false), &ok(true), Some(&ok(true)), None),
             (None, Some(true))
         );
         // The session failed, the token answered: the note is still owed.
-        let (failure, note) = logout_outcome(&bad(), &ok(false), Some(&ok(false)));
+        let (failure, note) = logout_outcome(&bad(), &ok(false), Some(&ok(false)), None);
         let failure = failure.unwrap();
         assert!(failure.contains("the Divoom session (denied)"), "{failure}");
         assert!(
@@ -9104,14 +9481,17 @@ mod tests {
         );
         assert_eq!(note, Some(false));
         // The token failed: no note, and the error says so.
-        let (failure, note) = logout_outcome(&ok(true), &ok(true), Some(&bad()));
+        let (failure, note) = logout_outcome(&ok(true), &ok(true), Some(&bad()), None);
         assert!(failure.unwrap().contains("the connector token"));
         assert_eq!(note, None);
         // Several failures are all named.
-        let (failure, _) = logout_outcome(&bad(), &bad(), Some(&ok(true)));
+        let vault = Err(CliError::Keychain("denied".into()));
+        let (failure, _) = logout_outcome(&bad(), &bad(), Some(&ok(true)), Some(&vault));
         let failure = failure.unwrap();
         assert!(
-            failure.contains("Divoom session") && failure.contains("GIPHY key"),
+            failure.contains("Divoom session")
+                && failure.contains("GIPHY key")
+                && failure.contains("the vault's key"),
             "{failure}"
         );
     }

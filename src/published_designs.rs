@@ -1,4 +1,4 @@
-//! What `pixoo publish-design` has sent for each design, kept in
+//! What `pixoo --profile <NAME> publish-design` has sent for each design, kept in
 //! `state/published-designs.json`, so that running it again finishes only
 //! what is left: an art version already posted is not posted again, and a
 //! face already stored is shared from the same file.

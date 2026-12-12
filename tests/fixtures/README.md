@@ -13,7 +13,7 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `device-get-eq-position.json`, `device-get-onoff-screen.json` | `Channel/GetEqPosition`, `Channel/GetOnOffScreen` on the panel |
 | `gallery-upload-request.json` | Not a capture: the `json` field `publish` sends, built field by field from the Divoom app's code (`docs/divoom-cloud.md`) |
 | `cloud-device-list.json` | `Device/GetListV2` on Divoom's cloud, signed in, with a second panel added |
-| `cloud-select-face-request.json` | The fields sent with `Channel/SetClockSelectId` through the cloud (`pixoo api --cloud`, 2026-12-10), which switched a panel that refused LAN connections |
+| `cloud-select-face-request.json` | The fields sent with `Channel/SetClockSelectId` through the cloud (`pixoo --profile <NAME> api --cloud`, 2026-12-10), which switched a panel that refused LAN connections |
 | `face-config.json` | `Channel/GetClockConfig` for DIY Digital Clock (284), cut to a few items of each kind, with a weekday item (`ItemType` 28, from the app's code) and a missing `ControlOtherItemShow` added |
 | `community-uploads.json` | `GetMyUploadListV3` (`FileSize` 127), cut to three posts: one with comments, one private, one without |
 | `community-comments.json` | `Comment/GetCommentListV3` for one post, its comments and replies rebuilt from the captured shapes into four cases: answered, unanswered, a follow-up after the owner's reply, the owner's own comment |
@@ -24,7 +24,7 @@ Pixoo 64 on current firmware, and Divoom's LAN lookup service).
 | `community-following.json` | `GetFollowListV2` with `StartNum` 1 and `EndNum` 100, two entries: `viewer-15`, who is in `community-followers.json`, and `viewer-17`, who is not |
 | `community-someone-followed.json` | `GetSomeoneInfoV2` on an account the signed-in one follows and that follows it back (`IsFollow` 1, `Relation` 3), its medals cut to two |
 | `community-conversations.json` | `Message/GetConversationList`, two threads, newest first; `SendTime` is in milliseconds |
-| `community-set-bio.json` | `User/SetUserNewSign`'s answer, from `pixoo api --cloud` |
+| `community-set-bio.json` | `User/SetUserNewSign`'s answer, from `pixoo --profile <NAME> api --cloud` |
 | `playlist-my-list.json` | `Playlist/GetMyList`, two playlists: one hidden with a description and cover, one with neither |
 | `playlist-items.json` | `Playlist/GetMyImageList` with `Version` 19: two of the account's posts and one by `viewer-12` |
 | `playlist-time.json` | `Channel/GetSubscribeGalleryTime`, each item once through (0) |

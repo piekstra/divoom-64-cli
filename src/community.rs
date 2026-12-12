@@ -2,6 +2,7 @@
 //! comments on them and the replies, likes and followers. docs/divoom-app.md,
 //! "Community", has the commands.
 
+use crate::account::PF;
 use pk_cli_core::CliError;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -375,7 +376,7 @@ pub fn reply_plan(
             "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
         ))
         .with_remedy(format!(
-            "`pixoo community comments {gallery_id}` lists them"
+            "`pixoo {PF} community comments {gallery_id}` lists them"
         ))
     })?;
     if comments
@@ -487,7 +488,7 @@ pub fn like(
             "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
         ))
         .with_remedy(format!(
-            "`pixoo community comments {gallery_id}` lists them"
+            "`pixoo {PF} community comments {gallery_id}` lists them"
         ))
     })?;
     let already = was_liked == like;
