@@ -641,7 +641,7 @@ mod tests {
     fn when_both_routes_fail_both_are_reported() {
         let signed_out = || {
             Err(CliError::Auth(
-                "not signed in to Divoom; run `pixoo auth login --account <account>`".into(),
+                "not signed in to Divoom; run `pixoo --profile <NAME> auth login --account <account>`".into(),
             ))
         };
         let e = lan_or_cloud::<()>(|| Err(unreachable_err()), signed_out).unwrap_err();

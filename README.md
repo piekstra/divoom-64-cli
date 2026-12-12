@@ -280,13 +280,13 @@ share: `face`, `name`, `description`, `changes` and `shared`. In a dry run
 before the picture is stored, `changes` holds `ClockImg={file_id}` for the
 FileId to come. `record` is the design's entry in the record.
 
-`pixoo unpublish ID`
+`pixoo --profile <NAME> unpublish ID`
 removes a drawing (`publish` reports its id), and `auth logout` forgets
 the session here. Divoom has no published API for this:
 `docs/divoom-cloud.md` records what the app sends.
 
 **Clock faces.** A face is drawn by the panel, so its clock stays current
-with no computer running. `pixoo face` works with the faces on your
+with no computer running. `pixoo --profile <NAME> face` works with the faces on your
 account, as the Divoom app's face screens do:
 
 ```sh
@@ -319,13 +319,13 @@ with its value before and after.
 The panel is the one Divoom lists at the configured address, or the
 account's only panel; `--device-id` names another.
 
-`pixoo clock <id>` and `pixoo custom play` send over the local network.
+`pixoo --profile <NAME> clock <id>` and `pixoo --profile <NAME> custom play` send over the local network.
 When the panel cannot be reached there (the connection fails or times
 out), they send the face through Divoom's cloud as the signed-in account,
 as the Divoom app does, and say which way it went (`route` in `--json`:
 `lan` or `cloud`).
 
-**Playlists.** `pixoo playlist` makes and changes the playlists on your
+**Playlists.** `pixoo --profile <NAME> playlist` makes and changes the playlists on your
 account, and plays one on the panel:
 
 ```sh
@@ -347,7 +347,7 @@ until changed. Divoom lists a playlist's posts by gallery id, whatever
 order they were added in.
 
 **Custom pages.** A custom page is a face that plays a list of posts in
-order. `pixoo custom` counts pages from 1, as the app names them (Custom 1
+order. `pixoo --profile <NAME> custom` counts pages from 1, as the app names them (Custom 1
 is page 1):
 
 ```sh
@@ -389,14 +389,14 @@ is. `about` holds a note for people, at the top or in an entry:
 Every write asks first (`--force` skips the question) and takes
 `--dry-run`. `--seconds 0` is `--once`.
 
-**Profile picture.** `pixoo avatar set SRC` posts a picture, GIF or scene
+**Profile picture.** `pixoo --profile <NAME> avatar set SRC` posts a picture, GIF or scene
 to the gallery privately, then makes it your profile picture; `--dry-run`
 renders and encodes it without signing in. It reports the old picture's
-FileId: `pixoo avatar use <FileId>` puts it back, and `--gallery-id N`
+FileId: `pixoo --profile <NAME> avatar use <FileId>` puts it back, and `--gallery-id N`
 uses a gallery post's drawing instead, which also finishes a `set` that
-stopped after posting. `pixoo avatar show` prints the current one.
+stopped after posting. `pixoo --profile <NAME> avatar show` prints the current one.
 
-**Community.** `pixoo community` reads what people do with your posts and
+**Community.** `pixoo --profile <NAME> community` reads what people do with your posts and
 answers them:
 
 ```sh
@@ -792,7 +792,7 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `video --playlist ID -o FILE.mp4` | A playlist's video: its designs in order to its soundtrack, each dissolving into the next (needs ffmpeg) |
 | `tune list [--kind K]`, `tune render ID -o FILE.wav` | The design library's 8-bit tunes and its playlists' soundtracks; render one as the site plays it |
 | `tune arrange [--check]` | In a checkout of this repository: arrange the playlists' soundtracks into `site/soundtracks.json` (`make soundtracks` also sets their gains) |
-| `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`auth login` first), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
+| `publish SRC --title T`, `unpublish ID` | Post to the Divoom app's gallery (`--profile <NAME>`, signed in with `auth login`), or remove a post; `--wait` waits out the gallery's limit, `--queue` queues the post |
 | `publish-design NAME` | Post a built-in design as the library's go up: its art version publicly, its clock face shared on face 284, all from the catalogue |
 | `publish-queue list\|run\|retry\|remove\|prune` | The queued posts; `run` posts them paced for the gallery's limit |
 | `face categories\|list\|mine\|settings\|set\|add\|remove\|share` | Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours |

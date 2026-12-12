@@ -19,7 +19,7 @@
   schedule.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:
   in the keychain item `mcp-http-token`, or in `PIXOO_MCP_TOKEN`, with a copy
-  in your connector Worker. `pixoo auth logout --forget` deletes the item.
+  in your connector Worker. `pixoo --profile <NAME> auth logout --forget` deletes the item.
 - **Camera frames**, from `pixoo observe`: pictures of the room the
   camera looks at, with the strip, pictures and `observe.json` made from
   them, in `~/.cache/pixoo/observe/<time>/` (or the folder given with
@@ -38,16 +38,16 @@
 - `pixoo discover` asks `app.divoom-gz.com` which panels share your public
   IP address (Divoom's own lookup).
 - GIPHY searches (artist and title), only with a key configured.
-- `pixoo auth login` sends the account you sign in with and the MD5 of the password to
+- `pixoo --profile <NAME> auth login` sends the account you sign in with and the MD5 of the password to
   `appin.divoom-gz.com` over HTTPS. That hash is what Divoom checks, so
   whoever holds it can sign in as you: it is never written down here.
-- `pixoo publish` and `pixoo publish-design` send the drawing, its title,
+- `pixoo --profile <NAME> publish` and `pixoo --profile <NAME> publish-design` send the drawing, its title,
   description and tags, and the session token to `appusa.divoom-gz.com`; a
   public drawing is then visible to every Divoom user. `publish-design`
   also stores the clock face's picture there (`Cloud/UploadLocal`: no
   gallery post, but its file is served to anyone with its address, as a
   private post's is) and shares the face to Divoom's face store with its
-  name, description and colours. `pixoo unpublish` sends the drawing's id.
+  name, description and colours. `pixoo --profile <NAME> unpublish` sends the drawing's id.
   Only these commands post anything; no MCP tool publishes.
 - URLs you pass to `show`, and feed URLs, are fetched as given. A feed with
   `--header-env` sends that variable's value as an `Authorization` header,
@@ -97,7 +97,7 @@ To revoke access:
   (`launchctl bootout gui/$(id -u)/com.piekstra.pixoo-mcp-http`, and the
   same for the tunnel's agent).
 
-`pixoo auth logout --forget` deletes the stored token but does neither: a
+`pixoo --profile <NAME> auth logout --forget` deletes the stored token but does neither: a
 running server keeps the token it started with.
 
 ## Reporting

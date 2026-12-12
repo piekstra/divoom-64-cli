@@ -375,7 +375,7 @@ pub fn reply_plan(
             "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
         ))
         .with_remedy(format!(
-            "`pixoo community comments {gallery_id}` lists them"
+            "`pixoo --profile <NAME> community comments {gallery_id}` lists them"
         ))
     })?;
     if comments

@@ -376,9 +376,15 @@ fn info(p: &crate::app::Prepared) -> RenderInfo {
     }
 }
 
+/// What the server asks the user to run when a Divoom sign-in is missing.
+const SIGN_IN: &str = "pixoo --profile <NAME> auth login --account <account>";
+
 impl Toolset for PixooTools {
     fn server(&self) -> Server {
-        Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo").instructions(format!(
+        Server::new(crate::config::BIN, env!("CARGO_PKG_VERSION"), "Pixoo 64", "pixoo")
+            // A Divoom sign-in belongs to a profile; there is no default one.
+            .sign_in_command(SIGN_IN)
+            .instructions(format!(
             "These tools drive the user's Divoom Pixoo 64 LED panel on their home network. Design with pixoo_preview \
              (offline, returns an image path you can open) before pixoo_show. Paths are on the user's computer.\n\n{}\n\
              Built-in designs, each a `template` (and `<name>-art`, the same picture with no clock): {}.",
@@ -804,6 +810,20 @@ mod tests {
     #[test]
     fn the_tools_conform_to_the_mcp_profile() {
         assert_conforms(&tools());
+    }
+
+    /// The model asks for a sign-in that names a profile: pixoo has no
+    /// default one.
+    #[test]
+    fn the_instructions_name_the_profile_in_the_sign_in() {
+        let says = pk_cli_mcp::instructions(&tools());
+        assert!(
+            says.contains("`pixoo --profile <NAME> auth login"),
+            "{says}"
+        );
+        assert!(!says.contains(concat!("`pixoo ", "auth login")), "{says}");
+        let err = pk_cli_mcp::ToolError::auth("expired").render(&tools().server());
+        assert!(err.contains("pixoo --profile <NAME> auth login"), "{err}");
     }
 
     #[test]

@@ -79,22 +79,22 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   shared by `scene guide` and the MCP server instructions.
 - `docs/device-api.md`: the panel's API and every trap found so far.
 - `src/gallery.rs`: Divoom's cloud sign-in, gallery upload and any cloud
-  command (`pixoo api --cloud`), and the app's 64×64 animation format;
+  command (`pixoo --profile <NAME> api --cloud`), and the app's 64×64 animation format;
   `docs/divoom-cloud.md` records sign-in and publishing.
 - `src/community.rs`: the community reads, replies, follows and the bio
-  (`pixoo community`);
+  (`pixoo --profile <NAME> community`);
   `src/social.rs`: the same as cli-common's `social/v1` profile documents
   (`community accounts`, `posts list|get`, `comments list|unanswered|reply`).
 - `src/rewards.rs`: the account's level, points and day's missions, and the
   running contest with Divoom's announcements (`community rewards`,
   `community contest`); `docs/divoom-app.md`, "Rewards and contests", has
   the commands.
-- `src/faces.rs`: clock faces on the account (`pixoo face`): the panel's
+- `src/faces.rs`: clock faces on the account (`pixoo --profile <NAME> face`): the panel's
   `DeviceId`, editing a face's settings form, and the bodies the app sends
   to set and share one.
-- `src/playlists.rs`: playlists on the account (`pixoo playlist`) and the
+- `src/playlists.rs`: playlists on the account (`pixoo --profile <NAME> playlist`) and the
   `pixoo-playlists/v1` sync file both `sync` commands read;
-  `src/custom.rs`: custom pages (`pixoo custom`). The handlers are in
+  `src/custom.rs`: custom pages (`pixoo --profile <NAME> custom`). The handlers are in
   `src/cli.rs`.
 - `designs/`: the design library. `catalogue.json` and `gallery/` are
   written by `designs/tools/export.py`; `playlists.json` is kept by hand:

@@ -167,7 +167,7 @@ pub fn check_id(id: i64, what: &str) -> Result<i64, CliError> {
 pub fn find(lists: &[Playlist], play_id: i64) -> Result<&Playlist, CliError> {
     lists.iter().find(|p| p.play_id == play_id).ok_or_else(|| {
         CliError::NotFound(format!(
-            "the account has no playlist {play_id} (`pixoo playlist list` lists them)"
+            "the account has no playlist {play_id} (`pixoo --profile <NAME> playlist list` lists them)"
         ))
     })
 }
@@ -465,7 +465,7 @@ pub fn resolve(items: &[ItemRef], posts: &[Post], at: &str) -> Result<Vec<i64>, 
                 match found.as_slice() {
                     [one] => Ok(*one),
                     [] => Err(CliError::NotFound(format!(
-                        "{at}: none of your posts is titled \"{t}\" (`pixoo community posts` lists them)"
+                        "{at}: none of your posts is titled \"{t}\" (`pixoo --profile <NAME> community posts` lists them)"
                     ))),
                     many => Err(CliError::Usage(format!(
                         "{at}: {} of your posts are titled \"{t}\" ({}); give the gallery id instead",

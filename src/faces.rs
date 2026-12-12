@@ -128,7 +128,7 @@ pub fn parse_change(s: &str) -> Result<Change, CliError> {
             value: value.to_string(),
         }),
         _ => Err(CliError::Usage(format!(
-            "`{s}` is not ITEM=VALUE, such as HourColor=#ffe9c4 (`pixoo face settings <id>` lists the items)"
+            "`{s}` is not ITEM=VALUE, such as HourColor=#ffe9c4 (`pixoo --profile <NAME> face settings <id>` lists the items)"
         ))),
     }
 }
@@ -183,7 +183,7 @@ pub fn apply(form: &mut Value, changes: &[Change]) -> Result<Vec<Changed>, CliEr
     for c in changes {
         let item = item_mut(form, &c.item).ok_or_else(|| {
             CliError::Usage(format!(
-                "this face has no item `{}` (`pixoo face settings <id>` lists them)",
+                "this face has no item `{}` (`pixoo --profile <NAME> face settings <id>` lists them)",
                 c.item
             ))
         })?;
@@ -210,7 +210,7 @@ pub fn apply(form: &mut Value, changes: &[Change]) -> Result<Vec<Changed>, CliEr
             Some("picture") | Some("animation") => {
                 if v.is_empty() || v.chars().any(char::is_whitespace) {
                     return Err(CliError::Usage(format!(
-                        "{} takes a FileId, such as the `file_id` `pixoo publish` reports",
+                        "{} takes a FileId, such as the `file_id` `pixoo --profile <NAME> publish` reports",
                         c.item
                     )));
                 }

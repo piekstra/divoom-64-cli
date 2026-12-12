@@ -33,6 +33,9 @@
   each for the machine. `auth logout --forget` signs out only the profile
   named, and deletes those two as before; it never touches another
   profile's sign-in or the one kept before profiles.
+- The MCP server's instructions and auth errors ask for `pixoo --profile
+  <NAME> auth login --account <account>`, and every help text, error and
+  remedy that names an account command includes `--profile <NAME>`.
 - A panel setting saved by a command (`config set`, `discover --save`,
   `ambient`, `feed`, the MCP server) keeps the profiles as they are on disk
   when it writes, not as they were when it started.

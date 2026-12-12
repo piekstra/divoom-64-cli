@@ -33,7 +33,7 @@ and 113, sending the body on stdin (`--data-binary @-`).
 
 ## When the panel stops answering
 
-On 2026-12-10, right after `pixoo custom sync` changed custom pages
+On 2026-12-10, right after `pixoo --profile <NAME> custom sync` changed custom pages
 through the cloud, the panel kept showing its face and answered `ping`,
 but refused TCP connections on ports 80 and 9000 for over two minutes;
 `pixoo status` reported `reachable: false`. Divoom's cloud still reached
@@ -41,8 +41,8 @@ it: `Channel/SetClockSelectId` sent there switched the face (confirmed
 with the camera). What starts it, and how long it lasts, is not known.
 
 A connection that fails or times out is marked `error.reason`
-`panel_unreachable`; an HTTP or JSON answer is not. `pixoo clock <id>`
-and `pixoo custom play` send the face through the cloud only on that
+`panel_unreachable`; an HTTP or JSON answer is not. `pixoo --profile <NAME> clock <id>`
+and `pixoo --profile <NAME> custom play` send the face through the cloud only on that
 reason ([divoom-app.md](divoom-app.md#showing-a-face-when-the-panel-does-not-answer)).
 
 ## Discovery

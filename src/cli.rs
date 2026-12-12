@@ -87,7 +87,7 @@ pub enum Command {
     /// The design library's 8-bit tunes and its playlists' soundtracks: list them, render one to a WAV file as the site plays it, or arrange the soundtracks.
     #[command(subcommand)]
     Tune(TuneCmd),
-    /// Publish to the Divoom app's gallery as your account (`auth login` first). Asks first unless --force. --queue adds it to the publish queue instead.
+    /// Publish to the Divoom app's gallery as your account (`--profile <NAME>`, signed in with `auth login`). Asks first unless --force. --queue adds it to the publish queue instead.
     Publish(PublishArgs),
     /// Post a built-in design to the gallery as the library's designs go up, everything from the catalogue: its art version publicly under its title, description, tags and category, then its clock face stored (no gallery post) and shared on DIY Digital Clock 284 with its clock and date colours. Checks both first. Asks first unless --force.
     #[command(name = "publish-design")]
@@ -102,16 +102,16 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`auth login` first). `pixoo clock <id>` shows one.
+    /// Clock faces on your Divoom account: the store, My Faces, a face's settings, sharing yours (`--profile <NAME>`, signed in with `auth login`). `pixoo --profile <NAME> clock <id>` shows one.
     Face(FaceArgs),
-    /// Playlists on your Divoom account: list and show them, make and change them, play one on the panel, or make them match a file (`auth login` first). The panel plays a playlist shuffled, each item once through.
+    /// Playlists on your Divoom account: list and show them, make and change them, play one on the panel, or make them match a file (`--profile <NAME>`, signed in with `auth login`). The panel plays a playlist shuffled, each item once through.
     Playlist(PlaylistArgs),
-    /// Custom pages: picture lists the panel plays in order, kept on your Divoom account (`auth login` first). PAGE is counted from 1: Custom 1 is page 1.
+    /// Custom pages: picture lists the panel plays in order, kept on your Divoom account (`--profile <NAME>`, signed in with `auth login`). PAGE is counted from 1: Custom 1 is page 1.
     Custom(CustomArgs),
-    /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`auth login` first).
+    /// Your Divoom profile picture: show it, set a new one from a picture, GIF or scene, or use an existing drawing (`--profile <NAME>`, signed in with `auth login`).
     #[command(subcommand)]
     Avatar(AvatarCmd),
-    /// The people around your gallery posts: counts, comments and replies, likes, followers and following, messages, your bio (`auth login` first).
+    /// The people around your gallery posts: counts, comments and replies, likes, followers and following, messages, your bio (`--profile <NAME>`, signed in with `auth login`).
     #[command(subcommand)]
     Community(CommunityCmd),
     /// Design scenes: templates, validation, schema, the cheat sheet.
@@ -225,7 +225,7 @@ pub enum Command {
         /// Extra JSON fields for the command.
         #[arg(long)]
         data: Option<String>,
-        /// Send it to Divoom's cloud with the session from `auth login`, as
+        /// Send it to Divoom's cloud with the session of --profile <NAME> (`auth login`), as
         /// the app does: it acts on the account and its panels.
         /// docs/divoom-app.md and docs/divoom-app-commands.md list the
         /// commands. One that docs/divoom-app-commands.md does not mark as
@@ -583,7 +583,7 @@ pub struct PublishArgs {
     /// When the gallery says this account posts too often, wait and try again: 20 minutes, doubling up to 2 hours each time it says so again. It can take hours and stops only when the post goes up (or on Ctrl-C); for several posts use --queue.
     #[arg(long, conflicts_with_all = ["queue", "dry_run"])]
     pub wait: bool,
-    /// Add it to the publish queue instead of posting now; `pixoo publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
+    /// Add it to the publish queue instead of posting now; `pixoo --profile <NAME> publish-queue run` posts the queue paced for the gallery's limit. Needs no sign-in until then.
     #[arg(long, conflicts_with = "dry_run")]
     pub queue: bool,
     /// Then share this face with Divoom's face store, as `face share` does: for a clock face whose picture is this drawing.
@@ -946,7 +946,7 @@ pub enum CustomCmd {
         #[command(flatten)]
         write: WriteArgs,
     },
-    /// Show a page on the panel: selects its face, as `pixoo clock <face id>` does, through Divoom's cloud when the panel does not answer on this network (`route`, `clock_id` and `channel` as `clock` reports them). --dry-run asks the panel for its channel and gives the route the send would take, or null when it cannot tell. Asks first unless --force.
+    /// Show a page on the panel: selects its face, as `pixoo --profile <NAME> clock <face id>` does, through Divoom's cloud when the panel does not answer on this network (`route`, `clock_id` and `channel` as `clock` reports them). --dry-run asks the panel for its channel and gives the route the send would take, or null when it cannot tell. Asks first unless --force.
     Play {
         page: u32,
         #[command(flatten)]
@@ -4071,8 +4071,8 @@ fn held_error(pace: &crate::publishing::Pace, until: i64) -> CliError {
     ))
     .because(crate::gallery::RATE_LIMITED)
     .with_remedy(
-        "try again after then; `pixoo publish --wait` waits it out, and `pixoo publish --queue` \
-         adds the post to the queue `pixoo publish-queue run` posts",
+        "try again after then; `pixoo --profile <NAME> publish --wait` waits it out, and `pixoo --profile <NAME> publish --queue` \
+         adds the post to the queue `pixoo --profile <NAME> publish-queue run` posts",
     )
 }
 
@@ -4216,7 +4216,7 @@ fn publish(
             a.force,
             &format!(
                 "Add \"{}\" ({frames} frame(s)) to the publish queue, to post {visibility} to the \
-                 Divoom gallery{and_share} when `pixoo publish-queue run` reaches it?",
+                 Divoom gallery{and_share} when `pixoo --profile <NAME> publish-queue run` reaches it?",
                 publication.title
             ),
         )?;
@@ -4236,7 +4236,7 @@ fn publish(
         v["state"] = json!("queued");
         emit(cli.common.json, &v, |v| {
             println!(
-                "queued as job {}; `pixoo publish-queue run` posts it",
+                "queued as job {}; `pixoo --profile <NAME> publish-queue run` posts it",
                 v["job"]
             );
         });
@@ -4283,7 +4283,7 @@ fn publish(
             (None, true) => {
                 return Err(CliError::Upstream(format!(
                     "{posted}, but its FileId could not be read{}; read it later with \
-                     `pixoo api --cloud Cloud/GalleryInfo` and share face {} with `pixoo face share`",
+                     `pixoo --profile <NAME> api --cloud Cloud/GalleryInfo` and share face {} with `pixoo --profile <NAME> face share`",
                     file_id_error.map(|e| format!(" ({e})")).unwrap_or_default(),
                     s.face
                 )))
@@ -4307,7 +4307,7 @@ fn publish(
         });
         if let Err(e) = shared {
             return Err(CliError::Upstream(format!(
-                "{posted}, but sharing face {} failed: {}. Share it with `pixoo face share {} \
+                "{posted}, but sharing face {} failed: {}. Share it with `pixoo --profile <NAME> face share {} \
                  --name … --description …`{}",
                 s.face,
                 e.message(),
@@ -4462,7 +4462,7 @@ fn publish_design(
         (None, None) if art || face => {
             return Err(CliError::Usage(format!(
                 "{t} has no art version and no clock and date colours in the catalogue, so \
-                 publish-design cannot post it; `pixoo publish @{t}` posts the design itself"
+                 publish-design cannot post it; `pixoo --profile <NAME> publish @{t}` posts the design itself"
             )))
         }
         (None, Some(_)) if art => {
@@ -4670,7 +4670,7 @@ fn publish_design(
         ))
         .because(gallery::OUTCOME_UNKNOWN)
         .with_remedy(format!(
-            "look for Divoom's notification about \"{share_name}\" in the app; `pixoo publish-design {t} --part face --again` shares it again"
+            "look for Divoom's notification about \"{share_name}\" in the app; `pixoo --profile <NAME> publish-design {t} --part face --again` shares it again"
         )));
     }
     if what.is_empty() {
@@ -4804,7 +4804,7 @@ fn publish_design(
                     });
                     return Err(if maybe {
                         e.with_remedy(format!(
-                            "run `pixoo publish-design {t}` again: it looks among the account's uploads before sending the art again"
+                            "run `pixoo --profile <NAME> publish-design {t}` again: it looks among the account's uploads before sending the art again"
                         ))
                     } else {
                         e
@@ -4842,7 +4842,7 @@ fn publish_design(
                         });
                     }
                     return Err(e.with_remedy(format!(
-                        "{art_note}`pixoo publish-design {t}` again stores and shares the face"
+                        "{art_note}`pixoo --profile <NAME> publish-design {t}` again stores and shares the face"
                     )));
                 }
             },
@@ -4889,10 +4889,10 @@ fn publish_design(
                 });
                 let next = if lost {
                     format!(
-                        "look for Divoom's notification about \"{share_name}\" in the app; `pixoo publish-design {t} --part face --again` shares it again"
+                        "look for Divoom's notification about \"{share_name}\" in the app; `pixoo --profile <NAME> publish-design {t} --part face --again` shares it again"
                     )
                 } else {
-                    format!("`pixoo publish-design {t}` again shares it from the stored picture")
+                    format!("`pixoo --profile <NAME> publish-design {t}` again shares it from the stored picture")
                 };
                 return Err(e.with_remedy(format!(
                     "{art_note}the face's picture is stored (FileId {file_id}); {next}"
@@ -5189,7 +5189,8 @@ fn publish_queue_cmd(
                 Ok(()) => {}
                 Err(std::fs::TryLockError::WouldBlock) => {
                     return Err(CliError::Usage(
-                        "another `pixoo publish-queue run` is posting this queue".into(),
+                        "another `pixoo --profile <NAME> publish-queue run` is posting this queue"
+                            .into(),
                     ))
                 }
                 Err(std::fs::TryLockError::Error(e)) => {
@@ -5322,7 +5323,7 @@ fn print_avatar(v: &Value) {
                 None => println!("profile picture set"),
             }
             if let Some(prev) = v["previous_file_id"].as_str() {
-                println!("to put the old one back: pixoo avatar use {prev}");
+                println!("to put the old one back: pixoo --profile <NAME> avatar use {prev}");
             }
         }
     }
@@ -5442,12 +5443,12 @@ fn avatar_cmd(
             let out = upload_paced(cli, &app, session.user_id, up.file, &request, false)?;
             let gallery_id = out.gallery_id.ok_or_else(|| {
                 CliError::Upstream("the gallery answered no id for the upload".into())
-                    .with_remedy("look for the post in your gallery in the app, then `pixoo avatar use --gallery-id <id>`")
+                    .with_remedy("look for the post in your gallery in the app, then `pixoo --profile <NAME> avatar use --gallery-id <id>`")
             })?;
             // The gallery refuses the same pixels twice, so a failure from
             // here on is finished with the post, not by posting again.
             let finish = format!(
-                "the drawing is posted privately as gallery post {gallery_id}; finish with `pixoo avatar use --gallery-id {gallery_id}`"
+                "the drawing is posted privately as gallery post {gallery_id}; finish with `pixoo --profile <NAME> avatar use --gallery-id {gallery_id}`"
             );
             let file = gallery_file_id(&session, gallery_id)
                 .and_then(|file| {
@@ -5770,7 +5771,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 CliError::NotFound(format!(
                     "post {gallery_id} is not one of your gallery posts"
                 ))
-                .with_remedy("`pixoo community posts list` lists them".to_string())
+                .with_remedy("`pixoo --profile <NAME> community posts list` lists them".to_string())
             };
             // One read of the post. Divoom answers "Failed" for a post it
             // does not have, and for one made seconds before, so a failed
@@ -5934,7 +5935,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 reply,
                 a.like,
                 a.dry_run,
-                &format!("Look with `pixoo community comments list {gallery_id}`"),
+                &format!("Look with `pixoo --profile <NAME> community comments list {gallery_id}`"),
             )?;
             let mut doc = pk_cli_social::CommentReply::new(
                 crate::social::PLATFORM,
@@ -6521,7 +6522,7 @@ fn community_cmd(cli: &Cli, cmd: &CommunityCmd) -> Result<(), CliError> {
                 reply,
                 *like,
                 *dry_run,
-                &format!("Look with `pixoo community comments {gallery_id}`"),
+                &format!("Look with `pixoo --profile <NAME> community comments {gallery_id}`"),
             )?;
             let v = json!({
                 "schema": "pixoo-community-reply/v1",
@@ -7333,7 +7334,7 @@ fn playlist_cmd(
                     Ok(())
                 };
                 rest().inspect_err(|_| {
-                    eprintln!("note: playlist {id} was made; `pixoo playlist hide` and `describe` finish it")
+                    eprintln!("note: playlist {id} was made; `pixoo --profile <NAME> playlist hide` and `describe` finish it")
                 })?;
             }
             let mut v = change("create", json!(play_id), write);
@@ -7715,7 +7716,7 @@ fn playlist_cmd(
                 );
                 if timing != before {
                     println!(
-                        "{} the panel's time per item from {} to {} s; it stays so (`pixoo playlist time`)",
+                        "{} the panel's time per item from {} to {} s; it stays so (`pixoo --profile <NAME> playlist time`)",
                         would(write, "changed", "change"),
                         before.seconds,
                         timing.seconds
@@ -8567,7 +8568,7 @@ fn custom_cmd(
                     v["lan_error"] = json!(e.message());
                 }
             } else {
-                // As `pixoo clock <face id>` does, which showed a page on
+                // As `pixoo --profile <NAME> clock <face id>` does, which showed a page on
                 // 2026-12-10.
                 show_face(&app, face, "custom", || Ok((session, device)))?
                     .report(&mut v, Some(face));
@@ -8943,7 +8944,7 @@ fn logout_outcome(
 mod tests {
     use super::*;
 
-    /// What `pixoo community ARGS…` parses to.
+    /// What `pixoo --profile <NAME> community ARGS…` parses to.
     fn community(args: &[&str]) -> Result<CommunityCmd, clap::Error> {
         let cli = Cli::try_parse_from(["pixoo", "community"].iter().chain(args))?;
         match cli.command {

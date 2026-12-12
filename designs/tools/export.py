@@ -17,7 +17,7 @@ For each design this writes, relative to the repository root:
   face with the panel's clock drawn as at --at (default 10:08);
 - designs/catalogue.json, every design with its title, description,
   collection, gallery category and files, which the site and
-  `pixoo publish-design` read;
+  `pixoo --profile <NAME> publish-design` read;
 - designs/README.md, the gallery page, made from the catalogue and
   designs/playlists.json.
 
@@ -114,7 +114,7 @@ MEMBERS = {
     "wild-places": ["patagonia-towers", "floating-pillars"],
 }
 
-# The gallery's categories (`pixoo publish --category`). A design's comes from its meta.json.
+# The gallery's categories (`pixoo --profile <NAME> publish --category`). A design's comes from its meta.json.
 CATEGORIES = {"default", "cartoon", "emoji", "everyday", "nature", "symbol", "pattern", "creative",
               "photo", "gadget", "business", "holiday"}
 

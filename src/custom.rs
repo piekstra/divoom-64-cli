@@ -81,7 +81,7 @@ pub fn pages(mine: &[Value], store: &[Value]) -> Vec<Page> {
 pub fn find(pages: &[Page], page: u32) -> Result<&Page, CliError> {
     pages.iter().find(|p| p.page == page).ok_or_else(|| {
         CliError::NotFound(format!(
-            "the account has no custom page {page} (`pixoo custom pages` lists them)"
+            "the account has no custom page {page} (`pixoo --profile <NAME> custom pages` lists them)"
         ))
     })
 }

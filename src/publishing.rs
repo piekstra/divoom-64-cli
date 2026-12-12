@@ -1007,7 +1007,7 @@ fn stop(dir: &Path, id: u32, state: JobState, why: String) -> CliError {
     });
     let next = if state == JobState::Unknown {
         format!(
-            "look in your gallery (`pixoo community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
+            "look in your gallery (`pixoo --profile <NAME> community posts`): if it is there, `pixoo publish-queue retry {id} --gallery-id ID`; if not, `pixoo publish-queue retry {id}`"
         )
     } else {
         format!("fix the cause, then `pixoo publish-queue retry {id}`")

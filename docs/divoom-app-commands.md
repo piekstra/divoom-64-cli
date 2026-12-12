@@ -16,7 +16,7 @@ unless divoom-app.md says so.
 Sources are the decompiled files (jadx's paths and names; `p227w4/`-style
 packages are obfuscated).
 
-`pixoo api --cloud` reads these tables (`src/gallery.rs`, `include_str!`):
+`pixoo --profile <NAME> api --cloud` reads these tables (`src/gallery.rs`, `include_str!`):
 a command it sends without asking must be marked `read` here. Keep each
 row's first cell the command in backticks and its fourth cell `read`,
 `write`, `session` or `event`, and mark a command `read` only after

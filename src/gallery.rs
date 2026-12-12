@@ -402,8 +402,8 @@ pub fn upload_outcome(v: &Value) -> Result<Published, CliError> {
         )
         .because(RATE_LIMITED)
         .with_remedy(
-            "`pixoo publish --wait` waits it out; `pixoo publish --queue` adds the post to a \
-             queue that `pixoo publish-queue run` posts paced for the limit",
+            "`pixoo --profile <NAME> publish --wait` waits it out; `pixoo --profile <NAME> publish --queue` adds the post to a \
+             queue that `pixoo --profile <NAME> publish-queue run` posts paced for the limit",
         )),
         Some(24) => Err(CliError::Upstream(
             "the gallery does not let this account publish".into(),
@@ -586,7 +586,7 @@ fn upload_local_to(upload: &str, session: &Session, file: Vec<u8>) -> Result<Str
 const EXPIRED: &str =
     "the Divoom session has expired; sign in again with `pixoo --profile <NAME> auth login --account <account>`";
 
-/// The commands that sign in or register: `pixoo auth login` signs in, and
+/// The commands that sign in or register: `pixoo --profile <NAME> auth login` signs in, and
 /// these must not carry the stored session.
 const SIGN_IN: &[&str] = &[
     "UserLogin",
