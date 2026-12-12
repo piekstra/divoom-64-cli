@@ -505,6 +505,16 @@ def table(v):
 CANDLE = (45, 56)          # the glass's top-left
 
 
+def candle_breath(n, lo=0.736, hi=0.984):
+    """The candle's strength each frame, lo..hi: two uneven breaths a loop, each rise and fall a
+    quarter of the loop long, so no pixel it lights goes up, down and up again in under 0.5 s.
+    (paint_kit.flicker's quicker waver turns three times a loop: over 16 frames of 144 ms a pixel
+    near a ramp step rose, fell and rose again in 3 frames.)"""
+    w = [math.sin(2 * math.pi * 2 * k / n) + 0.3 * math.sin(2 * math.pi * (k / n + 0.1)) for k in range(n)]
+    wl, wh = min(w), max(w)
+    return [lo + (hi - lo) * (x - wl) / (wh - wl) for x in w]
+
+
 def candle_glass(v):
     x0, y0 = CANDLE
     rows = [".rRr.", "aAWAa", "aAAAa", ".bab."]
@@ -649,8 +659,7 @@ def paint(v):
     mk.backdrop(v, mk.WALL)
     stage_light(v)
     curtain(v)
-    flick = paint_kit.flicker(FRAMES, seed=5, depth=0.9)
-    levels = [flick(k) for k in range(FRAMES)]
+    levels = candle_breath(FRAMES)
     mk.light(v, CANDLE[0] + 1.5, CANDLE[1] + 1, 12, 3.4, tint='amber', tint_share=0.3, levels=levels)
     stage(v)
     if v.art:
