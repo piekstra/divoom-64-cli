@@ -100,14 +100,14 @@ class Place:
             self.sails = [(5, 29, SAIL_BIG), (23, 20, SAIL_FAR)]
             self.lady, self.man, self.size = (43, 61), (57, 60), 1.0
             self.walk, self.lying, self.sitting, self.dog = (27, 42), (0, 50), (15, 41), (24, 55)
-            self.trunks = [(30, 2, 23), (51, 2, 23)]
+            self.trunks = [(51, 2, 23)]
         else:
             self.horizon, self.bank = 28, [(0, 48), (8, 42), (15, 35), (20, 30), (24, 28)]
             self.front = 50
             self.sails = [(2, 37, SAIL_BIG)]
             self.lady, self.man, self.size = (45, 62), (57, 61), 0.72
             self.walk, self.lying, self.sitting, self.dog = (25, 47), (0, 51), None, (27, 56)
-            self.trunks = [(27, 1, 31), (51, 2, 31)]
+            self.trunks = [(51, 2, 31)]
 
 
 SAIL_BIG = ['...w...', '..ww...', '..wwv..', '.wwwv..', '.wwwvv.', 'wwwwvv.', '...m...', 'bbbbbbb', '.bbbbb.']
