@@ -335,7 +335,9 @@ def cat_features(cv, view, k):
 BREATH = {0: 0, 1: 1, 2: 2, 5: 1, 8: 0}  # pixels the dog's back is lifted
 BROWS = {0: 0, 2: 1, 5: 0}  # pixels the dog's eyes are lifted
 DOG_EYES = {0: 1.0, 5: 0.6, 6: 0.0, 9: 0.5, 10: 1.0}
-FLICK = {0: 'rest', 8: 'out', 9: 'up', 10: 'back', 11: 'rest'}  # the tail tip's pose (TIP)
+# the tail tip's pose (TIP); the tip holds 'up' two frames so that no pixel
+# along it goes on, off and on again in under 0.5 s
+FLICK = {0: 'rest', 8: 'out', 9: 'up', 11: 'back', 12: 'rest'}
 CAT_BLINK = {0: 1.0, 12: 0.6, 13: 0.2, 14: 0.0, 16: 0.45, 17: 1.0}
 
 
