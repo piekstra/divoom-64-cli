@@ -1,0 +1,36 @@
+{"tunes": [
+ {"id": "penalty-kick", "title": "Fingertips", "bpm": 124, "swing": 0.06,
+  "voices": {
+   "lead": {"wave": "pulse50", "env": [0.012, 0.18, 0.62, 0.1], "vol": 0.34, "vibrato": 0.22, "echo": 0.22, "pan": 0.05},
+   "harm": {"wave": "pulse25", "env": [0.012, 0.18, 0.5, 0.1], "vol": 0.26, "pan": 0.32, "echo": 0.14},
+   "brass": {"wave": "saw", "env": [0.01, 0.14, 0.45, 0.06], "vol": 0.23, "pan": -0.3, "arp": 44},
+   "low": {"wave": "triangle", "env": [0.008, 0.25, 0.75, 0.08], "vol": 0.47},
+   "drums": {"wave": "noise", "vol": 0.38}
+  },
+  "patterns": {
+   "T1": {"low": "C2 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | Ab1 . . . . . . . . . . . . . . . | G1 . . . . . . . . . . . . . - .",
+        "lead": "- . . . . . . . . . . . . . . . | - . . . . . . . G4 . - . Ab4 . G4 - | - . . . . . . . . . . . . . . . | - . . . . . . . G4 . - . B4 . D5 -",
+        "drums": "k . ?k . . . . . k . ?k . . . . . | k . ?k . . . . . k . ?k . . . . . | k . ?k . . . . . k . ?k . . . . . | k . ?k . . . . . k . ?k . . . . ."},
+   "T2": {"low": "C2 . . . . . . . C2 . . . . . - . | D2 . . . . . . . D2 . . . . . - . | Eb2 . . . . . . . F2 . . . . . - . | G2 . . . . . . . G2 . . . . . - .",
+        "lead": "C4 . Eb4 . G4 . C4 . Eb4 . G4 . C5 . - . | D4 . F4 . Ab4 . D4 . F4 . Ab4 . D5 . - . | Eb4 . G4 . C5 . Eb4 . G4 . C5 . Eb5 . - . | F4 . Ab4 . B4 . D5 . F5 . D5 . F5 . Ab5 .",
+        "drums": "k . ?k . . . . . k . ?k . . . . . | k . ?h . k . ?h . k . ?h . k . ?h . | k . ?h ?h k . ?h ?h k . ?h ?h k . ?h ?h | k . h t k . h t k T h t k T k T"},
+   "S": {"lead": "- . . . . . . . . . . . . . . .",
+        "low": "- . . . . . . . . . . . . . . .",
+        "drums": "!k . . . . . . . . . . . ?h . ?h ?h"},
+   "J1": {"lead": "Bb4 . . . . - Eb5 . G5 . . . . . . - | F5 . . - D5 . . - F5 . . . . . . - | Eb5 . . . . - F5 . G5 . . - C6 . . - | Bb5 . . . . . . . . . . - Ab5 . . - | G5 . . . . - Ab5 . Bb5 . . - G5 . . - | F5 . . . . - G5 . Ab5 . . - C6 . . - | Bb5 . . - Ab5 . . - F5 . . - D5 . . - | F5 . . . . . . . . - - . . . . .",
+        "harm": "- . . . . . . . Eb5 . . . . . . - | D5 . . - Bb4 . . - D5 . . . . . . - | C5 . . . . - D5 . Eb5 . . - G5 . . - | Eb5 . . . . . . . . . . - C5 . . - | Bb4 . . . . - C5 . Eb5 . . - Eb5 . . - | C5 . . . . - Eb5 . F5 . . - Ab5 . . - | F5 . . - D5 . . - D5 . . - Bb4 . . - | D5 . . . . . - . Bb4 . D5 . F5 . Ab5 -",
+        "brass": "Eb4:maj . . . . . - . Eb4:maj . - Eb4:maj . . - . | Bb3:maj . . . . . - . Bb3:maj . - Bb3:maj . . - . | C4:min . . . . . - . C4:min . - C4:min . . - . | Ab3:maj . . . . . - . Ab3:maj . - Ab3:maj . . - . | Eb4:maj . . . . . - . Eb4:maj . - Eb4:maj . . - . | F3:min7 . . . . . - . F3:min7 . - F3:min7 . . - . | Bb3:maj . . . . . - . Bb3:maj . - Bb3:maj . . - . | Bb3:maj . . . . . - . Bb3:maj . - Bb3:maj . . - .",
+        "low": "Eb2 . . . . . Eb2 . Bb2 . . . Eb2 . Bb2 . | D2 . . . . . D2 . Bb2 . . . D2 . Bb2 . | C2 . . . . . C2 . G2 . . . C2 . G2 . | Ab1 . . . . . Ab1 . Eb2 . . . Ab1 . Eb2 . | Eb2 . . . . . Eb2 . Bb2 . . . Eb2 . Bb2 . | F2 . . . . . F2 . C3 . . . F2 . C3 . | Bb1 . . . . . Bb1 . F2 . . . Bb1 . F2 . | Bb1 . . . . . Bb1 . F2 . . . Bb1 . F2 .",
+        "drums": "c . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . T T t . t ?t"},
+   "J2": {"lead": "C6 . . . . - Bb5 . G5 . . . . . . - | Bb5 . . . . - C6 . D6 . . . . . . - | C6 . . - Ab5 . . - Eb5 . . - Ab5 . . - | G5 . . . . . . . . . . - Bb5 . . - | Eb6 . . . . - D6 . C6 . . . . . . - | C6 . . - Bb5 . . - Ab5 . . - F5 . . - | D5 . . . . - F5 . Bb5 . . - D5 . . - | Eb5 . . . . . . . . . . . . - - .",
+        "harm": "Eb5 . . . . - D5 . C5 . . . . . . - | D5 . . . . - Eb5 . G5 . . . . . . - | Eb5 . . - C5 . . - C5 . . - Eb5 . . - | Eb5 . . . - . G4 . Bb4 . Eb5 . G5 . - . | G5 . . . . - F5 . Eb5 . . . . . . - | Ab5 . . - F5 . . - F5 . . - C5 . . - | Bb4 . . . . - D5 . F5 . . - Bb4 . . - | G4 . . . - . Bb4 . Eb5 . Bb4 . G4 . - .",
+        "brass": "C4:min . . . . . - . C4:min . - C4:min . . - . | G3:min . . . . . - . G3:min . - G3:min . . - . | Ab3:maj . . . . . - . Ab3:maj . - Ab3:maj . . - . | Eb4:maj . . . . . - . Eb4:maj . - Eb4:maj . . - . | C4:min . . . . . - . C4:min . - C4:min . . - . | F3:min7 . . . . . - . F3:min7 . - F3:min7 . . - . | Bb3:maj . . . . . - . Bb3:maj . - Bb3:maj . . - . | Eb4:maj . . . . . - . Eb4:maj . - Eb4:maj . . - .",
+        "low": "C2 . . . . . C2 . G2 . . . C2 . G2 . | G2 . . . . . G2 . D3 . . . G2 . D3 . | Ab1 . . . . . Ab1 . Eb2 . . . Ab1 . Eb2 . | Eb2 . . . . . Eb2 . Bb2 . . . Eb2 . Bb2 . | C2 . . . . . C2 . G2 . . . C2 . G2 . | F2 . . . . . F2 . C3 . . . F2 . C3 . | Bb1 . . . . . Bb1 . F2 . . . Bb1 . F2 . | Eb2 . . . . . Eb2 . Bb2 . . . Eb2 . Bb2 .",
+        "drums": "k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . T T t . t ?t | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h . | k . . h x . h . k . k h x . h ."},
+   "E": {"lead": "- . . . G4 . . . Bb4 . . . C5 . . - | B4 . . . . . . . - . . . . . . .",
+        "low": "Ab1 . . . . . . . Ab1 . . . . . . . | G1 . . . . . . . . . . . . . - .",
+        "drums": "k . . . x . . . k . . . ?x . . . | k . ?k . . . . . k . ?k . . . . ."}
+  },
+  "intro": [],
+  "order": ["T1", "T2", "S", "J1", "J2", "E"]}
+]}

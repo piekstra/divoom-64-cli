@@ -76,6 +76,8 @@ COLLECTIONS = [
      "Modern paintings from Monet to Kandinsky, reinterpreted at 64 pixels, each with a little motion of its own."),
     ("film-out-there", "Film III: Out There", "Science-fiction film genres, each a scene of our own."),
     ("summer-postcards", "Summer Postcards", "Summer towns and shores, one picture each, like the card you would send home."),
+    ("games-summer", "Games III: Summer Games", "Outdoor and arcade games in summer light, each a game of our own."),
+    ("summer-begins", "Summer Begins", "The first week of summer, one small happy moment in each picture."),
 ]
 
 MEMBERS = {
@@ -118,7 +120,7 @@ MEMBERS = {
     "artists-floating-world": ["great-wave", "red-fuji", "plum-garden", "sudden-shower", "evening-snow",
                                "ryogoku-fireworks", "moon-pine"],
     "days-to-mark": ["sled-dogs", "eid-moon", "glitch", "seder-table", "earth-day", "carp-streamers", "flowers-for-mom",
-                     "sea-turtle", "poppy-field", "pride-parade"],
+                     "sea-turtle", "poppy-field", "pride-parade", "juneteenth", "fathers-day"],
     "film-frontier": ["high-noon-street", "cattle-drive", "broadside", "jungle-ruins", "samurai-duel",
                       "mountain-temple", "caravan", "open-road", "castle-siege"],
     "wild-places": ["patagonia-towers", "floating-pillars", "superbloom", "slot-canyon", "lofoten-village",
@@ -133,9 +135,12 @@ MEMBERS = {
                              "impression-sunrise", "grande-jatte", "the-kiss", "the-scream", "mondrian-red-plane",
                              "several-circles"],
     "film-out-there": ["space-station", "voyage-to-the-moon", "rocket-launch", "saucers-main-street", "harbour-monster",
-                       "robot-in-the-rain", "neon-megacity"],
+                       "robot-in-the-rain", "neon-megacity", "time-machine"],
     "summer-postcards": ["boardwalk", "lighthouse-fog", "five-villages", "narrowboats", "overwater-huts",
-                         "steep-street"],
+                         "steep-street", "blue-town", "colourful-harbour", "walled-city"],
+    "games-summer": ["kart-race", "beach-volleyball", "surf-game", "skate-park", "mini-golf", "penalty-kick",
+                     "endless-runner", "gem-match", "stealth-mission", "biplane-loop"],
+    "summer-begins": ["midsummer", "ice-cream-truck", "lemonade-stand", "campfire-night"],
 }
 
 # The gallery's categories (`pixoo --profile <NAME> publish --category`). A design's comes from its meta.json.
