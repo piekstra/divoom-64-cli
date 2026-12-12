@@ -23,7 +23,9 @@ The loop, 20 frames at 160 ms (3.2 s), calm and seamless:
   or more. Every paper is where the next one was after one loop. No two papers cross a
   pixel within five frames of each other, and no pixel goes on, off and on again in under
   half a second (the generator refuses a loop that breaks either);
-- the hat tumbles through four poses round a small orbit, each held five frames;
+- the hat, just snatched from its owner's head, tumbles through four poses (flat, tilted
+  left, edge-on, tilted right) round a small orbit beside his raised hand, each held five
+  frames;
 - the reeds and the trees sway once a loop, a pixel at their tips;
 - the woman's robe hem flaps, each pose held five frames.
 The travellers otherwise hold their bent poses.
@@ -31,10 +33,10 @@ The travellers otherwise hold their bent poses.
 The face. The clock sits on the series' calm Prussian band (woodblock_kit.SKY_TOP) over
 x 12-52, y 4-24, which thins into the pale sky from row 26. The papers stream low across the
 sky below row 29 and up the right side column among the trees, out of the top; the
-hat tumbles over the marsh below them. Nothing moves within a pixel of the clock's space.
+hat tumbles just above and downwind of its owner's raised arm. Nothing moves within a pixel of the clock's space.
 
 The art version is the whole picture: the trees reach to the top of the panel, the papers
-stream high across the sky to the upper right, and the hat tumbles high above the path.
+stream high across the sky to the upper right, and the hat tumbles just above its owner's raised hand, as on the face.
 """
 import json
 import math
@@ -393,26 +395,26 @@ def spacing_problems(lit, n, gap=5):
 # ---- the hat, tumbling
 
 HAT_POSES = [
-    # crown up, seen from the side
-    (["..k..",
-      ".kkK.",
-      "KKKKK"], (0, 0)),
-    # rolled a quarter over: its rim upright on the left, the crown's point to the right
-    (["K...",
-      "Kk..",
-      "Kkkk",
-      "Kk..",
-      "K..."], (1, -2)),
-    # upside down: its dark underside and the crown's point below
-    (["KKKKK",
-      ".kkk.",
-      "..k.."], (1, 0)),
-    # rolled on round: its rim upright on the right, the crown's point to the left
-    (["...K",
-      "..kK",
-      "kkkK",
-      "..kK",
-      "...K"], (1, -1)),
+    # a straw hat seen from four angles as it tumbles: the brim a flat ellipse with the low
+    # crown on it, its underside and far rim in the darker straw
+    # nearly flat, crown up
+    (["..kk..",
+      "kkkkkk",
+      ".KKKK."], (0, 0)),
+    # tilted down to the left
+    (["...kkK",
+      ".kkkkK",
+      "kkkKK.",
+      "KK...."], (0, -1)),
+    # nearly edge-on: a thin slanted lens
+    (["....kK",
+      "..kkK.",
+      "kKK..."], (1, 0)),
+    # tilted down to the right
+    (["Kkk...",
+      "Kkkkk.",
+      ".KKkkk",
+      "....KK"], (0, -1)),
 ]
 HAT_LEG = {'k': HAT, 'K': HAT_DK}
 HAT_HOLD = 5
@@ -440,7 +442,7 @@ FACE = dict(
     water=[(20, 44, 48, 1), (0, 12, 50, 1), (40, 63, 59, 1)],
     path=(0, 60, 63, 48),
     travellers=[('bundle', 7, 0), ('clutch', 18, 0), ('hatless', 27, 0), ('far', 43, 0)],
-    hat=(35, 34),
+    hat=(34, 39),
     # (base x, base row, top x, top row, sway, phase, foliage (row, length))
     trees=[(54, 51, 62, 3, 1.0, 0.0, [(6, 3), (13, 3), (21, 2), (30, 2)]),
            (58, 50, 66, 14, 1.0, 0.04, [(20, 2), (28, 2)]),
@@ -464,7 +466,7 @@ ART = dict(
     water=FACE['water'],
     path=FACE['path'],
     travellers=FACE['travellers'],
-    hat=(36, 24),
+    hat=(34, 39),
     trees=[(50, 51, 63, 0, 1.0, 0.0, [(3, 3), (9, 3), (16, 3), (24, 2)]),
            (55, 50, 66, 10, 1.0, 0.04, [(15, 2), (23, 2), (31, 2)]),
            (45, 51, 51, 26, 1.0, 0.08, [(28, 2), (34, 2)])],
