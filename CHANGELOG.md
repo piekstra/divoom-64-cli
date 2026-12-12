@@ -103,13 +103,22 @@ deliberate: it would post every profile's jobs as the one sign-in it reads.
 
 1. Post what is queued with `pixoo --profile <NAME> publish-queue run` for
    each profile, or leave it for when 0.2.0 is back. Then stop any
-   `publish-queue run`, `pixoo mcp` and daemon. The agents of `pixoo daemon
-   install` and `pixoo mcp --http` pass no `--profile`, so they need no edit:
-   stop them with `launchctl bootout gui/$(id -u)/<label>`, and start them
-   with `launchctl bootstrap gui/$(id -u) <plist>` once the other version is
-   installed. A job of your own that passes `--profile` (a scheduled
-   `publish-queue run`, say) has to drop it, since 0.1.x refuses the flag,
-   and take it up again with 0.2.0.
+   `publish-queue run`, `pixoo mcp` and daemon. Start the services again only
+   after step 3, here and going forward:
+
+   - The daemon of `pixoo daemon install` on macOS:
+     - stop: `launchctl bootout gui/$(id -u)/io.github.piekstra.pixoo`
+     - start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.piekstra.pixoo.plist`
+   - The same daemon on Linux:
+     - stop: `systemctl --user stop pixoo.service`
+     - start: `systemctl --user start pixoo.service`
+   - The connector's `pixoo mcp --http` agent on macOS:
+     - stop: `launchctl bootout gui/$(id -u)/com.piekstra.pixoo-mcp-http`
+     - start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.piekstra.pixoo-mcp-http.plist`
+
+   None of them passes `--profile`, so they need no edit. A job of your own
+   that does (a scheduled `publish-queue run`, say) has to drop it, since
+   0.1.x refuses the flag, and take it up again with 0.2.0.
 2. Before installing 0.1.x, set 0.2.0's config and queue aside. The queue's
    drawings go with it, since 0.1.x numbers its jobs from 1 again and would
    write over them. Run again, this stops at `mkdir` and changes nothing:
@@ -131,7 +140,7 @@ deliberate: it would post every profile's jobs as the one sign-in it reads.
 
 Going forward to 0.2.0 again:
 
-1. Post or remove what 0.1.x has queued, and stop what is running.
+1. Post or remove what 0.1.x has queued, and stop what is running, as above.
 2. With 0.2.0 installed, before any other command, put its files back. 0.1.x's
    own are kept in `saved-0.1`; a setting changed under 0.1.x has to be made
    again. A config that still has its `profiles` was never saved by 0.1.x and
