@@ -1,4 +1,4 @@
-"""Wild Places: what the series' designs share, so six natural wonders read as one set.
+"""Wild Places: what the series' designs share, so its natural wonders read as one set.
 
 A Sunday series from 2027-04-04: granite towers lit red at sunrise over a glacial lake
 (Patagonia), sandstone pillars rising through mist, limestone islands in a bay, dead trees
@@ -774,7 +774,7 @@ def over(*layers):
     return out
 
 
-def press(v, frames, name='scene', role='anim', plane=None):
+def press(v, frames, name='motion', role='anim', plane=None):
     """Print a composed picture into a version: frames, n of {(x, y): '#rrggbb'} in painter's
     order already flattened. Pixels the same in every frame go into the still scene as fixed
     colours; the ones that change go into one layer `name`. On the face nothing is printed in

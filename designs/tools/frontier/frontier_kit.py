@@ -724,7 +724,7 @@ def over(*layers):
     return out
 
 
-def press(v, frames, name='scene', role='anim', plane=None):
+def press(v, frames, name='motion', role='anim', plane=None):
     """Print a composed picture into a version: n frames of {(x, y): '#rrggbb'}, flattened.
     Pixels the same in every frame go into the still scene (or `plane`) as fixed colours;
     the ones that change go into one layer `name` with `role`. On the face nothing is

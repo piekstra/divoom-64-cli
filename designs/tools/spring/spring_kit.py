@@ -1,8 +1,8 @@
-"""Spring Arrives: what the series' designs share, so eleven spring pictures read as one set.
+"""Spring Arrives: what the series' designs share, so its spring pictures read as one set.
 
 A weekday series from mid to late March: a boat under cherry blossom, kites on a windy
 hill, a pub session on St Patrick's Day, lambs by a dry-stone wall, a robin's nest,
-a Nowruz table, the equinox, Holi, a spring shower, a window box, an egg hunt. Every
+a Nowruz table, the equinox, Holi, a sugar shack, a spring shower, a window box, an egg hunt. Every
 picture is lit the same way: fresh, soft spring light. Pale greens, blossom pinks and
 daffodil yellows under a soft blue morning sky, or a warm low sun for the evening
 pieces. Calm: few things move, and by little.
@@ -54,6 +54,8 @@ What the kit offers, beyond paint_kit (M, C, Plane, Version, glow, flicker, spac
 - text_contrast(), blink_report(), flicker_report(): the checks build() runs;
 - build(slug, paint, meta, n, speed_ms): paint the face and the art version, write them,
   and check them all;
+- finish(problems, code): call last with build()'s results; exits 1 when a check failed, so
+  regenerate.py reports the design as failed;
 - key_frames(), seam_view(), panel_view(), crop_view(), review(): 8x zooms of key frames,
   the loop's seam, the 1x/2x panel view and a close-up of a moving part.
 
@@ -84,7 +86,7 @@ from landkit import noise, DESIGNS  # noqa: E402,F401
 from lib import render_frames  # noqa: E402
 import paint_kit  # noqa: E402
 from paint_kit import (N, CALM, M, C, ramp_colour, stops_colour, Plane, glow, flicker, Version,  # noqa: E402,F401
-                       in_calm, near_calm, emit, spaced, register_ramps)
+                       finish, in_calm, near_calm, emit, spaced, register_ramps)
 
 # The comfort rule: no pixel brightens and dims faster than this.
 MAX_HZ = 2.0
@@ -520,7 +522,7 @@ def over(*layers):
     return out
 
 
-def press(v, frames, name='scene', role='anim', plane=None):
+def press(v, frames, name='motion', role='anim', plane=None):
     """Print a composed picture into a version: frames, n of {(x, y): '#rrggbb'} in painter's
     order already flattened. Pixels the same in every frame go into the still scene (or
     `plane`) as fixed colours; the ones that change go into one layer `name` with `role`.

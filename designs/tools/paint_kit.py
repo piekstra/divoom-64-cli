@@ -42,6 +42,7 @@ from night_kit import NightBuilder, emit_versions, rgb, hexc, mix  # noqa: E402
 
 N = 64
 CALM = (12, 4, 52, 24)
+OWN_LAYERS = ('backdrop', 'scene', 'glow')   # the layers Version.layers() names itself
 
 # Every material's ramp, shadow .. full light: a series kit adds its own with register_ramps.
 RAMPS = {}
@@ -171,7 +172,10 @@ class Version:
         return {(x, y): self.colour(p, x, y, k) for (x, y), p in plane.px.items()}
 
     def anim(self, name, frames, role='anim', lit=True):
-        """A moving thing: n frames of {(x, y): colour}; lit: the tints warm it where they fall."""
+        """A moving thing: n frames of {(x, y): colour}; lit: the tints warm it where they fall.
+        `name` may not be one layers() gives its own layers: one would replace the other."""
+        if name in OWN_LAYERS:
+            raise ValueError(f'{name}: the painter names its own layer that; call the moving one something else')
         assert len(frames) == self.n, (name, len(frames), self.n)
         if lit and self.tints:
             frames = [{(x, y): self.tinted(c, x, y, k) for (x, y), c in f.items()} for k, f in enumerate(frames)]
