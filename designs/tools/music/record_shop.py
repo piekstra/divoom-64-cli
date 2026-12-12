@@ -3,8 +3,9 @@
 A small independent record shop late at night, seen from inside near the door. At the left
 the shop window shows the night street (a lamp post up the road, the pavement), and in it
 hangs a neon sign of our own plain tube letters, OPEN over LATE, OPEN in pink and LATE in
-cyan. It reads the right way round from where we stand, as a sign hung to face the room
-(MIRROR_SIGN = True draws it backwards, as a sign facing the street reads from inside).
+cyan. It faces the street, so from inside it reads backwards, each word and each letter
+mirrored, as the back of a window sign does through the glass (MIRROR_SIGN = False draws it
+the right way round, as a sign hung to face the room).
 Its pink light falls on the window's frame, the wall beside it, the crates under it and in
 a pool on the floorboards in front of them.
 
@@ -51,7 +52,7 @@ SPEED = 156          # a frame is a sixteenth at the tune's 96 bpm: the loop is 
 META = {"title": "Record Shop", "category": "creative",
         "description": "A small record shop late at night: crates of vinyl, a record turning on the counter, "
                        "a lit listening booth and OPEN LATE in neon in the window. #vinyl #recordshop #pixelart"}
-MIRROR_SIGN = False  # True: the sign reads backwards, as a window sign does from inside
+MIRROR_SIGN = True   # the sign faces the street, so from inside it reads backwards
 
 mk.register_ramps({
     # the shop's back wall under the calm dark: its step 3 is the kit's dark at row 26
@@ -709,8 +710,8 @@ def crop(box, frames=tuple(range(FRAMES)), name='zoom-crop.png', scale=12, art=F
 KEEP = sorted({mk.stops_colour(mk.SKY_TOP, y).upper() for y in range(mk.SKY_TOP[-1][0] + 1)})
 
 if __name__ == '__main__':
-    if '--mirror' in sys.argv:          # the sign as a window sign facing the street reads from inside
-        MIRROR_SIGN = True
+    if '--unmirrored' in sys.argv:      # the sign as one hung to face the room
+        MIRROR_SIGN = False
     mk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, keep=KEEP)
     if '--quick' not in sys.argv:
         print(moments())
