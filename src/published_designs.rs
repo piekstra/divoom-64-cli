@@ -193,8 +193,10 @@ impl ArtRecord {
         for page in 0..pages {
             let posts = fetch(page * PAGE + 1, (page + 1) * PAGE)?;
             read += posts.len();
-            if let Some(p) = find_art(&posts, &self.title, &self.description, since)? {
-                return Ok(Looked::Found(p));
+            match find_art(&posts, &self.title, &self.description, since) {
+                Ok(Some(p)) => return Ok(Looked::Found(p)),
+                Ok(None) => {}
+                Err(unclear) => return Ok(Looked::Unclear(unclear)),
             }
             if (posts.len() as i64) < PAGE {
                 return Ok(Looked::Missing { read, cut: false });
@@ -212,11 +214,15 @@ pub fn after_failed_upload(
     before: Option<&ArtRecord>,
     sending: ArtRecord,
     reason: Option<Reason>,
-) -> Option<ArtRecord> {
-    match reason {
-        Some(r) if r == crate::gallery::OUTCOME_UNKNOWN => Some(sending.lost()),
-        Some(r) if r == crate::gallery::ALREADY_POSTED => Some(sending.refused()),
-        _ => before.cloned(),
+) -> AfterFailure {
+    let (keep, look) = match reason {
+        Some(r) if r == crate::gallery::OUTCOME_UNKNOWN => (Some(sending.lost()), false),
+        Some(r) if r == crate::gallery::ALREADY_POSTED => (Some(sending.refused()), true),
+        _ => (before.cloned(), false),
+    };
+    AfterFailure {
+        look_now: keep.clone().filter(|_| look),
+        keep,
     }
 }
 
@@ -229,6 +235,37 @@ pub enum Looked {
         read: usize,
         cut: bool,
     },
+    /// It cannot be decided, and no later look can either.
+    Unclear(Unclear),
+}
+
+/// The gallery lists a post with the art's title that leaves out what is
+/// needed to tell whether it is the art's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Unclear {
+    pub gallery_id: i64,
+}
+
+impl std::fmt::Display for Unclear {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the gallery lists post {} with the art's title but without its description or date, \
+             so whether it is this upload cannot be told",
+            self.gallery_id
+        )
+    }
+}
+
+/// What a failed upload leaves ([`after_failed_upload`]).
+#[derive(Debug, PartialEq)]
+pub struct AfterFailure {
+    /// The record to save.
+    pub keep: Option<ArtRecord>,
+    /// The gallery refused this upload as pixels it has, so the post is there
+    /// and listed by now: the record to look with. `None` for any other
+    /// failure, also when an upload before this one was refused.
+    pub look_now: Option<ArtRecord>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -364,7 +401,7 @@ pub fn find_art(
     title: &str,
     description: &str,
     since: Option<i64>,
-) -> Result<Option<GalleryPost>, CliError> {
+) -> Result<Option<GalleryPost>, Unclear> {
     let mut found: Option<&GalleryPost> = None;
     for p in posts {
         if p.title != title || p.private {
@@ -378,11 +415,9 @@ pub fn find_art(
         }
         let dated = since.is_none() || p.posted.is_some();
         let Some(d) = p.description.as_ref().filter(|_| dated) else {
-            return Err(CliError::Upstream(format!(
-                "the gallery lists post {} with the art's title but without its description or date, \
-                 so whether it is this upload cannot be told; look in the Divoom app",
-                p.gallery_id
-            )));
+            return Err(Unclear {
+                gallery_id: p.gallery_id,
+            });
         };
         if d.trim() == description.trim() && found.is_none_or(|f| p.posted > f.posted) {
             found = Some(p);
@@ -532,7 +567,7 @@ mod tests {
     fn found(l: Looked) -> Option<i64> {
         match l {
             Looked::Found(p) => Some(p.gallery_id),
-            Looked::Missing { .. } => None,
+            Looked::Missing { .. } | Looked::Unclear(_) => None,
         }
     }
 
@@ -564,7 +599,8 @@ mod tests {
         let lost = sending(T).lost();
         for before in [None, Some(art(ArtState::Posted)), Some(lost)] {
             let reason = Some(crate::gallery::ALREADY_POSTED);
-            let refused = after_failed_upload(before.as_ref(), sending(T + 900), reason).unwrap();
+            let after = after_failed_upload(before.as_ref(), sending(T + 900), reason);
+            let refused = after.look_now.unwrap();
             assert_eq!(found(look(&refused, &posts)), Some(1));
         }
         // A plain lost answer takes no older post for its own.
@@ -579,6 +615,21 @@ mod tests {
                 cut: false,
             };
             assert_eq!(look(&sending(T).refused(), &[other]), missing);
+        }
+    }
+
+    /// A post that leaves out what is needed to tell is no failure of the look,
+    /// which a later run would get past: it is the answer.
+    #[test]
+    fn a_post_that_cannot_be_told_is_an_answer_and_a_failed_look_an_error() {
+        let vague = [post(7, "Snow Globe", None, Some(T), false)];
+        for rec in [sending(T).refused(), sending(T).lost()] {
+            assert_eq!(
+                look(&rec, &vague),
+                Looked::Unclear(Unclear { gallery_id: 7 })
+            );
+            let offline = |_, _| Err(CliError::Upstream("offline".into()));
+            assert_eq!(rec.look(offline).unwrap_err().message(), "offline");
         }
     }
 
@@ -606,20 +657,30 @@ mod tests {
         assert_eq!(look(&refused, &posts), cut);
     }
 
-    /// What is kept after a failure, with no record before it, one whose answer
-    /// was lost, and one posted.
+    /// What is kept after a failure, and whether to look now, with no record
+    /// before it, one whose answer was lost, one refused and one posted. Only
+    /// this upload's refusal is a reason to look: a rate limit or a sign-in error
+    /// after an earlier one keeps its own message.
     #[test]
     fn a_failed_upload_keeps_what_is_still_known() {
         use crate::gallery::{ALREADY_POSTED, NOT_SENT, OUTCOME_UNKNOWN, RATE_LIMITED};
-        let lost = sending(T).lost();
-        for before in [None, Some(lost), Some(art(ArtState::Posted))] {
+        for before in [
+            None,
+            Some(sending(T).lost()),
+            Some(sending(T).refused()),
+            Some(art(ArtState::Posted)),
+        ] {
             let after = |reason| after_failed_upload(before.as_ref(), sending(T + 900), reason);
-            assert_eq!(after(Some(OUTCOME_UNKNOWN)), Some(sending(T + 900).lost()));
-            let refused = after(Some(ALREADY_POSTED)).unwrap();
-            assert!(refused.refused && refused.state == ArtState::Unknown);
-            assert_eq!(refused.sent_at, T + 900);
-            for nothing_sent in [Some(RATE_LIMITED), Some(NOT_SENT), None] {
-                assert_eq!(after(nothing_sent), before);
+            let lost = after(Some(OUTCOME_UNKNOWN));
+            assert_eq!(lost.keep, Some(sending(T + 900).lost()));
+            assert_eq!(lost.look_now, None);
+            let refused = after(Some(ALREADY_POSTED));
+            assert_eq!(refused.keep, Some(sending(T + 900).refused()));
+            assert_eq!(refused.look_now, refused.keep);
+            let signed_out = Some(Reason::CredentialRefused);
+            for nothing_sent in [Some(RATE_LIMITED), Some(NOT_SENT), signed_out, None] {
+                let after = after(nothing_sent);
+                assert_eq!((after.keep, after.look_now), (before.clone(), None));
             }
         }
         // Taken, after all: nothing of the refusal is left, and no empty id.

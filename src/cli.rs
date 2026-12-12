@@ -4827,17 +4827,35 @@ fn publish_design(
             Ok::<_, CliError>(Some(p.gallery_id))
         };
         if let (ArtNext::Look, Some(last)) = (&art_next, &before.art) {
-            match last.look(uploads)? {
+            let at = publishing::clock(last.sent_at);
+            let refusal = || {
+                CliError::Upstream(format!(
+                    "the gallery refused {t}'s art at {at} as pixels it already has"
+                ))
+                .because(gallery::ALREADY_POSTED)
+            };
+            let looked = last.look(uploads).map_err(|e| match last.refused {
+                true => look_failed(e, &t),
+                false => e,
+            })?;
+            match looked {
                 Looked::Found(p) => posted = found(&mut v, last, &p)?,
+                Looked::Unclear(post) if last.refused => {
+                    return Err(refused_and_not_found(refusal(), &t, &post.to_string()))
+                }
+                Looked::Unclear(post) => {
+                    return Err(CliError::Upstream(format!(
+                        "{post}; look in the Divoom app"
+                    )))
+                }
                 Looked::Missing { read, cut } => {
                     if let Err(until) = record::after_missing_look(last.sent_at, now_s()) {
-                        let at = publishing::clock(last.sent_at);
                         if last.refused {
-                            let refusal = CliError::Upstream(format!(
-                                "the gallery refused {t}'s art at {at} as pixels it already has"
-                            ))
-                            .because(gallery::ALREADY_POSTED);
-                            return Err(refused_and_missing(refusal, &t, read, cut));
+                            return Err(refused_and_not_found(
+                                refusal(),
+                                &t,
+                                &not_among(read, cut),
+                            ));
                         }
                         return Err(CliError::Upstream(format!(
                             "the answer to {t}'s art upload at {at} was lost, and it is not among the account's uploads yet"
@@ -4869,26 +4887,23 @@ fn publish_design(
                     let again = format!(
                         "run `pixoo {PF} publish-design {t}` again: it looks among the account's uploads before sending the art again"
                     );
-                    let kept =
+                    let after =
                         record::after_failed_upload(before.art.as_ref(), sending, e.reason());
-                    let saved = save(&|r| r.art = kept.clone());
-                    // The post is there already, and listed by now.
-                    let Some(refused) = kept.filter(|k| k.refused) else {
+                    let saved = save(&|r| r.art = after.keep.clone());
+                    let Some(refused) = after.look_now else {
                         return Err(match e.reason() {
                             Some(gallery::OUTCOME_UNKNOWN) => e.with_remedy(again),
                             _ => e,
                         });
                     };
                     saved?;
-                    match refused.look(uploads) {
-                        Ok(Looked::Found(p)) => posted = found(&mut v, &refused, &p)?,
-                        Ok(Looked::Missing { read, cut }) => {
-                            return Err(refused_and_missing(e, &t, read, cut))
+                    match refused.look(uploads).map_err(|e| look_failed(e, &t))? {
+                        Looked::Found(p) => posted = found(&mut v, &refused, &p)?,
+                        Looked::Missing { read, cut } => {
+                            return Err(refused_and_not_found(e, &t, &not_among(read, cut)))
                         }
-                        Err(look) => {
-                            return Err(e
-                                .with_note(format!("looking for it failed: {}", look.message()))
-                                .with_remedy(again))
+                        Looked::Unclear(post) => {
+                            return Err(refused_and_not_found(e, &t, &post.to_string()))
                         }
                     }
                 }
@@ -4992,17 +5007,32 @@ fn publish_design(
     Ok(())
 }
 
-/// `e`, the gallery's refusal of `design`'s art as pixels it already has,
-/// with its post not found.
-fn refused_and_missing(e: CliError, design: &str, read: usize, cut: bool) -> CliError {
+/// What a look that went through and found no post says.
+fn not_among(read: usize, cut: bool) -> String {
     let newest = if cut { " newest" } else { "" };
-    e.with_note(format!(
+    format!(
         "no public post with its title and description is among the account's {read}{newest} \
          uploads, which were looked at"
-    ))
-    .with_remedy(format!(
+    )
+}
+
+/// `refusal`, of `design`'s art as pixels the gallery already has, with its post
+/// not found, and `why`. The next run would find no more, so this is final.
+fn refused_and_not_found(refusal: CliError, design: &str, why: &str) -> CliError {
+    refusal.with_note(why).with_remedy(format!(
         "look in your gallery in the app: it can be there privately, or under another title or \
          description. `pixoo {PF} publish-design {design} --part face` shares the face all the same"
+    ))
+}
+
+/// `e`, of a look that could not be made for a refused upload: a network
+/// failure, a rate limit, a sign-in. It keeps its own reason, exit code and
+/// remedy, since a later run gets past it: `already_posted` would end a
+/// scheduled post for good.
+fn look_failed(e: CliError, design: &str) -> CliError {
+    e.with_note(format!(
+        "the gallery refused {design}'s art before, as pixels it already has, and this was the look \
+         for that post; `pixoo {PF} publish-design {design} --part face` shares the face without it"
     ))
 }
 
@@ -9324,15 +9354,48 @@ mod tests {
             CliError::Upstream("the gallery has these pixels".into())
                 .because(crate::gallery::ALREADY_POSTED)
         };
-        let e = refused_and_missing(refused(), "rice-terraces", 1000, true);
+        let missing =
+            |read, cut| refused_and_not_found(refused(), "rice-terraces", &not_among(read, cut));
+        let e = missing(1000, true);
         assert_eq!(e.exit_code(), 5);
         assert_eq!(e.reason(), Some(crate::gallery::ALREADY_POSTED));
         assert!(e.message().contains("1000 newest uploads"), "{e}");
         let remedy = e.remedy().unwrap();
         assert!(remedy.contains("rice-terraces --part face") && remedy.contains("privately"));
         assert!(e.message().contains("no public post"), "{e}");
-        let e = refused_and_missing(refused(), "rice-terraces", 12, false);
+        let e = missing(12, false);
         assert!(e.message().contains("account's 12 uploads"), "{e}");
+        // A post that cannot be told would stop every run, so it is final too.
+        let unclear = crate::published_designs::Unclear { gallery_id: 7 }.to_string();
+        let e = refused_and_not_found(refused(), "rice-terraces", &unclear);
+        assert_eq!(e.reason(), Some(crate::gallery::ALREADY_POSTED));
+        assert!(e.message().contains("post 7"), "{e}");
+        assert!(e.remedy().unwrap().contains("--part face"));
+    }
+
+    /// A look that could not be made is the error it is, so that a scheduler tries
+    /// again, and it says what it was for.
+    #[test]
+    fn a_look_that_could_not_be_made_keeps_its_own_reason() {
+        let errors = [
+            CliError::Upstream("offline".into()),
+            CliError::Upstream("too often".into())
+                .because(crate::gallery::RATE_LIMITED)
+                .with_remedy("wait"),
+            CliError::Auth("expired".into()).with_remedy("sign in"),
+        ];
+        for e in errors {
+            let said = look_failed(e.clone(), "rice-terraces");
+            assert_eq!(
+                (said.exit_code(), said.reason(), said.remedy()),
+                (e.exit_code(), e.reason(), e.remedy())
+            );
+            assert!(said.message().starts_with(e.message()));
+            assert!(
+                said.message().contains("rice-terraces --part face"),
+                "{said}"
+            );
+        }
     }
 
     /// A run that has posted reports it, whatever the config has become.

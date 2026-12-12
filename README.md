@@ -347,7 +347,9 @@ already has those pixels, the same run looks for the post, among up to 1000
 uploads of any age, so also one made in the app; of two alike it takes the
 newest, and it skips private ones. Found, it counts as the art's post and the
 face is shared. Not found, the run exits 5 with the reason `already_posted`;
-`--part face` shares the face all the same. A share whose answer was lost is not sent
+`--part face` shares the face all the same. A look that could not be made (no
+network, a rate limit, a lapsed sign-in) fails as that, and the next run looks
+again. A share whose answer was lost is not sent
 again: no command reads a share back, so look for Divoom's notification in
 the app. `--again` sends a part whatever the record says.
 

@@ -60,7 +60,8 @@
   earlier try whose answer was lost, or in the app. It looked only for a post
   as new as the refused upload, and so never found it. Without a match it
   exits 5 with `already_posted` as before, says what it searched, and names
-  `--part face`, which shares the face without it. An `--again` that is not sent no longer clears the record of the post
+  `--part face`, which shares the face without it. A look that could not be
+  made keeps its own reason, so the next run tries again. An `--again` that is not sent no longer clears the record of the post
   before it. `state/published-designs.json` gains `refused`, which earlier
   builds ignore.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
