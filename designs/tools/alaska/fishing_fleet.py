@@ -5,7 +5,7 @@ white one far off. Crab pots stand on the dock with their floats on top. Behind 
 that holds the last sun.
 
 The story, once a loop: the harbour lies still. A sea otter drifts out on its back from behind the blue boat with a shell
-on its chest, cracks it with three small taps, eats, rolls over once and comes up with a wet face. A gull hops down to a
+on its chest, cracks it with three small taps, eats, rolls over once and comes up head first with wet fur. A gull hops down to a
 lower post to see whether there is anything left, and back up again. The red boat's window warms and fades. The otter
 drifts on under the dock, and all is as it was.
 
@@ -402,49 +402,48 @@ def gulls(f, worth, k, art):
     ak.place(f, worth, rows, GULL, x, y + (0 if art else 3), eyes='k', head='wb')
 
 
-# ---- the otter, on its back, its head to the right. h face, H its shade, e eye, c an eye shut, n nose, b d fur, p paws,
-#      s S the shell, w drops of water
+# ---- the otter, from the side: on its back, its head at the right and lifted, looking along its own chest.
+#      m head, l cheek and muzzle, a ear, n nose, e eye, c the eye shut; t belly, b flank, d underside, f hind feet, p paws;
+#      s the shell; M L D the same fur wet, w drops of water
 
-OTTER = {'h': '#F4DCB0', 'H': '#D8AC7C', 'e': '#1C1020', 'n': '#4C2830', 'b': '#7C4C38', 'd': '#4C2C34', 'p': '#341C2C',
-         's': '#FF9C8C', 'S': '#C85C68', 'w': '#E4F4F8', 'c': '#94603C'}
-REST = ["...........",
-        "d......hhh.",
-        "dd.sspheheh",
-        ".bpSSphhnhh",
-        ".dbbbbHhhhH"]
-UP = ["...ssp.....",
-      "d.pSSp.hhh.",
-      "dd.bb.heheh",
-      ".bbbbbhhnhh",
-      ".dbbbbHhhhH"]
-EAT = ["...........",
-       "d......hhh.",
-       "dd....heheh",
-       ".bbbpsshnhh",
-       ".dbbbpSShhH"]
-CHEW = EAT[:2] + ["dd....hchch"] + EAT[3:]
-SIDE = ["...........",
-        "...bbbb....",
-        "dbbbbbbhhh.",
-        ".dbbbbbhehn",
-        "..ddddbbhH."]
-BACK = ["...........",
-        "....bbbb...",
-        "..bbbbbbbb.",
-        "dbbbbbbbbbb",
-        ".ddddddddd."]
-WET = ["...w.......",
-       "d....w.HHhw",
-       "dd....hchch",
-       ".bpbbphhnwh",
-       ".dbbbbHhhhH"]
-DONE = [REST[0], REST[1], "dd....heheh", ".bpbbphhnhh", REST[4]]
-DRIP = DONE[:1] + ["d......HHhw"] + DONE[2:4] + [".dbbbbHwhhH"]
+OTTER = {'m': '#A87850', 'l': '#C89C70', 'a': '#744830', 'n': '#3A1E20', 'e': '#1C1020', 'c': '#744830', 't': '#B48660',
+         'b': '#7C5038', 'd': '#5C3830', 'f': '#54302C', 'p': '#4C2C28', 's': '#D4E4EC', 'M': '#7C5438', 'L': '#9C7450',
+         'D': '#54342C', 'w': '#E4F4F8'}
+REST = ["............",
+        ".........mm.",
+        "f.f.ssp.lmem",
+        ".bbtttt.nllm",
+        ".bttttttbmma",
+        "..dbbbbbbdd."]
+UP = [REST[0], "....ss...mm.", "f.f..pp.lmem"] + REST[3:]
+EAT = REST[:2] + ["f.f.....lmem", ".bbttpssnllm", ".bttttppbmma"] + REST[5:]
+CHEW = REST[:2] + ["f.f.....lmcm"] + EAT[3:]
+UNDER = ["............",
+         "............",
+         "............",
+         "..bbbbbb....",
+         "fbbttttbbmm.",
+         "f.dbbbbbmmem"]
+BACK = ["............",
+        "............",
+        "............",
+        "............",
+        "...bmmmb....",
+        "f.bbbbbbbb.."]
+HEAD_UP = [".............w",
+           ".........MM.",
+           "........LMeM",
+           "........nLLM.w",
+           "......bbbMMD",
+           "f.bbbbbbbMMD"]
+DONE = REST[:2] + ["f.f..pp.lmem"] + REST[3:]
+WET = [".............w", ".........MM.", "f.f..pp.LMeM", ".bbtttt.nLLMw", ".bttttttbMMD"] + REST[5:]
+RINGED = (BACK, HEAD_UP)
 # (first frame, pose, column, row)
-OTTERS = [(4, REST, 17, 47), (6, REST, 20, 48), (8, REST, 23, 50), (10, REST, 26, 53), (12, UP, 29, 55), (14, REST, 29, 55),
-          (16, UP, 29, 55), (18, REST, 29, 55), (20, UP, 29, 55), (22, REST, 29, 55), (24, EAT, 29, 55), (26, CHEW, 29, 55),
-          (28, SIDE, 29, 55), (30, BACK, 29, 55), (32, SIDE, 29, 55), (34, WET, 29, 55), (36, DRIP, 29, 55),
-          (38, DONE, 33, 55), (40, DONE, 37, 55), (42, DONE, 41, 55), (44, DONE, 45, 55), (46, None, 0, 0)]
+OTTERS = [(4, REST, 16, 46), (6, REST, 19, 47), (8, REST, 22, 49), (10, REST, 25, 52), (12, UP, 28, 54), (14, REST, 28, 54),
+          (16, UP, 28, 54), (18, REST, 28, 54), (20, UP, 28, 54), (22, REST, 28, 54), (24, EAT, 28, 54), (26, CHEW, 28, 54),
+          (28, UNDER, 28, 54), (30, BACK, 28, 54), (34, HEAD_UP, 28, 54), (36, WET, 28, 54),
+          (38, DONE, 32, 54), (40, DONE, 36, 54), (42, DONE, 40, 54), (44, DONE, 44, 54), (46, None, 0, 0)]
 
 
 def otter(f, worth, k, art):
@@ -453,12 +452,20 @@ def otter(f, worth, k, art):
         return
     _, rows, x, y = now[-1]
     y += 0 if art else 3
-    for i in range(-2, 13):                                 # its ripple
-        for j, a in ((5, 0.35), (6, 0.25)):
-            p = (x + i + j - 5, y + j)
-            if p in f and noise(i // 3, j, 4) < 0.8:
-                f[p] = mix(f[p], '#FFE8C0' if j == 5 else '#2C4C80', a)
-    ak.place(f, worth, rows, OTTER, x, y, eyes='e', head='hHnwcsS')
+    for i in range(-1, 13):                                 # one soft ripple along its near side
+        p = (x + i, y + 6)
+        if p in f:
+            f[p] = mix(f[p], '#FFE8D0', 0.42 * math.sin(math.pi * (i + 2) / 15))
+    if rows in RINGED:                                      # the ring where it went under
+        for i, j in [(i, 3) for i in range(2, 9)] + [(0, 4), (1, 4), (9, 4), (10, 4), (11, 4), (-2, 5), (-1, 5), (12, 5), (13, 5)]:
+            p = (x + i, y + j)
+            if p in f:
+                f[p] = mix(f[p], '#FFE8D0', 0.4)
+    ak.place(f, worth, rows, OTTER, x, y, eyes='e', head='mlanMLDps')
+    for i, ch in enumerate(rows[5]):                        # its underside, seen through the water
+        p = (x + i, y + 5)
+        if ch in 'bd' and p in f:
+            f[p] = mix(f[p], '#4C6CA4', 0.3)
 
 
 def frame(k, art):
