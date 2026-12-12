@@ -7,29 +7,34 @@ The picture. A summer night over the Sumida. The sky is near black at the top, d
 through Prussian blue to a smoky grey-blue low down, where the evening's smoke hangs over
 the river (the print's bokashi). Along the horizon runs the far bank, a low dark block of
 storehouses and trees with a few dim windows. In front of it the long wooden bridge crosses
-the whole picture in a gentle arch, dark brown against the pale water: a deck with a lit
-upper edge, a railing lined with the crowd in clumps (a dark head over a muted robe, a pixel
-or two each), a few paper lanterns among them, and piers every few columns standing in the
-water with their reflections broken below. On the dark river in front float a large roofed
-pleasure boat with lit paper screens, its guests' heads behind them and lanterns at the
-eave's ends, and two small open boats, each with a boatman and a lantern on a pole; every
-lantern lays a short broken reflection on the water. Flat areas only: no grain, no
-dithering.
+the whole picture in a long, gentle arch, low at the panel's edges and highest in the
+middle, dark against the pale water: a clean dark deck two rows deep, a railing line on
+posts above it, the crowd on the deck behind the railing with their heads a bumpy line just
+over it (in clumps, a few paper lanterns among them), and piers every few columns standing
+in the water, longer under the crown, with their reflections broken below. On the dark
+river in front float a large roofed pleasure boat with lit paper screens, its guests' heads
+behind them and lanterns at the eave's ends, and two small open boats, each with a boatman
+and a lantern on a pole; every lantern lays a short broken reflection on the water. Flat
+areas only: no grain, no dithering.
 
 The loop, 20 frames at 200 ms (4 s), calm and seamless. One great firework blooms high in
-the sky, a chrysanthemum: an outer ring of spokes, an inner ring on the angles between them
-and a small core, all opening at one pace so a pixel at any radius is crossed by every
-spark at the same moment. It brightens slowly over about four frames as it spreads (no
-flash), holds, then fades gently over about ten; the sparks thrown sideways and downward
-droop as they fade, those thrown upward hang where they stop, so no spark falls back along
-its own path. Each spark is a one-pixel box at its sub-pixel place, lighting each pixel by
-how much of it it covers and leaving a fading trail; a pixel shows the most any spark gives
-it, in four levels, keeps one colour while lit (pale gold early, amber and ember later; a
-dim spark deepens toward orange, never grey) and brightens once and fades once: the
+the sky, a chrysanthemum that opens as spokes from its first frame: an outer ring of long
+spokes and, from a few frames in, an inner ring of shorter ones between them. Each spark's
+head flies out along its own spoke, fast at first and slowing to a stop; behind it a streak
+runs back toward the centre, brightest at the tip and dimmer toward a small core, reaching
+the centre as the bloom opens and shortening toward the tips as it spreads. A head moving
+out along its spoke changes only the pixels at its head and its tail. The bloom brightens
+over about three frames (no flash), holds, then fades gently over about ten; the sparks
+thrown sideways and downward droop as they fade, those thrown upward hang where they stop,
+so no spark falls back along its own path. The head is a one-pixel box at its sub-pixel
+place, lighting each pixel by how much of it it covers; the streak is a clean line a pixel
+wide. A pixel shows the most any spark gives it, in four levels, keeps one colour while lit
+(pale gold early, amber and ember later; a dim spark deepens toward orange, never grey) and
+brightens once and fades once: a short dip or gap inside one pixel's run is filled, and the
 generator refuses a loop where any pixel peaks twice within five frames. Its light falls on
 the water below it as still broken dashes that brighten and fade with the whole bloom. Then
-two or three frames of quiet night before it opens again. The lanterns glow steadily.
-Nothing else moves.
+a few frames of quiet night before it opens again. The lanterns glow steadily. Nothing else
+moves.
 
 The face. The clock sits on the night's calm dark band over x 12-52, y 4-24. The bank, the
 bridge and the boats sit lower, and the firework is smaller and opens low on the right,
@@ -75,10 +80,10 @@ WINDOW_FAR = '#6E5434'            # a far window, dim and steady
 WATER = [(0, '#3A4560'), (4, '#2A3550'), (10, '#18233C'), (18, '#0E1628'), (30, '#0A101E')]
 RIPPLE = '#3C4864'                # a still ripple line, a shade paler than the water
 
-DECK = '#2C2219'                  # the bridge's wood, dark against the water
+DECK = '#241B14'                  # the bridge's wood, dark against the water
 DECK_TOP = '#4A3A2A'              # the deck's upper edge
 DECK_DK = '#17120D'               # its beam's underside, the piers
-RAIL = '#1E1812'
+RAIL = '#2E241A'
 PIER = '#15110D'
 PIER_REF = '#121A2C'              # a pier's reflection, a darker water
 
@@ -117,11 +122,11 @@ def water_colour(L, y):
 # ---- the far bank, the bridge, the river
 
 def deck_y(L, x):
-    """The deck's top row at column x: a long gentle arch, lower on the near (left) side."""
-    yl, yr, hump = L['deck']
-    t = x / (N - 1)
-    return yl + (yr - yl) * t - hump * math.sin(math.pi * min(1.0, max(0.0, (x - L['arch'][0]) /
-                                                                       (L['arch'][1] - L['arch'][0]))))
+    """The deck's top row at column x (fractional): a long, gentle arch, a parabola from its
+    ends at the panel's edges up to its crown in the middle."""
+    y_end, y_mid = L['deck']
+    u = 2.0 * x / (N - 1) - 1.0
+    return y_end - (y_end - y_mid) * (1.0 - u * u)
 
 
 def far_bank(L):
@@ -163,44 +168,38 @@ def river(L):
 
 
 def bridge(L):
-    """The long wooden bridge: a dark deck in a gentle arch, a railing with the crowd along it
-    (heads and robes, a pixel or two each, in clumps), piers down to the water every few
-    columns with their reflections broken below. Returns the pixels and the piers' feet."""
+    """The long wooden bridge in its arch: a clean dark deck two rows deep, a railing line two
+    rows above it on posts, and the crowd on the deck behind the railing, their heads a bumpy
+    line just over it, in clumps with gaps, a few paper lanterns among them. Piers stand
+    every few columns from the deck down to the water, longer under the crown, each with its
+    reflection broken below."""
     out = {}
     rng = random.Random(L['seed'] + 3)
-    for x in range(N):
-        y = int(round(deck_y(L, x)))
-        out[(x, y)] = DECK_TOP
-        out[(x, y + 1)] = DECK
-        out[(x, y + 2)] = DECK_DK
-        out[(x, y - 1)] = RAIL
-        if x % 3 == 0:
-            out[(x, y - 2)] = RAIL
-    # the crowd: clumps of people along the railing
-    for x in range(N):
-        y = int(round(deck_y(L, x)))
+    rows = {x: int(round(deck_y(L, x))) for x in range(N)}
+    for x, y in rows.items():
+        out[(x, y)] = DECK
+        out[(x, y + 1)] = DECK_DK
+        out[(x, y - 2)] = RAIL
+        if x % 3 == 1:
+            out[(x, y - 1)] = RAIL
+    # the crowd: a body on the deck behind the railing, the head over it
+    for x, y in rows.items():
         dense = noise(x // 4, 5, 83)
-        if dense < 0.25 or rng.random() > 0.55 + 0.45 * dense:
+        if dense < 0.2 or rng.random() > 0.5 + 0.4 * dense:
             continue
-        out[(x, y - 1)] = rng.choice(ROBES)
-        out[(x, y - 2)] = rng.choice(ROBES) if rng.random() < 0.5 else HEAD
-        if rng.random() < 0.7:
-            out[(x, y - 3)] = HEAD
+        if x % 3 != 1:
+            out[(x, y - 1)] = rng.choice(ROBES)
+        out[(x, y - 3)] = HEAD
     for (x, dy) in L['bridge_lanterns']:
-        out[(x, int(round(deck_y(L, x))) - 2 + dy)] = LANTERN
-    # piers, standing in the water, longer where the arch is high
-    feet = []
+        out[(x, rows[x] - 3 + dy)] = LANTERN
     for x in range(L['pier0'], N, L['pier_step']):
-        y0 = int(round(deck_y(L, x))) + 3
-        foot = int(round(deck_y(L, x) + L['legs'][0] + (L['legs'][1] - L['legs'][0]) * x / (N - 1)))
+        y0 = rows[x] + 2
+        foot = L['foot']
         for y in range(y0, foot + 1):
             out[(x, y)] = PIER
-        if foot - y0 > 3:
-            out[(x + 1, (y0 + foot) // 2)] = PIER          # a tie between the posts
         for i, y in enumerate(range(foot + 1, foot + 4)):
             if i != 1:
                 out[(x, y)] = PIER_REF
-        feet.append((x, foot))
     return out
 
 
@@ -266,41 +265,46 @@ def ease_out(t, p=2.2):
 
 
 def make_sparks(F):
-    """The firework's sparks: an outer ring of spokes, an inner ring on the angles between them
-    and a small core (a chrysanthemum), each with its own length a few per cent off, all
-    moving out at one pace and stopping at their own radius. A spark is (pos(tau), e(tau),
-    tau0, tau1, colour(tau), trail); tau is frames since the bloom opened."""
+    """The firework's sparks, a chrysanthemum: an outer ring of long spokes and an inner ring
+    of shorter ones on the angles between them, each a few per cent off its length. Each head
+    flies out along its own spoke, fast at first and slowing to a stop at its radius; the
+    ones thrown sideways and down then droop. The inner ones show only from about frame
+    `late`, so the bloom opens as clear spokes. A spark is (pos(tau), brightness, late,
+    colour(tau));
+    tau is frames since the bloom opened."""
     cx, cy, R = F['c'][0], F['c'][1], F['R']
     T, D, end = F['T'], F['droop'], F['end']
     rng = random.Random(F['seed'])
     sparks = []
 
-    def env(scale):
-        def e(t):
-            fade = wk.smoothstep((t - F['hold']) / (end - F['hold']))
-            return scale * wk.smoothstep(t / F['rise']) * (1 - fade)
-        return e
-
     def colour(t):
         return stops_colour(SPARK, int(round(t)))
 
-    for count, frac, off, scale in ((F['spokes'], 1.0, 0.5, 1.0), (F['spokes'] // 2, 0.58, 0.0, 0.8),
-                                    (F['spokes'] // 3, 0.3, 0.25, 0.7)):
+    rings = ((F['spokes'], 1.0, 0.5, 1.0, 0.0), (F['inner'], 0.6, 0.0, 0.85, 3.0))
+    for count, frac, off, scale, late in rings:
         for i in range(count):
-            th = 2 * math.pi * (i + off) / count + F['turn'] + rng.uniform(-0.05, 0.05)
-            r = R * frac * rng.uniform(0.94, 1.04)
+            th = 2 * math.pi * (i + off) / count + F['turn'] + rng.uniform(-0.04, 0.04)
+            r = R * frac * rng.uniform(0.95, 1.04)
             ct, st = math.cos(th), math.sin(th)
 
             # the sparks thrown upward hang and fade where they stop; the rest droop, more
             # the lower they point, so no spark falls back down its own path
-            sag = D * wk.smoothstep((st + 0.15) / 0.6) * (1.0 if frac == 1.0 else 0.25 * frac)
+            sag = D * wk.smoothstep((st + 0.15) / 0.6) * frac
 
             def pos(t, r=r, ct=ct, st=st, sag=sag):
                 d = min(r, R * ease_out(t / T, F['ease']))
                 fall = sag * (max(0.0, t - F['sag_t']) / (end - F['sag_t'])) ** 1.6
                 return cx + d * ct, cy + d * st + fall
-            sparks.append((pos, env(scale), 0.0, end, colour, F['trail']))
+            sparks.append((pos, scale, late, colour))
     return sparks
+
+
+def envelope(F, t):
+    """The whole bloom's brightness at tau: up over `rise` frames, held, faded by `end`."""
+    if t < 0 or t > F['end']:
+        return 0.0
+    fade = wk.smoothstep((t - F['hold']) / (F['end'] - F['hold']))
+    return (0.35 + 0.65 * wk.smoothstep(t / F['rise'])) * (1 - fade) * wk.smoothstep(t / 0.6)
 
 
 def cover(c, o, size=1.0):
@@ -308,40 +312,62 @@ def cover(c, o, size=1.0):
 
 
 def firework_frames(F, n, keep):
-    """The firework, frame by frame: n frames of {(x, y): (weight, colour)}. A spark at
-    tau lights the one-pixel box at its sub-pixel place by how much of each pixel it covers,
-    times its brightness then; what it lit fades behind it (its trail) by exp(-age/trail).
-    A pixel shows the most any spark gives it (times `gain`), in `levels` steps, so a pixel a
-    spark crosses brightens once and fades once. Frame k is tau = k - start, round the loop."""
+    """The firework, frame by frame: n frames of {(x, y): (weight, colour)}. Each spark is a
+    bright head with a streak behind it back along its own path: a point the head passed
+    `ds` pixels ago shows exp(-ds/streak), and fades with time too (exp(-age/trail)), all
+    times the bloom's brightness then (envelope()). A point lights the one-pixel box at its
+    sub-pixel place by how much of each pixel it covers, so the head moving out along its
+    spoke changes only the pixels at its head and its tail. A pixel shows the most any spark
+    gives it (times `gain`), in `levels` steps. Frame k is tau = k - start, round the loop."""
     sparks = make_sparks(F)
-    samples = []                     # (tau, x, y, e, colour, trail)
-    for (pos, e, t0, t1, col, lam) in sparks:
-        dt = 0.1
-        steps = int(round((t1 - t0) / dt))
-        for i in range(steps + 1):
-            t = t0 + i * dt
-            ee = e(t)
-            if ee <= 0.01:
-                continue
+    dt = 0.1
+    paths = []                       # per spark: [(tau, x, y, arc length, colour)], and its brightness
+    for (pos, scale, late, col) in sparks:
+        pts, arc, last = [], 0.0, None
+        for i in range(int(round(F['end'] / dt)) + 1):
+            t = i * dt
             x, y = pos(t)
-            samples.append((t, x, y, ee, col(t), lam))
-    lo = min(s[0] for s in samples)
+            if last:
+                arc += math.hypot(x - last[0], y - last[1])
+            last = (x, y)
+            pts.append((t, x, y, arc, col(t)))
+        paths.append((pts, scale, late))
     out = [dict() for _ in range(n)]
     for k in range(n):
-        a = ((k - F['start'] - lo) % n) + lo
+        a = (k - F['start']) % n
+        g = envelope(F, a)
+        # the streaks reach back to the centre as the bloom opens and shorten toward the
+        # tips as it spreads
+        s0, s1 = F['streak']
+        streak = s0 + (s1 - s0) * wk.smoothstep((a - 2.0) / 5.0)
         best = {}
-        for (t, x, y, ee, col, lam) in samples:
-            if t > a:
+        if g <= 0:
+            continue
+        for pts, scale0, late in paths:
+            scale = scale0 * (wk.smoothstep((a - late) / 2.0) if late else 1.0)
+            if scale <= 0:
                 continue
-            w0 = ee * math.exp(-(a - t) / lam)
-            if w0 < 0.08:
+            head = [q for q in pts if q[0] <= a + 1e-9]
+            if not head:
                 continue
-            cx, cy = x, y
-            for ox in (math.floor(cx - 0.5), math.floor(cx - 0.5) + 1):
-                for oy in (math.floor(cy - 0.5), math.floor(cy - 0.5) + 1):
+            s_head = head[-1][3]
+            for (t, x, y, s_arc, col) in head:
+                length = max(1.0, streak * s_head)
+                w0 = g * scale * math.exp(-(s_head - s_arc) / length) * math.exp(-(a - t) / F['trail'])
+                if w0 < 0.08:
+                    continue
+                if s_head - s_arc > F['head']:
+                    # the streak behind the head: a clean line a pixel wide
+                    boxes = [(math.floor(x), math.floor(y), 1.0)]
+                else:
+                    # the head: soft, by how much of each pixel it covers
+                    boxes = [(ox, oy, cover(x, ox) * cover(y, oy))
+                             for ox in (math.floor(x - 0.5), math.floor(x - 0.5) + 1)
+                             for oy in (math.floor(y - 0.5), math.floor(y - 0.5) + 1)]
+                for ox, oy, c in boxes:
                     if not (0 <= ox < N and 0 <= oy < N):
                         continue
-                    w = w0 * cover(cx, ox) * cover(cy, oy) * keep(ox, oy)
+                    w = w0 * c * keep(ox, oy)
                     if w > best.get((ox, oy), (0, None))[0]:
                         best[(ox, oy)] = (w, col)
         for p, (w, col) in best.items():
@@ -349,24 +375,40 @@ def firework_frames(F, n, keep):
             if lv > 0:
                 out[k][p] = (min(1.0, lv), col)
     # while a pixel stays lit it brightens once and fades once: a dip inside one lit run (two
-    # sparks passing close together) is filled to the lower of the peaks either side of it
+    # sparks passing close together), or a gap of up to `bridge` dark frames between two, is
+    # filled to the lower of the peaks either side of it, so it glows on through
     for p in set().union(*out):
         w = [out[k][p][0] if p in out[k] else 0.0 for k in range(n)]
         if min(w) > 0:
             continue
-        z = w.index(0.0)
-        order = [(z + s) % n for s in range(n)]
+        lit = [k for k in range(n) if w[k] > 0]
+        col = {k: out[k][p][1] for k in lit}
+        # join runs separated by short gaps
+        on = [w[k] > 0 for k in range(n)]
+        for k in range(n):
+            if on[k]:
+                continue
+            gap = 0
+            while gap < n and not on[(k + gap) % n]:
+                gap += 1
+            if gap <= F['bridge'] and on[(k - 1) % n] and on[(k + gap) % n]:
+                for g in range(gap):
+                    on[(k + g) % n] = True
+        if all(on):
+            continue
+        z = on.index(False)
         run = []
-        for k in order + [z]:
-            if w[k] > 0:
+        for k in [(z + i) % n for i in range(n)] + [z]:
+            if on[k]:
                 run.append(k)
                 continue
             if len(run) > 2:
                 vals = [w[j] for j in run]
                 pre = [max(vals[:i + 1]) for i in range(len(vals))]
                 post = [max(vals[i:]) for i in range(len(vals))]
+                near = min(lit, key=lambda q: min((q - run[0]) % n, (run[0] - q) % n))
                 for i, j in enumerate(run):
-                    out[j][p] = (min(pre[i], post[i]), out[j][p][1])
+                    out[j][p] = (min(pre[i], post[i]), col.get(j, col[near]))
             run = []
     # a pixel keeps one colour while it is lit, the one it had at its brightest, so it only
     # ever changes by brightening or fading
@@ -442,29 +484,31 @@ def reflection_frames(L, F, ff, n, mask):
 
 ART = dict(
     seed=4,
-    bank=38, water=39, far_windows=[(49, -1), (57, -1), (12, -1)],
-    deck=(48.0, 49.0, 6.5), arch=(-4.0, 66.0),
-    pier0=2, pier_step=5, legs=(7.0, 5.0),
+    bank=36, water=37, far_windows=[(49, -1), (57, -1), (12, -1)],
+    deck=(50.0, 42.0),
+    pier0=2, pier_step=5, foot=53,
     bridge_lanterns=[(9, 0), (27, 0), (46, 0)],
     ripples=26,
     boats=[('choki', 47, 55), ('yakata', 3, 55), ('choki', 27, 58)],
-    fire=dict(c=(33.0, 17.0), R=15.0, T=10.5, droop=6.0, sag_t=4.5, end=18.5, rise=4.5,
-              ease=1.7, hold=7.0, spokes=22,
-              turn=math.pi / 22, trail=3.0, levels=4, gain=1.5, seed=2, start=1),
+    fire=dict(c=(33.0, 17.0), R=15.0, T=10.0, ease=2.4, droop=6.0, sag_t=5.0, rise=3.0,
+              hold=7.0, end=18.5, spokes=14, inner=7, turn=math.pi / 14, streak=(0.9, 0.35),
+              head=0.8, bridge=2, trail=8.0, levels=4,
+              gain=1.1, seed=2, start=1),
     refl=(56, 63),
 )
 
 FACE = dict(
     seed=4,
     bank=44, water=45, far_windows=[(50, -1), (58, -1), (6, -1)],
-    deck=(53.0, 54.0, 4.5), arch=(-4.0, 66.0),
-    pier0=2, pier_step=5, legs=(5.0, 4.0),
+    deck=(55.0, 50.0),
+    pier0=2, pier_step=5, foot=58,
     bridge_lanterns=[(9, 0), (30, 0), (50, 0)],
     ripples=14,
     boats=[('yakata_s', 3, 57), ('choki', 52, 57)],
-    fire=dict(c=(42.0, 36.0), R=9.0, T=10.5, droop=3.5, sag_t=4.5, end=18.5, rise=4.5,
-              ease=1.7, hold=7.0, spokes=14,
-              turn=math.pi / 14, trail=3.0, levels=4, gain=1.5, seed=2, start=1),
+    fire=dict(c=(43.0, 37.0), R=9.0, T=10.0, ease=3.2, droop=3.5, sag_t=5.0, rise=3.0,
+              hold=7.0, end=18.5, spokes=12, inner=0, turn=math.pi / 12, streak=(0.9, 0.35),
+              head=0.8, bridge=2, trail=8.0, levels=4,
+              gain=1.1, seed=2, start=1),
     refl=(58, 63),
 )
 
