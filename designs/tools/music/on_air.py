@@ -22,10 +22,11 @@ edges.
 The loop is one bar of the tune (20 frames of 143 ms, 2.86 s at 84 bpm, a beat every five
 frames). Two rings a loop leave the mast's tip and spread out either side of it as soft red
 arcs, fading as they go (on the face they stay below row 28 except right of x 54); the
-mast's light breathes with them, brightest as each leaves it. The LED meters bob on each
-beat, jumping up on it and falling back smoothly, and the VU needles sway; the tower's high
-window goes dark (frames 8-9) and comes on again slowly (frames 17-19); a wisp of steam
-climbs from the mug. The ON AIR light never changes. No pixel changes faster than twice a
+mast's light breathes with them, brightest as each leaves it. The LED meters bob on every
+beat, alternate pairs taking turns to jump up and fall back smoothly over two beats, and
+the VU needles sway; the tower's high window goes dark (frames 8-9) and comes on again
+slowly (frames 17-19); a wisp of steam climbs from the mug. The ON AIR light never changes.
+No pixel changes faster than twice a second, none goes on, off and on again in under half a
 second, and nothing changes beside the clock.
 
 The art version fills the sky: stars twinkling slowly, two long thin clouds lit from above
@@ -505,21 +506,28 @@ def doused(v):
 
 LED = ['#3C9A5A', '#74AC58', '#D4A84A', '#CC4A3E']     # bottom .. top
 LED_OFF = '#101418'
-BOB = [1.0, 0.82, 0.62, 0.46, 0.34]   # a beat's level: up on the beat, falling back over it
+# a meter's level over two beats: up on its beat, falling back over the two. Alternate pairs
+# jump on alternate beats, so the bridge bobs on every beat while each segment lights at most
+# once in two (a segment that lit, went out and lit again within a beat would flicker).
+BOB = [1.0, 0.85, 0.66, 0.5, 0.38, 0.3, 0.24, 0.2, 0.17, 0.15]
 
 
 def meters(v):
-    """The LED ladders on the bridge, bobbing on each beat, each to its own height."""
+    """The LED ladders on the bridge, bobbing with the beat: each pair jumps on every other
+    beat, the pairs taking turns, each to its own height."""
     b0, b1 = BRIDGE
     rows = list(range(b1 - 1, b0, -1))         # bottom .. top
     rnd = random.Random(9)
-    amps = {x: [rnd.uniform(0.45, 1.0) for _ in range(FRAMES // BEAT)] for x in LADDERS}
+    period = len(BOB)
+    assert period == 2 * BEAT
+    amps = {x: [rnd.uniform(0.45, 1.0) for _ in range(FRAMES // period)] for x in LADDERS}
     out = []
     for k in range(FRAMES):
         f = {}
-        b, t = divmod(k, BEAT)
         for x in LADDERS:
-            lvl = 1.0 + amps[x][b] * len(rows) * BOB[t]
+            first = BEAT * (((x - STRIPS[0] - 1) // 4) % 2)      # odd pairs jump a beat later
+            n, t = divmod((k - first) % FRAMES, period)
+            lvl = 1.0 + amps[x][n] * len(rows) * BOB[t]
             for j, y in enumerate(rows):
                 on = max(0.0, min(1.0, lvl - j))
                 f[(x, y)] = mix(LED_OFF, LED[j], 0.2 + 0.8 * on)
