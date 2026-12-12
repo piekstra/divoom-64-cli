@@ -2588,7 +2588,6 @@ fn an_account_command_without_a_profile_exits_2_listing_the_profiles() {
         &["auth", "login", "--account", "someone"],
         &["auth", "logout"],
         &["auth", "key", "--no-dialog"],
-        &["auth", "set-credential", "--stdin"],
         &["publish", "@fireplace", "--title", "t", "--dry-run"],
         &["publish-design", "fireplace", "--dry-run"],
         &["publish-queue", "run", "--force"],
@@ -2645,6 +2644,18 @@ fn device_and_offline_commands_need_no_profile() {
     ] {
         pixoo().args(args).arg("--json").assert().success();
     }
+    // The GIPHY key is the machine's: `set-credential` gets past the
+    // profile check to its own (an empty key on stdin).
+    let out = pixoo()
+        .args(["auth", "set-credential", "--stdin"])
+        .write_stdin("")
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(
+        !stderr.contains("--profile"),
+        "set-credential asked for a profile: {stderr}"
+    );
     // Device commands reach the panel lookup, not the profile check.
     for args in [
         &["status"][..],

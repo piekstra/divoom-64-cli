@@ -3,7 +3,7 @@
 ## What pixoo holds
 
 - **An optional GIPHY API key**, only in the OS keychain under
-  `piekstra.pixoo` (`pixoo --profile <NAME> auth set-credential`, read from stdin), or from
+  `piekstra.pixoo` (`pixoo auth set-credential`, read from stdin), or from
   `GIPHY_API_KEY`. It is sent only to `api.giphy.com`, to find a GIF for the
   song playing. It is one for the machine, not a profile's.
   `pixoo --profile <NAME> auth logout --forget` removes it.

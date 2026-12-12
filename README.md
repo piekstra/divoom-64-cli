@@ -188,12 +188,13 @@ plays.
 **Profiles.** Each Divoom account is a named profile, and every command
 that acts on one needs `--profile <NAME>`: there is no default, and a
 command run without it stops (exit 2) and lists the profiles. That is
-`auth`, `publish`, `publish-design`, `publish-queue run`, `unpublish`,
+`auth login`, `status`, `logout` and `key`, `publish`, `publish-design`, `publish-queue run`, `unpublish`,
 `face`, `playlist`, `custom`, `avatar`, `community`, `clock <id>` (which
 may go through the cloud) and `api --cloud`. Everything that only draws,
 renders or talks to the panel on this network (`show`, `preview`,
 `brightness`, `clock` with no face, `ambient`, `feed`, `daemon`, `api`
-without `--cloud`, `publish-queue list`, the MCP server's tools) needs none.
+without `--cloud`, `publish-queue list`, the MCP server's tools) needs none,
+and nor does `auth set-credential`: the GIPHY key is one for the machine.
 
 ```sh
 pixoo profiles add work                   # then: pixoo --profile work auth login --account …
@@ -813,7 +814,8 @@ agent). [SECURITY.md](SECURITY.md) says how to revoke access.
 | `music now\|show` | What is playing, and showing it |
 | `daemon run\|install\|uninstall\|status` | The background service |
 | `api COMMAND --data JSON` | A raw device command; with `--cloud`, a command to Divoom's cloud as the signed-in account, asking first unless it reads (`docs/divoom-app.md`) |
-| `auth login\|status\|logout\|set-credential --profile NAME` | A profile's Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community`, and the GIPHY key (one for the machine) |
+| `auth login\|status\|logout --profile NAME` | A profile's Divoom account for `publish`, `face`, `playlist`, `custom`, `avatar` and `community` |
+| `auth set-credential` | The GIPHY key (one for the machine; no `--profile`) |
 | `auth key [--no-dialog] --profile NAME` | Read the profile's stored Divoom session (the adopted keychain item, or the vault's key) and say whether macOS had to ask (auth-key/v1). Run it first after an install; `--no-dialog` tells a scheduled job whether it can read the session with nobody at the screen |
 | `profiles list\|add\|rename\|remove\|adopt` | The profiles, one Divoom account each (profile-list/v1, profile-change/v1) |
 | `config`, `mcp`, `self-update`, `completions`, `info` | The family's standard commands |

@@ -150,8 +150,15 @@ impl App {
         })
     }
 
+    /// Write the panel settings back. The profiles are not this command's
+    /// to change: they are taken from the file as it is now, not from the
+    /// copy loaded before the panel or the network was asked anything, so a
+    /// `profiles` change made meanwhile is kept.
     pub fn save(&self) -> Result<(), CliError> {
-        self.store.save(&self.cfg)
+        let now: Config = self.store.load()?;
+        let mut cfg = self.cfg.clone();
+        cfg.profiles = now.profiles;
+        self.store.save(&cfg)
     }
 
     pub fn host(&self) -> Result<String, CliError> {

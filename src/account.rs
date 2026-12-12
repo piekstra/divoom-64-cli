@@ -110,6 +110,26 @@ pub fn vault() -> Result<Vault, CliError> {
     Vault::for_binary(BIN)
 }
 
+/// Before the first write that adds profiles, copy the config once to
+/// `config.json.pre-profiles`: the file as 0.1.x knew it, for a rollback
+/// (CHANGELOG, "Rolling back"). An existing copy is never replaced.
+fn keep_pre_profiles_copy(store: &ConfigStore) -> Result<(), CliError> {
+    let path = store.path()?;
+    let mut copy = path.clone().into_os_string();
+    copy.push(".pre-profiles");
+    let copy = std::path::PathBuf::from(copy);
+    if !path.exists() || copy.exists() {
+        return Ok(());
+    }
+    std::fs::copy(&path, &copy).map(|_| ()).map_err(|e| {
+        CliError::Other(format!(
+            "copying {} to {}: {e}",
+            path.display(),
+            copy.display()
+        ))
+    })
+}
+
 /// The `profiles` command's view of pixoo: the profiles in its config, each
 /// profile's session in the vault, and the adopted one in its keychain item.
 pub struct Host<'a> {
@@ -142,7 +162,11 @@ impl ProfileHost for Host<'_> {
     }
 
     fn save(&self, profiles: &Profiles) -> Result<(), CliError> {
+        // Re-read the file, so only the profiles change.
         let mut cfg: Config = self.store.load()?;
+        if cfg.profiles.is_empty() {
+            keep_pre_profiles_copy(self.store)?;
+        }
         cfg.profiles = profiles.clone();
         self.store.save(&cfg)
     }
@@ -369,6 +393,115 @@ mod tests {
         // MemoryKeys answers get_quiet itself or through one read; either
         // way the lookup is a single read, never a retry.
         assert!(f.keys.reads() - reads <= 1);
+    }
+
+    /// A rename cut off after the vault entries moved (before the config
+    /// was written) completes when run again; so does a remove cut off
+    /// after the sign-in was deleted.
+    #[test]
+    fn rename_and_remove_cut_off_partway_complete_when_run_again() {
+        let f = Fixture::new();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        f.vault
+            .put("home/session", &session("someone@example.com"))
+            .unwrap();
+        f.host()
+            .rename_data(&name("home"), &name("family"))
+            .unwrap();
+        assert!(f.profiles().contains(&name("home")));
+        f.run(ProfilesCommand::Rename {
+            from: "home".into(),
+            to: "family".into(),
+        })
+        .unwrap();
+        assert!(f.profiles().contains(&name("family")));
+        assert!(f.vault.get("family/session").unwrap().is_some());
+        assert!(f.vault.get("home/session").unwrap().is_none());
+
+        f.host().remove_data(&name("family"), None).unwrap();
+        f.run(ProfilesCommand::Remove {
+            name: "family".into(),
+            force: true,
+        })
+        .unwrap();
+        assert!(f.profiles().is_empty());
+
+        // The adopted item already gone: the remove still completes.
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        f.keys.delete(SESSION_ACCOUNT).unwrap();
+        f.run(ProfilesCommand::Remove {
+            name: "work".into(),
+            force: true,
+        })
+        .unwrap();
+        assert!(f.profiles().is_empty());
+    }
+
+    /// A rename onto a name whose entries are still in the vault (another
+    /// sign-in) moves nothing and leaves the config as it was.
+    #[test]
+    fn a_rename_onto_entries_already_there_moves_nothing() {
+        let f = Fixture::new();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        f.vault
+            .put("home/session", &session("someone@example.com"))
+            .unwrap();
+        f.vault
+            .put("family/session", &session("other@example.com"))
+            .unwrap();
+        assert!(f
+            .run(ProfilesCommand::Rename {
+                from: "home".into(),
+                to: "family".into(),
+            })
+            .is_err());
+        assert!(f.profiles().contains(&name("home")));
+        assert_eq!(
+            f.vault.get("home/session").unwrap().unwrap().expose(),
+            session("someone@example.com").expose()
+        );
+    }
+
+    /// The first write that adds profiles keeps the file as 0.1.x knew it,
+    /// once; a panel setting saved later keeps the profiles on disk.
+    #[test]
+    fn the_config_before_profiles_is_kept_and_panel_saves_keep_profiles() {
+        let f = Fixture::new();
+        let path = f.store.path().unwrap();
+        std::fs::write(&path, r#"{"device": "192.0.2.10"}"#).unwrap();
+        // A command loads its copy before the panel or network is asked.
+        let mut app = crate::app::App::load(Some(&path), None, false).unwrap();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        let copy = path.with_file_name("config.json.pre-profiles");
+        let before = std::fs::read_to_string(&copy).unwrap();
+        assert!(before.contains("192.0.2.10") && !before.contains("profiles"));
+        f.run(ProfilesCommand::Add {
+            name: "work".into(),
+        })
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), before);
+
+        app.cfg.device = Some("192.0.2.11".into());
+        app.save().unwrap();
+        let cfg: Config = f.store.load().unwrap();
+        assert_eq!(cfg.device.as_deref(), Some("192.0.2.11"));
+        let names: Vec<String> = cfg.profiles.names().map(|n| n.to_string()).collect();
+        assert_eq!(names, ["home", "work"]);
     }
 
     #[test]

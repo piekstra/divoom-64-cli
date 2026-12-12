@@ -2450,8 +2450,10 @@ pub fn acts_on_account(cmd: &Command) -> bool {
         | Command::Playlist(_)
         | Command::Custom(_)
         | Command::Avatar(_)
-        | Command::Community(_)
-        | Command::Auth(_) => true,
+        | Command::Community(_) => true,
+        // The GIPHY key is one for the machine, whatever the profile; every
+        // other `auth` command reads or changes a profile's sign-in.
+        Command::Auth(a) => !matches!(a, AuthCmd::SetCredential(_)),
         // `run` posts as the account; the others read or change only the
         // local queue file.
         Command::PublishQueue(q) => matches!(q, PublishQueueCmd::Run { .. }),
@@ -8728,13 +8730,15 @@ fn custom_cmd(
 }
 
 fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
-    // Every `auth` command names its profile, before the keychain is read.
-    let acct = account(cli)?;
     let store = crate::secrets::store();
+    // Every `auth` command but `set-credential` (the machine's GIPHY key)
+    // names its profile, before the keychain is read.
+    let acct = || account(cli);
     match cmd {
         AuthCmd::Key(args) => {
             // The adopted session's own keychain item, or the vault's key
             // for a profile signed in since.
+            let acct = acct()?;
             let check = match acct.keychain_item() {
                 Some(item) => {
                     let keys: std::sync::Arc<dyn pk_cli_auth::vault::KeyStore> =
@@ -8761,6 +8765,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             });
             let mut s = AuthStatus::not_required();
             s.credential_in_keychain = read.as_ref().and_then(|r| r.as_ref().ok().copied());
+            let acct = acct()?;
             let (account, account_error) = match acct.session() {
                 Ok(s) => (s.map(|s| s.email), None),
                 Err(e) => (None, Some(e.message().to_string())),
@@ -8812,6 +8817,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                 return Err(CliError::Usage("the password is empty".into()));
             }
             let session = crate::gallery::login(account, &password, &divoom_time_zone())?;
+            let acct = acct()?;
             acct.save_session(&session)?;
             let mut v = pk_cli_auth::AuthLogin::stored(true).to_json();
             v["profile"] = json!(acct.name.as_str());
@@ -8845,7 +8851,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
         }
         AuthCmd::Logout(a) => {
             // Every deletion runs; failures are reported after the rest.
-            let session = acct.delete_session();
+            let session = acct()?.delete_session();
             let giphy = if a.forget {
                 store.delete(crate::secrets::GIPHY_ACCOUNT)
             } else {

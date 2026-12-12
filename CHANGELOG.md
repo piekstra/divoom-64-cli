@@ -6,8 +6,8 @@
   on a Divoom account.** There is no default profile and no environment
   variable for one; a lone profile is never picked. Without the flag such a
   command exits 2 before the panel, the network or the keychain, listing the
-  profiles and how to pass one. Callers must now pass it to `auth` (`login`,
-  `status`, `logout`, `key`, `set-credential`), `publish`, `publish-design`,
+  profiles and how to pass one. Callers must now pass it to `auth login`,
+  `auth status`, `auth logout` and `auth key`, `publish`, `publish-design`,
   `publish-queue run`, `unpublish`, `face`, `playlist`, `custom`, `avatar`,
   `community`, `clock <id>` and `api --cloud`. Commands that only talk to
   the panel on this network, render offline or run the local daemon need
@@ -15,7 +15,8 @@
   `scene`, `notify`, `overlay`, the panel settings and tools, `clock` with
   no face, `api` without `--cloud`, `ambient`, `feed`, `music`, `daemon`,
   `discover`, `status`, `observe`, `publish-queue list|retry|remove|prune`,
-  `config`, `profiles`, `mcp` (every MCP tool is device-only),
+  `auth set-credential` (the machine's GIPHY key), `config`, `profiles`,
+  `mcp` (every MCP tool is device-only),
   `self-update`, `completions` and `info`.
 - **Adopt the existing sign-in once after upgrading:** `pixoo profiles adopt
   <NAME>`. It names the Divoom session kept before profiles (the keychain
@@ -29,9 +30,24 @@
 - `auth status` and `auth login` report `profile`. `auth key` checks the
   adopted profile's keychain item, or the vault's key for a profile signed
   in since. The GIPHY key and the `mcp --http` token stay one keychain item
-  each for the machine; `auth set-credential` and `auth logout --forget`
-  still need `--profile`, like every `auth` command.
+  each for the machine. `auth logout --forget` signs out only the profile
+  named, and deletes those two as before; it never touches another
+  profile's sign-in or the one kept before profiles.
+- A panel setting saved by a command (`config set`, `discover --save`,
+  `ambient`, `feed`, the MCP server) keeps the profiles as they are on disk
+  when it writes, not as they were when it started.
 - cli-common v0.49.0.
+
+### Rolling back to 0.1.x
+
+The first `profiles` write copies the config once to
+`config.json.pre-profiles` beside it. 0.1.x reads the Divoom session from
+the keychain item `divoom-session` only, so after a rollback the adopted
+sign-in still works and a profile signed in since (its session in the vault)
+is not seen. 0.1.x ignores the `profiles` key but drops it the next time it
+saves the config; to go forward again, run `pixoo profiles adopt <NAME>` and
+`pixoo profiles add <NAME>` again (the vault entries are kept), or restore a
+copy of the 0.2.0 config.
 
 ## 0.1.0 (unreleased)
 
