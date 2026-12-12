@@ -16,6 +16,7 @@
 //! they stay single keychain items for the machine.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -30,7 +31,7 @@ use pk_cli_config::profile::{
     DefaultHelp, ProfileArg, ProfileName, Profiles, StorageName, StoredProfile,
 };
 use pk_cli_config::ConfigStore;
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use pk_cli_secrets::{QuietRead, Secret};
 
 use crate::config::{Config, BIN};
@@ -120,6 +121,17 @@ impl Account {
         })
     }
 
+    /// What to call the profile in output made after a step that takes time:
+    /// the name it has now, or with it removed the one it had.
+    pub fn called(&self) -> ProfileName {
+        let active = ACTIVE.read().unwrap_or_else(|e| e.into_inner());
+        active
+            .as_ref()
+            .filter(|(_, s)| *s == self.stored)
+            .and_then(|(path, s)| called_now(path, s))
+            .unwrap_or_else(|| self.name.clone())
+    }
+
     /// The keychain account `auth key` checks: the adopted item, or the
     /// vault's key.
     pub fn keychain_item(&self) -> Option<&str> {
@@ -190,10 +202,10 @@ impl Account {
 
     fn parse(&self, raw: &Secret) -> Result<Option<Session>, CliError> {
         serde_json::from_str(raw.expose()).map(Some).map_err(|_| {
+            let name = self.called();
             CliError::Auth(format!(
-                "the stored Divoom session of profile `{}` cannot be read; run `{BIN} --profile {} \
-                 auth login` again",
-                self.name, self.name
+                "the stored Divoom session of profile `{name}` cannot be read; run `{BIN} \
+                 --profile {name} auth login` again"
             ))
         })
     }
@@ -201,10 +213,10 @@ impl Account {
     /// The session, or the error that says how to sign in.
     pub fn need_session(&self) -> Result<Session, CliError> {
         self.session()?.ok_or_else(|| {
+            let name = self.called();
             CliError::Auth(format!(
-                "profile `{}` is not signed in to Divoom; run `{BIN} --profile {} auth login \
-                 --account <account>`",
-                self.name, self.name
+                "profile `{name}` is not signed in to Divoom; run `{BIN} --profile {name} auth \
+                 login --account <account>`"
             ))
         })
     }
@@ -275,6 +287,46 @@ impl Account {
         crate::publishing::add(state_dir, owner, new, now)
     }
 
+    /// Whether the drawing `md5` waits in the queue already for a profile that
+    /// `profiles` has no more: the config was lost or made anew, and that post
+    /// goes up too once it is put back. Queued for the account this profile is
+    /// signed in to, it is an error; `Some` is a warning, when either account
+    /// is not known without a dialog.
+    pub fn waits_unowned(
+        &self,
+        stores: &Stores,
+        state_dir: &Path,
+        profiles: &Profiles,
+        md5: &str,
+    ) -> Result<Option<String>, CliError> {
+        let queue = crate::publishing::read(state_dir)?;
+        let unowned = |j: &crate::publishing::Job| {
+            let removed = |p: &str| shown(profiles, p).removed;
+            j.waits() && j.md5 == md5 && j.profile.as_deref().is_some_and(removed)
+        };
+        let Some(ids) = queue.ids(unowned) else {
+            return Ok(None);
+        };
+        let what = |ids: &str| {
+            format!(
+                "the same drawing waits in the queue already (job {ids}), under a storage name \
+                 no profile of this config has"
+            )
+        };
+        let put_back = format!(
+            "`{BIN} publish-queue list` shows it, and \"A lost config\" in the README puts it \
+             back under its profile"
+        );
+        let me = self.session_quiet_in(stores).map(|s| s.user_id);
+        let same = queue.ids(|j| unowned(j) && me.is_some() && j.user_id == me);
+        match same {
+            Some(ids) => Err(CliError::Usage(format!("{}, for this account", what(&ids)))
+                .because(ALREADY_QUEUED)
+                .with_remedy(format!("{put_back}; pass --again to queue it once more"))),
+            None => Ok(Some(format!("{}: {put_back}", what(&ids)))),
+        }
+    }
+
     /// Sign the profile out. `true` when it was signed in.
     pub fn delete_session(&self) -> Result<bool, CliError> {
         RefreshLock::forget_for_binary(BIN, || match &self.slot {
@@ -303,6 +355,10 @@ impl Account {
         Ok(holder.map(|name| Shared(Some(name))))
     }
 }
+
+/// `error.reason` of a `publish --queue` whose drawing waits in the queue
+/// already. It is not out yet: that is `gallery::ALREADY_POSTED`.
+pub const ALREADY_QUEUED: Reason = Reason::Provider("already_queued");
 
 /// [`Account::shared_with`]: the profile the default config has for it, if
 /// one names it there.
@@ -399,7 +455,7 @@ pub fn refuse_shared_sign_in(
     if !kept {
         return Ok(());
     }
-    let name = &acct.name;
+    let name = acct.called();
     Err(CliError::Usage(format!(
         "`{doing}` is refused with `--config`: the sign-in of profile `{name}` is kept once for \
          every config on this computer, and the default config may use it; nothing was changed"
@@ -427,7 +483,7 @@ fn refuse_replacing_shared(
     Err(CliError::Usage(format!(
         "profile `{}` is signed in to another Divoom account, and that sign-in is kept once for \
          every config on this computer; nothing was changed",
-        acct.name
+        acct.called()
     ))
     .with_remedy(
         "add another profile for this account, or sign in without `--config` to change it \
@@ -476,47 +532,94 @@ fn waiting_remedy(jobs: &[&crate::publishing::Job], name: &ProfileName) -> Strin
     say.join("; ")
 }
 
+/// What `files` counts for `storage` in `profiles leftovers`.
+fn waiting_note(storage: &str, ids: &[u32]) -> String {
+    let jobs: Vec<String> = ids.iter().map(u32::to_string).collect();
+    format!(
+        "note: for `{storage}`, `files` counts {} post(s) waiting in the publish queue (job {}); \
+         `profiles leftovers --remove {storage}` drops them, and they are then never posted",
+        ids.len(),
+        jobs.join(", ")
+    )
+}
+
 /// The CLI's vault: its key in the keychain service `piekstra.pixoo` (or
 /// `PIXOO_KEYCHAIN_SERVICE`), its entries in `~/.config/pixoo/vault/`.
 pub fn vault() -> Result<Vault, CliError> {
     Vault::for_binary(BIN)
 }
 
-static ACTIVE: RwLock<Option<String>> = RwLock::new(None);
+/// The profile this process runs as, and the config it is in.
+static ACTIVE: RwLock<Option<(PathBuf, StoredProfile)>> = RwLock::new(None);
 
 /// Remember the profile this process runs as, for [`PF`].
-pub fn set_active(name: &ProfileName) {
-    *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = Some(name.to_string());
+pub fn set_active(acct: &Account, store: &ConfigStore) {
+    if let Ok(path) = store.path() {
+        let active = Some((path, acct.stored.clone()));
+        *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = active;
+    }
+}
+
+/// What `stored`, read from the config at `path`, is called now; `None` with
+/// it removed. With a config that does not read, the name it had.
+fn called_now(path: &Path, stored: &StoredProfile) -> Option<ProfileName> {
+    let store = crate::config::store(Some(&path.to_path_buf()));
+    match store.load::<Config>() {
+        Ok(cfg) => cfg.profiles.holder(stored).ok(),
+        Err(_) => Some(stored.name().clone()),
+    }
 }
 
 /// The profile flag a printed command carries: `--profile work` for the
 /// profile this process runs as, `--profile <NAME>` when it runs as none.
-/// Write `{PF}` in every message that names an account command.
+/// It is the name the profile has when the message is made: a rename may have
+/// landed since the command started, and another account may have the earlier
+/// name. Write `{PF}` in every message that names an account command.
 pub struct ProfileFlag;
 pub const PF: ProfileFlag = ProfileFlag;
 
 impl std::fmt::Display for ProfileFlag {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &*ACTIVE.read().unwrap_or_else(|e| e.into_inner()) {
+        let active = ACTIVE.read().unwrap_or_else(|e| e.into_inner());
+        match active.as_ref().and_then(|(p, s)| called_now(p, s)) {
             Some(name) => write!(f, "--profile {name}"),
             None => f.write_str("--profile <NAME>"),
         }
     }
 }
 
-/// What to call the profile a queued post names by its storage name: the name
-/// it has now. One no profile of this config is stored as keeps the storage
-/// name, marked when another profile is called that.
-pub fn shown(profiles: &Profiles, storage: &str) -> String {
+/// The profile a queued post names by its storage name, as it is shown.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Shown {
+    /// The name the profile has now. One no profile of this config is stored
+    /// as keeps its storage name, the name `profiles leftovers` takes.
+    pub name: String,
+    /// No profile of this config is stored as it. Say so wherever `name` is
+    /// shown: another profile can be called that.
+    pub removed: bool,
+}
+
+/// For text alone; JSON has the two apart.
+impl std::fmt::Display for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name)?;
+        match self.removed {
+            true => f.write_str(" (removed)"),
+            false => Ok(()),
+        }
+    }
+}
+
+pub fn shown(profiles: &Profiles, storage: &str) -> Shown {
     let stored_as = |n: &&ProfileName| {
         profiles
             .stored(n)
             .is_ok_and(|s| s.storage().as_str() == storage)
     };
-    match profiles.names().find(stored_as) {
-        Some(name) => name.to_string(),
-        None if profiles.names().any(|n| n.as_str() == storage) => format!("{storage} (removed)"),
-        None => storage.to_string(),
+    let name = profiles.names().find(stored_as);
+    Shown {
+        name: name.map_or(storage, |n| n.as_str()).to_string(),
+        removed: name.is_none(),
     }
 }
 
@@ -564,6 +667,27 @@ impl Host<'_> {
             .with_remedy("run this again once it has finished")),
             Err(TryLockError::Error(e)) => Err(lock_error("locking", &path, e)),
         }
+    }
+
+    /// Under another config, refuse to remove what is kept for a profile of
+    /// the default one.
+    fn refuse_default_configs(&self, storage: &StorageName) -> Result<(), CliError> {
+        let Some(default) = &self.default_config else {
+            return Ok(());
+        };
+        let profiles = default.load::<Config>()?.profiles;
+        for name in profiles.names() {
+            if profiles.stored(name)?.storage() == storage {
+                return Err(CliError::Usage(format!(
+                    "`{storage}` is where profile `{name}` of the default config is stored, not \
+                     a leftover; nothing was removed"
+                ))
+                .with_remedy(format!(
+                    "`{BIN} profiles remove {name}` without `--config` removes that profile"
+                )));
+            }
+        }
+        Ok(())
     }
 
     fn note(&self, done: &ProfileRemoval) {
@@ -626,31 +750,44 @@ impl ProfileHost for Host<'_> {
             ))
             .with_remedy(waiting_remedy(&jobs, name)));
         }
+        // By name, as pixoo keeps one entry for a profile: listing the
+        // entries would need the vault's key, and a lost one must not keep a
+        // profile from being removed, or leave it signed out and listed.
         let delete = || {
             if let Some(account) = gone.legacy_credential() {
                 self.keychain.delete(account)?;
             }
-            // By name first: that needs no vault key, and takes a session
-            // that does not decrypt, which cannot be told apart below.
-            self.vault
-                .remove_entries(gone.storage(), &[SESSION_ENTRY])?;
-            self.vault.remove_owned(gone)
+            self.vault.remove_entries(gone.storage(), &[SESSION_ENTRY])
         };
-        self.note(&self.lock.forget_then(delete, drop_entry)?);
+        self.lock.forget_then(delete, drop_entry)?;
         Ok(())
     }
 
     /// The sign-ins in the vault, and the posts still waiting in the queue
-    /// beside this config, one `file` each.
+    /// beside this config, one `file` each. A removal is asked about after
+    /// this, so what is only known here is refused or said first.
     fn leftovers(&self, args: &LeftoversArgs, found: &mut Leftovers) -> Result<(), CliError> {
-        for job in crate::publishing::read(&self.state_dir)?.jobs {
-            if let Some(Ok(storage)) = job
-                .profile
-                .as_deref()
-                .filter(|_| job.waits())
-                .map(StorageName::parse)
-            {
+        if let Some(Ok(storage)) = args.remove.as_deref().map(StorageName::parse) {
+            self.refuse_default_configs(&storage)?;
+        }
+        let queue = crate::publishing::read(&self.state_dir)?;
+        let profiles = self.load()?;
+        let mut waiting: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+        for job in queue.jobs.iter().filter(|j| j.waits()) {
+            let Some(profile) = job.profile.as_deref() else {
+                continue;
+            };
+            if let Ok(storage) = StorageName::parse(profile) {
                 found.file(storage);
+                waiting.entry(profile).or_default().push(job.id);
+            }
+        }
+        if !self.quiet {
+            let asked = |s: &str| args.remove.as_deref().is_none_or(|r| r == s);
+            for (storage, ids) in waiting {
+                if asked(storage) && shown(&profiles, storage).removed {
+                    eprintln!("{}", waiting_note(storage, &ids));
+                }
             }
         }
         vault_leftovers(self.vault, args, &[], found)
@@ -659,20 +796,8 @@ impl ProfileHost for Host<'_> {
     fn remove_leftover(&self, left: &Leftover) -> Result<(), CliError> {
         let storage = &left.storage_name;
         self.hold_alone(storage, storage.as_str())?;
-        if let Some(default) = &self.default_config {
-            let profiles = default.load::<Config>()?.profiles;
-            for name in profiles.names() {
-                if profiles.stored(name)?.storage() == storage {
-                    return Err(CliError::Usage(format!(
-                        "`{storage}` is where profile `{name}` of the default config is stored, \
-                         not a leftover; nothing was removed"
-                    ))
-                    .with_remedy(format!(
-                        "`{BIN} profiles remove {name}` without `--config` removes that profile"
-                    )));
-                }
-            }
-        }
+        // A person can take a while to answer.
+        self.refuse_default_configs(storage)?;
         // Read first: a queue this version refuses leaves all as it was.
         let queue = crate::publishing::read(&self.state_dir)?;
         self.note(
@@ -895,7 +1020,7 @@ mod tests {
 
     fn session(email: &str) -> Secret {
         Secret::new(format!(
-            r#"{{"email":"{email}","user_id":900001,"token":1}}"#
+            r#"{{"email":"{email}","user_id":100000001,"token":1}}"#
         ))
     }
 
@@ -1105,6 +1230,20 @@ mod tests {
         let e = leftover("home").unwrap_err();
         assert_eq!(e.exit_code(), 2);
         assert!(e.message().contains("`there`"), "{e:?}");
+        // Refused by the look that comes before the question.
+        let host = Host {
+            default_config: Some(default()),
+            ..f.host()
+        };
+        let args = LeftoversArgs {
+            remove: Some("home".into()),
+            ..LeftoversArgs::default()
+        };
+        let mut found = Leftovers::new(BIN, &f.profiles()).unwrap();
+        assert_eq!(
+            host.leftovers(&args, &mut found).unwrap_err().exit_code(),
+            2
+        );
         assert!(f.vault.get("home/session").unwrap().is_some());
     }
 
@@ -1225,6 +1364,126 @@ mod tests {
         assert!(unknown.contains("retry <id> --gallery-id"), "{unknown}");
     }
 
+    /// With the vault's key lost every profile can still be removed, the
+    /// adopted one and one in the vault, and nothing is left half done.
+    #[test]
+    fn a_removal_needs_no_vault_key() {
+        let f = Fixture::new();
+        let sealed = session("someone@example.com");
+        f.keys.set(SESSION_ACCOUNT, &sealed).unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        for n in ["home", "other"] {
+            f.add(n);
+            f.vault.put(&f.entry(n), &sealed).unwrap();
+        }
+        let (home, other) = (f.entry("home"), f.entry("other"));
+        // The same files, and a keychain that holds no key for them.
+        let lost = Vault::new(MemoryKeys::new(), f.vault.dir());
+        assert!(lost.list().is_err());
+        for n in ["work", "home"] {
+            let host = Host {
+                vault: &lost,
+                ..f.host()
+            };
+            let cmd = ProfilesCommand::Remove {
+                name: n.into(),
+                force: true,
+            };
+            run(&cmd, &host, &CommonArgs::default()).unwrap();
+        }
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_none());
+        assert!(!f.vault.contains(&home).unwrap());
+        assert!(f.vault.contains(&other).unwrap());
+        let profiles = f.profiles();
+        assert_eq!(profiles.names().collect::<Vec<_>>(), [&name("other")]);
+    }
+
+    /// The profile leaves the config before the lock is released, so a
+    /// sign-in waiting for it finds the profile gone.
+    #[test]
+    fn a_removal_drops_the_profile_while_it_holds_the_lock() {
+        let f = Fixture::new();
+        f.add("home");
+        let gone = f.account("home").stored;
+        let held = std::cell::Cell::new(false);
+        f.host()
+            .remove_data(&gone, &|| {
+                held.set(f.lock().try_hold(|| Ok(()))?.is_none());
+                Ok(())
+            })
+            .unwrap();
+        assert!(held.get());
+    }
+
+    /// A printed command names the profile as it is called when it is
+    /// printed, never another account that took its earlier name.
+    #[test]
+    fn a_profile_is_called_what_it_is_now() {
+        let f = Fixture::new();
+        f.add("home");
+        let path = f.store.path().unwrap();
+        let home = f.account("home").stored;
+        assert_eq!(called_now(&path, &home), Some(name("home")));
+        f.rename("home", "family").unwrap();
+        f.add("home");
+        assert_eq!(called_now(&path, &home), Some(name("family")));
+        f.remove("family").unwrap();
+        assert_eq!(called_now(&path, &home), None);
+    }
+
+    /// A post a lost config left is refused a second time only for the account
+    /// it was queued for; where that is not known, it is said.
+    #[test]
+    fn a_post_waiting_for_no_profile_is_refused_for_the_same_account_only() {
+        let f = Fixture::new();
+        f.add("home");
+        let id = f.queue(Some("home"));
+        let md5 = new_job().md5;
+        let of = |f: &Fixture, md5: &str| {
+            let home = f.account("home");
+            home.waits_unowned(&f.stores(), &f.state_dir(), &f.profiles(), md5)
+        };
+        // Its own profile's post is not one of these.
+        assert_eq!(of(&f, &md5).unwrap(), None);
+
+        std::fs::remove_file(f.store.path().unwrap()).unwrap();
+        f.add("home");
+        let for_account = |user_id| {
+            crate::publishing::update(&f.state_dir(), |q| {
+                q.job_mut(id).unwrap().user_id = user_id;
+                Ok(())
+            })
+            .unwrap()
+        };
+        let warned = |of: Result<Option<String>, CliError>| of.unwrap().unwrap();
+        // Neither account known, then one of the two, then two accounts.
+        assert!(warned(of(&f, &md5)).contains(&format!("job {id}")));
+        for_account(Some(100000001));
+        warned(of(&f, &md5));
+        let session = Session {
+            email: "a@example.com".into(),
+            user_id: 100000001,
+            token: 1,
+        };
+        f.account("home")
+            .save_session(&f.stores(), &session)
+            .unwrap();
+        for_account(None);
+        warned(of(&f, &md5));
+        for_account(Some(100000002));
+        warned(of(&f, &md5));
+
+        for_account(Some(100000001));
+        let refused = of(&f, &md5).unwrap_err();
+        assert_eq!(refused.exit_code(), 2);
+        assert!(refused.remedy().unwrap().contains("--again"));
+        assert_eq!(refused.to_json()["error"]["reason"], "already_queued");
+        assert_eq!(of(&f, "another drawing").unwrap(), None);
+    }
+
     /// A remove cut off after the sign-in was deleted completes when run
     /// again.
     #[test]
@@ -1315,9 +1574,14 @@ mod tests {
         assert!(f.owned("home").is_empty());
         let profiles = f.profiles();
         let storage = f.storage("family");
-        assert_eq!(shown(&profiles, &storage), "family");
-        assert_eq!(shown(&profiles, "elsewhere"), "elsewhere");
-        assert_eq!(shown(&profiles, "home"), "home (removed)");
+        let say = |s: &str| {
+            let s = shown(&profiles, s);
+            (s.to_string(), s.name, s.removed)
+        };
+        assert_eq!(say(&storage), ("family".into(), "family".into(), false));
+        for gone in ["elsewhere", "home"] {
+            assert_eq!(say(gone), (format!("{gone} (removed)"), gone.into(), true));
+        }
     }
 
     /// Signing out with `--forget` keeps the vault's key while an entry no

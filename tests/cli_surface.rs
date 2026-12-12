@@ -2829,6 +2829,122 @@ fn a_queued_post_goes_up_only_as_its_own_profile() {
         .stderr(predicate::str::contains("publish queue"));
 }
 
+/// The queue names a profile by its storage name; what is printed is the
+/// name it has now, also after a rename, and a removed one is marked apart
+/// from the name.
+#[test]
+fn the_queue_shows_a_profile_by_the_name_it_has_now() {
+    let dir = config_dir();
+    let run = |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
+    run(&["profiles", "add", "home"]);
+    for title in ["Hearth", "Embers"] {
+        let args = ["--profile", "home", "publish", "@fireplace", "--title"];
+        pixoo_in(&dir)
+            .args(args)
+            .args([title, "--queue", "--force"])
+            .assert()
+            .success();
+    }
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let queue: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let storage = queue["jobs"][0]["profile"].as_str().unwrap().to_string();
+    assert!(storage.starts_with("home."), "{storage}");
+    run(&["profiles", "rename", "home", "family"]);
+    // Another account under the earlier name is not shown as theirs.
+    run(&["profiles", "add", "home"]);
+
+    let whose = |v: &Value| (v["profile"].clone(), v["profile_removed"].clone());
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(whose(&v["jobs"][0]), (json!("family"), json!(false)));
+    let other = ["--profile", "home", "publish-queue", "run", "--force"];
+    let v = run(&other);
+    assert_eq!(v["waiting_other_profiles"], json!({"family": 2}));
+    assert_eq!(v["waiting_removed_profiles"], json!({}));
+    pixoo_in(&dir)
+        .args(other)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "waiting for other profiles: family 2",
+        ))
+        .stderr(predicate::str::contains(
+            "`pixoo --profile family publish-queue run` posts 2",
+        ));
+    let v = run(&["publish-queue", "remove", "2"]);
+    assert_eq!(whose(&v["removed"]), (json!("family"), json!(false)));
+
+    // With the profile out of the config, the storage name, marked.
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    cfg["profiles"].as_object_mut().unwrap().remove("family");
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(whose(&v["jobs"][0]), (json!(storage), json!(true)));
+    let v = run(&other);
+    assert_eq!(v["waiting_other_profiles"], json!({}));
+    assert_eq!(v["waiting_removed_profiles"], json!({storage.as_str(): 1}));
+    pixoo_in(&dir)
+        .args(["publish-queue", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("{storage} (removed)")));
+
+    // What `files` counts is said before the question, which nobody is here
+    // to answer.
+    pixoo_in(&dir)
+        .args(["profiles", "leftovers", "--remove", &storage, "--force"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "counts 1 post(s) waiting in the publish queue (job 1)",
+        ));
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(v["jobs"], json!([]));
+}
+
+/// The README's "A lost config": a post queued under the profile of the lost
+/// one is warned of when it is queued again, and is the profile's again once
+/// its storage name is put back.
+#[test]
+fn a_lost_configs_queued_post_is_put_back_by_its_storage_name() {
+    let dir = config_dir();
+    let run = |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
+    let config = dir.join("pixoo/config.json");
+    let home = ["--profile", "home"];
+    let post = [
+        "publish",
+        "@fireplace",
+        "--title",
+        "Hearth",
+        "--queue",
+        "--force",
+    ];
+    run(&["profiles", "add", "home"]);
+    pixoo_in(&dir).args(home).args(post).assert().success();
+    std::fs::remove_file(&config).unwrap();
+
+    run(&["profiles", "add", "home"]);
+    pixoo_in(&dir)
+        .args(home)
+        .args(post)
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "warning: the same drawing waits in the queue already (job 1)",
+        ));
+    run(&["publish-queue", "remove", "2"]);
+
+    let v = run(&["profiles", "leftovers"]);
+    let storage = v["leftovers"][0]["storage_name"].clone();
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    cfg["profiles"]["home"]["storage_name"] = storage;
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let v = run(&["publish-queue", "list"]);
+    assert_eq!(v["jobs"][0]["profile"], "home");
+    assert_eq!(v["jobs"][0]["profile_removed"], false);
+    assert_eq!(run(&["profiles", "leftovers"])["leftovers"], json!([]));
+}
+
 /// A post queued before profiles is never skipped quietly: with the
 /// earlier sign-in adopted by no profile, a run refuses before anything
 /// else, whatever flags it has; with it adopted by another profile, the run

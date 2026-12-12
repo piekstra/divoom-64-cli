@@ -211,7 +211,10 @@ remove` refuses while one waits. Posts queued before profiles go up as the
 profile that adopts the earlier sign-in; until one does, `publish-queue run`
 refuses (exit 2) and posts nothing. `publish-queue list` shows them with the
 profile `(none)`. A run says what it leaves for other profiles
-(`waiting_other_profiles` in `--json`).
+(`waiting_other_profiles` in `--json`). A post whose profile is no longer in
+the config is shown by its storage name, marked `(removed)`; in `--json` the
+name stays plain, with `profile_removed` true, and a run counts it in
+`waiting_removed_profiles`.
 
 A queued post is also for the Divoom account its profile was signed in to.
 `auth login` refuses to change a profile to another account while its posts
@@ -233,9 +236,35 @@ nothing queued by the earlier one. A profile made before storage names is
 kept under the name it had then, and goes on working as it is.
 
 `pixoo profiles leftovers` lists what is kept under a storage name no profile
-has, and `--remove <STORAGE_NAME>` removes it: the sign-in, and posts still
-waiting in the queue. Profiles of another `--config` are listed too, so look
-before removing one.
+has. `--remove <STORAGE_NAME>` deletes it for good: the sign-in, and posts
+still waiting in the queue, which `files` counts and a note names by id. It
+asks first unless `--force`. Profiles of another `--config` are listed too, so
+look before removing one. Under another `--config`, `--remove` refuses (exit
+2) a storage name that a profile of the default config has.
+
+#### A lost config
+
+The config says which storage name is whose. With one that was lost, made
+anew or put back from before the profile was added, the profile's sign-in and
+queued posts are kept, but no profile has them, and no run posts them.
+`publish --queue` refuses (exit 2, reason `already_queued`) a drawing that
+waits there for the same Divoom account, unless `--again`. It warns when it can't tell the account. To
+put them back:
+
+1. `pixoo profiles add work`, if `work` is not there.
+2. `pixoo profiles leftovers` lists the earlier storage name, say
+   `work.0123456789abcdef`.
+3. In the config file (`~/.config/pixoo/config.json`), set the profile's
+   `storage_name` to it:
+   `"profiles": {"work": {"storage_name": "work.0123456789abcdef"}}`.
+4. `pixoo --profile work auth status` shows the account again, and `pixoo
+   publish-queue list` the posts as `work`'s.
+
+Posts queued since the loss stay under the name step 3 replaced. Run them
+first (`pixoo --profile work publish-queue run`), or queue nothing before.
+
+What went out already is recorded by Divoom account, not by profile, so it is
+not lost with the config.
 
 The vault is one for every config on the computer. A profile in another
 config (`--config other.json`) has the same sign-in as one in the default

@@ -888,6 +888,14 @@ mod tests {
         })
     }
 
+    /// What a script reads to tell a post made before from a failure.
+    #[test]
+    fn pixels_the_gallery_has_are_refused_as_already_posted() {
+        let e = upload_outcome(&json!({"ReturnCode": 16})).unwrap_err();
+        assert_eq!(e.exit_code(), 5);
+        assert_eq!(e.to_json()["error"]["reason"], "already_posted");
+    }
+
     #[test]
     fn frames_round_trip_through_an_independent_reader() {
         for colors in [1, 2, 3, 4, 5, 16, 17, 128, 129, 255] {

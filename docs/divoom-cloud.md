@@ -119,7 +119,8 @@ HTTP error) has an unknown outcome: the server may have stored it. `publish`
 says so rather than reporting a failure, since a second attempt with the
 same pixels is refused with 16. Its `error.reason` is `outcome_unknown`;
 an upload that never left (no connection) is `not_sent`; one refused with
-16 is `already_posted`.
+16 is `already_posted`. `publish --queue` refuses a drawing that waits in the
+queue for the same account and no profile with `already_queued`.
 
 A gateway timeout (HTTP 504) is the usual case. Three seen in one queue
 run, within 30 minutes:

@@ -121,10 +121,15 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `clock <id>` does) needs it. Sessions are read only through
   `Account` (`need_session(cli)`), never from the keychain directly.
 - A message that names an account command writes `pixoo {PF} …`
-  (`account::PF`): the profile in use, or `<NAME>` when there is none.
+  (`account::PF`): the profile in use, by the name it has now, or `<NAME>`
+  when there is none. Output after a step that takes time names it with
+  `Account::called`, not `Account::name`: a rename may have landed.
 - Key nothing by a profile's name: what is kept for one goes under its
   storage name (`Account::stored`), which a rename never changes. Show a
-  stored one by the name the profile has now (`account::shown`).
+  stored one by the name the profile has now (`account::shown`). In JSON that
+  is the plain name, with whether the profile is gone in a field of its own.
+- A removal deletes the profile's entry by its name and never lists the vault:
+  that needs the vault's key, and a lost one must not block it.
 - A queued post carries its profile's storage name (`Job::profile`); `Account::owns_job`
   says whose it is. One with none is from before profiles and belongs to the
   profile that adopted the earlier sign-in; with no such profile, a run
@@ -146,7 +151,9 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   `FILE_VERSION` again for any field that an older build must not drop.
 - The vault is one per user, whatever `--config` says. Under another config,
   `profiles remove` and `auth logout` refuse to delete a kept sign-in that a
-  profile of the default config uses too (`refuse_shared_sign_in`).
+  profile of the default config uses too (`refuse_shared_sign_in`), and
+  `profiles leftovers --remove` a storage name that a profile of the default
+  config has (`refuse_default_configs`), before the question.
 - Change the config only through `App::update` (or `ConfigStore::update`),
   which applies the change to the file as it is now, under its lock. Do
   panel, network and keychain work before it, never inside it.
