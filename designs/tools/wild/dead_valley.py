@@ -102,7 +102,7 @@ ART = dict(
         [(27, 29, 1.0), (23.5, 27, 0.8)], [(12, 38, 1.2), (7, 38.6, 0.9), (5.5, 36, 0.7)],
     ],
     small=[(36, 51, 0.75, 0), (61, 52.5, 1.1, 1)],
-    oryx=(45, 36),
+    oryx=(41, 34),
     cracks=[[(0, 53), (5, 54), (9, 52), (14, 53)], [(5, 54), (7, 59), (3, 63)], [(7, 59), (13, 61)],
             [(27, 51), (34, 52), (41, 54), (50, 52), (57, 53), (63, 51)], [(34, 52), (31, 56), (36, 60), (33, 63)],
             [(50, 52), (53, 57), (49, 62)], [(53, 57), (63, 59)]],
@@ -129,7 +129,7 @@ FACE = dict(
         [(5, 18, 0.9), (1.5, 14, 0.8), (1.6, 9, 0.7)],
     ],
     small=[(33, 51, 0.85, 0), (60.5, 52, 1.0, 1)],
-    oryx=(43, 36),
+    oryx=(40, 34),
     cracks=[[(0, 53), (5, 54)], [(5, 54), (3, 59), (6, 63)],
             [(20, 51), (28, 52), (36, 54), (46, 52), (54, 53), (63, 51)], [(28, 52), (25, 56), (31, 60), (28, 63)],
             [(46, 52), (50, 57), (45, 62)], [(50, 57), (63, 59)]],
@@ -272,54 +272,38 @@ def shadow_cells(limbs, base, length, spread=0.26, least=1.05):
     return fill(flat)
 
 
-# ---- the oryx, facing left: g its grey-fawn coat, w white, k black, b its dark flank
+# ---- the oryx, facing left: g its fawn-grey coat, w white, k black, b its dark flank. The horns
+# (one line: from the side the two overlap) and the masked head are one sprite, moved whole
+# from pose to pose.
 
-ORYX = {
-    'low':  ["...........",
-             "...........",
-             "...........",
-             ".......k.k.",
-             "......k.k..",
-             ".....k.k...",
-             "..wgk.k....",
-             "wwkgggggg..",
-             "...ggggggg.",
-             "...gbbbbggk",
-             "...wwwwwg.k",
-             "...kg..kg..",
-             "...kg..kg.."],
-    'half': ["...........",
-             "...........",
-             "......k.k..",
-             ".....k.k...",
-             "....k.k....",
-             "...k.k.....",
-             "..wgg......",
-             "wwkgggggg..",
-             "...ggggggg.",
-             "...gbbbbggk",
-             "...wwwwwg.k",
-             "...kg..kg..",
-             "...kg..kg.."],
-    'up':   [".....k.k...",
-             "....k.k....",
-             "....k.k....",
-             "...k.k.....",
-             "...k.k.....",
-             "..wgg......",
-             "wwkgg......",
-             "...gggggg..",
-             "...ggggggg.",
-             "...gbbbbggk",
-             "...wwwwwg.k",
-             "...kg..kg..",
-             "...kg..kg.."],
-}
-COAT = {'b': ('#4A343C', '#6A4A48'), 'g': ('#9A8288', '#D2B8A8'), 'w': ('#D8CCCC', '#FFF8EC'), 'k': ('#1E1018', '#1E1018')}
+ORYX_HEAD = ["........k",
+             ".......kk",
+             "......kk.",
+             "......k..",
+             "...wkgg..",
+             "..wwkgg..",
+             ".wwk.....",
+             ".ww......"]
+ORYX_BODY = [".....ggggggg..",
+             ".....gggggggg.",
+             ".....gggggggkk",
+             ".....kbbbbbg.k",
+             ".....kwwwwkk.k",
+             ".....kk...kk.k",
+             ".....kk...k.k.",
+             ".....ww...w.w."]
+BODY_DOWN = 6               # rows from the tip of the raised horns to the back
+COAT = {'g': ('#9A8288', '#D2B8A8'), 'w': ('#D8CCCC', '#FFF8EC'), 'k': ('#1E1018', '#1E1018'),
+        'b': ('#3A262E', '#4A3034')}
 
 
-def pose(k):
-    return 'up' if 20 <= k < 36 else 'half' if 18 <= k < 20 or 36 <= k < 38 else 'low'
+def oryx(f, x, y, k, s):
+    """Paint the oryx into frame f, the tip of its raised horns in row y: its head two rows low at
+    rest, up while the light is at its height, one held pose between."""
+    low = 0 if 21 <= k < 35 else 1 if 18 <= k < 21 or 35 <= k < 38 else 2
+    legend = {ch: mix(*c, s) for ch, c in COAT.items()}
+    wk.sprite(f, x, y + BODY_DOWN, ORYX_BODY, legend)
+    wk.sprite(f, x, y + low, ORYX_HEAD, legend)
 
 
 # ---- the picture
@@ -374,7 +358,7 @@ def compose(L, parts, k):
     ox, oy = L['oryx']
     for q in parts['oryx_shadow']:
         f[q] = mix(f[q], '#6C74A4', 0.6)
-    wk.sprite(f, ox, oy, ORYX[pose(k)], {ch: mix(*c, s) for ch, c in COAT.items()})
+    oryx(f, ox, oy, k, s)
     for q, rim in parts['tree'].items():
         f[q] = mix(BARK, mix(*RIM, s), rim) if rim else parts['grain'].get(q, BARK)
     return f
@@ -406,7 +390,7 @@ def prepare(v):
         if inner and y > L['base'][1] - 15 and math.sin(x * 1.25 + y * 0.5) > 0.62:
             grain[(x, y)] = BARK_SOFT
     return L, dict(dune=grid, tree=tree, grain=grain, small=small, small_shadow=low, cracks=cracks, veil=veil,
-                   oryx_shadow=[(x, oy + 13) for x in range(ox + 4, ox + 15) if x < N],
+                   oryx_shadow=[(x, oy + 14) for x in range(ox + 6, ox + 17) if x < N],
                    patch={q: 0.9 * (vnoise(q[0] * 0.45, q[1] * 1.3, 5.0, 31) - 0.5) for q in grid})
 
 
@@ -431,6 +415,6 @@ if __name__ == '__main__':
     KEYS = (0, 12, 25, 38)
     wk.review(SLUG, face_keys=KEYS, art_keys=KEYS)
     wk.panel_view(SLUG, 25, 'panel-peak.png')
-    wk.crop_view(SLUG, (34, 17, 63, 52), range(14, 38, 4), 'face', scale=6, name='crop-face.png')
-    wk.crop_view(SLUG, (34, 5, 63, 52), range(14, 38, 4), 'art', scale=6, name='crop-art.png')
+    wk.crop_view(SLUG, (34, 17, 63, 52), (14, 18, 22, 26, 30, 36), 'face', scale=10, name='crop-face.png')
+    wk.crop_view(SLUG, (34, 5, 63, 52), (14, 18, 22, 26, 30, 36), 'art', scale=10, name='crop-art.png')
     wk.finish(problems, code)
