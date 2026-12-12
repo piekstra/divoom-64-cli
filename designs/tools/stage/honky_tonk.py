@@ -470,20 +470,19 @@ def sign(art):
         blue = path((10, 18), (14, 18), (18, 15)) + path((8, 18), (6, 18)) + \
             [(5, 17), (5, 19), (4, 16), (3, 17), (3, 19), (4, 20), (2, 18)] + path((14, 9), (16, 12), (14, 15), (12, 12), (14, 9))
         return set(pink), set(blue) - set(pink)
-    rows = ['pppp....',
-            'p..p....',
-            'p..p....',
-            'p..p....',
-            'p..p....',
-            'p..p....',
-            'p..pp...',
-            'p....pp.',
-            'p......p',
-            'p..ppppp',
-            'p..p....',
-            'pppp....']
+    rows = ['pp.pp....',
+            'p.p.p....',
+            'p...p....',
+            'p...p....',
+            'p...p....',
+            'p...p....',
+            'p...pp...',
+            'p.....pp.',
+            'p.......p',
+            'p..pppppp',
+            'pppp.....']
     pink = {(i + 55, j + 6) for j, r in enumerate(rows) for i, c in enumerate(r) if c == 'p'}
-    return pink, {(56, 11), (57, 11)}
+    return pink, {(x, 12) for x in range(56, 59)}
 
 
 def level(k):
