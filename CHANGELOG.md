@@ -89,24 +89,66 @@
 
 ### Rolling back to 0.1.x
 
-No setting moved, so 0.1.x reads the same config. It reads the Divoom session from
-the keychain item `divoom-session` only, so after a rollback the adopted
-sign-in still works and a profile signed in since (its session in the vault)
-is not seen. 0.1.x ignores the `profiles` key but drops it the next time it
-saves the config; to go forward again, run `pixoo profiles adopt <NAME>` and
-`pixoo profiles add <NAME>` again (the vault entries are kept), or restore a
-copy of the 0.2.0 config.
+0.1.x reads the same config, but the next time it saves one (`config set`,
+`config unset`, `discover --save`, `feed add`, `feed remove`, or the MCP
+server's feed actions) it drops the `profiles` section. It refuses the publish
+queue once 0.2.0 has written it ("written by a newer pixoo"), an empty one
+included, and then neither posts, queues nor lists anything. That is
+deliberate: it would post every profile's jobs as the one sign-in it reads.
 
-0.1.x refuses the publish queue once 0.2.0 has written it ("written by a
-newer pixoo"), an empty one included, and then neither posts, queues nor
-lists anything. That is deliberate: it would post every profile's jobs as the
-one sign-in it reads. Before rolling back, finish the queue with
-`pixoo --profile <NAME> publish-queue run` for each profile (or drop jobs
-with `publish-queue remove <id>`) until `pixoo publish-queue list` is empty,
-then move `~/.config/pixoo/state/publish-queue.json` aside. Do not edit its
-version. The file also holds the publish pace, so after moving it wait two
-hours before posting if the gallery refused a post recently. Keep it: jobs
-still in it are there again once 0.2.0 has the file back.
+1. Post what is queued with `pixoo --profile <NAME> publish-queue run` for
+   each profile, or leave it for when 0.2.0 is back. Then stop any
+   `publish-queue run`, `pixoo mcp` and daemon.
+2. Before installing 0.1.x, set 0.2.0's config and queue aside. The queue's
+   drawings go with it, since 0.1.x numbers its jobs from 1 again and would
+   write over them. Run again, this stops at `mkdir` and changes nothing:
+
+   ```sh
+   (cd ~/.config/pixoo && mkdir saved-0.2.0 && cp -p config.json saved-0.2.0/ &&
+     for f in publish-queue.json publish-queue; do
+       if [ -e "state/$f" ]; then mv "state/$f" saved-0.2.0/ || exit 1; fi
+     done)
+   ```
+
+3. With 0.1.x installed, run `pixoo auth status` first, before anything
+   posts. 0.1.x has one sign-in, the adopted profile's, and that may have been
+   changed to another Divoom account since the upgrade. If it is not the
+   account you mean to post as, run `pixoo auth login --account <account>`.
+   A profile signed in since the upgrade is not seen. The publish pace was set
+   aside too, so wait two hours before posting if the gallery refused a post
+   recently.
+
+Going forward to 0.2.0 again:
+
+1. Post or remove what 0.1.x has queued, and stop what is running.
+2. With 0.2.0 installed, before any other command, put its files back. 0.1.x's
+   own are kept in `saved-0.1`; a setting changed under 0.1.x has to be made
+   again. A config that still has its `profiles` was never saved by 0.1.x and
+   stays as it is. Run again, this changes nothing either:
+
+   ```sh
+   (cd ~/.config/pixoo && test -e saved-0.2.0/config.json && mkdir saved-0.1 &&
+     for f in publish-queue.json publish-queue; do
+       if [ -e "state/$f" ]; then mv "state/$f" saved-0.1/ || exit 1; fi
+       if [ -e "saved-0.2.0/$f" ]; then mv "saved-0.2.0/$f" state/ || exit 1; fi
+     done &&
+     if grep -q '"profiles": {' config.json; then rm saved-0.2.0/config.json
+     else mv config.json saved-0.1/ && mv saved-0.2.0/config.json config.json; fi &&
+     rmdir saved-0.2.0)
+   ```
+
+3. Run `pixoo --profile <NAME> auth status` for the adopted profile first,
+   before anything posts. An `auth login` under 0.1.x changed that profile's
+   sign-in, perhaps to another account. If it did, sign in again. Posts queued
+   under 0.2.0 name their account, so a run as another one refuses them (exit
+   2); a post queued by 0.1.x names none and goes up as the account signed in.
+4. Delete `saved-0.1` once nothing in it is needed. While it is there, step 2
+   refuses to run.
+
+Without the saved files, run `pixoo profiles adopt <NAME>` and `pixoo profiles
+add <NAME>` again, with the same names: the sign-ins in the vault are kept
+under them. With `XDG_CONFIG_HOME` set, the directory is
+`$XDG_CONFIG_HOME/pixoo`.
 
 ## 0.1.0 (unreleased)
 

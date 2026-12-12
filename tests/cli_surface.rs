@@ -3085,3 +3085,152 @@ fn the_first_profile_added_after_earlier_posts_names_adopt() {
         .collect();
     assert!(kept.is_empty(), "{kept:?}");
 }
+
+/// The shell blocks of the CHANGELOG's rollback steps, in order: setting
+/// 0.2.0's files aside, and putting them back.
+fn rollback_blocks() -> Vec<String> {
+    let text = include_str!("../CHANGELOG.md");
+    let start = text.find("### Rolling back to 0.1.x").unwrap();
+    let end = start + text[start..].find("\n## ").unwrap();
+    let blocks: Vec<String> = text[start..end]
+        .split("```sh\n")
+        .skip(1)
+        .map(|b| b.split("```").next().unwrap().to_string())
+        .collect();
+    assert_eq!(blocks.len(), 2);
+    blocks
+}
+
+/// Every file under `dir` with its contents, and every directory.
+fn tree(dir: &std::path::Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    let mut all = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            all.push((p.clone(), None));
+            all.extend(tree(&p));
+        } else {
+            let data = std::fs::read(&p).unwrap();
+            all.push((p, Some(data)));
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The documented rollback and way back, each run twice, give back 0.2.0's
+/// profiles, queued posts and their drawings, whether or not 0.1.x saved a
+/// config, queued posts of its own, or there was a queue at all.
+#[cfg(unix)]
+#[test]
+fn the_documented_rollback_and_way_back_are_safe_to_run_twice() {
+    let [aside, back] = &rollback_blocks()[..] else {
+        unreachable!()
+    };
+    for (queued, old_saves, old_queues) in [
+        (true, true, true),
+        (true, false, false),
+        (false, true, true),
+        (false, false, false),
+    ] {
+        let case = format!("queued {queued}, old saves {old_saves}, old queues {old_queues}");
+        let home = config_dir();
+        let dir = home.join(".config/pixoo");
+        std::fs::create_dir_all(dir.join("state")).unwrap();
+        // Nothing of this process's environment, so no block can reach an
+        // installed pixoo or the real config.
+        let sh = |block: &str| {
+            let out = std::process::Command::new("/bin/sh")
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &home)
+                .args(["-c", block])
+                .output()
+                .unwrap();
+            let err = String::from_utf8_lossy(&out.stderr).to_string();
+            (out.status.success(), err)
+        };
+        let new = |args: &[&str]| {
+            Command::cargo_bin("pixoo")
+                .unwrap()
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &home)
+                .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
+                .args(args)
+                .assert()
+                .success()
+        };
+        let twice = |block: &str| {
+            let (ok, err) = sh(block);
+            assert!(ok, "{case}: {err}");
+            let after = tree(&dir);
+            let (ok, err) = sh(block);
+            assert!(!ok, "{case}: the second run did not stop");
+            assert_eq!(tree(&dir), after, "{case}: {err}");
+        };
+
+        for name in ["work", "home"] {
+            new(&["profiles", "add", name]);
+        }
+        new(&["config", "set", "device", "192.0.2.10"]);
+        if queued {
+            new(&[
+                "--profile",
+                "home",
+                "publish",
+                "@fireplace",
+                "--title",
+                "Hearth",
+                "--queue",
+                "--force",
+            ]);
+        }
+        let drawing = dir.join("state/publish-queue/1.bin");
+        let config = std::fs::read(dir.join("config.json")).unwrap();
+        let queue = std::fs::read(dir.join("state/publish-queue.json")).ok();
+        let first = std::fs::read(&drawing).ok();
+        assert_eq!(first.is_some(), queued);
+
+        twice(aside);
+        assert!(!dir.join("state/publish-queue.json").exists(), "{case}");
+        // As 0.1.x leaves them: no profiles, and a job 1 of its own.
+        let old_config = r#"{"device": "192.0.2.11"}"#;
+        if old_saves {
+            std::fs::write(dir.join("config.json"), old_config).unwrap();
+        }
+        if old_queues {
+            std::fs::create_dir_all(drawing.parent().unwrap()).unwrap();
+            std::fs::write(&drawing, b"another drawing").unwrap();
+            std::fs::write(
+                dir.join("state/publish-queue.json"),
+                r#"{"version": 1, "next_id": 1, "pace": {}, "jobs": []}"#,
+            )
+            .unwrap();
+        }
+        twice(back);
+
+        assert_eq!(std::fs::read(dir.join("config.json")).unwrap(), config);
+        assert_eq!(
+            std::fs::read(dir.join("state/publish-queue.json")).ok(),
+            queue,
+            "{case}"
+        );
+        assert_eq!(std::fs::read(&drawing).ok(), first, "{case}");
+        // 0.1.x's own files are kept, and only those.
+        assert_eq!(
+            std::fs::read_to_string(dir.join("saved-0.1/config.json")).ok(),
+            old_saves.then(|| old_config.to_string()),
+            "{case}"
+        );
+        assert_eq!(
+            dir.join("saved-0.1/publish-queue/1.bin").exists(),
+            old_queues,
+            "{case}"
+        );
+        let v = json_of(&new(&["profiles", "list", "--json"]));
+        assert_eq!(v["profiles"].as_array().unwrap().len(), 2, "{case}");
+        let v = json_of(&new(&["publish-queue", "list", "--json"]));
+        assert_eq!(v["jobs"].as_array().unwrap().len(), usize::from(queued));
+    }
+}
