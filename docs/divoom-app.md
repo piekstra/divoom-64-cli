@@ -350,7 +350,7 @@ that `FileId` as `HeadId`.
 | The account's profile | `GetSomeoneInfoV2` | `SomeOneUserId` (the signed-in user), `Language`; answers `NickName`, `FansCnt`, `FollowCnt`, `LikeCnt` and `WebUrl`, the profile's address on `pixel.divoom-gz.com`, and no count of posts |
 | A post's comments | `Comment/GetCommentListV3` | `GalleryId`, `StartNum`, `EndNum`, `Language`; `CommentList[]` each with `CommentChildList[]` (the replies) and `SubNum` (how many replies there are) |
 | Reply, or comment | `ReportCommentV2` | `GalleryId`, `CommentId` (the thread's first comment; 0 comments on the post), `AckUserId` (0 answers that comment; a user id answers a reply in its thread), `Comment`; answers the new `CommentId` |
-| Like a comment | `CommentLikeV2` | `CommentId`, `IsLike` 1 or 0 |
+| Like a comment | `CommentLikeV2` | `CommentId` (a comment or a reply), `IsLike` 1 or 0; in the comments list, `AuthorLike` 1 marks a like by the post's author |
 | Unread counts | `Message/GetUnReadCnt` | answers `CommentUnReadCnt`, `LikeUnReadCnt`, `FansUnReadCnt` as strings |
 | Lately: comments, likes, new followers | `Message/GetCommentList`, `Message/GetLikeList`, `Message/GetFansList` | `StartNum`, `EndNum`, `Language`; all answer `LikeList[]` |
 | Followers | `GetFansListV2` | `StartNum`, `EndNum`; answers `FollowList[]` with `IsFollow` (the account follows them back) |
