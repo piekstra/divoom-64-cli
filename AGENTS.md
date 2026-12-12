@@ -228,8 +228,10 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
   that adopted the earlier sign-in, those queued before profiles), with its
   share, without asking, so pass it only when the owner asked for that
   profile's queue to go up. Its `queued` and `needs_a_look` count that
-  profile's posts; `waiting_other_profiles` says what it left, and a run
-  that posted nothing has not drained the queue while that is not empty.
+  profile's posts; `waiting_other_profiles` and
+  `waiting_removed_profiles` (by storage name, for profiles the config no
+  longer has) say what it left, and a run that posted nothing has not drained
+  the queue while either is not empty.
 - Every `playlist` and `custom` write changes the owner's account, and
   some change their panel: `playlist play` and `custom play` put a
   playlist or page on it, `playlist play` and `playlist time` change the

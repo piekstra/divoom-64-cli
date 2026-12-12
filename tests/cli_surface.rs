@@ -771,9 +771,10 @@ fn publish_design_refuses_what_the_catalogue_cannot_post() {
     );
     // The Holiday Hearth has no art version, and no colours for a share.
     pixoo_account()
-        .args(["publish-design", "fireplace", "--dry-run"])
+        .args(["publish-design", "fireplace", "--dry-run", "--json"])
         .assert()
         .code(2)
+        .stdout(predicate::str::contains(r#""reason": "nothing_to_post""#))
         .stderr(predicate::str::contains("no art version"));
     pixoo_account()
         .args(["publish-design", "fireplace", "--part", "face", "--dry-run"])
@@ -2251,7 +2252,41 @@ fn a_recorded_refusal_shows_in_the_listing_and_queueing_still_works() {
     );
     assert!(l["held_until"].is_string(), "{l}");
     assert_eq!(l["holds"][0]["profiles"], json!([PROFILE]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([]), "{l}");
     assert_eq!(l["jobs"][0]["state"], "queued");
+    // By the name the profile has now, and by its storage name once the
+    // config has it no more.
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "family"])
+        .assert()
+        .success();
+    let list = |args: &[&str]| {
+        pixoo_in(&dir)
+            .args(["publish-queue", "list"])
+            .args(args)
+            .assert()
+            .success()
+    };
+    let l = json_of(&list(&["--json"]));
+    assert_eq!(l["holds"][0]["profiles"], json!(["family"]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([]), "{l}");
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    let gone = cfg["profiles"]
+        .as_object_mut()
+        .unwrap()
+        .remove("family")
+        .unwrap();
+    let storage = gone["storage_name"].as_str().unwrap_or(PROFILE);
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let l = json_of(&list(&["--json"]));
+    assert_eq!(l["holds"][0]["profiles"], json!([]), "{l}");
+    assert_eq!(l["holds"][0]["removed_profiles"], json!([storage]), "{l}");
+    let text = String::from_utf8(list(&[]).get_output().stdout.clone()).unwrap();
+    let held = text.lines().find(|l| l.contains("refused")).unwrap();
+    assert!(held.contains(&format!("{storage} (removed)")), "{text}");
+    cfg["profiles"][PROFILE] = gone;
+    std::fs::write(&config, cfg.to_string()).unwrap();
     // A file from a newer build is left alone.
     std::fs::write(
         dir.join("pixoo/state/publish-queue.json"),
@@ -2903,46 +2938,65 @@ fn the_queue_shows_a_profile_by_the_name_it_has_now() {
 }
 
 /// The README's "A lost config": a post queued under the profile of the lost
-/// one is warned of when it is queued again, and is the profile's again once
-/// its storage name is put back.
+/// one is warned of when it is queued again, before the question and also
+/// with `--quiet`, and is the profile's again once its storage name is put
+/// back. That is so for a profile that was added and for one that had adopted
+/// the sign-in from before profiles. `adopt` reads the keychain, so the test
+/// marks that one as `adopt` does; `account.rs` runs `adopt` itself.
 #[test]
 fn a_lost_configs_queued_post_is_put_back_by_its_storage_name() {
-    let dir = config_dir();
-    let run = |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
-    let config = dir.join("pixoo/config.json");
-    let home = ["--profile", "home"];
-    let post = [
-        "publish",
-        "@fireplace",
-        "--title",
-        "Hearth",
-        "--queue",
-        "--force",
-    ];
-    run(&["profiles", "add", "home"]);
-    pixoo_in(&dir).args(home).args(post).assert().success();
-    std::fs::remove_file(&config).unwrap();
+    for legacy in [None, Some("divoom-session")] {
+        let dir = config_dir();
+        let run =
+            |args: &[&str]| json_of(&pixoo_in(&dir).args(args).arg("--json").assert().success());
+        let config = dir.join("pixoo/config.json");
+        let make = || {
+            run(&["profiles", "add", "home"]);
+            if let Some(legacy) = legacy {
+                let text = std::fs::read(&config).unwrap();
+                let mut cfg: Value = serde_json::from_slice(&text).unwrap();
+                cfg["profiles"]["home"]["legacy_credential"] = legacy.into();
+                std::fs::write(&config, cfg.to_string()).unwrap();
+            }
+        };
+        let home = ["--profile", "home"];
+        let post = ["publish", "@fireplace", "--title", "Hearth", "--queue"];
+        let warning = "warning: the same drawing waits in the queue already (job 1)";
+        make();
+        let v = run(&[&home[..], &post, &["--force"]].concat());
+        assert_eq!(v["waiting_for_no_profile"], json!([]));
+        std::fs::remove_file(&config).unwrap();
 
-    run(&["profiles", "add", "home"]);
-    pixoo_in(&dir)
-        .args(home)
-        .args(post)
-        .assert()
-        .success()
-        .stderr(predicate::str::contains(
-            "warning: the same drawing waits in the queue already (job 1)",
-        ));
-    run(&["publish-queue", "remove", "2"]);
+        make();
+        // Nobody is there to ask: the warning came first.
+        pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .assert()
+            .code(6)
+            .stderr(predicate::str::contains(warning));
+        let out = pixoo_in(&dir)
+            .args(home)
+            .args(post)
+            .args(["--force", "--quiet", "--json"])
+            .assert()
+            .success()
+            .stderr(predicate::str::contains(warning));
+        assert_eq!(json_of(&out)["waiting_for_no_profile"], json!([1]));
+        run(&["publish-queue", "remove", "2"]);
 
-    let v = run(&["profiles", "leftovers"]);
-    let storage = v["leftovers"][0]["storage_name"].clone();
-    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
-    cfg["profiles"]["home"]["storage_name"] = storage;
-    std::fs::write(&config, cfg.to_string()).unwrap();
-    let v = run(&["publish-queue", "list"]);
-    assert_eq!(v["jobs"][0]["profile"], "home");
-    assert_eq!(v["jobs"][0]["profile_removed"], false);
-    assert_eq!(run(&["profiles", "leftovers"])["leftovers"], json!([]));
+        let v = run(&["profiles", "leftovers"]);
+        let storage = v["leftovers"][0]["storage_name"].clone();
+        let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+        let kept = &cfg["profiles"]["home"]["legacy_credential"];
+        assert_eq!(kept.as_str(), legacy, "{cfg}");
+        cfg["profiles"]["home"]["storage_name"] = storage;
+        std::fs::write(&config, cfg.to_string()).unwrap();
+        let v = run(&["publish-queue", "list"]);
+        assert_eq!(v["jobs"][0]["profile"], "home");
+        assert_eq!(v["jobs"][0]["profile_removed"], false);
+        assert_eq!(run(&["profiles", "leftovers"])["leftovers"], json!([]));
+    }
 }
 
 /// A post queued before profiles is never skipped quietly: with the
@@ -2982,6 +3036,10 @@ fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
             assert!(err.contains(want), "{extra:?}: {err}");
         }
         assert_eq!(queue(), before, "{extra:?}");
+        if extra.contains(&"--json") {
+            let e = json_of(&out);
+            assert_eq!(e["error"]["reason"], "queued_before_profiles", "{e}");
+        }
     }
 
     // The list shows it, as having no profile, with and without the flag.

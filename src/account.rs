@@ -290,15 +290,15 @@ impl Account {
     /// Whether the drawing `md5` waits in the queue already for a profile that
     /// `profiles` has no more: the config was lost or made anew, and that post
     /// goes up too once it is put back. Queued for the account this profile is
-    /// signed in to, it is an error; `Some` is a warning, when either account
-    /// is not known without a dialog.
+    /// signed in to, it is an error; `Some` is a warning, when it is for
+    /// another account or either one is not known without a dialog.
     pub fn waits_unowned(
         &self,
         stores: &Stores,
         state_dir: &Path,
         profiles: &Profiles,
         md5: &str,
-    ) -> Result<Option<String>, CliError> {
+    ) -> Result<Option<Waiting>, CliError> {
         let queue = crate::publishing::read(state_dir)?;
         let unowned = |j: &crate::publishing::Job| {
             let removed = |p: &str| shown(profiles, p).removed;
@@ -323,7 +323,15 @@ impl Account {
             Some(ids) => Err(CliError::Usage(format!("{}, for this account", what(&ids)))
                 .because(ALREADY_QUEUED)
                 .with_remedy(format!("{put_back}; pass --again to queue it once more"))),
-            None => Ok(Some(format!("{}: {put_back}", what(&ids)))),
+            None => Ok(Some(Waiting {
+                jobs: queue
+                    .jobs
+                    .iter()
+                    .filter(|j| unowned(j))
+                    .map(|j| j.id)
+                    .collect(),
+                warning: format!("{}: {put_back}", what(&ids)),
+            })),
         }
     }
 
@@ -355,6 +363,18 @@ impl Account {
         Ok(holder.map(|name| Shared(Some(name))))
     }
 }
+
+/// [`Account::waits_unowned`]: the jobs that hold the drawing, and what to
+/// say about them.
+#[derive(Debug, PartialEq)]
+pub struct Waiting {
+    pub jobs: Vec<u32>,
+    pub warning: String,
+}
+
+/// `error.reason` of a `publish-queue run` while posts queued before
+/// profiles wait for the sign-in no profile has adopted.
+pub const QUEUED_BEFORE_PROFILES: Reason = Reason::Provider("queued_before_profiles");
 
 /// `error.reason` of a `publish --queue` whose drawing waits in the queue
 /// already. It is not out yet: that is `gallery::ALREADY_POSTED`.
@@ -404,6 +424,7 @@ pub fn refuse_ownerless_jobs(unowned: usize, profiles: &Profiles) -> Result<(), 
         "{unowned} job(s) in the publish queue were queued before profiles, and no profile has \
          adopted the sign-in they were queued under; nothing was posted"
     ))
+    .because(QUEUED_BEFORE_PROFILES)
     .with_remedy(format!(
         "name that sign-in with `{BIN} profiles adopt <NAME>` and run the queue as that profile, \
          or drop each job with `{BIN} publish-queue remove <id>` (`{BIN} publish-queue list` \
@@ -1434,6 +1455,42 @@ mod tests {
         assert_eq!(called_now(&path, &home), None);
     }
 
+    /// The README's "A lost config" for the profile that had adopted the
+    /// sign-in from before profiles: `adopt` gives the sign-in back, its
+    /// earlier storage name the queued posts. `add` does not find the sign-in.
+    #[test]
+    fn a_lost_config_gives_the_adopted_sign_in_back_with_adopt() {
+        for (adopt, signed_in) in [(true, true), (false, false)] {
+            let f = Fixture::new();
+            f.keys
+                .set(SESSION_ACCOUNT, &session("a@example.com"))
+                .unwrap();
+            let make = |adopt| {
+                f.run(match adopt {
+                    true => ProfilesCommand::Adopt {
+                        name: "home".into(),
+                    },
+                    false => ProfilesCommand::Add {
+                        name: "home".into(),
+                    },
+                })
+                .unwrap()
+            };
+            make(true);
+            let id = f.queue(Some("home"));
+            let earlier = f.storage("home");
+            let path = f.store.path().unwrap();
+            std::fs::remove_file(&path).unwrap();
+            make(adopt);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(f.owned("home").is_empty());
+            std::fs::write(&path, text.replace(&f.storage("home"), &earlier)).unwrap();
+            assert_eq!(f.owned("home"), [id]);
+            let home = f.account("home");
+            assert_eq!(home.session_in(&f.stores()).unwrap().is_some(), signed_in);
+        }
+    }
+
     /// A post a lost config left is refused a second time only for the account
     /// it was queued for; where that is not known, it is said.
     #[test]
@@ -1458,7 +1515,11 @@ mod tests {
             })
             .unwrap()
         };
-        let warned = |of: Result<Option<String>, CliError>| of.unwrap().unwrap();
+        let warned = |of: Result<Option<Waiting>, CliError>| {
+            let w = of.unwrap().unwrap();
+            assert_eq!(w.jobs, [id]);
+            w.warning
+        };
         // Neither account known, then one of the two, then two accounts.
         assert!(warned(of(&f, &md5)).contains(&format!("job {id}")));
         for_account(Some(100000001));

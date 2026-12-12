@@ -10,7 +10,7 @@ use pk_cli_auth::{AuthStatus, LogoutArgs, SetCredentialArgs};
 use pk_cli_config::profile::command::ProfilesCommand;
 use pk_cli_config::profile::{ProfileArg, Profiles};
 use pk_cli_core::info::{AuthInfo, CliInfo};
-use pk_cli_core::{output, CliError, CommonArgs};
+use pk_cli_core::{output, CliError, CommonArgs, Reason};
 use pk_cli_selfupdate::{SelfUpdateArgs, Updater};
 use serde_json::{json, Value};
 
@@ -4263,6 +4263,18 @@ fn publish(
         return Ok(());
     }
     if a.queue {
+        let acct = account(cli)?;
+        let stores = Stores::real()?;
+        // Before asking, and also with `--quiet`: nothing else says that the
+        // drawing may go up twice.
+        let mut waiting = Vec::new();
+        if !a.again {
+            let dir = app.state_dir()?;
+            if let Some(w) = acct.waits_unowned(&stores, &dir, &app.cfg.profiles, &md5)? {
+                eprintln!("warning: {}", w.warning);
+                waiting = w.jobs;
+            }
+        }
         pk_cli_core::confirm::gate(
             &cli.common,
             a.force,
@@ -4272,15 +4284,6 @@ fn publish(
                 publication.title
             ),
         )?;
-        let acct = account(cli)?;
-        let stores = Stores::real()?;
-        if !a.again {
-            let dir = app.state_dir()?;
-            let warning = acct.waits_unowned(&stores, &dir, &app.cfg.profiles, &md5)?;
-            if let Some(warning) = warning.filter(|_| !cli.common.quiet) {
-                eprintln!("warning: {warning}");
-            }
-        }
         let id = acct.queue(
             &stores,
             &app.state_dir()?,
@@ -4296,6 +4299,7 @@ fn publish(
         )?;
         v["job"] = json!(id);
         v["state"] = json!("queued");
+        v["waiting_for_no_profile"] = json!(waiting);
         emit(cli.common.json, &v, |v| {
             println!(
                 "queued as job {}; `pixoo {PF} publish-queue run` posts it",
@@ -4445,6 +4449,9 @@ fn post_prepared(
 /// The face DIY Digital Clock, whose picture and colours a design's face share sets.
 const DESIGN_FACE: u32 = 284;
 
+/// `error.reason` of a `publish-design` for a design with nothing it posts.
+const NOTHING_TO_POST: Reason = Reason::Provider("nothing_to_post");
+
 /// `publish`'s arguments for one of a design's posts, from the catalogue.
 fn design_publish_args(
     src: String,
@@ -4526,7 +4533,8 @@ fn publish_design(
             return Err(CliError::Usage(format!(
                 "{t} has no art version and no clock and date colours in the catalogue, so \
                  publish-design cannot post it; `pixoo {PF} publish @{t}` posts the design itself"
-            )))
+            ))
+            .because(NOTHING_TO_POST))
         }
         (None, Some(_)) if art => {
             return Err(CliError::Usage(format!(
@@ -5196,6 +5204,16 @@ fn names_of(profiles: &[Shown], removed: bool) -> Vec<&str> {
     of.map(|p| p.name.as_str()).collect()
 }
 
+/// The config as it is after a run, which can take hours, for the names the
+/// profiles have now. One that no longer reads does not cost the run its
+/// result: then it is `before`, as the run read it.
+fn config_now(
+    store: &pk_cli_config::ConfigStore,
+    before: crate::config::Config,
+) -> crate::config::Config {
+    store.load().unwrap_or(before)
+}
+
 /// What waits for each profile a run leaves posts of.
 type LeftBy = std::collections::BTreeMap<Shown, crate::publishing::Left>;
 
@@ -5497,8 +5515,7 @@ fn publish_queue_cmd(
                 device: None,
             };
             let s = publishing::run(&dir, account, gap, linger, &mut fx)?;
-            // By the names the profiles have now: a run can take hours.
-            let cfg: crate::config::Config = crate::config::store(cli.config.as_ref()).load()?;
+            let cfg = config_now(&crate::config::store(cli.config.as_ref()), cfg);
             let left = publishing::read(&dir)?
                 .left_for_others(mine, adopter)
                 .into_iter()
@@ -9293,6 +9310,31 @@ mod tests {
             Command::Community(c) => Ok(c),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// A run that has posted reports it, whatever the config has become.
+    #[test]
+    fn a_finished_run_names_profiles_by_the_config_it_can_read() {
+        let path = std::env::temp_dir()
+            .join(format!("pixoo-config-now-{}", std::process::id()))
+            .join("config.json");
+        let store = crate::config::store(Some(&path));
+        let with = |name: &str| {
+            let mut cfg = crate::config::Config::default();
+            cfg.profiles
+                .add(pk_cli_config::profile::ProfileName::parse(name).unwrap());
+            cfg
+        };
+        let names = |before| -> Vec<String> {
+            let cfg = config_now(&store, before);
+            cfg.profiles.names().map(|n| n.to_string()).collect()
+        };
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::to_string(&with("family")).unwrap()).unwrap();
+        assert_eq!(names(with("home")), ["family"]);
+        std::fs::write(&path, "{nope").unwrap();
+        assert_eq!(names(with("home")), ["home"]);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]

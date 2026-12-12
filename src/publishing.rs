@@ -18,7 +18,7 @@ use crate::account::PF;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pk_cli_core::CliError;
+use pk_cli_core::{CliError, Reason};
 use serde::{Deserialize, Serialize};
 
 use crate::gallery::{self, Publication};
@@ -523,12 +523,17 @@ pub fn allow_sign_in(
             "this profile has posts in the publish queue for the Divoom account it was signed in \
              to before (job {ids}), and this is another account; the sign-in was not changed"
         ))
+        .because(OTHER_ACCOUNT)
         .with_remedy(
             "give this account a profile of its own (`pixoo profiles add <NAME>`), or first post \
              those or drop each with `pixoo publish-queue remove <id>`",
         )),
     }
 }
+
+/// `error.reason` when a post waiting in the queue is for another Divoom
+/// account than the one its profile is, or would be, signed in to.
+pub const OTHER_ACCOUNT: Reason = Reason::Provider("queued_for_another_account");
 
 /// Refuses to post when a job `mine` picks is for an account other than
 /// `account`.
@@ -544,6 +549,7 @@ pub fn refuse_other_accounts(
             "job {ids} in the publish queue was queued for another Divoom account than the one \
              this profile is signed in to now, so it was not posted"
         ))
+        .because(OTHER_ACCOUNT)
         .with_remedy(format!(
             "sign in as that account again (`pixoo {PF} auth login --account <account>`), or drop \
              each with `pixoo publish-queue remove <id>` and queue it again"
@@ -2109,6 +2115,7 @@ mod tests {
         let mut fx = Fake::new(vec![]);
         let e = run(&d, ME, 0, 0, &mut fx).unwrap_err();
         assert_eq!(e.exit_code(), 2);
+        assert_eq!(e.reason(), Some(OTHER_ACCOUNT));
         assert!(e.message().contains("job 2 "), "{}", e.message());
         assert!(fx.posts.is_empty());
         assert_eq!(read(&d).unwrap().jobs[0].state, JobState::Queued);
@@ -2141,6 +2148,7 @@ mod tests {
         // The sign-in being replaced says whose it is.
         let e = allow_sign_in(&d, Some(ME), ME + 1, mine).unwrap_err();
         assert_eq!(e.exit_code(), 2);
+        assert_eq!(e.reason(), Some(OTHER_ACCOUNT));
         assert_eq!(read(&d).unwrap().jobs[0].user_id, Some(ME));
         // So after signing out, the job still does.
         assert!(allow_sign_in(&d, None, ME + 1, mine).is_err());

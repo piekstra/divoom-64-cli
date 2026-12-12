@@ -248,15 +248,21 @@ The config says which storage name is whose. With one that was lost, made
 anew or put back from before the profile was added, the profile's sign-in and
 queued posts are kept, but no profile has them, and no run posts them.
 `publish --queue` refuses (exit 2, reason `already_queued`) a drawing that
-waits there for the same Divoom account, unless `--again`. It warns when it can't tell the account. To
-put them back:
+waits there for the same Divoom account, unless `--again`. When the waiting
+post is for another account, or it can't tell, it warns on stderr and queues
+the drawing; `waiting_for_no_profile` in `--json` has those jobs' ids. To put
+them back:
 
-1. `pixoo profiles add work`, if `work` is not there.
+1. `pixoo profiles add work`, if `work` is not there. For the profile that
+   had adopted the sign-in from before profiles, run `pixoo profiles adopt
+   work` instead: that sign-in is kept apart from the others. If step 2 then
+   lists nothing for it, nothing of it waits and it is done.
 2. `pixoo profiles leftovers` lists the earlier storage name, say
    `work.0123456789abcdef`.
-3. In the config file (`~/.config/pixoo/config.json`), set the profile's
-   `storage_name` to it:
-   `"profiles": {"work": {"storage_name": "work.0123456789abcdef"}}`.
+3. In the config file (`~/.config/pixoo/config.json`), change the profile's
+   `storage_name` under `profiles` to it. Change only that and keep the
+   profile's other keys:
+   `"work": {"storage_name": "work.0123456789abcdef", …}`.
 4. `pixoo --profile work auth status` shows the account again, and `pixoo
    publish-queue list` the posts as `work`'s.
 

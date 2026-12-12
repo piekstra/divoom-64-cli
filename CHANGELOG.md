@@ -40,10 +40,17 @@
   have a profile stored there. A note on stderr names the posts it would drop.
 - `publish --queue` refuses (exit 2) a drawing that waits in the queue for the
   same Divoom account and a profile the config no longer has, as after a
-  config was lost, with the reason `already_queued`; `--again` queues it. When it can't tell the account, it warns
-  on stderr. "A lost config" in the README puts such posts back under their
+  config was lost, with the reason `already_queued`; `--again` queues it. When the waiting
+  post is for another account, or it can't tell, it warns on stderr, also with
+  `--quiet`, and queues the drawing; `waiting_for_no_profile` in `--json` has
+  those jobs' ids. The refusal or warning comes before the question. "A lost config" in the README puts such posts back under their
   profile. What went out is recorded by Divoom account, so `publish-design`
   never depends on the config for that.
+- These refusals name a profile in their text and are not about a missing or
+  unknown one, so they carry a reason: `queued_for_another_account`
+  (`publish-queue run`, `auth login`), `queued_before_profiles`
+  (`publish-queue run`), `nothing_to_post` (`publish-design`) and
+  `playlist_item_invalid` (`playlist`). Exit 2 as before.
 - `profiles remove` needs no vault key, so a lost one does not stop it.
 - `profiles add`, `adopt` and `rename` refuse the name `drive` (exit 2).
 - Builds between 0.1.x and 0.2.0 that already had profiles kept them under
