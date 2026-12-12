@@ -1584,7 +1584,8 @@ pub enum AuthCmd {
     SetCredential(SetCredentialArgs),
     /// Sign out of Divoom (forgets the session here; Divoom has no sign-out
     /// call, so the token lapses on its own schedule); with --forget, also
-    /// delete the stored GIPHY key and the bearer token of `pixoo mcp --http`.
+    /// delete the stored GIPHY key, the bearer token of `pixoo mcp --http`, and
+    /// the vault's key once no profile's sign-in is left in it.
     /// A server already running keeps the token it started with.
     Logout(LogoutArgs),
     /// Read the stored Divoom session from the keychain past every cache and
@@ -2502,9 +2503,14 @@ pub fn acts_on_account(cmd: &Command) -> bool {
 pub fn run(cli: &Cli) -> Result<(), CliError> {
     let json_mode = cli.common.json;
     QUIET.store(cli.common.quiet, std::sync::atomic::Ordering::Relaxed);
+    // Held to the end of the command, so its profile is neither renamed nor
+    // removed under a post in progress.
+    let mut _in_use = None;
     if acts_on_account(&cli.command) {
         // First, before the panel, the network or the keychain.
-        crate::account::set_active(&account(cli)?.name);
+        let (acct, held) = Account::hold(&cli.profile, &crate::config::store(cli.config.as_ref()))?;
+        crate::account::set_active(&acct.name);
+        _in_use = Some(held);
     } else if cli.profile.profile.is_some() {
         // Not needed here, but a hint this command prints can name it.
         if let Ok(a) = account(cli) {
@@ -3126,6 +3132,7 @@ pub fn run(cli: &Cli) -> Result<(), CliError> {
                     vault: &vault,
                     state_dir,
                     quiet: cli.common.quiet,
+                    held: Default::default(),
                 },
                 &cli.common,
             )?;
@@ -5165,7 +5172,7 @@ fn publish_queue_cmd(
                             (Some(g), None) => format!("gallery id {g}"),
                             _ => String::new(),
                         };
-                        json!({"id": j["id"], "profile": j["profile"].as_str().unwrap_or("-"), "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
+                        json!({"id": j["id"], "profile": j["profile"].as_str().unwrap_or("(none)"), "state": j["state"], "visibility": j["visibility"], "title": what, "note": note})
                     })
                     .collect();
                 if rows.is_empty() {
@@ -5181,6 +5188,17 @@ fn publish_queue_cmd(
                     );
                 } else if let Some(n) = next.filter(|n| *n > now) {
                     println!("next post at {}", publishing::clock(n));
+                }
+                let unowned = q
+                    .jobs
+                    .iter()
+                    .filter(|j| j.profile.is_none() && j.waits())
+                    .count();
+                if unowned > 0 {
+                    println!(
+                        "{unowned} with no profile, queued before profiles: they post as the \
+                         profile that adopts the earlier sign-in (`pixoo profiles adopt <NAME>`)"
+                    );
                 }
                 let done = v["done"].as_u64().unwrap_or(0);
                 if done > 0 && !*all {
@@ -5202,10 +5220,13 @@ fn publish_queue_cmd(
                 .iter()
                 .filter(|j| j.profile.is_none() && j.waits())
                 .count();
+            // Not behind --quiet or --force: no run would ever post them.
+            let cfg: crate::config::Config = crate::config::store(cli.config.as_ref()).load()?;
+            crate::account::refuse_ownerless_jobs(unowned, &cfg.profiles)?;
             if unowned > 0 && !acct.adopted() && !cli.common.quiet {
                 eprintln!(
-                    "note: {unowned} job(s) queued before profiles wait for the profile that adopts \
-                     the earlier sign-in (`pixoo profiles adopt <NAME>`); \
+                    "note: {unowned} job(s) queued before profiles wait for the profile that \
+                     adopted the earlier sign-in, and are not posted by this run; \
                      `pixoo publish-queue remove <id>` drops one"
                 );
             }
@@ -8900,7 +8921,13 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             let token = a
                 .forget
                 .then(|| store.delete(pk_cli_mcp::HTTP_TOKEN_ACCOUNT));
-            let (failure, token_answer) = logout_outcome(&session, &giphy, token.as_ref());
+            // The vault's key goes only with its last entry, whoever's that
+            // is: one no profile names still needs the key.
+            let vault = a
+                .forget
+                .then(|| crate::account::vault().and_then(|v| Ok((v.clear_if_empty()?, v))));
+            let (failure, token_answer) =
+                logout_outcome(&session, &giphy, token.as_ref(), vault.as_ref());
             let note = || {
                 if let Some(removed) = token_answer.filter(|_| !cli.common.quiet) {
                     eprintln!("{}", pk_cli_mcp::forget_note(BIN, removed));
@@ -8912,6 +8939,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
             }
             let (signed_out, removed) = (session?, giphy?);
             let token_removed = token.map(|t| t.unwrap_or(false));
+            let vault = vault.and_then(Result::ok);
             emit(
                 cli.common.json,
                 &json!({
@@ -8919,6 +8947,7 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                     "signed_out": signed_out,
                     "credential_removed": removed,
                     "mcp_token_removed": token_removed,
+                    "vault_empty": vault.as_ref().map(|(empty, _)| empty),
                 }),
                 |_| {
                     eprintln!(
@@ -8934,10 +8963,16 @@ fn auth_cmd(cli: &Cli, cmd: &AuthCmd) -> Result<(), CliError> {
                             "GIPHY key {}",
                             if removed { "deleted" } else { "was not stored" }
                         );
+                        if let Some((false, v)) = &vault {
+                            eprintln!(
+                                "the vault's key stays: sign-ins are still stored in {}",
+                                v.dir().display()
+                            );
+                        }
                     } else {
                         eprintln!(
-                            "`--forget` also deletes the stored GIPHY key and the token of \
-                             `pixoo mcp --http`"
+                            "`--forget` also deletes the stored GIPHY key, the token of \
+                             `pixoo mcp --http`, and the vault's key once no sign-in is left in it"
                         );
                     }
                 },
@@ -8957,6 +8992,7 @@ fn logout_outcome(
     session: &Result<bool, CliError>,
     giphy: &Result<bool, CliError>,
     token: Option<&Result<bool, CliError>>,
+    vault: Option<&Result<(bool, pk_cli_auth::vault::Vault), CliError>>,
 ) -> (Option<String>, Option<bool>) {
     let failed: Vec<String> = [
         ("the Divoom session", session.as_ref().err()),
@@ -8965,6 +9001,7 @@ fn logout_outcome(
             "the connector token of `pixoo mcp --http`",
             token.and_then(|t| t.as_ref().err()),
         ),
+        ("the vault's key", vault.and_then(|v| v.as_ref().err())),
     ]
     .into_iter()
     .filter_map(|(what, e)| e.map(|e| format!("{what} ({})", e.message())))
@@ -9218,14 +9255,17 @@ mod tests {
         let ok = |b: bool| -> Result<bool, CliError> { Ok(b) };
         let bad = || -> Result<bool, CliError> { Err(CliError::Keychain("denied".into())) };
         // Without --forget nothing is owed.
-        assert_eq!(logout_outcome(&ok(true), &ok(false), None), (None, None));
+        assert_eq!(
+            logout_outcome(&ok(true), &ok(false), None, None),
+            (None, None)
+        );
         // --forget, all answered.
         assert_eq!(
-            logout_outcome(&ok(false), &ok(true), Some(&ok(true))),
+            logout_outcome(&ok(false), &ok(true), Some(&ok(true)), None),
             (None, Some(true))
         );
         // The session failed, the token answered: the note is still owed.
-        let (failure, note) = logout_outcome(&bad(), &ok(false), Some(&ok(false)));
+        let (failure, note) = logout_outcome(&bad(), &ok(false), Some(&ok(false)), None);
         let failure = failure.unwrap();
         assert!(failure.contains("the Divoom session (denied)"), "{failure}");
         assert!(
@@ -9234,14 +9274,17 @@ mod tests {
         );
         assert_eq!(note, Some(false));
         // The token failed: no note, and the error says so.
-        let (failure, note) = logout_outcome(&ok(true), &ok(true), Some(&bad()));
+        let (failure, note) = logout_outcome(&ok(true), &ok(true), Some(&bad()), None);
         assert!(failure.unwrap().contains("the connector token"));
         assert_eq!(note, None);
         // Several failures are all named.
-        let (failure, _) = logout_outcome(&bad(), &bad(), Some(&ok(true)));
+        let vault = Err(CliError::Keychain("denied".into()));
+        let (failure, _) = logout_outcome(&bad(), &bad(), Some(&ok(true)), Some(&vault));
         let failure = failure.unwrap();
         assert!(
-            failure.contains("Divoom session") && failure.contains("GIPHY key"),
+            failure.contains("Divoom session")
+                && failure.contains("GIPHY key")
+                && failure.contains("the vault's key"),
             "{failure}"
         );
     }

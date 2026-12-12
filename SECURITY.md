@@ -15,6 +15,8 @@
   `divoom-session`. The password is never stored; it is read without echo
   and only its hash is sent. `pixoo --profile <NAME> auth logout` removes the
   session here, and `pixoo profiles remove <NAME>` removes it with the profile.
+  `pixoo --profile <NAME> auth logout --forget` also deletes `vault-key` once
+  nothing is left in the vault.
   Divoom offers no sign-out call, so the token itself lapses on Divoom's
   schedule.
 - **The bearer token of `pixoo mcp --http`**, after `pixoo mcp --new-token`:

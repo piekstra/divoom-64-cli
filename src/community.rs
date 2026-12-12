@@ -488,7 +488,7 @@ pub fn like(
             "post {gallery_id} has no comment {comment_id} among its first {THREAD_PAGE}"
         ))
         .with_remedy(format!(
-            "`pixoo community comments {gallery_id}` lists them"
+            "`pixoo {PF} community comments {gallery_id}` lists them"
         ))
     })?;
     let already = was_liked == like;

@@ -13,8 +13,11 @@
 //! over. The GIPHY key and the `mcp --http` token are not an account's:
 //! they stay single keychain items for the machine.
 
+use std::cell::RefCell;
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
 
 use pk_cli_auth::profile::Slot;
 use pk_cli_auth::vault::{KeyStore, ProfileMove, Vault};
@@ -43,6 +46,32 @@ impl Account {
     pub fn select(flag: &ProfileArg, store: &ConfigStore) -> Result<Self, CliError> {
         let cfg: Config = store.load()?;
         Ok(Self::of(flag.require(&cfg.profiles, BIN)?, &cfg.profiles))
+    }
+
+    /// [`select`](Self::select), with the profile held as it is for as long
+    /// as the returned file is open: `profiles rename` and `remove` refuse
+    /// it meanwhile, so a post, its queue entry or a sign-in never lands
+    /// under a name that moved, went, or became another account's partway.
+    pub fn hold(flag: &ProfileArg, store: &ConfigStore) -> Result<(Self, File), CliError> {
+        let name = Self::select(flag, store)?.name;
+        let path = in_use_path(&crate::config::state_dir(store)?, &name);
+        let file = open_lock(&path)?;
+        let end = Instant::now() + HOLD_WAIT;
+        loop {
+            match file.try_lock_shared() {
+                // Read again: a rename or remove may have ended just before.
+                Ok(()) => return Ok((Self::select(flag, store)?, file)),
+                Err(TryLockError::WouldBlock) if Instant::now() < end => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(TryLockError::WouldBlock) => {
+                    return Err(CliError::Upstream(format!(
+                        "profile `{name}` is being renamed or removed by another `{BIN} profiles`"
+                    )))
+                }
+                Err(TryLockError::Error(e)) => return Err(lock_error("locking", &path, e)),
+            }
+        }
     }
 
     pub fn of(name: ProfileName, profiles: &Profiles) -> Self {
@@ -120,6 +149,56 @@ impl Account {
     }
 }
 
+/// How long an account command waits for a `profiles rename` or `remove` of
+/// its profile to finish.
+const HOLD_WAIT: Duration = Duration::from_secs(10);
+
+/// The file commands running as `name` hold locked (shared), and `profiles
+/// rename` and `remove` of it lock alone.
+fn in_use_path(state_dir: &Path, name: &ProfileName) -> PathBuf {
+    state_dir
+        .join("profiles-in-use")
+        .join(format!("{name}.lock"))
+}
+
+fn lock_error(doing: &str, path: &Path, e: std::io::Error) -> CliError {
+    CliError::Other(format!("{doing} {}: {e}", path.display()))
+}
+
+fn open_lock(path: &Path) -> Result<File, CliError> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| lock_error("creating", dir, e))?;
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(|e| lock_error("opening", path, e))
+}
+
+/// Refuses a `publish-queue run` while posts queued before profiles wait
+/// and no profile has adopted the sign-in they were queued under: no run
+/// would post them, so they would be skipped. Once one has, they are that
+/// profile's.
+pub fn refuse_ownerless_jobs(unowned: usize, profiles: &Profiles) -> Result<(), CliError> {
+    let adopted = profiles
+        .names()
+        .any(|n| profiles.legacy_credential(n).is_some());
+    if unowned == 0 || adopted {
+        return Ok(());
+    }
+    Err(CliError::Usage(format!(
+        "{unowned} job(s) in the publish queue were queued before profiles, and no profile has \
+         adopted the sign-in they were queued under; nothing was posted"
+    ))
+    .with_remedy(format!(
+        "name that sign-in with `{BIN} profiles adopt <NAME>` and run the queue as that profile, \
+         or drop each job with `{BIN} publish-queue remove <id>` (`{BIN} publish-queue list` \
+         shows them)"
+    )))
+}
+
 /// The CLI's vault: its key in the keychain service `piekstra.pixoo` (or
 /// `PIXOO_KEYCHAIN_SERVICE`), its entries in `~/.config/pixoo/vault/`.
 pub fn vault() -> Result<Vault, CliError> {
@@ -165,9 +244,31 @@ pub struct Host<'a> {
     /// Where the publish queue is: its jobs name their profile.
     pub state_dir: PathBuf,
     pub quiet: bool,
+    /// The profile being renamed or removed, locked until this is dropped,
+    /// which is after the change is in the config.
+    pub held: RefCell<Option<File>>,
 }
 
 impl Host<'_> {
+    /// Keep every account command off `name` until this is dropped; refused,
+    /// with nothing changed, while one is running as it.
+    fn hold_alone(&self, name: &ProfileName) -> Result<(), CliError> {
+        let path = in_use_path(&self.state_dir, name);
+        let file = open_lock(&path)?;
+        match file.try_lock() {
+            Ok(()) => {
+                self.held.replace(Some(file));
+                Ok(())
+            }
+            Err(TryLockError::WouldBlock) => Err(CliError::Usage(format!(
+                "another `{BIN}` command is running as profile `{name}` (a post, a \
+                 `publish-queue run`, or a sign-in); nothing was changed"
+            ))
+            .with_remedy("run this again once it has finished")),
+            Err(TryLockError::Error(e)) => Err(lock_error("locking", &path, e)),
+        }
+    }
+
     /// `now`: the name to sign in under again, when the profile is kept.
     fn note(&self, done: &ProfileMove, now: Option<&ProfileName>) {
         if done.unreadable > 0 && !self.quiet {
@@ -204,6 +305,7 @@ impl ProfileHost for Host<'_> {
     }
 
     fn rename_data(&self, from: &ProfileName, to: &ProfileName) -> Result<(), CliError> {
+        self.hold_alone(from)?;
         // An adopted session stays in its keychain item: the profile points
         // at it, whatever the profile is called.
         if self.load()?.legacy_credential(from).is_none() {
@@ -214,7 +316,8 @@ impl ProfileHost for Host<'_> {
     }
 
     fn remove_data(&self, name: &ProfileName, legacy: Option<&str>) -> Result<(), CliError> {
-        // First, before anything goes: a post left in the queue would go up
+        self.hold_alone(name)?;
+        // Before anything goes: a post left in the queue would go up
         // as whichever account is given this name next.
         let acct = Account::of(name.clone(), &self.load()?);
         let waiting: Vec<String> = crate::publishing::read(&self.state_dir)?
@@ -340,6 +443,7 @@ mod tests {
                 vault: &self.vault,
                 state_dir: self.state_dir(),
                 quiet: true,
+                held: RefCell::new(None),
             }
         }
 
@@ -616,6 +720,123 @@ mod tests {
         remove().unwrap();
         assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_none());
         assert_eq!(f.owned("family"), [home]);
+    }
+
+    /// Signing out with `--forget` keeps the vault's key while an entry no
+    /// configured profile names is left (a rename cut off before its commit),
+    /// and deletes it with the last one.
+    #[test]
+    fn the_vaults_key_goes_with_its_last_entry_whoever_it_is() {
+        let f = Fixture::new();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        let sealed = session("someone@example.com");
+        f.vault.put("home/session", &sealed).unwrap();
+        f.vault.put("stranded/session", &sealed).unwrap();
+        let Slot::Vault(entry) = Account::of(name("home"), &f.profiles()).slot else {
+            panic!("home is in the vault");
+        };
+        assert!(f.vault.delete(&entry).unwrap());
+        assert!(!f.vault.clear_if_empty().unwrap());
+        let kept = f.vault.get("stranded/session").unwrap().unwrap();
+        assert_eq!(kept.expose(), sealed.expose());
+        assert!(f.vault.delete("stranded/session").unwrap());
+        assert!(f.vault.clear_if_empty().unwrap());
+    }
+
+    fn flag(name: &str) -> ProfileArg {
+        ProfileArg {
+            profile: Some(name.into()),
+        }
+    }
+
+    /// A command running as a profile (a post in progress) keeps it from
+    /// being renamed or removed, adopted or not, with nothing changed;
+    /// another profile is free to change.
+    #[test]
+    fn a_profile_in_use_is_not_renamed_or_removed() {
+        let f = Fixture::new();
+        f.keys
+            .set(SESSION_ACCOUNT, &session("someone@example.com"))
+            .unwrap();
+        f.run(ProfilesCommand::Adopt {
+            name: "work".into(),
+        })
+        .unwrap();
+        for n in ["home", "spare"] {
+            f.run(ProfilesCommand::Add { name: n.into() }).unwrap();
+        }
+        f.vault
+            .put("home/session", &session("someone@example.com"))
+            .unwrap();
+        let jobs = [f.queue(Some("work")), f.queue(Some("home"))];
+        let rename = |from: &str, to: &str| {
+            f.run(ProfilesCommand::Rename {
+                from: from.into(),
+                to: to.into(),
+            })
+        };
+        let remove = |n: &str| {
+            f.run(ProfilesCommand::Remove {
+                name: n.into(),
+                force: true,
+            })
+        };
+        for (n, job) in ["work", "home"].into_iter().zip(jobs) {
+            let (acct, post) = Account::hold(&flag(n), &f.store).unwrap();
+            assert_eq!(acct.name, name(n));
+            // Two commands may run as one profile.
+            let second = Account::hold(&flag(n), &f.store).unwrap();
+            for e in [rename(n, "studio"), remove(n)] {
+                let e = e.unwrap_err();
+                assert_eq!(e.exit_code(), 2);
+                assert!(e.message().contains("is running as profile"), "{e:?}");
+            }
+            assert!(f.profiles().contains(&name(n)));
+            assert_eq!(f.owned(n), [job]);
+            assert!(acct.slot == Account::of(name(n), &f.profiles()).slot);
+            rename("spare", "other").unwrap();
+            rename("other", "spare").unwrap();
+            drop((post, second));
+        }
+        assert!(f.keys.get(SESSION_ACCOUNT).unwrap().is_some());
+        assert!(f.vault.get("home/session").unwrap().is_some());
+        // Once they end, the change goes through and the post moves along.
+        rename("home", "studio").unwrap();
+        assert_eq!(f.owned("studio"), [jobs[1]]);
+    }
+
+    /// A command that starts during a rename waits for it, then finds the
+    /// profile gone: nothing is sent or queued under the old name.
+    #[test]
+    fn a_command_that_starts_during_a_rename_stops_after_it() {
+        let f = Fixture::new();
+        f.run(ProfilesCommand::Add {
+            name: "home".into(),
+        })
+        .unwrap();
+        let host = f.host();
+        host.rename_data(&name("home"), &name("family")).unwrap();
+        let path = f.store.path().unwrap();
+        std::thread::scope(|s| {
+            let post = s.spawn(move || {
+                Account::hold(&flag("home"), &crate::config::store(Some(&path))).map(|_| ())
+            });
+            std::thread::sleep(Duration::from_millis(200));
+            assert!(!post.is_finished(), "it did not wait for the rename");
+            host.update(&mut |p| {
+                *p = Profiles::new();
+                p.add(name("family"));
+                Ok(())
+            })
+            .unwrap();
+            drop(host);
+            let e = post.join().unwrap().unwrap_err();
+            assert_eq!(e.exit_code(), 2);
+            assert!(e.message().contains("home"), "{e:?}");
+        });
     }
 
     /// A panel setting saved later keeps the profiles on disk.

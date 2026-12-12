@@ -32,7 +32,8 @@
   in since. The GIPHY key and the `mcp --http` token stay one keychain item
   each for the machine. `auth logout --forget` signs out only the profile
   named, and deletes those two as before; it never touches another
-  profile's sign-in or the one kept before profiles.
+  profile's sign-in or the one kept before profiles. It deletes the vault's
+  key too once nothing is left in the vault (`vault_empty` in `--json`).
 - The MCP server's instructions and auth errors ask for `pixoo --profile
   <NAME> auth login --account <account>`, and every help text, error and
   remedy that names an account command includes `--profile <NAME>`.
@@ -44,13 +45,18 @@
   restart a running `pixoo mcp` server after upgrading.
 - A post added with `publish --queue` belongs to the profile it was queued
   under, and only that profile's `publish-queue run` posts it. One queued
-  by 0.1.x goes up as the profile that adopts the earlier sign-in.
+  by 0.1.x goes up as the profile that adopts the earlier sign-in; while
+  such posts wait and no profile has adopted it, `publish-queue run` exits 2
+  and posts nothing, with any flags.
   `publish-queue list` shows the profile, `profiles rename` keeps the posts
   with it, and `profiles remove` refuses (exit 2) while any wait.
 - `profiles add` says so when this computer posted to Divoom before its
   first profile, since the new profile does not have that sign-in.
+- `profiles rename` and `profiles remove` refuse (exit 2, nothing changed)
+  while a command is running as that profile, a post or a queue run
+  included, and a command that starts during one waits up to 10 s for it.
 - Commands printed in hints and errors name the profile in use.
-- cli-common v0.50.0.
+- cli-common v0.51.0.
 
 ### Rolling back to 0.1.x
 

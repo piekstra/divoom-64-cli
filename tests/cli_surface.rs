@@ -452,6 +452,7 @@ fn auth_status_and_logout_report_no_divoom_account() {
     if out.get_output().status.success() {
         let v = json_of(&out);
         assert_eq!(v["mcp_token_removed"], false, "{v}");
+        assert_eq!(v["vault_empty"], true, "{v}");
         let err = String::from_utf8_lossy(&out.get_output().stderr).to_string();
         assert!(err.contains("PIXOO_MCP_TOKEN"), "{err}");
     } else {
@@ -467,6 +468,20 @@ fn auth_status_and_logout_report_no_divoom_account() {
             "{text}"
         );
     }
+    // A sign-in no configured profile names still keeps the vault's key.
+    let dir = config_dir();
+    let vault = dir.join(".config/pixoo/vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    let stray = vault.join(format!("{}.pkv", "a".repeat(64)));
+    std::fs::write(&stray, b"sealed").unwrap();
+    let out = pixoo_as(&dir)
+        .args(["auth", "logout", "--forget", "--json"])
+        .assert();
+    if out.get_output().status.success() {
+        assert_eq!(json_of(&out)["vault_empty"], false);
+    }
+    // Whether or not the keychain answered.
+    assert!(stray.exists());
     let quiet = pixoo_account()
         .args(["auth", "logout", "--forget", "--quiet"])
         .assert();
@@ -944,7 +959,7 @@ fn community_checks_its_arguments_and_asks_before_replying() {
         .code(6);
     // So does a like on its own, and taking it back.
     for args in [&["7", "5"][..], &["7", "5", "--undo"]] {
-        pixoo()
+        pixoo_account()
             .args(["community", "like"])
             .args(args)
             .assert()
@@ -2600,6 +2615,8 @@ fn an_account_command_without_a_profile_exits_2_listing_the_profiles() {
         &["community", "followers"],
         &["community", "following"],
         &["community", "follow", "1", "--force"],
+        &["community", "like", "1", "2", "--force"],
+        &["community", "like", "1", "2", "--undo", "--dry-run"],
         &["community", "unanswered"],
         &["community", "messages"],
         &["community", "posts"],
@@ -2783,6 +2800,162 @@ fn a_queued_post_goes_up_only_as_its_own_profile() {
         .assert()
         .code(2)
         .stderr(predicate::str::contains("publish queue"));
+}
+
+/// A post queued before profiles is never skipped quietly: with the
+/// earlier sign-in adopted by no profile, a run refuses before anything
+/// else, whatever flags it has; with it adopted by another profile, the run
+/// goes on and says whose those are.
+#[test]
+fn a_run_refuses_posts_queued_before_profiles_until_one_adopts_them() {
+    let dir = config_dir();
+    for title in ["Earlier", "Later"] {
+        pixoo_as(&dir)
+            .args(["publish", "@fireplace", "--title", title])
+            .args(["--queue", "--force"])
+            .assert()
+            .success();
+    }
+    let path = dir.join("pixoo/state/publish-queue.json");
+    let queue = || -> Value { serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap() };
+    // As 0.1.x wrote it.
+    let mut q = queue();
+    q["jobs"][0].as_object_mut().unwrap().remove("profile");
+    std::fs::write(&path, q.to_string()).unwrap();
+    let before = queue();
+
+    for extra in [&[][..], &["--quiet"], &["--json"], &["--linger", "1m"]] {
+        let out = pixoo_as(&dir)
+            .args(["publish-queue", "run", "--force"])
+            .args(extra)
+            .assert()
+            .code(2);
+        let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        for want in [
+            "1 job(s)",
+            "pixoo profiles adopt <NAME>",
+            "publish-queue remove <id>",
+        ] {
+            assert!(err.contains(want), "{extra:?}: {err}");
+        }
+        assert_eq!(queue(), before, "{extra:?}");
+    }
+
+    // The list shows it, as having no profile, with and without the flag.
+    for mut c in [pixoo_in(&dir), pixoo_as(&dir)] {
+        let v = json_of(
+            &c.args(["publish-queue", "list", "--json"])
+                .assert()
+                .success(),
+        );
+        assert_eq!(v["jobs"].as_array().unwrap().len(), 2);
+        assert_eq!(v["jobs"][0]["profile"], Value::Null);
+        assert_eq!(v["jobs"][1]["profile"], PROFILE);
+    }
+    pixoo_as(&dir)
+        .args(["publish-queue", "list"])
+        .assert()
+        .success()
+        .stdout(
+            predicate::str::contains("(none)")
+                .and(predicate::str::contains("1 with no profile"))
+                .and(predicate::str::contains("Earlier")),
+        );
+
+    // Adopted by another profile: home has nothing to post and runs to its
+    // end; the note goes with --quiet.
+    let config = dir.join("pixoo/config.json");
+    let mut cfg: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    cfg["profiles"]["studio"] = json!({"legacy_credential": "divoom-session"});
+    cfg["profiles"]["home"] = json!({});
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    let run = |profile: &str| {
+        let mut c = pixoo_in(&dir);
+        c.args(["--profile", profile, "publish-queue", "run", "--force"]);
+        c
+    };
+    let out = run("home").arg("--json").assert().success();
+    assert_eq!(json_of(&out)["posted"], 0);
+    out.stderr(predicate::str::contains(
+        "note: 1 job(s) queued before profiles",
+    ));
+    run("home")
+        .arg("--quiet")
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty());
+    // Work goes on to its own post (and has no sign-in here).
+    run(PROFILE)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("queued under; nothing").not());
+    assert_eq!(queue(), before);
+}
+
+/// While a command runs as a profile, that profile is not renamed or
+/// removed under it.
+#[test]
+fn a_profile_is_not_renamed_under_a_running_command() {
+    use std::io::{BufRead, Write};
+    let dir = config_dir();
+    // Waits for its password on stdin, then finds it empty and stops, so
+    // nothing is sent. Its lock file says it has started.
+    let mut running = std::process::Command::new(assert_cmd::cargo::cargo_bin("pixoo"))
+        .env("XDG_CONFIG_HOME", &dir)
+        .env("HOME", &dir)
+        .env("PIXOO_KEYCHAIN_SERVICE", "piekstra.pixoo.hermetic-tests")
+        .args(["--profile", PROFILE, "auth", "login"])
+        .args(["--account", "someone", "--stdin"])
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let lock = dir.join("pixoo/state/profiles-in-use/work.lock");
+    let held = || std::fs::File::open(&lock).is_ok_and(|f| f.try_lock().is_err());
+    for _ in 0..200 {
+        if held() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(held(), "the command never held its profile");
+    for args in [
+        &["profiles", "rename", PROFILE, "studio"][..],
+        &["profiles", "remove", PROFILE, "--force"],
+    ] {
+        pixoo_in(&dir)
+            .args(args)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("running as profile `work`"));
+    }
+    running.stdin.take().unwrap().write_all(b"\n").unwrap();
+    assert_eq!(running.wait().unwrap().code(), Some(2));
+    let mut line = String::new();
+    std::io::BufReader::new(running.stderr.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert!(line.contains("password"), "{line}");
+    pixoo_in(&dir)
+        .args(["profiles", "rename", PROFILE, "studio"])
+        .assert()
+        .success();
+}
+
+/// Right after an upgrade there is no profile: the error names both ways to
+/// a first one.
+#[test]
+fn with_no_profile_the_error_names_add_and_adopt() {
+    let dir = config_dir();
+    std::fs::write(dir.join("pixoo/config.json"), "{}").unwrap();
+    pixoo_in(&dir)
+        .args(["community", "like", "1", "2"])
+        .assert()
+        .code(2)
+        .stderr(
+            predicate::str::contains("pixoo profiles add <NAME>")
+                .and(predicate::str::contains("pixoo profiles adopt <NAME>")),
+        );
 }
 
 /// `profiles add` says when this computer posted before profiles, since the

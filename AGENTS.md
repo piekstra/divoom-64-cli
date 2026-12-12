@@ -11,7 +11,7 @@ sends them to the panel over its local HTTP API, and runs a daemon for
 ambient scenes, notifications, data feeds and music. A thin layer over the
 shared [`cli-common`](https://github.com/piekstra/cli-common) `pk-cli-*`
 crates (output, errors, config, secrets, self-update, auth shapes, MCP),
-pinned to tag **v0.50.0**, conforming to its `piekstra-cli/1` spec.
+pinned to tag **v0.51.0**, conforming to its `piekstra-cli/1` spec.
 
 ## Build, test, lint
 
@@ -123,7 +123,15 @@ empty test service `PIXOO_KEYCHAIN_SERVICE=piekstra.pixoo.hermetic-tests`.
 - A message that names an account command writes `pixoo {PF} …`
   (`account::PF`): the profile in use, or `<NAME>` when there is none.
 - A queued post carries its profile (`Job::profile`); `Account::owns_job`
-  says whose it is.
+  says whose it is. One with none is from before profiles and belongs to the
+  profile that adopted the earlier sign-in; with no such profile, a run
+  refuses (`refuse_ownerless_jobs`) rather than skip it.
+- `run` holds the profile of every account command (`Account::hold`, a
+  shared lock on `state/profiles-in-use/<NAME>.lock`) to the command's end,
+  and `profiles rename|remove` take the same lock alone and refuse while it
+  is held. So a record a post leaves never lands under a name that moved.
+  What is kept by Divoom user id (`published-designs.json`, the publish
+  pace) does not follow profile names at all.
 - Change the config only through `App::update` (or `ConfigStore::update`),
   which applies the change to the file as it is now, under its lock. Do
   panel, network and keychain work before it, never inside it.
