@@ -1,27 +1,33 @@
 """high-noon-street: High Noon, the first design of Film II: Frontier and Adventure (2027-03-29).
 
 The picture. A dusty frontier town's main street in hard noon light, seen from a little
-above, as from a balcony across the way. Two figures stand far apart in the street, small
-and dark against the bleached sand, facing each other: on the left a man in a long dark
-duster and a black hat, on the right one in a short coat and a pale hat. The sun is behind
-us and low (6 degrees), so their shadows run long across the street, away from us and toward
-each other, meeting on the horizon as real shadows do (cast in 3D: frontier_kit
-cast_shadow); the space between their tips is the drama. Behind them false-front wooden
-buildings line the far side of the street on a raised boardwalk: a saloon in weathered
-boards with batwing doors under its porch, a narrow dark alley, a general store in faded
-ochre paint under a striped awning with goods in its windows, and a low adobe office.
-Signs carry worn marks, never letters. A water tower stands at the right on its trestle,
-and a red-rock butte rises far off at the left, pale with distance. Overhead the sky is a
-hard deep cobalt, bleaching to dusty ochre at the horizon.
+above, as from a balcony across the way. Two figures stand at either end of the street,
+small and dark against the bleached sand, feet apart, hands by their hips, facing each
+other: on the left a man in a long dark duster and a flat-crowned, flat-brimmed black hat,
+on the right one in a short coat and a pale hat with a pinched crown and a turned-down
+brim. No weapon is drawn. Their shadows lie flat along the street from their boots toward
+each other, long and slim (legs, coat, then the hat's brim at the tip), and stop with a
+few pixels of street between them: the drama is in that gap. This is the genre's image,
+not geometry: one sun could not throw both shadows toward each other along the ground,
+so the sun is implied and never drawn (frontier_kit.flat_shadow). Behind them false-front
+wooden buildings line the far side of the street on a raised boardwalk: a saloon in
+weathered boards with batwing doors under its porch and a rain barrel by its step, a
+narrow dark alley, a general store in faded ochre paint under a striped awning with goods
+in its windows, and a low adobe office. Signs carry worn marks, never letters. A water
+tower stands at the right on its trestle, and a red-rock butte rises far off at the left,
+pale with distance. Overhead the sky is a hard deep cobalt, bleaching to dusty ochre at
+the horizon.
 
-The loop, 20 frames at 200 ms (4 s), calm and seamless. A tumbleweed rolls out of the
-alley and across the street toward us, between the two figures' shadows, growing as it
-comes and leaving off the panel's foot; it is drawn at sub-pixel places and its rotation
-in held poses, its own small shadow running with it, and it kicks up two small puffs of
-dust that rise and fade. The saloon's batwing doors swing slowly open and shut, each pose
-held. Heat haze shimmers over the street in faint pale bands that rise and fade once per
-pixel. The figures stand still: the duster's hem lifts a pixel in the wind, then the
-other man's coat-tail; their shadows move with them.
+The loop, 48 frames at 200 ms (9.6 s), calm and seamless: long enough for the tumbleweed
+to cross once at a slow roll. It comes out of a puff of dust behind the left man and rolls
+left to right along the street at 0.67 px a frame, through the gap between the shadows'
+tips, kicking up a little dust, and goes into another puff before the right man. It is a
+round lattice of twigs in three tones with gaps, about 7 px across, with a soft shadow
+under it; its outline moves sub-pixel each frame and its rotation shows in held poses of
+three frames. The dust rises and fades once per pixel. The saloon's batwing doors swing
+slowly open and shut, each pose held. Heat haze shimmers over the street in faint pale
+bands that rise and fade once per pixel. The figures stand still: the duster's hem lifts
+a pixel in the wind, then the other man's coat-tail; their shadows move with them.
 
 The face. The clock and date sit on the deep cobalt sky over x 12-52, y 4-24. The town
 sits below row 26: false fronts top out at row 27; only the butte (x 0-10) and the water
@@ -40,7 +46,7 @@ import frontier_kit as fk  # noqa: E402
 from frontier_kit import N, mix, noise, hexof  # noqa: E402
 
 SLUG = 'high-noon-street'
-FRAMES = 20
+FRAMES = 48
 SPEED = 200
 META = {"title": "High Noon", "category": "creative",
         "description": "Two figures face each other down a dusty frontier main street at noon, their long "
@@ -48,13 +54,10 @@ META = {"title": "High Noon", "category": "creative",
                        "#western #film #pixelart"}
 
 STOPS = fk.SKY_DAY
-HORIZON = 39            # the eye's level, behind the boardwalk: shadows meet on it
 LAND = 31               # the top of the far mesas, which stand well above the horizon
 BOARD = 42              # the boardwalk's top
 STREET = 45             # the street's first row
 FOOT = 57               # the figures' feet
-VIEW = fk.GroundView.from_figure(HORIZON, 32, FOOT + 1, 12, height_m=1.85)
-SUN = fk.sun_dir(0, 6)           # behind us and low: shadows ten times as long as what casts them
 
 # ---- this picture's own colours
 
@@ -313,85 +316,89 @@ def ground(f):
                 f[(x, y)] = street_colour(x, max(y, STREET))
 
 
-# ---- props standing in the street, which cast shadows too
+# ---- a rain barrel against the boardwalk
 
 BARREL = ["bBBb", "cCCc", "bBBb", "cCCc", "bBBb"]
 
 
-def barrel(f, x0=1, y0=44):
+def barrel(f, x0=18, y0=44):
     legend = {'b': hexof('fr_wood', 5.0), 'B': hexof('fr_wood', 7.0), 'c': hexof('fr_iron', 2.6),
               'C': hexof('fr_iron', 4.6)}
     fk.sprite(f, x0, y0, BARREL, legend)
 
 
-def barrel_pixels(x0=1, y0=44):
+def barrel_pixels(x0=18, y0=44):
     return {(x0 + i, y0 + j) for j, row in enumerate(BARREL) for i, ch in enumerate(row) if ch != '.'}
 
 
 # ---- the two figures
 
-# Left: a long dark duster and a black hat, facing right. H hat, h its lit brim edge, s/S
-# skin lit/shade, n neckerchief, C coat, c its lit front edge, a hand, l legs, B boots, g
-# the holster. Two poses: the duster's hem lifts a pixel at the back.
-LEFT = [["...HH...",
+# Left: a long dark duster and a flat-crowned, flat-brimmed black hat, facing right, feet
+# apart, his hand hanging by his hip. H hat, h its lit brim tip, s/S skin lit/shade, n
+# neckerchief, C coat, c its lit front edge, a hand, g the belt at the hip, l legs, B boots.
+# Two poses: the duster's hem lifts a pixel at the back.
+LEFT = [["..HHHH..",
          "..HHHH..",
-         ".HHHHHHh",
+         "HHHHHHHh",
          "...SSs..",
          "...CCn..",
          "..CCCCc.",
-         "..CCCCa.",
-         "..CCCgc.",
          "..CCCCc.",
-         ".CCCCC..",
-         "..ll.l..",
-         "..BB.BB."],
-        ["...HH...",
-         "..HHHH..",
-         ".HHHHHHh",
-         "...SSs..",
-         "...CCn..",
-         "..CCCCc.",
-         "..CCCCa.",
-         "..CCCgc.",
+         "..CCCCca",
+         "..CCgCc.",
          ".CCCCCc.",
-         "CCCCCC..",
-         "..ll.l..",
-         "..BB.BB."]]
-# Right: a short coat, a pale hat, facing left. P hat, p its lit brim edge, V vest, W shirt
-# sleeve, T trousers, J the coat-tail that lifts.
+         ".ll..l..",
+         "BB...BB."],
+        ["..HHHH..",
+         "..HHHH..",
+         "HHHHHHHh",
+         "...SSs..",
+         "...CCn..",
+         "..CCCCc.",
+         "..CCCCc.",
+         "..CCCCca",
+         ".CCCgCc.",
+         "CCCCCCc.",
+         ".ll..l..",
+         "BB...BB."]]
+# Right: a short coat and a pale hat with a pinched, peaked crown and a brim turned down at
+# both sides, facing left, feet apart, his hand by his hip. P hat, p its lit edge, W
+# shirt cuff, T trousers, J the coat-tail that lifts.
 RIGHT = [["...PP...",
-          "..PPPP..",
-          "pPPPPPP.",
-          "..sSS...",
+          ".pPPPPP.",
+          "pPPPPPPp",
+          "p.sSS..p",
           "..nCC...",
           ".cCCCC..",
-          ".aWCCC..",
-          ".gCCCC..",
           ".cCCCC..",
+          "aWCCCC..",
+          ".cCgCC..",
           "..TTTT..",
-          "..T.TT..",
-          ".BB.BB.."],
+          "..T..T..",
+          ".BB...BB"],
          ["...PP...",
-          "..PPPP..",
-          "pPPPPPP.",
-          "..sSS...",
+          ".pPPPPP.",
+          "pPPPPPPp",
+          "p.sSS..p",
           "..nCC...",
           ".cCCCC..",
-          ".aWCCC..",
-          ".gCCCCJ.",
-          ".cCCCCJ.",
+          ".cCCCC..",
+          "aWCCCCJ.",
+          ".cCgCCJ.",
           "..TTTT..",
-          "..T.TT..",
-          ".BB.BB.."]]
-LEFT_AT = (9, FOOT - 11)      # top-left of the left figure's sprite
-RIGHT_AT = (47, FOOT - 11)
+          "..T..T..",
+          ".BB...BB"]]
+LEFT_AT = (1, FOOT - 11)      # top-left of the left figure's sprite
+RIGHT_AT = (55, FOOT - 11)
+LEFT_FOOT_X, RIGHT_FOOT_X = 6.5, 56.5     # where each shadow leaves the boots
+GAP = (29.5, 34.5)                          # the street between the shadows' tips
 
 LEFT_LEGEND = {'H': '#1C1618', 'h': '#5A4A42', 'S': hexof('fr_skin', 3.4), 's': hexof('fr_skin', 5.6),
-               'n': '#8A2A24', 'C': '#2A2224', 'c': '#4A3C36', 'a': hexof('fr_skin', 4.4), 'g': hexof('fr_hide', 2.6),
+               'n': '#8A2A24', 'C': '#2A2224', 'c': '#4A3C36', 'a': hexof('fr_skin', 4.4), 'g': hexof('fr_hide', 3.2),
                'l': '#241E22', 'B': '#16100E'}
 RIGHT_LEGEND = {'P': hexof('fr_cloth', 6.4), 'p': hexof('fr_cloth', 8.6), 'S': hexof('fr_skin', 3.4),
-                's': hexof('fr_skin', 5.6), 'n': '#3A4A6A', 'C': '#30262A', 'c': '#54443C', 'W': '#6E625A',
-                'a': hexof('fr_skin', 4.4), 'g': hexof('fr_hide', 2.6), 'J': '#30262A', 'T': '#2C2830',
+                's': hexof('fr_skin', 5.6), 'n': '#3A4A6A', 'C': '#30262A', 'c': '#54443C', 'W': '#8A7E72',
+                'a': hexof('fr_skin', 4.4), 'g': hexof('fr_hide', 3.2), 'J': '#30262A', 'T': '#2C2830',
                 'B': '#16100E'}
 
 
@@ -405,63 +412,53 @@ def draw_figure(f, rows, at, legend):
         f[q] = legend[ch]
 
 
+def shadows(lpx, rpx):
+    """The two long shadows, the genre's image rather than the sun's geometry: each figure's
+    silhouette laid flat along the street from its boots toward the other man, rising a
+    row over its length, its tip (the hat's brim) stopping short of the other's."""
+    lx = GAP[0] - LEFT_FOOT_X
+    rx = RIGHT_FOOT_X - GAP[1]
+    return (fk.flat_shadow(lpx, LEFT_FOOT_X, FOOT, toward=1, length=lx, rise=1.2, squash=0.3, clip=on_ground) |
+            fk.flat_shadow(rpx, RIGHT_FOOT_X, FOOT, toward=-1, length=rx, rise=1.2, squash=0.3, clip=on_ground))
+
+
 # ---- the tumbleweed
 
-def tumble_twigs(seed=7, count=7):
-    """A tumbleweed's twigs: a few arcs on a unit sphere, as lists of 3D points."""
-    rnd = random.Random(seed)
-    out = []
-    for _ in range(count):
-        a = [rnd.gauss(0, 1) for _ in range(3)]
-        la = math.sqrt(sum(c * c for c in a))
-        a = [c / la for c in a]
-        b = [rnd.gauss(0, 1) for _ in range(3)]
-        d = sum(a[i] * b[i] for i in range(3))
-        b = [b[i] - d * a[i] for i in range(3)]
-        lb = math.sqrt(sum(c * c for c in b))
-        b = [c / lb for c in b]
-        r = 0.75 + 0.25 * rnd.random()
-        t0, span = rnd.random() * 6.28, 2.0 + rnd.random() * 2.5
-        out.append([tuple(r * (math.cos(t0 + span * i / 40) * a[j] + math.sin(t0 + span * i / 40) * b[j])
-                          for j in range(3)) for i in range(41)])
-    return out
-
-
-TWIGS = tumble_twigs()
-TWIG_LT = hexof('fr_gold', 7.2)
-TWIG = hexof('fr_sand', 5.0)
-TWIG_DK = hexof('fr_hide', 3.6)
-TUMBLE_R = 0.5          # metres: a big one
-TUMBLE_HOLD = 2         # frames each pose (and the texture's place) is held
+TWIG_LT = hexof('fr_gold', 7.4)
+TWIG = hexof('fr_sand', 4.8)
+TWIG_DK = hexof('fr_hide', 3.0)
+TUMBLE_R = 3.3          # px: about 6-7 across
+TUMBLE_HOLD = 3         # frames each pose (and the texture's place) is held
+TUMBLE_Y = 53.0         # the row it touches the ground on, behind the figures' feet
+TUMBLE_X = (15.0, 47.0)  # where it rolls in and where it is gone
+FADE = 6                # frames (a multiple of TUMBLE_HOLD) it takes to come out of its dust, and to go into the next
 
 
 def tumble_texture(cx, cy, r, angle):
     """The tumbleweed's texture for one pose, centred at (cx, cy), r px across: {(x, y):
-    colour or None}, None a gap the ground shows through. Its rim is a tangle of brown
-    twigs, dark underneath and gold on top; inside, two crossing sets of twigs turned by
-    `angle` (the pose), so a quarter turn reads as the lattice turning."""
+    colour or None}, None a gap the ground shows through. Its rim is a broken ring of
+    twigs; inside, two crossing sets of twigs make a lattice. Both turn with `angle` (it
+    rolls clockwise as it goes right); the light stays put: gold on top, brown in the
+    middle, dark underneath."""
     out = {}
-    for y in range(int(math.floor(cy - r - 1)), int(math.ceil(cy + r + 1)) + 1):
-        for x in range(int(math.floor(cx - r - 1)), int(math.ceil(cx + r + 1)) + 1):
-            u, v = (x + 0.5 - cx) / max(r, 0.8), (y + 0.5 - cy) / max(r, 0.8)
+    for y in range(int(math.floor(cy - r - 3)), int(math.ceil(cy + r + 3)) + 1):
+        for x in range(int(math.floor(cx - r - 3)), int(math.ceil(cx + r + 3)) + 1):
+            u, v = (x + 0.5 - cx) / r, (y + 0.5 - cy) / r
             d = math.hypot(u, v)
-            if r < 1.3:
-                out[(x, y)] = TWIG
-                continue
-            rim = d > 1 - 1.0 / r
-            a1 = u * math.cos(angle) + v * math.sin(angle)
-            a2 = -u * math.sin(angle + 0.9) + v * math.cos(angle + 0.9)
-            k = 1.1 * r
-            twig = abs(math.sin(k * a1)) < 0.42 or abs(math.sin(k * a2 + 1.0)) < 0.42
-            if rim:
-                ang = math.atan2(v, u) + angle
-                twig = math.sin(3 * ang) > -0.55
+            if d > 1 + 2.5 / r:
+                continue                        # wide enough for where the ball goes before the next pose
+            if d > 1 - 1.1 / r:
+                twig = math.sin(3 * (math.atan2(v, u) - angle)) > -0.5
+            else:
+                a1 = u * math.cos(angle) + v * math.sin(angle)
+                a2 = -u * math.sin(angle + 1.1) + v * math.cos(angle + 1.1)
+                twig = abs(math.sin(1.25 * r * a1)) < 0.4 or abs(math.sin(1.25 * r * a2 + 1.0)) < 0.4
             if not twig:
                 out[(x, y)] = None
-            elif v > 0.55:
-                out[(x, y)] = TWIG_DK
-            elif v < -0.2 and u < 0.4:
+            elif v < -0.25:
                 out[(x, y)] = TWIG_LT
+            elif v > 0.45:
+                out[(x, y)] = TWIG_DK
             else:
                 out[(x, y)] = TWIG
     return out
@@ -478,48 +475,55 @@ def disc_cover(x, y, cx, cy, r, sub=4):
 
 
 def tumble_path(n):
-    """Where the tumbleweed is at each frame: (cx, cy, r, pose). It rolls out of the alley
-    mouth and across the street toward us and a little right, slow at first and quicker as
-    it comes, its size what perspective makes it on the row it touches, with a low hop
-    midway; it is off the panel's foot by the loop's end. Its place is sub-pixel every
-    frame; its pose (a quarter turn each) changes every TUMBLE_HOLD frames."""
-    (x0, y0), (x1, y1) = (23.6, 43.6), (37.5, 70.0)
+    """Where the tumbleweed is at each frame: (cx, cy, angle, strength). It rolls left to
+    right along the street at a steady 0.67 px a frame, through the gap between the
+    shadows' tips, kicking up a little dust past it; its place is sub-pixel every frame. It
+    turns as far as it rolls, the turn held in poses of TUMBLE_HOLD frames. It comes out of
+    a puff of dust over its first FADE frames and goes into another over its last."""
+    x0, x1 = TUMBLE_X
     out = []
     for k in range(n):
-        t = (k + 0.5) / n
-        s = t ** 1.35
-        gx, gy = x0 + (x1 - x0) * s, y0 + (y1 - y0) * s           # where it touches the ground
-        r = TUMBLE_R * (gy - HORIZON) / VIEW.eye
-        hop = 1.6 * math.sin(math.pi * (t - 0.45) / 0.18) if 0.45 <= t <= 0.63 else 0.0
-        out.append((gx, gy - r - hop, r, (k // TUMBLE_HOLD) % 4, gy))
+        t = k / (n - 1)
+        cx = x0 + (x1 - x0) * t
+        kp = k - k % TUMBLE_HOLD
+        angle = (x0 + (x1 - x0) * kp / (n - 1) - x0) / TUMBLE_R
+        strength = min(1.0, (k + 1) / (FADE + 1), (n - k) / (FADE + 1))
+        out.append((cx, TUMBLE_Y - TUMBLE_R, angle, strength, kp))
     return out
 
 
 def tumbleweed(f, path, k, ground):
-    """Draw the tumbleweed at frame k into f and return its pixels. Its outline moves
-    sub-pixel each frame (a pixel it covers by half or more is drawn; a quarter, a soft
-    edge); the texture inside is laid down where it was when the pose began and held with
-    the pose, so no pixel inside it changes between pose changes."""
-    cx, cy, r, pose, _ = path[k]
-    k0 = k - k % TUMBLE_HOLD
-    ax, ay, ar, _, _ = path[k0]
-    tex = tumble_texture(round(ax * 2) / 2, round(ay * 2) / 2, ar, pose * math.pi / 2 + 0.4)
-    drawn = {}
-    for y in range(int(math.floor(cy - r - 1)), int(math.ceil(cy + r + 1)) + 1):
-        for x in range(int(math.floor(cx - r - 1)), int(math.ceil(cx + r + 1)) + 1):
+    """Draw the tumbleweed at frame k (its soft shadow on the ground, then the lattice) into
+    f. Its outline moves sub-pixel each frame (a pixel it covers by half or more is drawn,
+    a quarter a soft edge); the lattice inside is laid where it was when the pose began and
+    held with the pose, so nothing inside it changes between poses. While it comes out of
+    the dust and goes into it, it is laid over the street at its strength."""
+    cx, cy, angle, strength, kp = path[k]
+    if strength <= 0:
+        return
+    ax, ay = path[kp][0], path[kp][1]
+    tex = tumble_texture(round(ax * 2) / 2, round(ay * 2) / 2, TUMBLE_R, angle)
+    # its shadow: a soft flat oval on the ground under it
+    for y in range(int(TUMBLE_Y) - 1, int(TUMBLE_Y) + 2):
+        for x in range(int(cx - TUMBLE_R - 2), int(cx + TUMBLE_R + 3)):
+            d = ((x + 0.5 - cx - 0.8) / (TUMBLE_R + 0.6)) ** 2 + ((y + 0.5 - TUMBLE_Y) / 1.1) ** 2
+            if d < 1.0 and (x, y) in f:
+                a = (0.42 if d < 0.45 else 0.22) * strength
+                f[(x, y)] = fk.shade(f[(x, y)], round(a * 10) / 10, SHADOW)
+    for y in range(int(math.floor(cy - TUMBLE_R - 1)), int(math.ceil(cy + TUMBLE_R + 1)) + 1):
+        for x in range(int(math.floor(cx - TUMBLE_R - 1)), int(math.ceil(cx + TUMBLE_R + 1)) + 1):
             if not (0 <= x < N and 0 <= y < N):
                 continue
-            c = disc_cover(x, y, cx, cy, max(r, 0.7))
+            c = disc_cover(x, y, cx, cy, TUMBLE_R)
             if c < 0.25:
                 continue
             under = f.get((x, y)) or ground(x, y)
             t = tex.get((x, y), TWIG)
-            if t is None:
-                col = mix(under, TWIG_DK, 0.3)           # the ground seen through it
-            else:
-                col = t
-            drawn[(x, y)] = col if c >= 0.5 else mix(under, col, 0.55)
-    return drawn
+            col = mix(under, TWIG_DK, 0.3) if t is None else t
+            if strength < 1.0:
+                col = TWIG                      # in the dust it is one soft shape, no lattice yet
+            a = (1.0 if c >= 0.5 else 0.55) * strength
+            f[(x, y)] = mix(under, col, round(a * 4) / 4)
 
 
 # ---- the art version's sky
@@ -580,28 +584,27 @@ def doors(f, pose):
                 f[(x, 39)] = dark
 
 
-SHADOW_DEPTH = 0.55
-SHADOW = '#3A2858'      # a plum-violet: shadow on hot sand under a deep blue sky
+SHADOW_DEPTH = 0.5
+SHADOW = '#4A3044'      # darker sand: a warm plum shadow on the hot street
 
 
 def paint(v):
     n = v.n
     still = compose_still(v.art)
     fk.sky(v, STOPS)
-    door_pose = fk.held(n, [0, 1, 2, 1], [6, 4, 6, 4], offset=2, speed_ms=SPEED)
-    left_pose = fk.held(n, [0, 1], [12, 8], offset=3, speed_ms=SPEED)
-    right_pose = fk.held(n, [0, 1], [12, 8], offset=13, speed_ms=SPEED)
+    door_pose = fk.held(n, [0, 1, 2, 1], [14, 10, 14, 10], offset=5, speed_ms=SPEED)
+    left_pose = fk.held(n, [0, 1], [28, 20], offset=8, speed_ms=SPEED)
+    right_pose = fk.held(n, [0, 1], [28, 20], offset=32, speed_ms=SPEED)
     path = tumble_path(n)
     ground = lambda x, y: street_colour(x, max(y, STREET))   # noqa: E731
 
-    barrel_shadow = fk.cast_shadow(VIEW, barrel_pixels(), 48, SUN, clip=on_ground)
-
-    # where the tumbleweed lands after its hop, it throws up dust
+    # dust: the puff it rolls out of, one it kicks up on the way, the one it goes into
     dust = []
-    for k0 in (int(0.63 * n), int(0.82 * n)):
-        cx, cy, r, _, gy = path[k0]
-        dust.append(fk.puff(k0, cx - 0.4 * r, gy - 0.6, 8, r * 0.9, r * 0.55, vx=-0.2, vy=-0.25,
-                            grow=0.15, peak=0.4, colour=hexof('fr_sand', 9.8)))
+    k_land = int(0.71 * (n - 1))
+    for (k0, x, life, peak) in ((0, TUMBLE_X[0] - 1.0, 10, 0.5), (k_land, path[k_land][0] - 6.0, 8, 0.35),
+                                (n - FADE - 3, TUMBLE_X[1] + 1.0, 10, 0.5)):
+        dust.append(fk.puff(k0, x, TUMBLE_Y - (2.0 if life == 10 else 0.8), life, 3.2, 2.2, vx=0.25, vy=-0.3, grow=0.12, peak=peak,
+                            colour=hexof('fr_sand', 9.8)))
     dust_v = fk.veil_frames(dust, n, levels=5, keep=lambda x, y: y >= STREET)
     haze_v = fk.veil_frames(fk.haze(n, 0, 63, 53, 44, 5, '#FFF6E2', seed=5, peak=0.2, thick=1.3), n,
                             levels=5, keep=lambda x, y: y >= STREET)
@@ -616,19 +619,11 @@ def paint(v):
         doors(f, door_pose[k])
         lp, rp = LEFT[left_pose[k]], RIGHT[right_pose[k]]
         lpx, rpx = figure_pixels(lp, LEFT_AT), figure_pixels(rp, RIGHT_AT)
-        sh = set(barrel_shadow)
-        sh |= fk.cast_shadow(VIEW, lpx, FOOT, SUN, clip=on_ground)
-        sh |= fk.cast_shadow(VIEW, rpx, FOOT, SUN, clip=on_ground)
-        fk.lay_shadow(f, sh, depth=SHADOW_DEPTH, tint=SHADOW)
+        fk.lay_shadow(f, shadows(lpx, rpx), depth=SHADOW_DEPTH, tint=SHADOW)
         f = fk.lay_veil(f, haze_v[k])
+        tumbleweed(f, path, k, ground)
         draw_figure(f, lp, LEFT_AT, LEFT_LEGEND)
         draw_figure(f, rp, RIGHT_AT, RIGHT_LEGEND)
-        for q, c in tumbleweed(f, path, k, ground).items():
-            if q[1] < STREET and 22 <= q[0] <= 24:
-                c = fk.shade(c, 0.55)                  # still in the alley's shade
-            elif q[1] < BOARD + 3:
-                continue                               # behind the boardwalk's edge
-            f[q] = c
         f = fk.lay_veil(f, dust_v[k])
         frames.append({p: c for p, c in f.items() if 0 <= p[0] < N and 0 <= p[1] < N})
     fk.press(v, frames, 'street', role='anim')
@@ -636,7 +631,8 @@ def paint(v):
 
 if __name__ == '__main__':
     fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
-    fk.review(SLUG, face_keys=(0, 5, 10, 15), art_keys=(0, 5, 10, 15))
-    fk.crop_view(SLUG, (0, 26, 63, 63), range(0, 20, 2), 'face', scale=6, name='crop-face.png')
-    fk.crop_view(SLUG, (4, 32, 26, 46), range(0, 20, 2), 'face', scale=10, name='crop-doors.png')
-    fk.crop_view(SLUG, (18, 36, 44, 63), range(0, 20), 'face', scale=8, name='crop-tumbleweed.png')
+    fk.review(SLUG, face_keys=(0, 12, 24, 36), art_keys=(0, 12, 24, 36))
+    fk.crop_view(SLUG, (0, 42, 63, 63), range(0, 48, 6), 'face', scale=6, name='crop-street.png')
+    fk.crop_view(SLUG, (4, 32, 26, 46), range(0, 48, 6), 'face', scale=10, name='crop-doors.png')
+    fk.crop_view(SLUG, (10, 44, 52, 60), range(0, 48, 3), 'face', scale=8, name='crop-tumbleweed.png')
+    fk.crop_view(SLUG, (0, 44, 63, 61), (0, 24), 'face', scale=10, name='crop-shadows.png')

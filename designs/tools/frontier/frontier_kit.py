@@ -33,7 +33,9 @@ Every design in the series:
   (4.5:1) on any of them. A design's own sky keeps rows 4-25 at least as deep as these;
   pale horizons and the sun's glow go below row 26 or in the art version;
 - its sky from SKY_SUNSET, SKY_DAY or SKY_MOON (sky() paints one, with an optional glow);
-- 16 to 20 frames at 120-200 ms, every loop seamless;
+- 16 to 20 frames at 120-200 ms, every loop seamless; a design whose one slow crossing
+  (a tumbleweed, a rider) needs it may run to MAX_FRAMES (48), at about 1.4 s of upload
+  a frame;
 - the comfort rule: nothing blinks or changes brightness faster than twice a second at
   any pixel (MAX_HZ); no pixel goes on, off and on again (each change at least 12 in
   luma) in under 0.5 s; no more than FLASH_SHARE of the panel jumps 20 L* in one step.
@@ -48,13 +50,16 @@ Every design in the series:
   spacing_problems();
 - long cast shadows from cast_shadow() on a GroundView: worked out in 3D from the sun's
   direction, so the shadows of everything standing on the ground agree, run parallel
-  or converge on the horizon as real ones do, and stretch with a low sun.
+  or converge on the horizon as real ones do, and stretch with a low sun; or, where the
+  genre's image matters more than the geometry (two duellists' shadows reaching for each
+  other along the ground), flat_shadow(): a figure's silhouette laid flat on the ground
+  from its feet, long and slim, in any direction.
 
 What the kit offers, beyond paint_kit (M, C, Plane, Version, glow, flicker, spaced, emit):
 - put, rect, sprite, line, smoothstep, phase, make_ramp, hexof, shade: painting helpers;
 - the fr_ ramps (below), the light colours SUN, MOON and LANTERN, and SHADOW_TINT;
 - SKY_SUNSET, SKY_DAY, SKY_MOON (SKIES), sky(), sky_colour();
-- GroundView, sun_dir(), cast_shadow(), lay_shadow(): long shadows on the ground;
+- GroundView, sun_dir(), cast_shadow(), flat_shadow(), lay_shadow(): long shadows on the ground;
 - held(), min_hold(): poses held so nothing blinks;
 - puff(), veil_frames(), veil_problems(), lay_veil() and the presets dust(), haze(),
   mist(), smoke(): soft atmosphere;
@@ -108,6 +113,8 @@ FLICKER_DELTA = 12
 FLICKER_SECONDS = 0.5
 # No more than this share of the panel may jump 20 L* in one step (a flash).
 FLASH_SHARE = 0.05
+# The most frames a design may have (a slow crossing); most use 16-20.
+MAX_FRAMES = 48
 # The clock and date must have at least this contrast on every series sky.
 MIN_TEXT_CONTRAST = 4.5
 
@@ -349,6 +356,32 @@ def cast_shadow(view, pixels, foot_y, sun, sub=4, clip=None):
                     continue
                 qx, qy = view.project(gX, 0.0, gZ)
                 q = (int(math.floor(qx)), int(math.floor(qy)))
+                if 0 <= q[0] < N and 0 <= q[1] < N and (clip is None or clip(*q)):
+                    out.add(q)
+    return out
+
+
+def flat_shadow(pixels, foot_x, foot_y, toward=1, length=24.0, rise=1.0, squash=0.3, sub=4, clip=None):
+    """The genre's long shadow, not the geometry's: an upright thing's silhouette (`pixels`,
+    standing on row foot_y, its middle at column foot_x) laid flat on the ground from its
+    feet and stretched along the row, toward +x (toward=1) or -x (-1). A pixel h rows above
+    the feet lands h / height * `length` px along; the shadow climbs `rise` rows over its
+    whole length (a hint of the ground running away), and the thing's width becomes the
+    shadow's thickness, `squash` times as much, so it is long and slim: legs apart at the
+    feet, then the coat, then the hat's brim at the tip. clip(x, y): where the ground is.
+    Returns the set of shadowed panel pixels."""
+    top = min(y for _, y in pixels)
+    height = foot_y + 1 - top
+    out = set()
+    for (x, y) in pixels:
+        for i in range(sub):
+            for j in range(sub):
+                px, py = x + (i + 0.5) / sub, y + (j + 0.5) / sub
+                h = foot_y + 1 - py
+                along = h / height * length
+                sx = foot_x + toward * along
+                sy = foot_y + 0.5 - rise * h / height + squash * (px - foot_x) * toward
+                q = (int(math.floor(sx)), int(math.floor(sy)))
                 if 0 <= q[0] < N and 0 <= q[1] < N and (clip is None or clip(*q)):
                     out.add(q)
     return out
@@ -716,8 +749,8 @@ def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, kee
     single-flicker rule (flicker_report). Prints 'frontier checks: clean' when all pass.
     Returns (path, problems, code); problems lists every finding. background: under
     everything (default: the day sky's top). keep: colours kept exact in the 240-colour fit."""
-    if not 16 <= n <= 20 or not 120 <= speed_ms <= 200:
-        raise ValueError(f'{n} frames at {speed_ms} ms: the series uses 16-20 frames at 120-200 ms')
+    if not 16 <= n <= MAX_FRAMES or not 120 <= speed_ms <= 200:
+        raise ValueError(f'{n} frames at {speed_ms} ms: the series uses 16-{MAX_FRAMES} frames at 120-200 ms')
     bg = background or {"gradient": [SKY_DAY[0][1], SKY_DAY[2][1]]}
     path, problems, code = paint_kit.build(slug, paint, meta, text, bg, n=n, speed_ms=speed_ms, keep=keep)
     found = []
