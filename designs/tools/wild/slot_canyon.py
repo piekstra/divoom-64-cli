@@ -5,14 +5,14 @@ and out on both sides like folded cloth, one fold behind another, with fine laye
 that follow each curve: deep plum and maroon in the near shadows, rust and coral further in,
 glowing orange and peach where light bounces between the walls. One broad, soft shaft of
 gold falls from the narrow gap above and lands on the rippled pale sand, which glows; a
-second, fainter shaft stands further back. A lizard basks on a smooth boulder in front.
+second, fainter shaft stands further back. In front lie a smooth boulder and, beside it, a tuft
+of dry grass.
 
 The loop, 48 frames at 200 ms (9.6 s), one story with quiet before and after. The sun clears
 the rim: the shaft strengthens slowly, holds and fades back, and the sand and the walls
 beside it warm with it (strength(): one rise and one fall at each pixel). Fine dust drifts
 down through the shaft, each mote brightening and fading once (motes(), checked with
-wild_kit.spacing_problems). While the light holds, a thin ribbon of sand trickles off a
-ledge, catches the light and stops. Nothing else moves.
+wild_kit.spacing_problems). Nothing else moves.
 
 The face. A great fold of shaded wall hangs across the top, evenly dark behind the clock and
 date (so the text here is pale), and the slot runs down its right side and opens out below
@@ -58,6 +58,7 @@ BEAM_HEART = '#FFE18A'
 BEAM_FAR = '#FF9A48'
 MOTE = '#FFFDEC'
 SKY = [(0, '#CFE6F4'), (14, '#FFF0CC')]
+TUFT = (50, 52)             # the grass's top left corner
 PAD = 44                    # how far past the panel an outline is followed
 
 
@@ -131,7 +132,6 @@ ART = dict(
     beam=dict(top=(40.0, 3.4), bottom=(29.5, 9.5), land=57),
     far_beam=dict(top=(45.0, 1.2), bottom=(43.0, 2.6), land=50),
     sky=11,
-    ledge=(26, 19, 54),
 )
 
 FACE = dict(
@@ -154,7 +154,6 @@ FACE = dict(
     beam=dict(top=(62.0, 3.6), bottom=(31.0, 9.0), land=57),
     far_beam=dict(top=(62.0, 1.2), bottom=(45.0, 2.6), land=50),
     sky=9,
-    ledge=(22, 33, 55),
 )
 
 
@@ -225,11 +224,11 @@ def sand(L, x, y):
     side = abs(x + 0.5 - cx) / 32.0
     step -= 2.4 * smoothstep(side * 1.15)
     if 40 <= x <= 57 and 51 <= y <= 57:
-        step = max(step, 5.0)                     # no dark ripple behind the lizard
+        step = max(step, 5.0)                     # no dark ripple behind the grass
     return step, 1.5 * max(0.0, 1 - side)
 
 
-# ---- dust and the trickle
+# ---- dust
 
 def motes(v, L, beam, seed, count):
     """Fine dust falling slowly through the shaft: each mote drifts down at sub-pixel places,
@@ -278,40 +277,35 @@ def motes(v, L, beam, seed, count):
     return frames
 
 
-def trickle(L, n):
-    """Sand running off a ledge once: its head falls, it runs, and its tail falls after it, so
-    each pixel lights once and clears once. Returns n frames of {(x, y): 0..1}."""
-    x, top, foot = L['ledge']
-    out = []
-    for k in range(n):
-        f = {}
-        for y in range(top, foot + 1):
-            t = math.sqrt((y - top) * 1.4)                     # it falls faster as it goes
-            a = smoothstep((k - 17 - t) / 3.0) * (1 - smoothstep((k - 29 - t) / 4.0))
-            if a > 0.02:
-                f[(x, y)] = a * (0.48 + 0.34 * wk.noise(x, y // 2, 31))
-                if y >= foot - 1:                              # and scattering on the sand
-                    f[(x - 1, y)] = f[(x + 1, y)] = 0.5 * a
-        out.append(f)
+# ---- the boulder and the grass
+
+# A tuft of dry grass, its blades fanning out from the root: h straw in the light, m straw,
+# o olive in its shade, d the root.
+GRASS = [".....h.....",
+         "..h..h..m..",
+         "..h..hm.m..",
+         "h..h.hm.m.o",
+         ".h.h.hmm.o.",
+         "..hhmhmoo..",
+         "...hmmoo...",
+         "....dmd...."]
+STRAW = {'h': ('#BE9050', '#F2CC82'), 'm': ('#A07A44', '#DDB264'), 'o': ('#6E5C34', '#94803E'),
+         'd': ('#503C2C', '#665030')}             # each at rest and in the full light
+
+
+def boulder(cx, cy, rx, ry):
+    """A smooth, water-worn stone, drawn as the walls are: a lit lip along its curve on the
+    shaft's side, rounding into shade. {(x, y): (still step, steps the shaft adds)}."""
+    out = {}
+    for y in range(N):
+        for x in range(N):
+            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            d = math.hypot(dx, dy)
+            if d < 1:
+                lip = math.exp(-(1 - d) * min(rx, ry) / 2.2)
+                facing = max(0.0, min(1.0, 0.62 - 0.55 * dx - 0.15 * dy))
+                out[(x, y)] = (2.4 + 2.6 * facing + 2.4 * lip * facing, (0.6 + 4.0 * lip) * facing)
     return out
-
-
-# ---- the boulder and the lizard
-
-BOULDER = ["...bbbbbbbbbb...",
-           ".bbbbbbbbbbbbbb.",
-           "bbbbbbbbbbbbbbbb",
-           "bbbbbbbbbbbbbbbb",
-           "bbbbbbbbbbbbbbbb",
-           "bbbbbbbbbbbbbbbb"]
-# chest raised to the light, its long tail trailing down the stone: h its sunlit back, k the rest
-LIZARD = [".kkh.............",
-          "kkkkh............",
-          "...kkhhh.........",
-          "...k.kkkkhh......",
-          "..kk..kk.kkkkk...",
-          ".............kkk.",
-          "...............kk"]
 
 
 def rounded(x):
@@ -354,21 +348,11 @@ def paint(v):
     far = {q: beam_alpha(FB, *q) for q, r in order.items() if r < 1 and q not in sky}
     pool = {q: pool_alpha(B, *q) for q, g in ground.items() if g[0] == 'wp_slotsand'}
     dust = motes(v, L, beam, 5 if v.art else 8, 20 if v.art else 18)
-    fall = trickle(L, n)
 
-    # the boulder, rounded and lit from the shaft's side, and the lizard on it
-    bx, by = 42, 58
-    stone, liz = {}, {}
-    for j, row in enumerate(BOULDER):
-        for i, ch in enumerate(row):
-            if ch == 'b':
-                top = j == 0 or BOULDER[j - 1][i] != 'b'
-                turn = (i / 14.0) * 0.6 + (j / 5.0) * 0.7               # how far it has turned from the light
-                stone[(bx + i, by + j)] = 7.4 - 4.2 * turn + 0.9 * top, 3.4 * max(0.0, 1 - turn)
-    for j, row in enumerate(LIZARD):
-        for i, ch in enumerate(row):
-            if ch in 'hk':
-                liz[(bx + i, by - 5 + j)] = ch
+    # in front at the right: the grass, and the boulder it grows behind
+    stone = boulder(47.5, 63.5, 7.5, 6.0)
+    grass = {(TUFT[0] + i, TUFT[1] + j): ch for j, row in enumerate(GRASS)
+            for i, ch in enumerate(row) if ch in STRAW}
 
     frames = []
     for k in range(n):
@@ -396,15 +380,12 @@ def paint(v):
                 heart = max(0.0, 2 * beam[q] - 0.9) * (0.25 + 0.65 * s) + 0.5 * math.exp(-y / 9.0)
                 c = mix(c, mix(BEAM, BEAM_HEART, min(1.0, heart)), b)
             f[q] = c
-        for q, a in fall[k].items():                  # brighter where it falls through the shaft
-            f[q] = mix(f[q], '#FFD894' if beam.get(q, 0) < 0.3 else '#FFF6D8', a)
         for q, a in dust[k].items():
             f[q] = mix(f[q], MOTE, a * (0.4 + 0.55 * s))
-        for (x, y), (st, add) in stone.items():
-            if y < N:
-                f[(x, y)] = shade('wp_slot', rounded(st + add * s))
-        for q, ch in liz.items():
-            f[q] = mix('#3A1A2C', '#7A3228', s) if ch == 'h' else '#24102A'
+        for q, ch in grass.items():
+            f[q] = mix(*STRAW[ch], s)
+        for q, (st, add) in stone.items():
+            f[q] = shade('wp_slot', rounded(st + add * s))
         frames.append(f)
     for (x, y), c in frames[0].items():           # the backdrop fills the panel: on the face it is the
         v.back.put(x, y, wk.C(c))                 # still wall behind the clock and date
@@ -414,11 +395,9 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    # build() checks the text on the series' skies; here it stands on the shaded wall instead
-    wk.SKIES.clear()
-    wk.SKIES['the shaded wall'] = [(0, WALL), (63, WALL)]
     _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, text=TEXT,
-                                  background={"gradient": [WALL, WALL]})
+                                  background={"gradient": [WALL, WALL]},
+                                  skies={"the shaded wall": [(0, WALL), (63, WALL)]})
     KEYS = (0, 13, 25, 37)
     wk.review(SLUG, face_keys=KEYS, art_keys=KEYS)
     wk.panel_view(SLUG, 25, 'panel-peak.png')
