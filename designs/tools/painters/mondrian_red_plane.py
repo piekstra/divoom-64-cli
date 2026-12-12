@@ -1,7 +1,8 @@
 """mondrian-red-plane: Large Red Plane, from Artists II: Colour and Light.
 
 After Piet Mondrian, Composition with Large Red Plane, Yellow, Black, Gray and Blue (1921), drawn
-by us from the painting's idea and composition: never copied, traced or sampled.
+by us from the painting's idea and composition: never copied, traced or sampled. The large red
+plane is the painting's; where the smaller planes sit is our own arrangement.
 
 The picture. One large red plane sits off centre. Round it turn smaller planes of yellow, blue,
 black, pale grey and off-white, no two of the whites and greys quite the same, divided by black
@@ -30,7 +31,8 @@ SLUG = 'mondrian-red-plane'
 FRAMES, SPEED = 48, 200
 META = {"title": "Large Red Plane", "category": "creative",
         "description": "After Piet Mondrian, Composition with Large Red Plane, Yellow, Black, Gray and Blue (1921). "
-                       "The lines stay still while colour passes slowly from plane to plane. #mondrian #art #pixelart"}
+                       "The arrangement of the smaller planes is our own. The lines stay still while colour passes slowly "
+                       "from plane to plane. #mondrian #art #pixelart"}
 
 LINE = '#121016'
 # A plane's own colour, and the tint it takes up.
