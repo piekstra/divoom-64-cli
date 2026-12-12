@@ -222,7 +222,7 @@ CLAW = {
              'W...........S',
              '.W.........S.',
              '..W.......S..',
-             '...WW...SS...'],
+             '...WW...Ss...'],   # the tip of the curl catches the light
     # the chick sliding out of it: the prongs' tips pushed apart, the chick's head still between them
     'loose': ['.....SWS.....',
               '....SWwWS....',
@@ -287,8 +287,8 @@ def story(m):
         8: (g, 0, down, 'grip', held),                      # closes on the chick, and holds it a moment
         9: (g, 0, down, 'grip', held),
         10: (g, 0, down - 3, 'grip', held),                 # lifts it a little way off the heap
-        11: (g, 0, down - 6, 'loose', (CHICK, 'claw', 5)),  # the chick slides down out of the prongs
-        12: (g + 4, 1, 0, 'shut', (STARTLED, 'heap', -2)),  # the claw closes on nothing and sets off; it drops
+        11: (g, 0, down - 4, 'loose', (CHICK, 'claw', 3)),  # the chick slides down out of the prongs
+        12: (g + 3, 1, 0, 'shut', (STARTLED, 'heap', -2)),  # the claw closes on nothing and sets off; it drops
         13: (g + 9, 1, 0, 'shut', squash),                  # lands squashed in its old place
         14: (g + 16, 1, 0, 'shut', squash),
         15: (h - 2, 1, 0, 'shut', (CHICK, 'heap', -1)),     # bounces once
@@ -330,11 +330,11 @@ def action(v, m):
     hx, hy = m.hero
     out = []
     for k in range(FRAMES):
-        cx, swing, down, state, (toy, on, dy) = st[k]
+        cx, swing, down, state, (toy, on, dy, *dx) = st[k]
         x, y = cx - swing, m.idle + down
         # the chick, held below the claw's top or sitting (dropping, squashed, bouncing) on its place in the
         # heap; a wider pose is centred on the same middle
-        left = (x - 5 if on == 'claw' else hx) - (max(i for i, _ in toy) - 9) // 2
+        left = (x - 5 if on == 'claw' else hx) - (max(i for i, _ in toy) - 9) // 2 + sum(dx)
         chick = at(toy, left, (y if on == 'claw' else hy) + dy)
         # the cable, the prong at the back, the chick, and the claw's front
         d = {p: CABLE for p in line((cx, m.rail + 2), (x, y - 1)) if p[1] < y}
