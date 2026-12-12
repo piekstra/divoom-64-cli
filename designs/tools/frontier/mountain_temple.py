@@ -606,8 +606,9 @@ def text_on_face():
 if __name__ == '__main__':
     cl, dt = text_on_face()
     print(f'text on this sky: clock {cl:.1f}:1, date {dt:.1f}:1')
-    fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     fk.review(SLUG, face_keys=(0, 8, 16, 32), art_keys=(0, 8, 16, 32))
     fk.crop_view(SLUG, (8, 46, 56, 62), (0, 8, 16, 24, 32, 40), 'face', scale=8, name='crop-students.png')
     fk.crop_view(SLUG, (42, 28, 63, 47), (0, 6, 8, 18, 30, 40), 'face', scale=10, name='crop-bell.png')
     fk.crop_view(SLUG, (36, 20, 63, 47), (0, 6, 8, 18, 30, 40), 'art', scale=10, name='crop-bell-art.png')
+    fk.finish(problems, code)

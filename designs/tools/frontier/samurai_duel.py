@@ -589,9 +589,10 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     print('text on this sky:', fk.text_contrast(skies={'samurai': STOPS}))
     fk.review(SLUG, face_keys=(0, 12, 24, 36), art_keys=(0, 12, 24, 36))
     fk.crop_view(SLUG, (0, 24, 63, 63), (0, 24), 'face', scale=8, name='crop-figures.png')
     fk.crop_view(SLUG, (0, 16, 63, 63), (0, 24), 'art', scale=8, name='crop-figures-art.png')
     fk.crop_view(SLUG, (0, 14, 63, 63), range(0, FRAMES, 4), 'face', scale=3, name='crop-gust.png')
+    fk.finish(problems, code)

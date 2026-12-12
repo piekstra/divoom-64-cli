@@ -630,9 +630,10 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     fk.review(SLUG, face_keys=(0, 12, 24, 36), art_keys=(0, 12, 24, 36))
     fk.crop_view(SLUG, (0, 42, 63, 63), range(0, 48, 6), 'face', scale=6, name='crop-street.png')
     fk.crop_view(SLUG, (4, 32, 26, 46), range(0, 48, 6), 'face', scale=10, name='crop-doors.png')
     fk.crop_view(SLUG, (10, 44, 52, 60), range(0, 48, 3), 'face', scale=8, name='crop-tumbleweed.png')
     fk.crop_view(SLUG, (0, 44, 63, 61), (0, 24), 'face', scale=10, name='crop-shadows.png')
+    fk.finish(problems, code)

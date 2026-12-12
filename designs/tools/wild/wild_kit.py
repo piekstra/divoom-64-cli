@@ -474,7 +474,7 @@ def reflection(n, src, waterline, cells, base_at, strength=0.6, squash=1.0, fade
         l_, r_ = at(x - 1, y) or c, at(x + 1, y) or c
         return mix(mix(l_, r_, 0.5), c, 0.5)
 
-    caches = [dict() for _ in range(n)] if srcs[0] is not srcs[-1] else [dict()] * n
+    caches = [dict() for _ in range(n)] if isinstance(src, (list, tuple)) else [dict()] * n
 
     def sample(fx, y):
         cache = cur['cache']
@@ -805,6 +805,20 @@ def text_contrast(skies=None, text=TEXT, rows=(4, 25)):
     return out
 
 
+def panel_contrast(sc, frames):
+    """The clock's and the date's lowest contrast with the pixels drawn under and beside their
+    strokes, over every frame: {kind: contrast}. frames: the scene rendered without its text."""
+    out = {}
+    for item in sc.get('device_text', []):
+        alone = dict(sc, device_text=[dict(item, color='#FFFFFF')], layers=[], background='#000000', frames=1)
+        ink = np.any(render_frames(alone)[0] != 0, axis=2)
+        near = np.pad(ink, 1)
+        near = np.any([np.roll(near, (dy, dx), (0, 1)) for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)[1:-1, 1:-1]
+        under = np.unique(np.stack(frames)[:, near].reshape(-1, 3), axis=0)
+        out[item['kind']] = min(contrast(rgb(item['color']), tuple(int(v) for v in c)) for c in under)
+    return out
+
+
 def lightness(frames):
     """Each frame's CIE L* (0 black .. 100 white), as an array n x 64 x 64."""
     a = np.stack(frames).astype(float) / 255.0
@@ -901,7 +915,7 @@ def flicker_report(scene, frames=None, delta=FLICKER_DELTA, seconds=FLICKER_SECO
 def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, keep=()):
     """Paint the face and the art version with paint(version), write and check both (verify,
     pixoo check, the night checks), then the series' own: the text's contrast on every series
-    sky, how fast each pixel blinks and the biggest one-step change (blink_report), the flash
+    sky and on the panel as drawn, how fast each pixel blinks and the biggest one-step change (blink_report), the flash
     share, and the single-flicker rule (flicker_report). Returns (path, problems, code);
     problems lists every finding. background: under everything (default: the sunrise sky's
     top). keep: colours to keep exact in the 240-colour fit."""
@@ -918,6 +932,10 @@ def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, kee
         with open(f) as fh:
             sc = json.load(fh)
         fr = render_frames(dict(sc, device_text=[]))
+        for kind, low in panel_contrast(sc, fr).items():
+            print(f'{name} {kind} on the panel: {low:.1f}:1 at its lowest')
+            if low < MIN_TEXT_CONTRAST:
+                found.append(f'{name}: {kind} on the panel: {low:.1f}:1, under {MIN_TEXT_CONTRAST:g}:1')
         r = blink_report(sc, fr)
         where = f" at {r['where']}" if r['where'] else ''
         print(f"{name} blinks: fastest {r['fastest_hz']:.2f} Hz{where}, {r['over']} px over {MAX_HZ:g} Hz; "
@@ -939,6 +957,14 @@ def build(slug, paint, meta, n=20, speed_ms=200, text=TEXT, background=None, kee
             print(f'{name} flicker: none')
     print('wild checks:', found or 'clean')
     return path, problems + found, code
+
+
+def finish(problems, code):
+    """End a generator: exit 1 when build() found a problem or `pixoo check` failed, so
+    regenerate.py reports the design as failed instead of finishing it."""
+    if problems or code:
+        print('PROBLEMS:', problems, 'check exit', code)
+        sys.exit(1)
 
 
 # ---- review: what the panel shows, larger and at its own size

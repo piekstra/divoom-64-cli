@@ -650,7 +650,8 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, background={"gradient": [STOPS[0][1], STOPS[2][1]]})
+    _, problems, code = fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, background={"gradient": [STOPS[0][1], STOPS[2][1]]})
     fk.review(SLUG, face_keys=(0, 12, 24, 36), art_keys=(0, 12, 24, 36))
     fk.crop_view(SLUG, (0, 30, 63, 63), range(0, 12), 'face', scale=6, name='crop-caravan.png')
     fk.crop_view(SLUG, (0, 4, 44, 40), (0, 24), 'art', scale=8, name='crop-city.png')
+    fk.finish(problems, code)

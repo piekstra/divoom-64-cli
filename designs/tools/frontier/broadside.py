@@ -684,8 +684,9 @@ def check_text():
 
 if __name__ == '__main__':
     check_text()
-    fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, background={"gradient": [SKY[0][1], SKY[3][1]]})
+    _, problems, code = fk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED, background={"gradient": [SKY[0][1], SKY[3][1]]})
     fk.review(SLUG, face_keys=(0, 6, 10, 30, 34), art_keys=(0, 6, 10, 30, 34))
     fk.crop_view(SLUG, (0, 36, 40, 63), range(3, 31, 3), 'face', scale=8, name='crop-near-volley.png')
     fk.crop_view(SLUG, (30, 34, 63, 56), list(range(27, 48, 3)) + [2, 5], 'face', scale=8, name='crop-far-volley.png')
     fk.crop_view(SLUG, (0, 38, 63, 63), range(0, 48, 8), 'face', scale=5, name='crop-sea.png')
+    fk.finish(problems, code)

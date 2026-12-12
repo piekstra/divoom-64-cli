@@ -745,7 +745,7 @@ def press(v, frames, name='scene', role='anim', plane=None):
 def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, keep=()):
     """Paint the face and the art version with paint(version), write and check both (verify,
     pixoo check, the night checks), then the series' own: the text's contrast on every
-    series sky, how fast each pixel blinks and the flash share (blink_report), and the
+    series sky and on the panel as drawn, how fast each pixel blinks and the flash share (blink_report), and the
     single-flicker rule (flicker_report). Prints 'frontier checks: clean' when all pass.
     Returns (path, problems, code); problems lists every finding. background: under
     everything (default: the day sky's top). keep: colours kept exact in the 240-colour fit."""
@@ -764,6 +764,10 @@ def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, kee
         with open(f) as fh:
             sc = json.load(fh)
         fr = render_frames(dict(sc, device_text=[]))
+        for kind, low in panel_contrast(sc, fr).items():
+            print(f'{name} {kind} on the panel: {low:.1f}:1 at its lowest')
+            if low < MIN_TEXT_CONTRAST:
+                found.append(f'{name}: {kind} on the panel: {low:.1f}:1, under {MIN_TEXT_CONTRAST:g}:1')
         r = blink_report(sc, fr)
         where = f" at {r['where']}" if r['where'] else ''
         print(f"{name} blinks: fastest {r['fastest_hz']:.2f} Hz{where}, {r['over']} px over {MAX_HZ:g} Hz; "
@@ -786,6 +790,14 @@ def build(slug, paint, meta, n=16, speed_ms=150, text=TEXT, background=None, kee
     return path, problems + found, code
 
 
+def finish(problems, code):
+    """End a generator: exit 1 when build() found a problem or `pixoo check` failed, so
+    regenerate.py reports the design as failed instead of finishing it."""
+    if problems or code:
+        print('PROBLEMS:', problems, 'check exit', code)
+        sys.exit(1)
+
+
 def text_contrast(skies=None, text=TEXT, rows=(4, 25)):
     """The clock's and the date's lowest contrast with each sky's rows behind them (rows 4-25,
     where the text sits): {name: (clock, date)}. Prints them too."""
@@ -797,6 +809,20 @@ def text_contrast(skies=None, text=TEXT, rows=(4, 25)):
         dt = min(contrast(rgb(text[1]), rgb(c)) for c in cs)
         out[name] = (cl, dt)
         print(f'text on {name}: clock {text[0]} {cl:.1f}:1, date {text[1]} {dt:.1f}:1')
+    return out
+
+
+def panel_contrast(sc, frames):
+    """The clock's and the date's lowest contrast with the pixels drawn under and beside their
+    strokes, over every frame: {kind: contrast}. frames: the scene rendered without its text."""
+    out = {}
+    for item in sc.get('device_text', []):
+        alone = dict(sc, device_text=[dict(item, color='#FFFFFF')], layers=[], background='#000000', frames=1)
+        ink = np.any(render_frames(alone)[0] != 0, axis=2)
+        near = np.pad(ink, 1)
+        near = np.any([np.roll(near, (dy, dx), (0, 1)) for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)[1:-1, 1:-1]
+        under = np.unique(np.stack(frames)[:, near].reshape(-1, 3), axis=0)
+        out[item['kind']] = min(contrast(rgb(item['color']), tuple(int(v) for v in c)) for c in under)
     return out
 
 

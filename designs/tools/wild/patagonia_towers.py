@@ -184,19 +184,15 @@ def tower_pixels(L):
 def tower_colour(x, y, info, warm, art):
     """A tower pixel's colour with the alpenglow at `warm` (0..1): the east face is granite
     washed with red-orange sun, warmest on the high rock; the west face stays cool grey-blue,
-    with a faint warm bounce near the arete. Long vertical cracks and a few snowy ledges
-    break the faces."""
+    with a faint warm bounce near the arete. Long vertical cracks break the faces."""
     lit, u, t, seed = info
     crack = vnoise(x * 4.0 + seed * 7, y * 0.35, 1.0, 21) < (0.2 if art else 0.1)
-    ledge = False
     tex = vnoise(x, y, 2.0, 23 + seed) - 0.5
     if lit:
         rock = shade('wp_granite', 6.2 + 1.4 * u + tex - (1.2 if crack else 0))
         glowstep = 5.4 + 2.6 * (1 - t) + 1.0 * u + 1.4 * warm + 0.8 * tex - (1.4 if crack else 0)
         a = (0.6 + 0.35 * warm) * (1.0 - 0.8 * t ** 2.2)          # the sun is on the high rock
         c = mix(rock, shade('wp_alpenglow', glowstep), a)
-        if ledge and not crack and t < 0.8:
-            c = mix(shade('wp_snow', 8.5), shade('wp_alpenglow', 9.4), 0.35 + 0.25 * warm)   # snow on a ledge
     else:
         # cool blue-grey, a little lighter high up where the sky lights it, cut by long
         # vertical cracks with a pale rib beside each, so the face reads as sculpted granite
@@ -534,8 +530,9 @@ def paint(v):
 
 
 if __name__ == '__main__':
-    wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
+    _, problems, code = wk.build(SLUG, paint, META, n=FRAMES, speed_ms=SPEED)
     wk.review(SLUG, face_keys=(0, 10, 20, 30), art_keys=(0, 10, 20, 30))
     wk.crop_view(SLUG, (14, 26, 49, 63), range(0, 40, 8), 'face', scale=8, name='crop-face.png')
     wk.crop_view(SLUG, (10, 0, 63, 40), range(0, 40, 8), 'art', scale=6, name='crop-art.png')
     wk.crop_view(SLUG, (44, 4, 61, 14), range(0, 40, 5), 'art', scale=10, name='crop-condor.png')
+    wk.finish(problems, code)
