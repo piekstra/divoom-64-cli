@@ -3,8 +3,10 @@ studio portrait against a dusty slate-blue backdrop. A fox-like wedge of a
 head, big upright triangular ears with pale inner fur, rich red-gold cheeks
 and crown with darker sable tipping, a narrow white blaze up between the
 eyes widening into a white muzzle, chin and chest ruff, warm brown eyes
-with catchlights, a black nose and a closed, gentle smile. Its chin is
-raised a touch and it looks up toward the viewer. Its left ear flicks out
+with catchlights, a black nose and a closed, gentle smile. It sits low in
+the frame, a little back from the viewer, so its white ruff and chest show
+below the chin. Its chin is raised a touch and it looks up toward the
+viewer. Its left ear flicks out
 and back; it cocks its head a touch and glances up; then it blinks.
 
 The ear's flick and the head's tilt turn the drawn part as a whole
@@ -52,8 +54,11 @@ FURS = {'red': RED, 'white': WHITE, 'cream': CREAM}
 LIP = '#1E1210'
 MUZZLE_LIT = 0.92  # the muzzle's lit fur, before the white head's lift
 
-FACE = View(32, 48.8, 0.75)
-ART = View(32, 31.0, 1.0, art=True)
+# Both versions sit the dog low and a little back, so more of its white
+# chest shows below the chin: on the face its ears stay at row 28 (TOP_ROW
+# below), on the art version its ears' tips are 6 rows clear of the top.
+FACE = View(32, 46.5, 0.62)
+ART = View(32, 31.5, 0.84, art=True)
 
 # ---------------------------------------------------------------- shapes (model units, eyes at y 0)
 
@@ -434,8 +439,8 @@ def backdrop(centre, top=None):
     return pk.studio('#161B2A', '#45526E', '#8594B4', centre, 30, top=top)
 
 
-BACK_FACE = backdrop((30, 46), top='#1A2030')
-BACK_ART = backdrop((30, 28))
+BACK_FACE = backdrop((30, 43.7), top='#1A2030')
+BACK_ART = backdrop((30, 28.5))
 BACKGROUND = '#161B2A'
 
 
